@@ -161,6 +161,12 @@ public final class ModItems {
         }
     }
 
+    /** OMORI?, the two of it (twoside/MirrorOmori): eggs shaped as TWOSIDE's mirrors (tools/MirrorEggs). */
+    public static final DeferredItem<com.omori.omorimod.twoside.MirrorEggItem> PERFECT_MIRROR_EGG = ITEMS.register("perfect_mirror_spawn_egg",
+            () -> new com.omori.omorimod.twoside.MirrorEggItem(com.omori.omorimod.twoside.MirrorOmori.Version.PERFECT, new net.minecraft.world.item.Item.Properties()));
+    public static final DeferredItem<com.omori.omorimod.twoside.MirrorEggItem> IMPERFECT_MIRROR_EGG = ITEMS.register("imperfect_mirror_spawn_egg",
+            () -> new com.omori.omorimod.twoside.MirrorEggItem(com.omori.omorimod.twoside.MirrorOmori.Version.IMPERFECT, new net.minecraft.world.item.Item.Properties()));
+
     /** OMORI's own creative tab, with the SHINY KNIFE on it: every item of the mod. */
     public static final DeferredHolder<CreativeModeTab, CreativeModeTab> TAB = TABS.register("omori", () -> CreativeModeTab.builder()
             .title(Component.translatable("itemGroup." + OmoriMod.MOD_ID))

@@ -194,6 +194,7 @@ public final class BlackSpaceClient {
             case MELON_SPLAT -> com.omori.omorimod.client.melon.MelonClient.splat();
             case CRAWLER -> com.omori.omorimod.client.crawler.CrawlerClient.told(at);
             case BODY_EATEN -> com.omori.omorimod.client.crawler.CrawlerClient.eaten(at);
+            case MIRROR_COMES -> com.omori.omorimod.client.twoside.BrokenMirrors.comes((int) at.x, (int) at.y);
             case MIRROR_SHATTERS -> com.omori.omorimod.client.twoside.BrokenMirrors.shattered(at);
             case DARKEN -> {
                 darken = at;
@@ -228,6 +229,11 @@ public final class BlackSpaceClient {
         // (A later stage of what it is after: y + STAGE_STEP * stage.)
         int z = (int) at.z, stage = z / BlackSpaceSequence.STAGE_STEP;
         return (int) at.x + ":" + (int) at.y + "," + z % BlackSpaceSequence.STAGE_STEP + (stage > 1 ? "#" + stage : "");
+    }
+
+    /** Whether this player has used that event (its key). */
+    public static boolean used(String key) {
+        return SWITCHED_AT.containsKey(key);
     }
 
     /** When the events this player used changed (ms; 0: before coming; PENDING: once nothing is said any more). */
@@ -588,10 +594,12 @@ public final class BlackSpaceClient {
                 }
             } else if (switchedAt != null && switchedAt != PENDING && event.after() != null) {
                 BlackSpaceSequence.After after = event.after().stage(stage(map, event, mc.screen == null));
-                BlackSpaceSequence.Sprite cracking = com.omori.omorimod.client.twoside.BrokenMirrors.cracking(map, event, switchedAt,
-                        BlackSpace.tileCentre(map, new int[]{event.x(), event.y()}));
-                if (cracking != null) {
-                    sprite = cracking;
+                if (map == com.omori.omorimod.twoside.MirrorFight.MAP) {
+                    // (A mirror: OMORI? coming out of the last; else what is left of it, laid there by BrokenMirrors.)
+                    sprite = com.omori.omorimod.client.twoside.BrokenMirrors.coming(event);
+                    if (sprite == null) {
+                        continue;
+                    }
                 } else if (after.sprite() != null) {
                     sprite = after.sprite();
                     flat |= after.below();
@@ -629,6 +637,13 @@ public final class BlackSpaceClient {
                 // the wings by CONSTRUCTION IN THE LAKE's first one.)
                 at = at.add(0, 2 * Math.max(tiles.level(event.x(), event.y() + 1), tiles.level(event.x(), event.y() + 2)), 0);
             }
+            HsMap.Thing stump = stumpUnder(map, event);
+            if (stump != null) {
+                // (FOREST OF STUMPS' SOMETHING: floating over its stump, the user's "que something este flotando encima del stump".)
+                HsWorld.Placement place = HsWorld.placement(map);
+                at = new Vec3(place.blockX(0) + (stump.left() + stump.w() / 2.0) / PIXELS_PER_BLOCK,
+                        at.y + stump.h() / PIXELS_PER_BLOCK + STUMP_OVER + 0.1 * Math.sin(now / 620.0), place.blockZ(0) + stump.planeZ() / PIXELS_PER_BLOCK);
+            }
             // (SPIDER's web, between its two trees whoever looks: the user's "lockear la telaraña de los arboles".)
             boolean strung = event.name().equals("omoriWeb");
             boolean hung = strung || tiles.onWall(event.x(), event.y());
@@ -641,11 +656,9 @@ public final class BlackSpaceClient {
                         place.blockZ(0) + tiles.wallZ() + 0.04 + (flat ? 0 : 0.07) + (event.opacity() < 255 ? 0.07 : 0) + order * 0.001);
             }
             if (CloudGuide.is(sequence, event)) {
-                // (Going before OMORI, once it has said "Follow the cloud!": pointing the way, or waiting with its arms up.)
+                // (Going before OMORI, once it has said "Follow the cloud!": crying, its arms up, as OMORI's goes; or standing.)
                 at = CloudGuide.now(switchedAt != null && switchedAt != PENDING);
-                if (CloudGuide.going()) {
-                    sprite = event.sprite();
-                }
+                sprite = CloudGuide.going() && event.after() != null ? event.after().sprite() : event.sprite();
             }
             if (event.chase() != null) {
                 // (Chasing OMORI: there only once so many of those are used.)
@@ -662,8 +675,9 @@ public final class BlackSpaceClient {
                 continue;
             }
             BlackSpaceSequence.Sprite drawn = sprite;
+            long stepMs = CloudGuide.is(sequence, event) ? CloudGuide.stepMs() : STEP_MS;
             int frame = drawn.step() && drawn.frames().length > 1
-                    ? new int[]{0, 1, 2, 1}[(int) (now / STEP_MS % 4)] % drawn.frames().length
+                    ? new int[]{0, 1, 2, 1}[(int) (now / stepMs % 4)] % drawn.frames().length
                     : Mth.clamp(drawn.pattern(), 0, drawn.frames().length - 1);
             ResourceLocation texture = OmoriSprites.rl("textures/blackspace/characters/" + drawn.sheet() + ".png");
             // (On a wall, with whatever of it is drawn see-through: the light over SOMETHING, fading down.)
@@ -673,7 +687,9 @@ public final class BlackSpaceClient {
             int color = Math.round(alpha * 255) << 24 | 0xFFFFFF;
             HsMap.Thing table = tableUnder(map, event);
             boolean lies = flat;
-            Runnable draw = () -> CutOutSprites.draw(consumer, pose, texture, drawn.sw(), drawn.sh(), uv[0], uv[1],
+            float torn = map == com.omori.omorimod.twoside.MirrorFight.MAP ? com.omori.omorimod.client.twoside.BrokenMirrors.torn(event) : 0;
+            Runnable draw = torn > 0 ? () -> com.omori.omorimod.client.twoside.BrokenMirrors.tear(consumer, pose, texture, drawn, uv, torn)
+                    : () -> CutOutSprites.draw(consumer, pose, texture, drawn.sw(), drawn.sh(), uv[0], uv[1],
                     drawn.fw(), drawn.fh(), lies || table != null || hung ? 1 : 2, color);
             if (hung) {
                 against(pose, camera, at, draw);
@@ -690,6 +706,23 @@ public final class BlackSpaceClient {
             }
             buffers.endBatch(type);
         }
+    }
+
+    /** How far over its stump SOMETHING floats (blocks). */
+    private static final double STUMP_OVER = 0.3;
+
+    /** The stump one of FOREST OF STUMPS' SOMETHINGS stands on the tile of, or null. */
+    @javax.annotation.Nullable
+    private static HsMap.Thing stumpUnder(int map, BlackSpaceSequence.Event event) {
+        if (map != 454 || !event.name().equals("Something")) {
+            return null;
+        }
+        for (HsMap.Thing thing : Headspace.map(map).things) {
+            if (!thing.decor() && thing.h() < 32 && Math.floorDiv(thing.left() + thing.w() / 2, 32) == event.x() && Math.floorDiv(thing.planeZ(), 32) == event.y()) {
+                return thing;
+            }
+        }
+        return null;
     }
 
     // ---------------------------------------------------------------- TWOSIDE's MARI

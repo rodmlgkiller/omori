@@ -47,9 +47,11 @@ import java.util.Map;
  *     keeps the end of a third follow-up for it; low on HEART, off to eat something first.</li>
  *     <li>Skills: of those it has, the one that is worth most now ({@link #worth}): what each does on what OMORI feels, the
  *     HEART and JUICE there is, how near it is.</li>
- *     <li>Follow-ups: of the three it has for what it feels, by its ENERGY; now and then it saves up for the third. What a
- *     player's hands do of them (FINAL STRIKE's timing, FRENZY's marks, TERMINATE's lines, MEMENTO MORI's words, the runs)
- *     it does too, well, not perfectly.</li>
+ *     <li>Its knife: whoever comes into its reach is not hit before a player would have seen it (REACTS).</li>
+ *     <li>Follow-ups: of the three it has for what it feels, by its ENERGY; after each it makes up its mind which it saves up
+ *     for ({@link #plan}). What a player's hands do of them (FINAL STRIKE's timing, FRENZY's marks, TRICKSHOT's leap, TERMINATE's
+ *     lines, MEMENTO MORI's words) it does too: the PERFECT one perfectly, the other as someone good at it does, wrong now and
+ *     then.</li>
  * </ul>
  */
 public final class MirrorBrain {
@@ -57,8 +59,15 @@ public final class MirrorBrain {
     /** How long ago what it sees was (ticks); how fast it turns (degrees a tick). */
     private static final int SEES_LATE = 3;
     private static final float TURNS = 34;
-    /** How often it gets each right: FINAL STRIKE's cuts, FRENZY's marks. */
-    private static final float TIMES = 0.72F, MARKS = 0.955F;
+    /**
+     * How long someone has been in its reach before its knife goes (ticks: a little more than the 250 ms or so anyone takes to do
+     * something about what they see), and up to so much more if it is not the PERFECT one.
+     */
+    private static final int REACTS = 6, REACTS_MORE = 4;
+    /** How often the IMPERFECT one gets each right: FINAL STRIKE's cuts, FRENZY's marks, TRICKSHOT's leap, TERMINATE's lines, a phrase of MEMENTO MORI's at the first go. */
+    private static final float TIMES = 0.86F, MARKS = 0.975F, LEAPS = 0.9F, LINES = 0.85F, TYPES = 0.88F;
+    /** It saves up for no longer than this (ticks). */
+    private static final int PATIENCE = 500;
     /** Between a skill and the next at least so long, and up to so much more (ticks). */
     private static final int SKILL_EVERY = 55, SKILL_MORE = 45;
 
@@ -67,13 +76,24 @@ public final class MirrorBrain {
     @Nullable
     private ServerPlayer foe;
     private int ticks, side = 1, sideFor, nextSkill = 40, nextFollowUp = 60, nextItem = 30, flees, dodges, stuck, detour, detours, driven, word;
-    private boolean saves;
+    private int inReach, reacts = REACTS, plan = 2, planFor = PATIENCE, wordIn;
+    private boolean slips;
     @Nullable
     private FollowUp drives;
+    /** Running off to have room for the follow-up it has saved up for: so many ticks more; not again before then. */
+    private int room, roomAgain;
+    private static final int ROOM = 40, ROOM_AGAIN = 160;
     private double fast;
     /** For tests: what it has done, by name; whether it only stands there. */
     public final Map<Did, Integer> did = new EnumMap<>(Did.class);
     public static boolean holdForTests;
+    /** (And how often it did what its hands do right, and wrong.) */
+    public int rights, wrongs;
+
+    @Nullable
+    public FollowUp doingForTests() {
+        return drives;
+    }
 
     public enum Did {
         HIT, SKILL, FOLLOW_UP, EAT, TOY, DODGE, FLEE
@@ -96,7 +116,7 @@ public final class MirrorBrain {
     void tick() {
         ticks++;
         go(Vec3.ZERO, false, false);
-        foe = MirrorFight.fighters(self.serverLevel()).stream().filter(p -> !p.isCreative())
+        foe = self.foes().stream().filter(p -> !p.isCreative())
                 .min(Comparator.comparingDouble(p -> p.distanceToSqr(self) * (p == foe ? 0.6 : 1))).orElse(null);
         if (foe == null) {
             seen.clear();
@@ -110,6 +130,13 @@ public final class MirrorBrain {
             seen.removeFirst();
         }
         looks(seen.peekFirst().add(0, foe.getBbHeight() * 0.8, 0), TURNS);
+        double near = apart();
+        if (near > reach() + 0.4) {
+            inReach = 0;
+        } else if (near <= reach() && inReach++ == 0) {
+            reacts = REACTS + (perfect() ? 0 : random().nextInt(REACTS_MORE + 1));
+        }
+        planFor--;
         if (!self.fights() || holdForTests) {
             return;
         }
@@ -127,6 +154,22 @@ public final class MirrorBrain {
             skill(far);
         }
         moves(far);
+    }
+
+    private boolean perfect() {
+        return self.version() == MirrorOmori.Version.PERFECT;
+    }
+
+    /** Whether it gets that right this time: the PERFECT one, always. */
+    private boolean right(float often) {
+        boolean is = perfect() || random().nextFloat() < often;
+        rights += is ? 1 : 0;
+        wrongs += is ? 0 : 1;
+        return is;
+    }
+
+    private double reach() {
+        return self.entityInteractionRange() - 0.35;
     }
 
     /** How far apart the two are (blocks between their bodies). */
@@ -178,7 +221,7 @@ public final class MirrorBrain {
         Vec3 aside = new Vec3(to.z, 0, -to.x).scale(side), way;
         boolean stance = SadFollowUps.goingForTests(self) == FollowUp.STABBING_STANCE, runs = true, jumps = false;
         float charge = self.getAttackStrengthScale(0.5F), theirs = foe.getAttackStrengthScale(0.5F);
-        double reach = self.entityInteractionRange() - 0.35;
+        double reach = reach();
         boolean ready = charge >= (stance ? 0.99F : 0.93F);
         if (dodges <= 0 && SkillTimers.busyTicks(foe) > 8 && far < 9 && random().nextFloat() < 0.12F) {
             dodges = 12;
@@ -194,6 +237,10 @@ public final class MirrorBrain {
             dodges--;
             way = aside.add(to.scale(far < 4 ? -0.6 : 0));
             jumps = self.onGround() && dodges == 8;
+        } else if (room > 0) {
+            room--;
+            way = to.scale(-1).add(aside.scale(0.3)).add(inward().scale(1.6));
+            looks(self.getEyePosition().add(way.scale(5)), 60);
         } else if (dreads() && far < 7 && health() < 0.9F) {
             // Kept off, its blow still there for whoever comes too near.
             way = to.scale(-1).add(aside.scale(0.9));
@@ -233,8 +280,9 @@ public final class MirrorBrain {
             aside = new Vec3(to.z, 0, -to.x).scale(side);
             way = aside.add(to.scale(self.horizontalCollision ? -0.35 : 0.15)).add(inward());
         }
-        go(way, runs, jumps);
-        if (ready && far <= reach && Math.abs(foe.getY() - self.getY()) < 2.2 && facing() && self.hasLineOfSight(foe) && !recovering()) {
+        // (Out of TWOSIDE there are steps to jump up.)
+        go(way, runs, jumps || self.loose() && self.horizontalCollision && self.onGround());
+        if (ready && far <= reach && inReach >= reacts && Math.abs(foe.getY() - self.getY()) < 2.2 && facing() && self.hasLineOfSight(foe) && !recovering()) {
             hits();
         }
     }
@@ -256,6 +304,9 @@ public final class MirrorBrain {
 
     /** Away from the edge of the place, more the nearer it is. */
     private Vec3 inward() {
+        if (self.loose()) {
+            return Vec3.ZERO;
+        }
         Vec3 off = self.position().subtract(MirrorFight.middle());
         double most = 25;
         return new Vec3(Math.abs(off.x) > most ? -Math.signum(off.x) : 0, 0, Math.abs(off.z) > most ? -Math.signum(off.z) : 0);
@@ -411,10 +462,17 @@ public final class MirrorBrain {
                 case TERMINATE, MEMENTO_MORI -> far > 8 || health() > 0.6F && far > 5 ? set[2] : null;
                 default -> null;
             };
-        } else if (!saves) {
-            if (set[0] == FollowUp.DEFENSIVE_RECOVERY && energy >= 3 && health() < 0.6F) {
+            if (what == null && room <= 0 && ticks >= roomAgain && set[2] != FollowUp.FINAL_STRIKE && far < 8) {
+                // (It has saved up for that one, and there is no room for it: off to make some.)
+                room = ROOM;
+                roomAgain = ticks + ROOM_AGAIN;
+            }
+        } else {
+            // (What it saves up for given up on: too long at it, or too little HEART left to wait with.)
+            int saves = planFor <= 0 || health() < 0.22F ? 0 : plan;
+            if (set[0] == FollowUp.DEFENSIVE_RECOVERY && energy >= 3 && health() < (saves > 0 ? 0.35F : 0.6F)) {
                 what = set[0];
-            } else if (energy >= set[1].energy(self) && energy >= 5 - random().nextInt(3)) {
+            } else if (saves < 2 && energy >= set[1].energy(self) && (saves == 1 || energy >= 5 - random().nextInt(3))) {
                 what = switch (set[1]) {
                     case TRIP -> far < 9 ? set[1] : null;
                     case TRICKSHOT -> far > HappyFollowUps.TRICKSHOT_NEAREST + 1 && far < 40 ? set[1] : null;
@@ -423,11 +481,11 @@ public final class MirrorBrain {
                     default -> null;
                 };
             }
-            if (what == null && energy >= 3 && set[0] != FollowUp.DEFENSIVE_RECOVERY) {
+            if (saves == 0 && what == null && energy >= 3 && set[0] != FollowUp.DEFENSIVE_RECOVERY) {
                 what = set[0] == FollowUp.SPRINT ? far > 6 ? set[0] : null : far < 5 ? set[0] : null;
             }
         }
-        nextFollowUp = 5;
+        nextFollowUp = room > 0 ? 1 : 5;
         if (what == null || FollowUps.why(self, what) != null) {
             return false;
         }
@@ -440,7 +498,11 @@ public final class MirrorBrain {
             return false;
         }
         did(Did.FOLLOW_UP);
-        saves = random().nextFloat() < 0.4F;
+        room = 0;
+        // Which it saves up for next: the third of whatever it will feel by then, the second, or none.
+        float mind = random().nextFloat(), third = perfect() ? 0.6F : 0.45F;
+        plan = mind < third ? 2 : mind < third + 0.3F ? 1 : 0;
+        planFor = PATIENCE;
         nextFollowUp = 50 + random().nextInt(60);
         return true;
     }
@@ -462,6 +524,8 @@ public final class MirrorBrain {
             driven = 0;
             word = 0;
             fast = 0;
+            slips = !right(LEAPS);
+            wordIn = types();
         }
         if (now == null) {
             return false;
@@ -481,7 +545,7 @@ public final class MirrorBrain {
                 int[] cuts = SkillEffects.finalStrikeCuts();
                 for (int i = 0; i < cuts.length; i++) {
                     if (cuts[i] == t) {
-                        FollowUps.timed(self, i, random().nextFloat() < TIMES);
+                        FollowUps.timed(self, i, right(TIMES));
                     }
                 }
                 return true;
@@ -506,9 +570,10 @@ public final class MirrorBrain {
             }
             case MEMENTO_MORI -> {
                 if (MementoMori.phaseForTests(self) == 0) {
-                    // (Its words typed as fast as hands do.)
-                    if (++word > 62 + random().nextInt(30)) {
+                    // (Its words typed as fast as hands do; the IMPERFECT one's, wrong at times, and begun again.)
+                    if (++word > wordIn) {
                         word = 0;
+                        wordIn = types();
                         MementoMori.step(self, MementoStepPayload.PHRASE, MementoMori.doneForTests(self));
                     }
                     return true;
@@ -523,6 +588,11 @@ public final class MirrorBrain {
                 return false;
             }
         }
+    }
+
+    /** How long its next phrase takes it to type (ticks). */
+    private int types() {
+        return perfect() ? 30 : 72 + random().nextInt(42) + (right(TYPES) ? 0 : 60 + random().nextInt(100));
     }
 
     /** Along the ground to {@code gap} blocks from OMORI, there in so many ticks. */
@@ -550,7 +620,8 @@ public final class MirrorBrain {
         fast = Math.min(HappyFollowUps.CHARGE_FASTEST, fast + HappyFollowUps.CHARGE_FASTER);
         Vec3 to = foe.position().subtract(self.position()).multiply(1, 0, 1);
         push(to.lengthSqr() < 1e-3 ? Vec3.ZERO : to.normalize().scale(fast));
-        if (apart() < HappyFollowUps.LEAPS_FROM + fast * HappyFollowUps.KICK_AT * 0.6) {
+        // (Too late, once in so many: it runs right into it.)
+        if (apart() < (slips ? 0.1 : HappyFollowUps.LEAPS_FROM + fast * HappyFollowUps.KICK_AT * 0.6)) {
             HappyFollowUps.step(self, HappyStepPayload.LEAP, 0, 0);
             self.setDeltaMovement(self.getDeltaMovement().x, 0.3, self.getDeltaMovement().z);
         }
@@ -570,14 +641,14 @@ public final class MirrorBrain {
             word = 0;
         } else if (phase == HappyFollowUps.PUSHING) {
             // (Round, never out of the place; whoever is before it goes where its own client says.)
-            Vec3 ahead = Vec3.directionFromRotation(0, self.getYRot()), off = MirrorFight.middle().subtract(self.position()).multiply(1, 0, 1);
+            Vec3 ahead = Vec3.directionFromRotation(0, self.getYRot()), off = self.loose() ? Vec3.ZERO : MirrorFight.middle().subtract(self.position()).multiply(1, 0, 1);
             Vec3 way = off.length() > 14 ? ahead.scale(4).add(off.normalize()) : ahead;
             looks(self.getEyePosition().add(way.normalize().scale(5)), 5);
             push(Vec3.directionFromRotation(0, self.getYRot()).scale(runs * HappyFollowUps.PUSH_FASTER));
             List<FrenzyChart.Mark> marks = FrenzyChart.marks();
             for (int i = FrenzyChart.FREE; i < marks.size(); i++) {
                 if (Math.round(marks.get(i).at()) == word) {
-                    HappyFollowUps.step(self, HappyStepPayload.NOTE, i, random().nextFloat() < MARKS ? 1 : 0);
+                    HappyFollowUps.step(self, HappyStepPayload.NOTE, i, right(MARKS) ? 1 : 0);
                 }
             }
             word++;
@@ -592,7 +663,8 @@ public final class MirrorBrain {
             return phase != AngryFollowUps.PRIMED;
         }
         if (t > AngryFollowUps.LINE_FIRST && t % 11 == 0) {
-            AngryFollowUps.step(self, AngryStepPayload.LINE, word++, random().nextFloat() < 0.75F ? 60 + random().nextInt(190) : 0);
+            AngryFollowUps.step(self, AngryStepPayload.LINE, word++, perfect() ? Math.round(AngryFollowUps.LINE_MOST * 1000)
+                    : right(LINES) ? 90 + random().nextInt(230) : 0);
         }
         if (t > 150 || t > 70 && apart() < 2.5 && random().nextFloat() < 0.1F) {
             AngryFollowUps.step(self, AngryStepPayload.RELEASE, 0, 0);

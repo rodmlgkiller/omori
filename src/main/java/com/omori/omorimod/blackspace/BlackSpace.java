@@ -679,7 +679,8 @@ public final class BlackSpace {
             // says they are locked till the FLOWER CROWN is taken; here they are open: said only were their way shut.)
             return;
         }
-        if (event == null && Headspace.asDrawn(map) && !player.level().getBlockState(pos).is(com.omori.omorimod.headspace.HeadspaceBlocks.TALK.get())) {
+        if (event == null && (Headspace.asDrawn(map) || player.level().getBlockState(pos).is(com.omori.omorimod.headspace.HeadspaceBlocks.FRAME.get()))
+                && !player.level().getBlockState(pos).is(com.omori.omorimod.headspace.HeadspaceBlocks.TALK.get())) {
             // (What stands there itself, used wherever it is drawn.)
             event = Headspace.thingEvent(pos);
         } else if (event == null) {

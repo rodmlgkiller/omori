@@ -77,6 +77,7 @@ public class CrawlerRenderer<T extends Mob> extends MobRenderer<T, EntityModel<T
         } else {
             double x = entity.getX() - entity.xo, z = entity.getZ() - entity.zo;
             model.piece(((CrawlerSegment) entity).index(), KingCrawler.SEGMENTS, time, Mth.clamp((float) Math.sqrt(x * x + z * z) * 5, 0, 1));
+            model.caught(buffers);
         }
         pose.popPose();
         NeoForge.EVENT_BUS.post(new RenderLivingEvent.Post<>(entity, this, partialTick, pose, buffers, light));

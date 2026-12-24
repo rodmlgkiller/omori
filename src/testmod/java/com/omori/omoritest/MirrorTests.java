@@ -23,10 +23,136 @@ import net.minecraft.world.phys.Vec3;
 import java.util.Arrays;
 import java.util.List;
 
+import com.omori.omorimod.client.OmoriNameTags;
+import com.omori.omorimod.twoside.LooseMirrors;
+import net.minecraft.world.phys.AABB;
+
 import static com.omori.omoritest.OmoriTestMod.*;
 
 /** TWOSIDE's mirrors breaking, and OMORI? behind the last (the user's seventh point of 2026-12-24). */
 final class MirrorTests {
+
+    /** The two of it out of their eggs, anywhere (the user, 2026-12-24: "hacer 2 versiones y ponerlas en el creative tab"). */
+    static void eggs(Minecraft mc) {
+        section("bs_mirror_eggs");
+        commands(1, "class @s omori", "gamemode survival", "blackspace @s reset", "clear @s", "omoriexp @s level 40", "execute in minecraft:overworld run tp @s 1000.5 -60 1000.5 0 0",
+                "kill @e[type=!player]");
+        serverCheck(20, "both in the creative tab", player -> {
+            net.minecraft.world.item.CreativeModeTab tab = com.omori.omorimod.item.ModItems.TAB.get();
+            tab.buildContents(new net.minecraft.world.item.CreativeModeTab.ItemDisplayParameters(player.serverLevel().enabledFeatures(), true, player.registryAccess()));
+            return tab.contains(com.omori.omorimod.item.ModItems.PERFECT_MIRROR_EGG.toStack()) && tab.contains(com.omori.omorimod.item.ModItems.IMPERFECT_MIRROR_EGG.toStack());
+        });
+        MirrorOmori[] two = {null, null};
+        serverCheck(1, "each used on the ground", player -> {
+            MirrorBrain.holdForTests = true;
+            player.setData(ModAttachments.SKILLS, SkillUtil.get(player).with(0, Skill.STAB.id()).with(1, Skill.HACK_AWAY.id())
+                    .with(2, Skill.TRICK.id()).with(3, Skill.EXPLOIT.id()));
+            var eggs = List.of(com.omori.omorimod.item.ModItems.PERFECT_MIRROR_EGG, com.omori.omorimod.item.ModItems.IMPERFECT_MIRROR_EGG);
+            for (int i = 0; i < 2; i++) {
+                var stack = eggs.get(i).toStack();
+                player.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, stack);
+                net.minecraft.core.BlockPos on = net.minecraft.core.BlockPos.containing(player.getX() - 1 + 2 * i, player.getY() - 1, player.getZ() + 4);
+                stack.useOn(new net.minecraft.world.item.context.UseOnContext(player, net.minecraft.world.InteractionHand.MAIN_HAND,
+                        new net.minecraft.world.phys.BlockHitResult(Vec3.atCenterOf(on).add(0, 0.5, 0), net.minecraft.core.Direction.UP, on, false)));
+                if (!stack.isEmpty()) {
+                    return false;
+                }
+            }
+            List<MirrorOmori> all = LooseMirrors.all();
+            two[0] = all.get(0);
+            two[1] = all.get(1);
+            player.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, com.omori.omorimod.item.ModItems.PERFECT_MIRROR_EGG.toStack());
+            player.setItemInHand(net.minecraft.world.InteractionHand.OFF_HAND, com.omori.omorimod.item.ModItems.IMPERFECT_MIRROR_EGG.toStack());
+            return all.size() == 2 && two[0].version() == MirrorOmori.Version.PERFECT && two[1].version() == MirrorOmori.Version.IMPERFECT;
+        });
+        step(30, () -> mc.options.keyPlayerList.setDown(true));
+        step(3, () -> screenshot("omoritest_eggs_two.png"));
+        step(1, () -> mc.options.keyPlayerList.setDown(false));
+        for (int i = 0; i < 2; i++) {
+            int n = i;
+            serverCheck(1, "the " + (i == 0 ? "PERFECT" : "IMPERFECT") + " one alone, from afar", player -> {
+                player.getInventory().clearContent();
+                two[1 - n].setHealth(two[1 - n].getMaxHealth());
+                if (n == 0) {
+                    two[1].discard();
+                } else {
+                    two[1] = LooseMirrors.put(player, player.position().add(0, 0, 12), 180, MirrorOmori.Version.IMPERFECT);
+                }
+                player.connection.teleport(1000.5, -60, 1000.5, 0, 0);
+                EmotionUtil.setAndSync(two[n], Emotion.NEUTRAL);
+                two[n].teleportTo(1000.5, -60, 1012.5);
+                return true;
+            });
+            long[] at = {-1, -1};
+            serverCheck(30, "(let go)", player -> {
+                two[n].brain().did.clear();
+                MirrorBrain.holdForTests = false;
+                return two[n].fights();
+            });
+            serverUntil(200, "...it hits, not before it could have seen", player -> {
+                player.setHealth(player.getMaxHealth());
+                long now = player.level().getGameTime();
+                double apart = two[n].position().subtract(player.position()).horizontalDistance() - 0.6;
+                if (at[0] < 0 && apart <= two[n].entityInteractionRange() - 0.35) {
+                    at[0] = now;
+                }
+                if (at[1] < 0 && two[n].brain().did.containsKey(MirrorBrain.Did.HIT)) {
+                    at[1] = now;
+                    LOGGER.info("[OMORITEST] in its reach at {}, hit {} ticks after", at[0], at[1] - at[0]);
+                }
+                return at[1] >= 0 && at[1] - at[0] >= 5;
+            });
+            for (Emotion feels : new Emotion[]{Emotion.NEUTRAL, Emotion.HAPPY, Emotion.ANGRY, Emotion.SAD}) {
+                int[] ups = {0};
+                java.util.Set<String> kinds = new java.util.TreeSet<>();
+                serverCheck(1, feels + ", ENERGY 10", player -> {
+                    EmotionUtil.setAndSync(two[n], feels);
+                    EmotionUtil.setAndSync(player, Emotion.NEUTRAL);
+                    two[n].setHealth(two[n].getMaxHealth());
+                    OmoriBattle.setEnergyForTests(two[n], 10);
+                    two[n].brain().did.clear();
+                    return true;
+                });
+                serverUntil(1000, "...a while of it", player -> {
+                    player.setHealth(player.getMaxHealth());
+                    com.omori.omorimod.battle.PlotArmor.restore(player);
+                    two[n].setHealth(two[n].getMaxHealth());
+                    if (two[n].tickCount % 200 == 0) {
+                        OmoriBattle.setEnergyForTests(two[n], 10);
+                    }
+                    var now = two[n].brain().doingForTests();
+                    if (two[n].tickCount % 25 == 0) {
+                        LOGGER.info("[OMORITEST] . {} {} energy {} busy {} armed {} phases {} {} held {} did {} apart {} inReach charge {} OMORI held {}", feels, now, OmoriBattle.energy(two[n]),
+                                com.omori.omorimod.followup.FollowUps.busy(two[n]), com.omori.omorimod.followup.FollowUps.armed(two[n]), com.omori.omorimod.followup.HappyFollowUps.phaseForTests(two[n]),
+                                com.omori.omorimod.followup.AngryFollowUps.phaseForTests(two[n]), com.omori.omorimod.followup.FollowUps.held(two[n]), two[n].brain().did,
+                                two[n].distanceTo(player), two[n].getAttackStrengthScale(0.5F), com.omori.omorimod.followup.FollowUps.held(player));
+                    }
+                    if (now != null && kinds.add(now.name())) {
+                        ups[0]++;
+                    }
+                    return ups[0] > 0 && now == null && two[n].brain().did.getOrDefault(MirrorBrain.Did.HIT, 0) > 2;
+                });
+                step(1, () -> LOGGER.info("[OMORITEST] {} feeling {}: did {}, follow-ups {}, right {} wrong {}", two[n].version(), feels, two[n].brain().did, kinds,
+                        two[n].brain().rights, two[n].brain().wrongs));
+            }
+            if (n == 0) {
+                step(1, () -> check("...never wrong", two[0].brain().wrongs == 0));
+            }
+            serverCheck(1, "beaten", player -> {
+                MirrorBrain.holdForTests = true;
+                two[n].shatters();
+                return true;
+            });
+            step(3, () -> screenshot("omoritest_eggs_glass" + n + ".png"));
+            serverCheck(5, "...glass, none left", player -> LooseMirrors.all().isEmpty()
+                    && player.getServer().getPlayerList().getPlayers().stream().noneMatch(MirrorOmori::is));
+        }
+        serverCheck(1, "(as it was)", player -> {
+            MirrorBrain.holdForTests = false;
+            return true;
+        });
+    }
+
 
     private MirrorTests() {
     }
@@ -73,13 +199,33 @@ final class MirrorTests {
                 return BlackSpace.switched(player, MAP, event);
             });
             if (first || last) {
-                for (int t : new int[]{3, 6, 9, 12, 15, 20, 28, 44}) {
-                    step(3, () -> screenshot("omoritest_mirror_" + (first ? "a" : "b") + (t < 10 ? "0" : "") + t + ".png"));
+                int[] ticks = {3, 8, 14, 20, 26, 40, 46, 49, 52, 54, 57, 62, 72};
+                for (int k = 0; k < ticks.length; k++) {
+                    int t = ticks[k];
+                    step(k == 0 ? 3 : t - ticks[k - 1], () -> screenshot("omoritest_mirror_" + (first ? "a" : "b") + (t < 10 ? "0" : "") + t + ".png"));
                 }
-                step(1, () -> check("...in pieces", BrokenMirrors.bursts() > 0));
+                step(1, () -> check("...no shards thrown about", BrokenMirrors.bursts() == 0));
+                if (first) {
+                    step(1, () -> cameraAt(at.add(way.scale(1.9)).add(0, 2, 0), at.add(0, 0.1, 0)));
+                    step(6, () -> screenshot("omoritest_mirror_left.png"));
+                }
             }
         }
-        serverUntil(60, "OMORI? behind the last", player -> MirrorFight.mirror() != null && MirrorFight.mirror().fights());
+        BlackSpaceSequence.Event lastOne = mirrors.get(mirrors.size() - 1);
+        serverUntil(100, "OMORI? in the last one's place", player -> MirrorFight.mirror() != null
+                && MirrorFight.mirror().position().subtract(BlackSpace.tileCentre(MAP, new int[]{lastOne.x(), lastOne.y()})).horizontalDistance() < 1);
+        serverCheck(1, "...nothing of it in OMORI's way", player -> {
+            Vec3 at = BlackSpace.tileCentre(MAP, new int[]{lastOne.x(), lastOne.y()});
+            return player.level().noCollision(player, new AABB(at.x - 0.8, at.y + 0.1, at.z - 0.8, at.x + 0.8, at.y + 1.8, at.z + 0.8));
+        });
+        step(1, () -> mc.options.keyPlayerList.setDown(true));
+        step(3, () -> screenshot("omoritest_mirror_tab.png"));
+        step(1, () -> {
+            mc.options.keyPlayerList.setDown(false);
+            check("...its own skin in the list", mc.getConnection().getOnlinePlayers().stream().filter(i -> MirrorOmori.is(i.getProfile().getId()))
+                    .anyMatch(i -> OmoriNameTags.tabSkin(i, i.getSkin()).texture().getPath().contains("cracked")));
+        });
+        serverUntil(60, "...it fights", player -> MirrorFight.mirror() != null && MirrorFight.mirror().fights());
         serverCheck(1, "...as OMORI is: HEART, JUICE, ATK, skills; seven things; no key had", player -> {
             MirrorOmori mirror = MirrorFight.mirror();
             LOGGER.info("[OMORITEST] OMORI? HEART {} JUICE {} hit {} skills {} pocket {} | OMORI's {} {} {}", mirror.getMaxHealth(), JuiceUtil.get(mirror).max(),

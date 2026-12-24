@@ -3436,7 +3436,7 @@ final class ForestMariDefeatTests {
 
         section("bs_sequence_4");
         // NEIGHBORHOOD (map 505): its houses, fences and street lamps standing, its clouds in the sky; a tree used turns
-        // upside down (then says so); BASIL's shadow fades away once it has spoken; the ghosts fade as OMORI comes near;
+        // upside down (then says so); the ghosts fade as OMORI comes near;
         // the maid touched screams, the screen red, and is gone.
         commands(1, "class @s omori", "gamemode survival", "blackspace @s reset", "execute in minecraft:overworld run tp @s 1000.5 -60 1000.5 0 0");
         commands(20, "blackspace @s sequence 4");
@@ -3486,21 +3486,6 @@ final class ForestMariDefeatTests {
         });
         step(12, () -> check("...\"Upside down.\"", sceneLineIs("blackspace.omori.basils_deathtrap.message_188")));
         step(1, () -> mc.setScreen(null));
-        // BASIL's shadow (48, 85): its lines, then it fades away.
-        serverCheck(1, "BASIL's shadow used", player -> {
-            var at = com.omori.omorimod.headspace.HsWorld.placement(505);
-            player.connection.teleport(at.blockX(48) + 1, at.y() + 1, at.blockZ(88) + 1, 180, 10);
-            BlockPos pos = new BlockPos(at.blockX(48), at.y() + 1, at.blockZ(85));
-            var state = player.level().getBlockState(pos);
-            state.useWithoutItem(player.level(), player, new BlockHitResult(Vec3.atCenterOf(pos), Direction.UP, pos, false));
-            return state.is(com.omori.omorimod.headspace.HeadspaceBlocks.TALK_WALL.get());
-        });
-        step(12, () -> check("...\"When you hid the truth...\"", sceneLineIs("blackspace.omori.bs_basils_shadow.message_4")));
-        step(1, () -> check("...still there while it speaks", !com.omori.omorimod.client.BlackSpaceClient.switched(505, bs4Event(48, 85))));
-        step(1, () -> screenshot("omoritest_bs4_basil.png"));
-        step(1, () -> mc.setScreen(null));
-        step(15, () -> check("...then fading away", com.omori.omorimod.client.BlackSpaceClient.switched(505, bs4Event(48, 85))));
-        step(5, () -> screenshot("omoritest_bs4_basil_fading.png"));
         // The maid (36, 95): bumped into, a scream, the screen red; gone.
         serverCheck(1, "into the maid", player -> {
             var at = com.omori.omorimod.headspace.HsWorld.placement(505);

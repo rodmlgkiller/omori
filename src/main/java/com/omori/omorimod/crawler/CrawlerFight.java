@@ -127,6 +127,11 @@ public final class CrawlerFight {
         return best;
     }
 
+    /** How many lie there now. */
+    static int bodiesLeft() {
+        return (int) java.util.stream.IntStream.range(0, bodies().size()).filter(CrawlerFight::thereStill).count();
+    }
+
     public static boolean thereStill(int body) {
         return body >= eaten.length || eaten[body] < 0;
     }

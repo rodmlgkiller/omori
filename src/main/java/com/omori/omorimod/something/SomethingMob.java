@@ -422,7 +422,7 @@ public class SomethingMob extends OmoriFoe {
         return onItsCord() ? box.expandTowards(0, CORD_UP, 0) : box;
     }
 
-    /** Brought by another (SOMETHING IN THE WALLS' BABY SPIDERS): beaten, it gives nothing (no CLAMS, no EXP). */
+    /** Brought by another (SOMETHING IN THE WALLS' BABY SPIDERS; BLACK SPACE's weak ones): beaten, it gives nothing (no CLAMS, no EXP). */
     private boolean summoned;
 
     public void markSummoned() {

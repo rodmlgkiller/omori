@@ -138,7 +138,8 @@ final class CrawlerTests {
             for (int i = 0; i < CrawlerFight.bodies().size(); i++) {
                 if (!CrawlerFight.thereStill(i)) {
                     body[0] = i;
-                    return CrawlerFight.boss().getHealth() > was[0];
+                    LOGGER.info("[OMORITEST] HEART {} from {}", CrawlerFight.boss().getHealth(), was[0]);
+                    return Math.abs((CrawlerFight.boss().getHealth() - was[0]) * CrawlerFight.boss().heartScale() - KingCrawler.EATEN) < 1;
                 }
             }
             return false;
@@ -150,11 +151,11 @@ final class CrawlerTests {
             since[0] = player.level().getGameTime() - CrawlerFight.eatenForTests(body[0]);
             return !CrawlerFight.thereStill(body[0]);
         });
-        // 15% less: it shakes.
+        // A fifth less: it shakes.
         serverUntil(200, "it waits", player -> CrawlerFight.boss().act() == KingCrawler.Act.CRAWL);
-        serverCheck(1, "15% of its HEART lost", player -> {
+        serverCheck(1, "a fifth of its HEART lost", player -> {
             KingCrawler boss = CrawlerFight.boss();
-            boss.setHealth(boss.getMaxHealth() * 0.84F);
+            boss.setHealth(boss.getMaxHealth() * 0.79F);
             return true;
         });
         serverUntil(10, "...it shakes", player -> CrawlerFight.boss().act() == KingCrawler.Act.SHAKE);
@@ -169,6 +170,44 @@ final class CrawlerTests {
                     && brood.stream().allMatch(m -> ((com.omori.omorimod.foe.OmoriFoe) m).omoriLevel() == 40);
         });
         step(22, () -> screenshot("omoritest_king_shake42.png"));
+        // One of those faceless ones dives, and has OMORI (the user: "no parece que puedan agarrar al jugador").
+        int[] pinned = {0};
+        serverCheck(1, "the moles gone, OMORI before a faceless one", player -> {
+            var brood = CrawlerFight.boss().broodForTests();
+            brood.stream().filter(m -> m instanceof GlitchSproutMole).forEach(net.minecraft.world.entity.Entity::discard);
+            FacelessMob one = (FacelessMob) brood.stream().filter(m -> m instanceof FacelessMob).findFirst().orElseThrow();
+            put(player, com.omori.omorimod.crawler.CrawlerFight.within(one.position().add(-6, 0, 0), 2));
+            return true;
+        });
+        serverUntil(700, "...caught, and held", player -> {
+            player.setHealth(player.getMaxHealth());
+            pinned[0] = com.omori.omorimod.faceless.Grip.held(player) ? pinned[0] + 1 : 0;
+            if (player.tickCount % 40 == 0) {
+                CrawlerFight.boss().broodForTests().forEach(m -> LOGGER.info("[OMORITEST] . {} {} at {}", m.getType(), m instanceof FacelessMob f ? f.state() : null, m.distanceTo(player)));
+            }
+            if (pinned[0] == 12) {
+                Vec3 at = player.position();
+                mc.execute(() -> cameraAt(at.add(2.5, 1.8, 2.5), at.add(0, 0.4, 0)));
+            }
+            return pinned[0] > 40;
+        });
+        step(1, () -> screenshot("omoritest_king_pinned.png"));
+        serverCheck(1, "...till it is beaten", player -> {
+            CrawlerFight.boss().broodForTests().stream().filter(m -> m instanceof FacelessMob).forEach(m -> m.hurt(player.damageSources().genericKill(), 1e6F));
+            return true;
+        });
+        serverUntil(20, "...let go", player -> !com.omori.omorimod.faceless.Grip.held(player));
+        // Its HEART back over that fifth, and lost again: it shakes again.
+        serverUntil(200, "it waits", player -> CrawlerFight.boss().act() == KingCrawler.Act.CRAWL);
+        serverCheck(1, "its HEART back over four fifths", player -> {
+            CrawlerFight.boss().setHealth(CrawlerFight.boss().getMaxHealth() * 0.85F);
+            return true;
+        });
+        serverCheck(4, "...lost again", player -> {
+            CrawlerFight.boss().setHealth(CrawlerFight.boss().getMaxHealth() * 0.78F);
+            return CrawlerFight.boss().act() == KingCrawler.Act.CRAWL;
+        });
+        serverUntil(10, "...it shakes again", player -> CrawlerFight.boss().act() == KingCrawler.Act.SHAKE);
         // (It goes away from there.)
         act(KingCrawler.Act.CHARGE, 12, 5, 8, 7, 36);
         serverUntil(500, "the body back, twenty seconds after", player -> {
@@ -182,6 +221,36 @@ final class CrawlerTests {
         step(1, () -> screenshot("omoritest_king_body_rises.png"));
         serverUntil(60, "...whole", player -> CrawlerFight.thereStill(body[0]) && Math.abs(player.level().getGameTime() - since[0] - 434) <= 14);
         step(6, () -> screenshot("omoritest_king_body_back.png"));
+        step(1, () -> cameraAt(null, null));
+        // A feast.
+        int[] before = {0, 0};
+        serverUntil(300, "it waits", player -> CrawlerFight.boss().act() == KingCrawler.Act.CRAWL);
+        serverCheck(1, "a feast", player -> {
+            KingCrawler boss = CrawlerFight.boss();
+            boss.broodForTests().forEach(net.minecraft.world.entity.Entity::discard);
+            boss.setHealth(boss.getMaxHealth() * 0.3F);
+            before[0] = (int) java.util.stream.IntStream.range(0, CrawlerFight.bodies().size()).filter(CrawlerFight::thereStill).count();
+            before[1] = (int) player.level().getGameTime();
+            return true;
+        });
+        serverUntil(80, "(shaken)", player -> CrawlerFight.boss().act() == KingCrawler.Act.SHAKE);
+        serverUntil(200, "it waits", player -> {
+            CrawlerFight.boss().setHealth(CrawlerFight.boss().getMaxHealth() * 0.3F);
+            CrawlerFight.boss().forced = KingCrawler.Act.FEAST;
+            return CrawlerFight.boss().act() == KingCrawler.Act.FEAST;
+        });
+        look(4, 10, 8, 1);
+        step(50, () -> screenshot("omoritest_king_feast.png"));
+        serverUntil(900, "...over: two to six of them eaten, 75 HEART each", player -> {
+            KingCrawler boss = CrawlerFight.boss();
+            player.setHealth(player.getMaxHealth());
+            if (boss.act() == KingCrawler.Act.FEAST) {
+                return false;
+            }
+            int gone = before[0] - (int) java.util.stream.IntStream.range(0, CrawlerFight.bodies().size()).filter(CrawlerFight::thereStill).count();
+            LOGGER.info("[OMORITEST] {} bodies of {} eaten in {} ticks: HEART {} of {}", gone, before[0], player.level().getGameTime() - before[1], boss.getHealth(), boss.getMaxHealth());
+            return gone >= 2 && gone <= 6 && boss.getHealth() > boss.getMaxHealth() * 0.3F + 1.9F * KingCrawler.EATEN / boss.heartScale();
+        });
         step(1, () -> cameraAt(null, null));
         long[] took = {0};
         serverCheck(1, "left to fight a while", player -> {

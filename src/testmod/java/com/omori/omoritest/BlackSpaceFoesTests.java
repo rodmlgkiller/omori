@@ -264,7 +264,7 @@ final class BlackSpaceFoesTests {
 
         section("bs_sequence_7");
         // WATERMELON (map 458): no BASIL; its trees standing, its clouds in the sky; its melons break open when used, the
-        // BLACK KEY in one of them ("You got a KEY."); then the RED HANDS where OMORI came in take it back.
+        // last of them the MELON MIMIC, who leaves the BLACK KEY; then the RED HANDS where OMORI came in take it back.
         commands(1, "class @s omori", "gamemode survival", "blackspace @s reset", "execute in minecraft:overworld run tp @s 1000.5 -60 1000.5 0 0");
         commands(20, "blackspace @s sequence 7");
         // (Standing on its ground: once laid out in the Vast Forest as a map's neighbour, it wasn't laid out here.)
@@ -305,9 +305,25 @@ final class BlackSpaceFoesTests {
                 serverCheck(1, "...no key in it", player -> !com.omori.omorimod.blackspace.BlackSpace.progress(player).hasKey());
             }
         }
-        step(30, () -> check("the last one: \"You got a KEY.\"", sceneLineIs("blackspace.omori.dw_map_of_truth.message_53")));
+        // (The last is the MELON MIMIC, MelonTests: beaten here at once; the key it leaves.)
+        serverUntil(400, "the last one: the MELON MIMIC", player -> {
+            player.setHealth(player.getMaxHealth());
+            var boss = com.omori.omorimod.melon.boss.MelonFight.boss();
+            return boss != null && boss.fights();
+        });
+        serverCheck(1, "...beaten", player -> {
+            com.omori.omorimod.melon.boss.MelonFight.boss().hurt(player.damageSources().genericKill(), 1e6F);
+            return com.omori.omorimod.melon.boss.MelonFight.boss().isDeadOrDying();
+        });
+        serverUntil(200, "...the BLACK KEY held", player -> {
+            player.setHealth(player.getMaxHealth());
+            Vec3 key = com.omori.omorimod.blackspace.DroppedKeys.at(player, 458);
+            if (key != null) {
+                player.connection.teleport(key.x, key.y, key.z, 0, 0);
+            }
+            return com.omori.omorimod.blackspace.BlackSpace.progress(player).hasKey();
+        });
         step(1, () -> screenshot("omoritest_bs7_key.png"));
-        serverCheck(1, "...the BLACK KEY held", player -> com.omori.omorimod.blackspace.BlackSpace.progress(player).hasKey());
         step(1, com.omori.omorimod.client.BlackSpaceClient::hush);
         // The RED HANDS where OMORI came in (8, 21).
         commands(1, "gamemode spectator");
@@ -1485,6 +1501,8 @@ final class BlackSpaceFoesTests {
         FacelessTests.grabbed(mc);
         FacelessTests.dived(mc);
         ZoneTests.segmentTwo(mc);
+        ZoneTests.houses(mc);
+        MirrorTests.eggs(mc);
         ZoneTests.segmentSeven(mc); ZoneTests.weakSomethings(mc); ZoneTests.spiders(mc); MelonTests.all(mc); MirrorTests.all(mc); CrawlerTests.all(mc);
 
         section("bs_sequence_19");

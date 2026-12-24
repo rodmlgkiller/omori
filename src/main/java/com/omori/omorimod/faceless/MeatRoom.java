@@ -202,7 +202,6 @@ public final class MeatRoom {
             return;
         }
         List<ServerPlayer> there = level.players().stream().filter(MeatRoom::there).toList();
-        Grip.tick(level, there);
         if (there.isEmpty() || holdForTests) {
             if (stage != Stage.NONE) {
                 Grip.over(level);

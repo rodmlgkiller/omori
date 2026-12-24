@@ -141,6 +141,29 @@ final class MelonTests {
         serverCheck(1, "...still growing", player -> MelonFight.boss().arm(true) == null);
         serverUntil(80, "...grown again, whole", player -> MelonFight.boss().arm(true) != null
                 && MelonFight.boss().arm(true).getHealth() == MelonFight.boss().arm(true).getMaxHealth());
+        // The same arm broken each time it is back: sooner and sooner (the user: "para evitar que se stunee permanentemente").
+        java.util.List<Long> times = new java.util.ArrayList<>();
+        long[] broke = {-1};
+        serverUntil(900, "...broken again and again, it grows sooner each time", player -> {
+            MelonMimic mimic = MelonFight.boss();
+            long now = player.level().getGameTime();
+            if (mimic.arm(true) != null) {
+                if (broke[0] >= 0) {
+                    times.add(now - broke[0]);
+                }
+                if (times.size() == 8) {
+                    LOGGER.info("[OMORITEST] grown again in {} ticks, x{}", times, mimic.growing());
+                    return true;
+                }
+                broke[0] = now;
+                mimic.arm(true).invulnerableTime = 0;
+                mimic.arm(true).hurt(player.damageSources().genericKill(), 1e6F);
+            }
+            return false;
+        });
+        step(1, () -> check("...never later than the time before, about a second in the end", times.get(0) <= MelonMimic.GROWS + 3 && times.get(7) <= 24
+                && java.util.stream.IntStream.range(1, 8).allMatch(i -> times.get(i) <= times.get(i - 1))));
+        serverUntil(60, "...at it again", player -> MelonFight.boss().act() == MelonMimic.Act.WAIT);
         long[] took = {0};
         serverCheck(1, "left to fight a while", player -> {
             MelonMimic.holdForTests = false;

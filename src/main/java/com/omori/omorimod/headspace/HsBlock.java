@@ -66,7 +66,9 @@ public class HsBlock extends Block {
             case PIER -> Shapes.empty();
             // (A model's blocks are looked through, but a built door's, aimed at to be used: the OLD SHOE's.)
             case BUILT -> Headspace.doorAt(pos) ? Headspace.builtShape(pos, BasilStage.of(level)) : Shapes.empty();
-            case MIRROR, MAILBOX, TALK_WALL, RECYCLE -> Shapes.block();
+            // (One of TWOSIDE's mirrors, broken: not there any more.)
+            case TALK_WALL -> com.omori.omorimod.twoside.MirrorFight.gone(context, pos) ? Shapes.empty() : Shapes.block();
+            case MIRROR, MAILBOX, RECYCLE -> Shapes.block();
             case SIGN -> java.util.Objects.requireNonNullElse(Headspace.signShape(pos, false), POST);
             case PICNIC -> FOOD;
             case TALK -> java.util.Objects.requireNonNullElse(Headspace.talkShape(pos), FOOD);
@@ -85,6 +87,7 @@ public class HsBlock extends Block {
             case BENCH -> SEAT;
             case STAGE -> PLANKS;
             case PIER -> FoggyPier.wall(context, pos);
+            case TALK_WALL -> com.omori.omorimod.twoside.MirrorFight.gone(context, pos) ? Shapes.empty() : Shapes.block();
             case FRAME -> Headspace.frameShape(pos);
             case BUILT -> Headspace.builtShape(pos, BasilStage.of(level));
             default -> Shapes.block();
@@ -112,7 +115,7 @@ public class HsBlock extends Block {
      */
     @Override
     public boolean hasDynamicShape() {
-        return kind == Kind.SIGN || kind == Kind.KITE || kind == Kind.PIER || kind == Kind.FRAME || kind == Kind.BUILT || kind == Kind.TALK || super.hasDynamicShape();
+        return kind == Kind.SIGN || kind == Kind.KITE || kind == Kind.PIER || kind == Kind.FRAME || kind == Kind.BUILT || kind == Kind.TALK || kind == Kind.TALK_WALL || super.hasDynamicShape();
     }
 
     @Override

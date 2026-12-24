@@ -30,7 +30,7 @@ import java.util.EnumSet;
  * One of SPIDER's small ones (BLACK SPACE's ninth sequence; the user, 2026-12-24): OMORI's BABY SPIDER, digging its way out of
  * the ground (its picture coming up out of it: client/spider/SmallSpiderRenderer), then after whoever of OMORI's is nearest,
  * jumping at it. One time in seven or so that it hurts an OMORI, it climbs onto it: over its eyes, biting on, nothing hurting
- * it there, till it has been clicked eight times (client/spider/SpiderOnScreen) and falls off onto its back.
+ * it there, slowing it (SPEED DOWN, one amplifier for each on it), till it has been clicked eight times (client/spider/SpiderOnScreen) and falls off onto its back.
  */
 public class SmallSpider extends GlitchingFoe {
 
@@ -50,6 +50,8 @@ public class SmallSpider extends GlitchingFoe {
     /** Its bites on OMORI: how often (ticks), how much of its HEART. */
     private static final int BITE_TICKS = 25;
     private static final float BITE_SHARE = 0.035F;
+    /** Where each on an OMORI sits: before its eyes, to its left, over them (blocks). */
+    private static final float[][] PLACES = {{0.3F, 0, -0.25F}, {-0.05F, 0.05F, 0.2F}, {0.05F, 0.34F, -0.45F}, {0.05F, -0.34F, -0.5F}, {-0.32F, 0.08F, -0.55F}, {0.3F, -0.05F, -0.85F}};
     private static final double LEAP_FROM = 3.2, HITS_AT = 1.15;
     private static final Vector3f EARTH = new Vector3f(0.03F, 0, 0.62F), DARK = new Vector3f(0.02F, 0.01F, 0.07F);
 
@@ -65,7 +67,7 @@ public class SmallSpider extends GlitchingFoe {
 
     public SmallSpider(EntityType<? extends SmallSpider> type, Level level) {
         super(type, level);
-        xpReward = 1;
+        xpReward = 0;
     }
 
     public static AttributeSupplier.Builder attributes() {
@@ -112,10 +114,10 @@ public class SmallSpider extends GlitchingFoe {
         return tickCount - stateSince;
     }
 
-    /** (Each of them gives a little: there are very many.) */
+    /** (The user's: "ni las arañas something de clams ni experiencia de ningun tipo al matarlos".) */
     @Override
     public boolean givesNothing() {
-        return false;
+        return true;
     }
 
     @Override
@@ -291,7 +293,7 @@ public class SmallSpider extends GlitchingFoe {
         setNoGravity(false);
         entityData.set(ON, -1);
         if (player != null) {
-            SpiderNest.off(player);
+            SpiderNest.off(player, this);
             PacketDistributor.sendToPlayer(player, new SpiderOnPayload(getId(), SpiderOnPayload.OFF));
             Vec3 way = Vec3.directionFromRotation(0, player.getYRot());
             Vec3 at = player.position().add(0, player.getEyeHeight() - 0.4, 0);
@@ -316,7 +318,7 @@ public class SmallSpider extends GlitchingFoe {
         if (player == null || !SpiderNest.there(player) || player.level() != level()) {
             // (OMORI beaten, or gone from there.)
             if (player != null) {
-                SpiderNest.off(player);
+                SpiderNest.off(player, this);
                 PacketDistributor.sendToPlayer(player, new SpiderOnPayload(getId(), SpiderOnPayload.OFF));
             }
             rides = null;
@@ -324,7 +326,11 @@ public class SmallSpider extends GlitchingFoe {
             return;
         }
         Vec3 way = Vec3.directionFromRotation(0, player.getYHeadRot());
-        setPos(player.getX() + way.x * 0.3, player.getY() + player.getEyeHeight() - 0.25, player.getZ() + way.z * 0.3);
+        // (Each its own place: over its eyes, on its head, its sides, its back.)
+        float[] place = PLACES[SpiderNest.place(player, this) % PLACES.length];
+        Vec3 left = new Vec3(way.z, 0, -way.x);
+        setPos(player.getX() + way.x * place[0] + left.x * place[1], player.getY() + player.getEyeHeight() + place[2],
+                player.getZ() + way.z * place[0] + left.z * place[1]);
         setDeltaMovement(Vec3.ZERO);
         setYRot(player.getYHeadRot());
         yBodyRot = getYRot();
@@ -346,7 +352,7 @@ public class SmallSpider extends GlitchingFoe {
     @Override
     public void remove(RemovalReason reason) {
         if (!level().isClientSide && rides != null) {
-            SpiderNest.off(rides);
+            SpiderNest.off(rides, this);
             PacketDistributor.sendToPlayer(rides, new SpiderOnPayload(getId(), SpiderOnPayload.OFF));
             rides = null;
         }

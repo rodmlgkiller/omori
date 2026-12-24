@@ -1,5 +1,8 @@
 package com.omori.omorimod.client.spider;
 
+import java.util.ArrayList;
+import java.util.List;
+import javax.annotation.Nullable;
 import com.mojang.blaze3d.platform.InputConstants;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.math.Axis;
@@ -26,7 +29,8 @@ import net.neoforged.neoforge.network.PacketDistributor;
 /**
  * A small spider over OMORI's eyes (spider/SmallSpider; the user, 2026-12-24: "se subira a el y se le colocara su sprite tapando
  * una parte de su pantalla y se deslockeara el mouse del jugador"): its picture, big, over part of the screen, its legs going,
- * the mouse free; clicked, it trembles; the eighth time it falls down the screen. OMORI can walk about meanwhile.
+ * the mouse free; clicked, it trembles; the eighth time it falls down the screen. OMORI can walk about meanwhile. Several
+ * at once, each its own part of it (the user's: "se deben poder stackear").
  */
 public final class SpiderOnScreen extends Screen {
 
@@ -36,51 +40,96 @@ public final class SpiderOnScreen extends Screen {
     private static final float SIZE = 0.62F;
     private static final long COMES_MS = 220, SHAKES_MS = 260, FALLS_MS = 520;
 
-    /** The one on OMORI now (entity id; -1: none), where over the screen (of it), since when; its last click; since when it falls. */
-    private static int spider = -1, clicks;
-    private static float atX, atY;
-    private static long since, shaken, fallsSince;
+    /** Where each is over the screen (of it): the first near its middle, the rest about it. */
+    private static final float[][] PLACES = {{0.6F, 0.5F}, {0.27F, 0.4F}, {0.83F, 0.36F}, {0.42F, 0.72F}, {0.16F, 0.7F}, {0.86F, 0.74F}};
+
+    /** One on OMORI: which (entity id), its place, since when; its clicks, its last; since when it falls (0: it does not). */
+    private static final class One {
+        final int spider, place;
+        final long since = Util.getMillis();
+        int clicks;
+        long shaken, falls;
+
+        One(int spider, int place) {
+            this.spider = spider;
+            this.place = place;
+        }
+
+        float size() {
+            return place == 0 ? SIZE : SIZE * 0.8F;
+        }
+
+        float x() {
+            return PLACES[place][0];
+        }
+
+        float y() {
+            return PLACES[place][1];
+        }
+    }
+
+    /** Those on it, and those falling still; the last over the rest. */
+    private static final List<One> ONES = new ArrayList<>();
 
     private SpiderOnScreen() {
         super(Component.empty());
     }
 
     public static boolean on() {
-        return spider >= 0;
+        return many() > 0;
     }
 
-    /** For tests: how often it has been clicked; its middle on the screen (gui). */
+    /** How many are on it. */
+    public static int many() {
+        return (int) ONES.stream().filter(o -> o.falls == 0).count();
+    }
+
+    @Nullable
+    private static One last() {
+        One last = null;
+        for (One one : ONES) {
+            last = one.falls == 0 ? one : last;
+        }
+        return last;
+    }
+
+    /** For tests: how often the last has been clicked; its middle on the screen (gui). */
     public static int clicks() {
-        return clicks;
+        One last = last();
+        return last == null ? 0 : last.clicks;
     }
 
     public static float[] middle() {
         var window = Minecraft.getInstance().getWindow();
-        return new float[]{atX * window.getGuiScaledWidth(), atY * window.getGuiScaledHeight()};
+        One last = last();
+        return last == null ? new float[]{0, 0} : new float[]{last.x() * window.getGuiScaledWidth(), last.y() * window.getGuiScaledHeight()};
     }
 
     private static void told(SpiderOnPayload payload) {
-        Minecraft mc = Minecraft.getInstance();
+        One of = ONES.stream().filter(o -> o.falls == 0 && o.spider == payload.spider()).findFirst().orElse(null);
         if (payload.clicks() == SpiderOnPayload.OFF) {
-            if (payload.spider() == spider) {
-                spider = -1;
-                fallsSince = Util.getMillis();
-                if (mc.screen instanceof SpiderOnScreen) {
-                    mc.setScreen(null);
-                }
+            if (of != null) {
+                of.falls = Util.getMillis();
+            }
+            Minecraft mc = Minecraft.getInstance();
+            if (!on() && mc.screen instanceof SpiderOnScreen) {
+                mc.setScreen(null);
             }
             return;
         }
-        if (payload.spider() != spider) {
-            spider = payload.spider();
-            since = Util.getMillis();
-            shaken = 0;
-            fallsSince = 0;
-            // (Never quite in the middle: some of what there is can be seen past it.)
-            atX = 0.5F + (Util.getMillis() % 2 == 0 ? 1 : -1) * (0.08F + (Util.getMillis() / 2 % 10) * 0.008F);
-            atY = 0.46F + (Util.getMillis() / 20 % 10) * 0.01F;
+        if (of == null) {
+            // (The first place nobody has.)
+            int place = 0;
+            for (int i = 0; i < PLACES.length; i++) {
+                int at = i;
+                if (ONES.stream().noneMatch(o -> o.falls == 0 && o.place == at)) {
+                    place = i;
+                    break;
+                }
+            }
+            ONES.add(of = new One(payload.spider(), place));
         }
-        clicks = payload.clicks();
+        of.clicks = payload.clicks();
     }
 
     // ---------------------------------------------------------------- the screen
@@ -101,11 +150,14 @@ public final class SpiderOnScreen extends Screen {
 
     @Override
     public boolean mouseClicked(double x, double y, int button) {
-        float[] at = middle();
-        float h = height * SIZE, w = h * CELL_W / CELL_H;
-        if (Math.abs(x - at[0]) < w / 2 && Math.abs(y - at[1]) < h / 2) {
-            shaken = Util.getMillis();
-            PacketDistributor.sendToServer(new SpiderOnPayload(spider, 0));
+        for (int i = ONES.size() - 1; i >= 0; i--) {
+            One one = ONES.get(i);
+            float h = height * one.size(), w = h * CELL_W / CELL_H;
+            if (one.falls == 0 && Math.abs(x - one.x() * width) < w / 2 && Math.abs(y - one.y() * height) < h / 2) {
+                one.shaken = Util.getMillis();
+                PacketDistributor.sendToServer(new SpiderOnPayload(one.spider, 0));
+                break;
+            }
         }
         return true;
     }
@@ -134,22 +186,26 @@ public final class SpiderOnScreen extends Screen {
         }
     }
 
-    /** It, over the level and under the bars (HEART stays seen). */
+    /** They, over the level and under the bars (HEART stays seen). */
     private static void draw(GuiGraphics graphics) {
         long now = Util.getMillis();
-        boolean falls = spider < 0;
-        if (falls && (fallsSince == 0 || now - fallsSince > FALLS_MS)) {
-            return;
-        }
-        float w = graphics.guiWidth(), h = graphics.guiHeight(), scale = h * SIZE / CELL_H;
-        float in = Mth.clamp((now - since) / (float) COMES_MS, 0, 1), x = atX * w, y = atY * h, turn = 3 * Mth.sin(now / 420F);
+        ONES.removeIf(o -> o.falls > 0 && now - o.falls > FALLS_MS);
+        ONES.forEach(one -> draw(graphics, one, now));
+    }
+
+    private static void draw(GuiGraphics graphics, One one, long now) {
+        boolean falls = one.falls > 0;
+        now += one.place * 137L;
+        long since = one.since + one.place * 137L, shaken = one.shaken + one.place * 137L;
+        float w = graphics.guiWidth(), h = graphics.guiHeight(), scale = h * one.size() / CELL_H;
+        float in = Mth.clamp((now - since) / (float) COMES_MS, 0, 1), x = one.x() * w, y = one.y() * h, turn = 3 * Mth.sin(now / 420F) + new int[]{0, 24, -28, 160, 48, -62}[one.place];
         float shake = Mth.clamp(1 - (now - shaken) / (float) SHAKES_MS, 0, 1);
         x += Mth.sin(now / 13F) * shake * h * 0.035F;
         y += Mth.cos(now / 17F) * shake * h * 0.025F;
         turn += Mth.sin(now / 21F) * shake * 14;
         scale *= 1.5F - 0.5F * in;
         if (falls) {
-            float k = (now - fallsSince) / (float) FALLS_MS;
+            float k = (Util.getMillis() - one.falls) / (float) FALLS_MS;
             y += h * 1.3F * k * k;
             turn += 130 * k;
         }
@@ -177,9 +233,7 @@ public final class SpiderOnScreen extends Screen {
             if (mc.player == null) {
                 return;
             }
-            if (on() && (!mc.player.isAlive() || mc.level.getEntity(spider) == null && Util.getMillis() - since > 2000)) {
-                spider = -1;
-            }
+            ONES.removeIf(o -> o.falls == 0 && (!mc.player.isAlive() || mc.level.getEntity(o.spider) == null && Util.getMillis() - o.since > 2000));
             if (on() && mc.screen == null) {
                 mc.setScreen(new SpiderOnScreen());
             } else if (!on() && mc.screen instanceof SpiderOnScreen) {
@@ -212,8 +266,7 @@ public final class SpiderOnScreen extends Screen {
 
         @SubscribeEvent
         public static void onLeave(ClientPlayerNetworkEvent.LoggingOut event) {
-            spider = -1;
-            fallsSince = 0;
+            ONES.clear();
         }
     }
 }

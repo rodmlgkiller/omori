@@ -13,7 +13,10 @@ import net.minecraft.world.phys.Vec3;
 /**
  * SUBCONSCIOUS SPILL's cloud ("Follow the cloud!"), followed (the user, 2026-12-24: "la nube de 'follow the cloud' no funciona
  * bien"): once it has said so it goes before OMORI, pointing the way, by the houses and then along the red dots OMORI draws on
- * the ground, to the BLACK KEY. It waits, its arms up and crying, for an OMORI that falls behind, and by the key once there.
+ * the ground, to the BLACK KEY. On its way it goes as OMORI's does (its event's second page: the sheet's second row, its arms
+ * up, its drops falling, a drawing every 18 of OMORI's frames; the user's: "en el segmento 2 la nube debe hacer su animacion de
+ * moverse como en el juego original"); it waits as it stood, its arms out (the first row), for an OMORI that falls behind, and
+ * by the key once there.
  * Only seen (each player its own): nothing of it is in anybody's way.
  */
 public final class CloudGuide {
@@ -57,9 +60,14 @@ public final class CloudGuide {
         return sum;
     }
 
-    /** Whether it is on its way now (pointing), not standing. */
+    /** Whether it is on its way now, not standing. */
     public static boolean going() {
         return leading && speed > 0.4;
+    }
+
+    /** How long each of its drawings shows (ms): OMORI's (9 - move speed) x 3 frames, its speed 3 on its way and 2 standing. */
+    static long stepMs() {
+        return going() ? 300 : 350;
     }
 
     /** Where it is, so many blocks along its way. */

@@ -29,7 +29,7 @@ import net.neoforged.neoforge.common.NeoForge;
 
 /**
  * The melon mimic: the mod's own watermelons, a pile of them grown into one, about a big one cracked open that is its mouth
- * (cuboids in OMORI's melon's colours: its rind, its red, its seeds for eyes), and an arm of them out to each of its hands
+ * (MelonHeadShape), and an arm of them out to each of its hands
  * (MelonArm). Coming together, all it takes to be it: one, two, four... a hundred and twenty eight, torn by the glitch, and all
  * of them into their places.
  */
@@ -39,14 +39,14 @@ public class MelonRenderer<T extends Mob> extends MobRenderer<T, EntityModel<T>>
     /** Its melons but for its mouth: across, up, ahead (blocks), how big, turned (degrees). */
     private static final float[][] PILE = {
             {-1.45F, 0.6F, 0.25F, 1.25F, 20}, {1.45F, 0.6F, 0.25F, 1.25F, -35}, {-1.1F, 0.55F, -1.0F, 1.2F, 70}, {1.1F, 0.55F, -1.0F, 1.2F, 140},
-            {0, 0.6F, -1.45F, 1.25F, 10}, {-0.7F, 0.5F, 1.15F, 1.05F, 50}, {0.7F, 0.5F, 1.15F, 1.05F, -20}, {0, 0.6F, 0, 1.4F, 0},
+            {0, 0.6F, -1.45F, 1.25F, 10}, {-1.35F, 0.45F, 1.2F, 0.95F, 50}, {1.35F, 0.45F, 1.2F, 0.95F, -20}, {0, 0.6F, 0, 1.4F, 0},
             {-1.75F, 1.75F, 0.05F, 1.2F, 100}, {1.75F, 1.75F, 0.05F, 1.2F, -100}, {-1.05F, 1.65F, -1.25F, 1.15F, 30}, {1.05F, 1.65F, -1.25F, 1.15F, 200},
-            {0, 1.7F, -1.65F, 1.15F, 95}, {-0.85F, 2.75F, -0.75F, 1.05F, 15}, {0.85F, 2.75F, -0.75F, 1.05F, 130}, {0, 2.9F, -1.0F, 1.1F, 60},
-            {-0.45F, 3.45F, -0.45F, 0.8F, 5}, {0.5F, 3.4F, -0.55F, 0.75F, 80}, {0, 1.7F, -0.3F, 1.5F, 40}, {0.05F, 3.75F, -0.95F, 0.6F, 25}};
+            {0, 1.7F, -1.65F, 1.15F, 95}, {-0.95F, 2.7F, -1.0F, 1.05F, 15}, {0.95F, 2.7F, -1.0F, 1.05F, 130}, {0, 2.75F, -1.4F, 1.1F, 60},
+            {-0.5F, 2.35F, -1.95F, 0.8F, 5}, {0.55F, 2.3F, -1.95F, 0.75F, 80}, {0, 1.6F, -0.75F, 1.4F, 40}, {0.05F, 3.35F, -1.7F, 0.6F, 25}};
     private static final int MOST = 128;
     /** Where each of them is when there are very many (blocks), and which it came out of. */
     private static final float[][] HEAP = new float[MOST][];
-    private static final int DARK = 0x33501A, LIGHT = 0xA8FF90, MID = 0x8CD65C, RED = 0xFF5C50, DEEP = 0xC22B30, RIM = 0xE8FFD0, SEED = 0x1C1014, TOOTH = 0xFFF3D6;
+    private static final int MINT = 0x8CF4C4, MINT_DARK = 0x74CBA6, LINE = 0x33208A, SEED = 0xF7485A;
 
     static {
         RandomSource random = RandomSource.create(458);
@@ -168,7 +168,7 @@ public class MelonRenderer<T extends Mob> extends MobRenderer<T, EntityModel<T>>
 
     /** How open its mouth is (0 to 1), and how far up it looks (degrees). */
     private static float open(MelonMimic.Act act, float age, float ticks, float angry, float dying) {
-        float idle = 0.16F + 0.07F * Mth.sin(ticks * 0.13F) + 0.1F * angry;
+        float idle = 0.07F + 0.05F * Mth.sin(ticks * 0.13F) + 0.1F * angry;
         if (dying > 0) {
             return 0.5F + 0.4F * Mth.sin(ticks * 1.3F);
         }
@@ -265,95 +265,71 @@ public class MelonRenderer<T extends Mob> extends MobRenderer<T, EntityModel<T>>
     }
 
     /**
-     * The one cracked open: its upper half on its lower, hinged behind, {@code open} so much, looking {@code up} (degrees); as
-     * drawn in 16ths of a block, its front towards +z.
+     * Its head (MelonHeadShape: a watermelon that opens across its middle), {@code open} so much, looking {@code up} (degrees): its
+     * halves hinged behind; its stalk in a curl on top; seeds flying off to its sides as it opens.
      */
     private static void mouth(MelonMimic mimic, PoseStack pose, MultiBufferSource buffers, float open, float up, float angry, float ticks, float size) {
         VertexConsumer out = buffers.getBuffer(Cubes.type());
-        float hurt = mimic.hurtTime > 0 ? 0.5F * mimic.hurtTime / Math.max(1, mimic.hurtDuration) : 0.22F * angry;
+        float hurt = mimic.hurtTime > 0 ? 0.5F * mimic.hurtTime / Math.max(1, mimic.hurtDuration) : 0.16F * angry;
         pose.pushPose();
-        pose.translate(0, 2.0, -0.2);
+        pose.translate(0, 2.35, -0.25);
         pose.mulPose(Axis.XP.rotationDegrees(-up));
         pose.scale(size / 16, size / 16, size / 16);
         pose.pushPose();
         pose.mulPose(Axis.XP.rotationDegrees(14 * open));
-        half(out, pose, false, hurt, ticks);
+        faces(out, pose, MelonHeadShape.DOWN, hurt);
         pose.popPose();
         pose.pushPose();
-        pose.mulPose(Axis.XP.rotationDegrees(-52 * open));
-        half(out, pose, true, hurt, ticks);
-        eyes(out, pose, angry, ticks);
+        pose.mulPose(Axis.XP.rotationDegrees(-46 * open));
+        faces(out, pose, MelonHeadShape.UP, hurt);
+        stalk(out, pose, ticks);
         pose.popPose();
+        flying(out, pose, open, ticks);
         pose.popPose();
     }
 
-    /** Half of it: steps of rind narrower and narrower, striped; its red inside; its teeth. */
-    private static void half(VertexConsumer out, PoseStack pose, boolean upper, float hurt, float ticks) {
-        float s = upper ? 1 : -1;
-        // (Half its width, from how far back to how far forward, from which height to which.)
-        float[][] steps = {{23, -10, 34, 0, 7}, {21, -8, 32, 7, 12}, {17, -4, 28, 12, 16}, {11, 2, 22, 16, 18}};
-        for (int n = 0; n < steps.length; n++) {
-            float[] p = steps[n];
-            // (Its stripes, lighter and darker, each a little further out than the one beside it.)
-            int stripes = 8;
-            for (int i = 0; i < stripes; i++) {
-                float x0 = -p[0] + 2 * p[0] * i / stripes, x1 = -p[0] + 2 * p[0] * (i + 1) / stripes, in = i % 2 == 0 ? 0 : 0.6F;
-                slab(out, pose, x0, x1, p[1] + in, p[2] - in, s * p[3], s * p[4], Cubes.mix(i % 2 == 0 ? MID : LIGHT, 0xFF3030, hurt));
+    private static final float[] SIDES = {0.62F, 1, 0.86F, 0.94F, 0.78F, 0.78F};
+
+    private static void faces(VertexConsumer out, PoseStack pose, java.util.List<MelonHeadShape.Face> faces, float hurt) {
+        for (MelonHeadShape.Face face : faces) {
+            int rgb = hurt > 0 ? Cubes.mix(face.rgb(), 0xFF3030, hurt) : face.rgb(), argb = 0xFF000000;
+            for (int shift = 0; shift <= 16; shift += 8) {
+                argb |= (int) ((rgb >> shift & 255) * SIDES[face.side()]) << shift;
             }
-        }
-        slab(out, pose, -23.6F, 23.6F, -10.6F, 34.6F, 0, s * 1.6F, Cubes.mix(DARK, 0xFF3030, hurt * 0.6F));
-        slab(out, pose, -22, 22, -9, 33, 0, -s * 0.5F, RIM);
-        slab(out, pose, -20, 20, -7, 31, 0, -s * 0.9F, RED);
-        slab(out, pose, -14, 14, -2, 24, 0, -s * 1.2F, DEEP);
-        for (int i = 0; i < 7; i++) {
-            float x = -15 + i * 5, z = 4 + i * 7 % 17;
-            slab(out, pose, x - 0.8F, x + 0.8F, z, z + 2.6F, -s * 1.0F, -s * 1.7F, SEED);
-        }
-        // Teeth: across its front, and back along its sides; the upper ones between the lower ones.
-        float shift = upper ? 0 : 2.7F;
-        for (int i = 0; i < 8; i++) {
-            float x = -19.5F + shift + i * 5.4F - (upper ? 0 : 1);
-            if (x > 18.5F) {
-                break;
-            }
-            float h = 4.4F + (i * 5 + (upper ? 1 : 0)) % 3;
-            slab(out, pose, x - 1.8F, x + 1.8F, 28.4F, 32, 0, -s * h * 0.55F, TOOTH);
-            slab(out, pose, x - 1, x + 1, 29, 31.2F, 0, -s * h, TOOTH);
-        }
-        for (int i = 0; i < 5; i++) {
-            float z = 2 + shift + i * 5.4F;
-            for (int side = -1; side <= 1; side += 2) {
-                float x = side * 20;
-                slab(out, pose, x - 1.5F, x + 1.5F, z - 1.7F, z + 1.7F, 0, -s * 2.6F, TOOTH);
-                slab(out, pose, x - 0.9F, x + 0.9F, z - 0.9F, z + 0.9F, 0, -s * 4.4F, TOOTH);
-            }
-        }
-        if (!upper) {
-            // Its tongue, lolling a little.
-            float lolls = Mth.sin(ticks * 0.16F) * 1.4F;
-            slab(out, pose, -6 + lolls, 6 + lolls, 6, 27, 0.5F, 2.4F, 0xE8384A);
-            slab(out, pose, -5 + lolls * 1.5F, 5 + lolls * 1.5F, 27, 36, 0, 1.8F, 0xF04A5A);
+            Cubes.face(out, pose, argb, face.at());
         }
     }
 
-    private static void slab(VertexConsumer out, PoseStack pose, float x0, float x1, float z0, float z1, float ya, float yb, int rgb) {
-        Cubes.box(out, pose, x0, Math.min(ya, yb), z0, x1, Math.max(ya, yb), z1, rgb);
+    /** Up out of its top, round in a loop, its end curling over: mint, a violet line round it. */
+    private static void stalk(VertexConsumer out, PoseStack pose, float ticks) {
+        pose.pushPose();
+        pose.translate(-1, 19.5F, 18);
+        pose.mulPose(Axis.ZP.rotationDegrees(3 * Mth.sin(ticks * 0.09F)));
+        float[][] on = {{0, 0}, {1.6F, 2.4F}, {2.6F, 5}, {2.4F, 7.8F}, {0.6F, 10}, {-2, 11.4F}, {-4.8F, 10.8F}, {-6.4F, 8.6F}, {-6, 6}, {-3.8F, 4.6F}, {-1.2F, 5.4F},
+                {0.8F, 7.6F}, {1.8F, 10.4F}, {1.6F, 13.2F}, {0, 15.4F}, {-2.4F, 16.4F}, {-4.4F, 15.6F}};
+        for (int i = 0; i < on.length; i++) {
+            float half = i > 13 ? 0.9F : i < 3 ? 1.7F : 1.35F, x = on[i][0], y = on[i][1], z = i < 9 ? 0 : 1.5F;
+            Cubes.box(out, pose, x - half - 0.6F, y - half - 0.6F, z - 0.7F, x + half + 0.6F, y + half + 0.6F, z + 0.7F, LINE);
+            Cubes.box(out, pose, x - half, y - half, z - 1.1F, x + half, y + half, z + 1.1F, i % 4 == 3 ? MINT_DARK : MINT);
+        }
+        pose.popPose();
     }
 
-    /** Two seeds of eyes, a white speck in each that never keeps still; a stem. */
-    private static void eyes(VertexConsumer out, PoseStack pose, float angry, float ticks) {
-        for (int side = -1; side <= 1; side += 2) {
-            float x = side * 10.5F, big = 1 + 0.25F * angry;
-            Cubes.box(out, pose, x - 4 * big, 6.5F, 31.5F, x + 4 * big, 6.5F + 8 * big, 35, SEED);
-            float dx = Mth.sin(ticks * 0.31F + side) * 1.3F, dy = Mth.cos(ticks * 0.23F) * 1.1F;
-            Cubes.box(out, pose, x - 1.2F + dx, 9.4F + dy, 34.8F, x + 1.2F + dx, 11.8F + dy, 35.6F, angry > 0.5F ? 0xFF2030 : 0xFFFFFF);
-            // (Its brow: a strip of dark rind, slanted by steps.)
-            for (int i = 0; i < 4; i++) {
-                float bx = x + side * (i * 2.4F - 4.4F), by = 13.6F + i * 0.9F + 2 * angry * (i - 1.5F) * 0.4F;
-                Cubes.box(out, pose, bx - 1.3F, by, 31, bx + 1.3F, by + 2.2F, 35.8F, DARK);
+    /** Seeds of its flesh flung out to its sides, from between its halves, over and over. */
+    private static void flying(VertexConsumer out, PoseStack pose, float open, float ticks) {
+        for (int i = 0; i < 6; i++) {
+            int side = i % 2 == 0 ? 1 : -1;
+            float k = Mth.frac(ticks / 26 + i * 0.37F), big = Mth.sin(Mth.PI * Math.min(1, k * 1.15F));
+            if (big <= 0.05F) {
+                continue;
             }
+            pose.pushPose();
+            pose.translate(side * (19 + 13 * k), (i / 2 - 1) * 3 + 7 * k * (1 - k) * 4 * (0.4F + open) - 2 * k, 24 - i);
+            pose.mulPose(Axis.ZP.rotationDegrees(side * (20 + i * 25 + 60 * k)));
+            float w = 1.7F * big, h = big;
+            Cubes.box(out, pose, -w - 0.5F, -h - 0.5F, -0.6F, w + 0.5F, h + 0.5F, 0.6F, LINE);
+            Cubes.box(out, pose, -w, -h, -1, w, h, 1, SEED);
+            pose.popPose();
         }
-        Cubes.box(out, pose, -1.5F, 17.5F, 10, 1.5F, 22, 13, 0xB8963C);
-        Cubes.box(out, pose, -1.2F, 21.5F, 11, 1.2F, 24, 17, 0xFFE498);
     }
 }

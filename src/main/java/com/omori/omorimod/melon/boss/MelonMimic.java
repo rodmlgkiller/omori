@@ -40,7 +40,8 @@ import java.util.List;
  *     <li>BOTH: both hands at once before it, and a ring of the ground's going out from them, to be jumped over.</li>
  *     <li>SPIT: melons up into the sky, each to where it is marked (MelonShot).</li>
  *     <li>SEEDS: its seeds, straight, sweeping about OMORI.</li>
- *     <li>GUARD: an arm broken, it holds the other before it, and does nothing else till that arm has grown again (GROWS).</li>
+ *     <li>GUARD: an arm broken, it holds the other before it, and does nothing else till that arm has grown again (GROWS; the
+ *     longer it has been kept at that, the sooner: growing()).</li>
  * </ul>
  * The less HEART it has, the more it trembles and leaks, and the sooner it is at it again. The server moves all of it.
  */
@@ -65,6 +66,12 @@ public class MelonMimic extends GlitchingFoe {
     public static final int DOUBLES = 34, FUSES = 104, ROARS = 144, FORMED = 196;
     /** An arm grown again (the user's: "durante 7 segundos"). */
     public static final int GROWS = 7 * 20;
+    /**
+     * Kept from doing anything but growing them longer than one arm takes: so many times as fast, one more for each so many ticks,
+     * so many at most (the user, 2026-12-24: "cuanto mas tiempo lleve stuneado regenerandose las extremidades mas rapido las
+     * regenerara [...] para evitar que se stunee permanentemente"). Left alone, that wears off, a tick in so many.
+     */
+    private static final int SOONER_EACH = 3 * 20, SOONER_MOST = 7, FORGETS = 4;
     /** A hand's blow (ticks): up; the mark set; down on it; till its next. */
     public static final int RAISED = 9, SET = 15, DOWN = 26, SLAM_OVER = 42;
     public static final double SLAM_HALF = 1.9;
@@ -94,6 +101,9 @@ public class MelonMimic extends GlitchingFoe {
     private Vec3 handFrom = Vec3.ZERO, handTo = Vec3.ZERO, dragFrom = Vec3.ZERO, dragTo = Vec3.ZERO, ringAt = Vec3.ZERO;
     private int actTicks, side, waits = 20, spits, drags;
     private Act before = Act.WAIT;
+    /** How long it has been kept guarding itself (ticks); how far each arm has grown (ticks of GROWS). */
+    private float stunned;
+    private final float[] grows = new float[2];
     private final java.util.Set<java.util.UUID> ringed = new java.util.HashSet<>();
     @Nullable
     private final ServerBossEvent bossBar;
@@ -378,6 +388,7 @@ public class MelonMimic extends GlitchingFoe {
         arms[side] = null;
         entityData.set(side == 0 ? LEFT : RIGHT, -1);
         entityData.set(side == 0 ? LEFT_GROWS : RIGHT_GROWS, 0);
+        grows[side] = 0;
         if (isAlive()) {
             playSe("blackspace.se.se_bs_creature", 2, 1.1F);
             setAct(Act.GUARD);
@@ -389,13 +400,20 @@ public class MelonMimic extends GlitchingFoe {
         return arms[left ? 0 : 1];
     }
 
+    /** How many times as fast as at first its arms grow now. */
+    public float growing() {
+        return Mth.clamp(1 + (stunned - GROWS) / SOONER_EACH, 1, SOONER_MOST);
+    }
+
     private void grow() {
+        stunned = act() == Act.GUARD ? stunned + 1 : Math.max(0, stunned - 1F / FORGETS);
         for (int i = 0; i < 2; i++) {
             if (arms[i] == null) {
-                EntityDataAccessor<Integer> grows = i == 0 ? LEFT_GROWS : RIGHT_GROWS;
-                int now = entityData.get(grows) + 1;
-                entityData.set(grows, now);
-                if (now % 20 == 10) {
+                int was = (int) grows[i];
+                grows[i] = Math.min(GROWS, grows[i] + growing());
+                int now = (int) grows[i];
+                entityData.set(i == 0 ? LEFT_GROWS : RIGHT_GROWS, now);
+                if ((now + 10) / 20 != (was + 10) / 20) {
                     playSe("something.se.se_bs_popping", 0.8F, 0.7F + now * 0.004F);
                 }
                 if (now >= GROWS) {

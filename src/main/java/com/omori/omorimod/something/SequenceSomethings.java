@@ -30,7 +30,9 @@ import java.util.Map;
  * variantes debiles de something como, angi salli merci, con estadisticas pensadas para enfrentar a un omori nivel 40
  * spawneando naturalmente en los segmentos 1,3,4,5,14"): weaker than those of THE ABYSS, for one OMORI of level 40 alone.
  * As a world's monsters they come by themselves, out of sight of whoever is there or far enough, a few about each OMORI,
- * and are gone once nobody is near; beaten, others come. None is saved.
+ * and are gone once nobody is near; beaten, others come. None is saved. Some are about already as OMORI comes in (the user,
+ * the same day: "ya habra algunos spawneados al entrar por primera vez"); beaten, they give nothing of any kind ("ni clams ni
+ * experiencia de ningun tipo").
  */
 @EventBusSubscriber(modid = OmoriMod.MOD_ID)
 public final class SequenceSomethings {
@@ -40,17 +42,23 @@ public final class SequenceSomethings {
     public static final int LEVEL = 40;
     /** Against their kind's: HEART (two or three hits: here four to six), the most of its HEART a hit takes from anyone. */
     public static final float HEART_TIMES = 2, SHARE_MOST = 0.08F;
-    /** What each gives an OMORI. */
-    private static final int EXP = 240, CLAMS = 40;
     private static final SomethingKind[] KINDS = {SomethingKind.ANGI, SomethingKind.SALLI, SomethingKind.MERCI, SomethingKind.CINDI,
             SomethingKind.DOROTHI, SomethingKind.LILLI, SomethingKind.NANCI};
     private static final String TAG = OmoriMod.MOD_ID + ":sequence_something";
     /** How far from OMORI they come (blocks): in its sight; behind it; at most; how far they are gone from; apart from one another. */
     private static final double SEEN = 22, UNSEEN = 14, FURTHEST = 40, GONE = 64, APART = 8;
     /** Between one and the next (ticks), about each OMORI. */
-    private static final int OFTEN = 100, FIRST = 60;
+    private static final int OFTEN = 100;
+    /** As OMORI comes in: how many short of the most are there already, tried for up to so long (ticks). */
+    private static final int SHORT = 1, SETTLES = 40;
 
     private static final Map<java.util.UUID, Integer> NEXT = new HashMap<>();
+    /** The map each OMORI is in, and since when (the server's ticks). */
+    private static final Map<java.util.UUID, In> IN = new HashMap<>();
+
+    private record In(int map, int since) {
+    }
+
     /** For tests: none comes by itself. */
     public static boolean holdForTests;
 
@@ -80,11 +88,28 @@ public final class SequenceSomethings {
             Integer most = MAPS.get(map);
             if (most == null || !player.isAlive() || player.isSpectator() || OmoriDefeat.active(player) || level.getDifficulty() == Difficulty.PEACEFUL) {
                 NEXT.remove(player.getUUID());
+                IN.remove(player.getUUID());
                 continue;
             }
-            // (A while after OMORI comes in, then now and then.)
-            int next = NEXT.computeIfAbsent(player.getUUID(), u -> now + FIRST);
-            if (now < next) {
+            // (Coming in: most of them about already, wherever it does not look. Then another now and then.)
+            In in = IN.get(player.getUUID());
+            if (in == null || in.map != map) {
+                IN.put(player.getUUID(), in = new In(map, now));
+                NEXT.put(player.getUUID(), now + SETTLES + OFTEN);
+            }
+            if (now - in.since <= SETTLES) {
+                List<SomethingMob> already = new java.util.ArrayList<>(about(level, player.position()));
+                while (already.size() < most - SHORT) {
+                    Vec3 at = place(level, player, map, already);
+                    SomethingMob one = at == null ? null : come(level, KINDS[level.random.nextInt(KINDS.length)], at);
+                    if (one == null) {
+                        break;
+                    }
+                    already.add(one);
+                }
+                continue;
+            }
+            if (now < NEXT.getOrDefault(player.getUUID(), 0)) {
                 continue;
             }
             NEXT.put(player.getUUID(), now + OFTEN + level.random.nextInt(OFTEN));
@@ -147,11 +172,17 @@ public final class SequenceSomethings {
         something.setOmoriLevel(LEVEL);
         something.finalizeSpawn(level, level.getCurrentDifficultyAt(BlockPos.containing(at)), MobSpawnType.NATURAL, null);
         something.setHealth(something.getMaxHealth());
-        something.setGives(EXP, CLAMS);
+        something.markSummoned();
         something.setPersistenceRequired();
         something.getPersistentData().putBoolean(TAG, true);
         level.addFreshEntity(something);
         return something;
+    }
+
+    @SubscribeEvent
+    public static void onServerStopped(net.neoforged.neoforge.event.server.ServerStoppedEvent event) {
+        NEXT.clear();
+        IN.clear();
     }
 
     /** Not of the world's: one of them saved with its chunk doesn't come back with it. */

@@ -24,6 +24,13 @@ public final class OmoriNameTags {
     /** PlayerTabOverlayMixin: an OMORI player's face in the list, as it looks (its avatar; OmoriRosterPayload). */
     public static net.minecraft.client.resources.PlayerSkin tabSkin(net.minecraft.client.multiplayer.PlayerInfo info,
                                                                   net.minecraft.client.resources.PlayerSkin skin) {
+        java.util.UUID id = info.getProfile().getId();
+        if (com.omori.omorimod.twoside.MirrorOmori.is(id)) {
+            // (OMORI?: as it is seen, grey and cracked.)
+            var level = net.minecraft.client.Minecraft.getInstance().level;
+            return level != null && level.getPlayerByUUID(id) instanceof net.minecraft.client.player.AbstractClientPlayer seen ? seen.getSkin()
+                    : AvatarSkins.cracked(AvatarSkins.of(com.omori.omorimod.classes.OmoriAvatar.OMORI, skin));
+        }
         com.omori.omorimod.classes.OmoriAvatar avatar = com.omori.omorimod.network.OmoriRosterPayload.clientAvatar(info.getProfile().getId());
         return avatar != null && OmoriNamesConfig.tabListFace() ? AvatarSkins.of(avatar, skin) : skin;
     }

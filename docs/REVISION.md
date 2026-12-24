@@ -1803,3 +1803,45 @@ The words of all nine are in the project memory note `omori-nine-points`. Each p
 - All three: OMORI gone or beaten, the boss goes too, and is there again when OMORI comes back.
 - Test sections: bs_02_cloud, bs_weak_somethings, bs_07_mimic, bs_07_views, bs_09_spiders, bs_15_mirror, bs_17_king.
 - Pictures: `docs/blackspace/nueve_1` to `nueve_4`.
+
+## The user's second nine points: segments 2, 4, 5, 7, 9, 15 and 17 (2026-12-24)
+
+The words are in the project memory note `omori-nine-points-round-2`. Each point: what was made, then MY DECISIONS for the user to change.
+
+1. Segment 2's cloud goes with OMORI's own frames of it going (arms up, crying), and stands with those of it standing (`client/CloudGuide`).
+2. Weak SOMETHINGs and small spiders give no CLAMS and no EXP of any kind. (KING CRAWLER's own SPROUT MOLES and faceless ones as before.)
+3. Segment 4's houses are solid as they are drawn (`Headspace.house`; `tools/headspace/Houses`, run once on map 505).
+   - Each house's picture was cut from its shadow: the shadow lies on the ground, so one can walk behind a house and up to its wall.
+   - Its door is used on the house itself. What comes out of the door that says something stands before the house.
+4. Segment 5's SOMETHING floats 0.3 of a block over its stump, bobbing.
+5. The melon mimic's head (`client/melon/MelonHeadShape`): one regular watermelon that opens across its middle, the cut to and fro all
+   round, so pointed teeth up and down that close into one another. First made after the picture the user sent of OMORI's; the user then:
+   "debe ser una sandia normal que se abre por la mitad dejando dientes puntiagudos". The FLOWER CROWN is gone from segment 7.
+   - Its colours are those of that picture: bright green and mint, violet lines. A curled stalk, seeds flying off as it opens.
+   - Kept guarding itself, its arms grow sooner and sooner (the user: "cuanto mas tiempo lleve stuneado [...] mas rapido"): the first
+     seven seconds as before; then once more as fast for each three seconds more, seven times at most (an arm in a second). Left alone,
+     that wears off four times as slowly as it came.
+6. Small spiders pile up on OMORI: six at most, each its own place on the screen and on its body, each one amplifier of SPEED DOWN
+   while it is on (`spider/SpiderNest.slow`). A click goes to the one under the mouse, the last to climb first.
+7. Weak SOMETHINGs are there already on coming in (all but one of the most there can be), in all their segments but the spiders'.
+8. Segment 15.
+   - Five mirrors just break: bits of glass and frame lying evenly where each stood (cuboids; OMORI's drawing of them is for 2D).
+     The last: OMORI comes out of it in the game's six drawings, stops a second on the last, and all is torn; OMORI? has its place.
+   - A broken mirror is in nobody's way. The shards thrown about are only for OMORI? beaten.
+   - Its glass is heard now. The mod asked for a sound that was not registered by that name, so nothing was played: the same for its coming.
+   - The list of players shows its own skin.
+   - It hits no sooner than 0.3 s after someone is in its reach; the IMPERFECT one between 0.3 and 0.5 s.
+   - It makes up its mind which follow-up to save ENERGY for: the third, the second or none; not for more than 25 s, nor with little HEART.
+     Saved up for one that needs room (FRENZY, TERMINATE, MEMENTO MORI), it runs off to have it.
+   - PERFECT and IMPERFECT (`MirrorOmori.Version`). The first never gets a follow-up's game wrong. The second: FINAL STRIKE's cuts 86%
+     right, FRENZY's marks 97.5%, TRICKSHOT's leap 90%, TERMINATE's lines 85%, MEMENTO MORI typed at a person's pace, wrong at times.
+   - Segment 15's is the IMPERFECT one. Both have an egg shaped as a mirror (`tools/MirrorEggs`): whole, and cracked.
+   - Out of an egg it is a copy of whoever used it (level 30 with four skills if that is no OMORI), goes after any player within 40
+     blocks, gives nothing, six at most. It is a player to the game, so it is not saved with the world.
+9. Segment 17.
+   - The faceless ones KING CRAWLER shakes off hold OMORI down now: whoever they caught was let go of at once, for not being in MEAT ROOM.
+     They dive again 5.5 s after, not 10. They dive from right beside OMORI too: before, whoever stood still was never dived at.
+   - Its moles' eyes do not move, and each is turned its own way. The faceless ones in its body are OMORI's sprites, extruded.
+   - Each body gives it 75 HEART. FEAST: two to six bodies one after another, OMORI ignored; under 75% of its HEART, 45 s apart at least.
+   - It shakes at each fifth of its HEART lost (it was each 15%); its HEART back over one of them, it shakes again on losing it.
+- Test sections: bs_04_houses, bs_05_stump, bs_mirror_eggs (new) and those of the first nine. Pictures: `docs/blackspace/segundos_nueve_*`.

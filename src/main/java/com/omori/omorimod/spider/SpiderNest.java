@@ -2,6 +2,7 @@ package com.omori.omorimod.spider;
 
 import com.omori.omorimod.OmoriMod;
 import com.omori.omorimod.battle.OmoriDefeat;
+import com.omori.omorimod.effect.ModEffects;
 import com.omori.omorimod.headspace.Headspace;
 import com.omori.omorimod.headspace.HsMap;
 import com.omori.omorimod.headspace.HsWorld;
@@ -10,6 +11,7 @@ import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.Difficulty;
+import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.MobSpawnType;
 import net.minecraft.world.entity.player.Player;
@@ -45,7 +47,12 @@ public final class SpiderNest {
 
     private static final List<SmallSpider> ones = new ArrayList<>();
     private static final Map<UUID, Integer> NEXT = new HashMap<>();
-    private static final Map<UUID, SmallSpider> RIDDEN = new HashMap<>();
+    /** Those on each OMORI, the first that climbed first; how many at most (the user, later that day: "las arañas [...] se deben poder stackear"). */
+    private static final Map<UUID, List<SmallSpider>> RIDDEN = new HashMap<>();
+    public static final int MOST_ON = 6;
+    /** What of SPEED DOWN those on it have given each (its amplifier), so long at a time (ticks), told anew every so often. */
+    private static final Map<UUID, Integer> SLOWED = new HashMap<>();
+    private static final int SLOWS = 50, SLOWS_AGAIN = 20;
 
     /** For tests: none comes by itself. */
     public static boolean holdForTests;
@@ -69,30 +76,61 @@ public final class SpiderNest {
 
     // ---------------------------------------------------------------- on OMORI
 
-    /** Whether nothing is on it. */
+    /** Whether there is room on it for one more. */
     static boolean free(ServerPlayer player) {
-        return !RIDDEN.containsKey(player.getUUID()) && player.connection != null;
+        return allOn(player).size() < MOST_ON && player.connection != null;
     }
 
     static void on(ServerPlayer player, SmallSpider spider) {
-        RIDDEN.put(player.getUUID(), spider);
+        RIDDEN.computeIfAbsent(player.getUUID(), u -> new ArrayList<>()).add(spider);
+        slow(player);
     }
 
-    static void off(ServerPlayer player) {
-        RIDDEN.remove(player.getUUID());
+    static void off(ServerPlayer player, SmallSpider spider) {
+        List<SmallSpider> on = RIDDEN.get(player.getUUID());
+        if (on != null && on.remove(spider)) {
+            if (on.isEmpty()) {
+                RIDDEN.remove(player.getUUID());
+            }
+            slow(player);
+        }
     }
 
-    /** The one on that player, or null. */
+    public static List<SmallSpider> allOn(Player player) {
+        return RIDDEN.getOrDefault(player.getUUID(), List.of());
+    }
+
+    /** Which of its places over that player's eyes and on its head that one has. */
+    static int place(Player player, SmallSpider spider) {
+        return Math.max(0, allOn(player).indexOf(spider));
+    }
+
+    /** The last to climb onto that player, or null. */
     @Nullable
     public static SmallSpider on(Player player) {
-        return RIDDEN.get(player.getUUID());
+        List<SmallSpider> on = allOn(player);
+        return on.isEmpty() ? null : on.get(on.size() - 1);
     }
 
-    /** A click of that player's on the one over its eyes. */
-    public static void clicked(ServerPlayer player) {
-        SmallSpider spider = RIDDEN.get(player.getUUID());
-        if (spider != null) {
-            spider.click(player);
+    /** SPEED DOWN, one amplifier for each on it: one less as each falls, none once the last has. */
+    private static void slow(ServerPlayer player) {
+        int now = allOn(player).size() - 1;
+        Integer was = now < 0 ? SLOWED.remove(player.getUUID()) : SLOWED.put(player.getUUID(), now);
+        MobEffectInstance has = player.getEffect(ModEffects.SPEED_DOWN);
+        if (was != null && was > now && has != null && has.getAmplifier() == was && has.getDuration() <= SLOWS) {
+            player.removeEffect(ModEffects.SPEED_DOWN);
+        }
+        if (now >= 0) {
+            player.addEffect(new MobEffectInstance(ModEffects.SPEED_DOWN, SLOWS, now));
+        }
+    }
+
+    /** A click of that player's on that one of those over its eyes. */
+    public static void clicked(ServerPlayer player, int spider) {
+        for (SmallSpider one : List.copyOf(allOn(player))) {
+            if (one.getId() == spider) {
+                one.click(player);
+            }
         }
     }
 
@@ -112,6 +150,9 @@ public final class SpiderNest {
             if (one.state() != SmallSpider.State.ON && there.stream().noneMatch(p -> p.distanceToSqr(one) < LEFT * LEFT)) {
                 one.discard();
             }
+        }
+        if (now % SLOWS_AGAIN == 0) {
+            there.stream().filter(p -> !allOn(p).isEmpty()).forEach(SpiderNest::slow);
         }
         if (holdForTests || level.getDifficulty() == Difficulty.PEACEFUL) {
             return;
@@ -172,5 +213,6 @@ public final class SpiderNest {
         ones.clear();
         NEXT.clear();
         RIDDEN.clear();
+        SLOWED.clear();
     }
 }

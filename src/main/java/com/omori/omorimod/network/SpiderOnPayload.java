@@ -39,7 +39,7 @@ public record SpiderOnPayload(int spider, int clicks) implements CustomPacketPay
     public static void register(RegisterPayloadHandlersEvent event) {
         event.registrar("1").playBidirectional(TYPE, STREAM_CODEC, (payload, context) -> {
             if (context.player() instanceof ServerPlayer player) {
-                SpiderNest.clicked(player);
+                SpiderNest.clicked(player, payload.spider());
             } else {
                 clientHandler.accept(payload);
             }

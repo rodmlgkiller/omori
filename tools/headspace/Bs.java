@@ -36,7 +36,9 @@ public class Bs {
             "omo", "OMORI", "sun", "SUNNY");
 
     /** Events left out of a sequence (map -> names): WATERMELON without BASIL (nor what he does there). */
-    static final Map<Integer, Set<String>> NO_EVENTS = Map.of(458, Set.of("Basil", "initialize", "INIT", "Dialogue"),
+    static final Map<Integer, Set<String>> NO_EVENTS = Map.of(
+            // (WATERMELON: nor the FLOWER CROWN, the user's "que ya no este la flower crown en esa zona".)
+            458, Set.of("Basil", "initialize", "INIT", "Dialogue", "Crown"),
             // (SPIDER: BASIL freed, going along, left behind: the "spider" scene.)
             459, Set.of("Basil2 The Second", "Basil Follower", "Scene"),
             // (ELEVATOR: what is only so on the way back there, BASIL's head.)

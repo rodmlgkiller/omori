@@ -33,7 +33,7 @@ final class Boxes {
         var buffers = mc.renderBuffers().bufferSource();
         var lines = buffers.getBuffer(RenderType.lines());
         BlockPos middle = mc.player.blockPosition();
-        for (BlockPos pos : BlockPos.betweenClosed(middle.offset(-26, 0, -26), middle.offset(26, 6, 26))) {
+        for (BlockPos pos : BlockPos.betweenClosed(middle.offset(-26, 0, -26), middle.offset(26, 10, 26))) {
             BlockState state = mc.level.getBlockState(pos);
             if (state.isAir() || state.is(HeadspaceBlocks.FLOOR.get())) {
                 continue;

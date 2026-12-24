@@ -244,7 +244,7 @@ public final class TvStreamClient {
     }
 
     /** Her house's static, as much as that, all over. */
-    static void drawStatic(GuiGraphics graphics, int width, int height, float alpha) {
+    public static void drawStatic(GuiGraphics graphics, int width, int height, float alpha) {
         if (alpha <= 0) {
             return;
         }

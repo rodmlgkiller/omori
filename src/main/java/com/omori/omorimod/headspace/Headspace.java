@@ -574,6 +574,8 @@ public final class Headspace {
                         blocks.putIfAbsent(new BlockPos(at.blockX(event.x()) + dx, y, at.blockZ(event.y()) + dz), HeadspaceBlocks.TALK.get().defaultBlockState());
                     }
                 }
+            } else if (id == NEIGHBORHOOD && doorEvent(event)) {
+                // (Used on the house's door itself: houseEvent.)
             } else if (com.omori.omorimod.blackspace.BlackSpace.metByComingNear(map, event)) {
                 // (Nothing to use: it is met by coming up to it. The FLOWER CROWN before the church's doors, whose blocks
                 // were in the way of the doors behind it.)
@@ -677,8 +679,8 @@ public final class Headspace {
         if (map.built) {
             top = Math.max(top, BUILT_CLEARS);
         }
-        if (map.built || HsBuilt.of(id) != null) {
-            // (A model's solids reach where no tile's blocks do: the mound's crest, the cave's dome.)
+        if (map.built || HsBuilt.of(id) != null || id == NEIGHBORHOOD) {
+            // (A model's solids reach where no tile's blocks do: the mound's crest, the cave's dome; and the houses' roofs.)
             for (BlockPos p : blocks.keySet()) {
                 top = Math.max(top, p.getY());
             }
@@ -863,14 +865,14 @@ public final class Headspace {
      * it, the OLD SHOE.
      */
     private static boolean built(int id, HsMap.Thing t) {
-        return PlaygroundFrames.frame(t) || t.stop() || shoe(id, t) || asDrawn(id) && t.style() == 1;
+        return PlaygroundFrames.frame(t) || t.stop() || shoe(id, t) || asDrawn(id) && t.style() == 1 || house(id, t);
     }
 
     private static java.util.List<float[]> builtBoxes(int id, HsMap.Thing t) {
         if (shoe(id, t)) {
             return shoeBoxes(id, t);
         }
-        if (asDrawn(id)) {
+        if (asDrawn(id) || house(id, t)) {
             return pictureBoxes(id, t);
         }
         return t.stop() ? StopParts.boxes() : PlaygroundFrames.boxes(t);
@@ -942,6 +944,42 @@ public final class Headspace {
         return id == 445 || id == 458;
     }
 
+    /** NEIGHBORHOOD (BLACK SPACE's fourth sequence). */
+    private static final int NEIGHBORHOOD = 505, HOUSE_W = 120;
+
+    /**
+     * One of NEIGHBORHOOD's houses (tools/headspace/Houses): as solid as its picture is, from its foot to its roof, nothing
+     * else of its tiles in the way (the user, 2026-12-24: "en el segmento 4 haz que las casas tengan colision igual a su
+     * modelo"); the rest of that map as any other.
+     */
+    public static boolean house(int id, HsMap.Thing t) {
+        return id == NEIGHBORHOOD && t.style() == 1 && t.w() > HOUSE_W && t.trunk() == 24 && t.planeZ() - t.top() < 140;
+    }
+
+    /** What is said (or comes out) by the house a block is part of, as it is used at its door; or null. */
+    @Nullable
+    private static com.omori.omorimod.blackspace.BlackSpaceSequence.Event houseEvent(BlockPos pos) {
+        HsWorld.Placement at = HsWorld.placement(NEIGHBORHOOD);
+        double x = pos.getX() + 0.5 - at.blockX(0), z = pos.getZ() + 0.5 - at.blockZ(0);
+        var sequence = com.omori.omorimod.blackspace.BlackSpaceSequence.onMap(NEIGHBORHOOD);
+        for (var event : sequence == null ? java.util.List.<com.omori.omorimod.blackspace.BlackSpaceSequence.Event>of() : sequence.events()) {
+            if (doorEvent(event) && Math.abs(2 * event.x() + 1 - x) < 1.6 && Math.abs(2 * event.y() + 2.5 - z) < 1.6 && pos.getY() <= at.y() + 3) {
+                return event;
+            }
+        }
+        return null;
+    }
+
+    /** Whether that is what a house's door does (used on the house itself): there is nothing of it to be seen before. */
+    private static boolean doorEvent(com.omori.omorimod.blackspace.BlackSpaceSequence.Event event) {
+        if (!event.talks() || event.trigger() != 0 || event.sprite() != null) {
+            return false;
+        }
+        int x = event.x() * 32 + 16;
+        return map(NEIGHBORHOOD).things.stream().anyMatch(t -> house(NEIGHBORHOOD, t) && x > t.left() && x < t.left() + t.w()
+                && Math.floorDiv(t.planeZ(), 32) - event.y() >= 0 && Math.floorDiv(t.planeZ(), 32) - event.y() <= 2);
+    }
+
     /** WATERMELON's way: its rows of ground, between OMORI's black above and below it. */
     private static final int MELON_FIRST = 11, MELON_LAST = 24;
 
@@ -958,7 +996,7 @@ public final class Headspace {
     private static java.util.List<float[]> pictureBoxes(int id, HsMap.Thing t) {
         return PICTURE_BOXES.computeIfAbsent(id + ":" + t.u() + "," + t.v(), key -> {
             boolean[] pic = thingMask(id, t);
-            int w = (t.w() + 1) / 2, h = Math.min(REACHED, t.h()) / 2;
+            int w = (t.w() + 1) / 2, h = (house(id, t) ? t.h() : Math.min(REACHED, t.h())) / 2;
             boolean[] solid = new boolean[w * h], used = new boolean[w * h];
             for (int y = 0; y < h; y++) for (int x = 0; x < w; x++) {
                 int filled = 0;
@@ -1020,6 +1058,9 @@ public final class Headspace {
     @Nullable
     public static com.omori.omorimod.blackspace.BlackSpaceSequence.Event thingEvent(BlockPos pos) {
         int id = mapAt(pos.getX() + 0.5, pos.getY(), pos.getZ() + 0.5);
+        if (id == NEIGHBORHOOD) {
+            return houseEvent(pos);
+        }
         if (!asDrawn(id)) {
             return null;
         }

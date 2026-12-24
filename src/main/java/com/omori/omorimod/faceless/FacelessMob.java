@@ -85,6 +85,9 @@ public class FacelessMob extends GlitchingFoe {
 
     /** One shaken off KING CRAWLER: before its first dive (ticks). */
     private static final int SHAKEN_DIVES = 70;
+    private static final double SHAKEN_NEAREST = 1;
+    /** And between a dive of its and the next. */
+    private static final int SHAKEN_AGAIN = 110;
 
     private int stateTicks, hitIn, diveIn, trembles = 60;
     private boolean shaken;
@@ -190,7 +193,11 @@ public class FacelessMob extends GlitchingFoe {
         diveIn = SHAKEN_DIVES;
     }
 
-    private boolean there(ServerPlayer player) {
+    boolean isShaken() {
+        return shaken;
+    }
+
+    boolean there(ServerPlayer player) {
         return shaken ? CrawlerFight.there(player) : MeatRoom.there(player);
     }
 
@@ -217,6 +224,10 @@ public class FacelessMob extends GlitchingFoe {
 
     double pace() {
         return PACE * (runs() ? RUNNING : 1);
+    }
+
+    private int divesAgain() {
+        return shaken ? SHAKEN_AGAIN : DIVES_FROM;
     }
 
     /** Holding OMORI (Grip). */
@@ -246,7 +257,7 @@ public class FacelessMob extends GlitchingFoe {
         if (isAlive() && state() == State.GRAB) {
             setState(State.FALL);
         } else if (isAlive() && state() == State.PIN) {
-            diveIn = DIVES_FROM;
+            diveIn = divesAgain();
             setState(State.WALK);
         }
     }
@@ -394,7 +405,8 @@ public class FacelessMob extends GlitchingFoe {
             return false;
         }
         double far = player.position().subtract(position()).horizontalDistance();
-        return far > DIVE_NEAREST && far < DIVE_FURTHEST && Math.abs(player.getY() - getY()) < 1.5;
+        // (One of KING CRAWLER's dives from right beside OMORI too: standing still there is no way out of it.)
+        return far > (shaken ? SHAKEN_NEAREST : DIVE_NEAREST) && far < DIVE_FURTHEST && Math.abs(player.getY() - getY()) < 1.5;
     }
 
     private void crouch() {
@@ -427,7 +439,7 @@ public class FacelessMob extends GlitchingFoe {
         }
         if (stateTicks > DIVES || stateTicks > 3 && onGround()) {
             caught = null;
-            diveIn = DIVES_FROM;
+            diveIn = divesAgain();
             setDeltaMovement(getDeltaMovement().multiply(0.4, 1, 0.4));
             setState(State.MISS);
             playSe("blackspace.se.se_impact2", 0.5F, 1.1F);

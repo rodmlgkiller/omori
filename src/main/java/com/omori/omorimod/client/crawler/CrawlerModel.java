@@ -4,15 +4,25 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.math.Axis;
 import com.omori.omorimod.client.Cubes;
+import com.omori.omorimod.client.CutOutSprites;
+import com.omori.omorimod.client.friends.FriendRenderer;
+import net.minecraft.client.renderer.MultiBufferSource;
+import net.minecraft.client.renderer.RenderType;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
 import net.minecraft.util.RandomSource;
+import org.joml.Matrix4f;
+import org.joml.Vector3f;
+
+import javax.annotation.Nullable;
 
 /**
  * KING CRAWLER as OMORI draws it (the user's picture of it, 2026-12-24), of cuboids: each piece of its body a SPROUT MOLE, pale
  * blue, an onion's shape with its point up, its two eyes and little mouth, a bent stalk of violet leaves out of its point, a
  * jointed spike of a leg on each side; its head another, dark, scribbled in blue and violet, four round red eyes and two great
- * pincers with teeth on their inside. And of the user's words: MEAT ROOM's faceless ones, caught between the moles, reaching
- * out. In blocks; it looks towards +z.
+ * pincers with teeth on their inside. And of the user's words: MEAT ROOM's faceless ones, caught between the moles: OMORI's own
+ * pictures of them, as thick as they are in MEAT ROOM ({@link #caught}). The moles never two turned alike, their eyes still (the
+ * user's: "no mover los ojos y estar rotados mas irregularmente"). In blocks; it looks towards +z.
  */
 final class CrawlerModel {
 
@@ -24,9 +34,10 @@ final class CrawlerModel {
     /** Its head's scribble. */
     private static final int[] SCRIBBLE = {0x1C0AD2, 0x2408E6, 0x1A0AB4, 0x4A16E8, 0x3A10F4, 0x6E22F2, 0x1408A0, 0x8C36FA};
     private static final int EYE = 0xC83244, EYE_DARK = 0x8E1C34, EYE_RIM = 0x240450, MAW = 0x0C0438, FANG = 0xC8B4FF;
-    /** The faceless ones, as MEAT ROOM's are: purple hair, all the rest of them pale. */
-    private static final int[] HAIR = {0x5A14B8, 0x4A0C9C, 0x6A22D0};
-    private static final int SKIN = 0xEEE8FC, CLOTHES = 0xCFC8F6, CLOTHES_DARK = 0xB4AAEE;
+    /** The faceless ones' sheet, as MEAT ROOM's (client/faceless): its size, a cell's, the empty rows under each side's feet. */
+    private static final ResourceLocation FACELESS = FriendRenderer.sheet("bs_faceless");
+    private static final int SHEET_W = 480, SHEET_H = 128, CELL = 32;
+    private static final int[] UNDER = {7, 8, 8, 7};
 
     /** The onion: from how high, to how high, half as wide, half as long. */
     private static final float[][] ONION = {{0.16F, 0.4F, 0.68F, 0.5F}, {0.4F, 0.74F, 0.94F, 0.7F}, {0.74F, 1.26F, 1.06F, 0.8F}, {1.26F, 1.58F, 0.92F, 0.7F},
@@ -130,10 +141,10 @@ final class CrawlerModel {
     }
 
     /** Two eyes and a mouth on the side of it that looks to x ({@code side}). */
-    private void face(int side, float blink) {
+    private void face(int side) {
         double x = side * 1.06, o = side * 0.03;
         for (int e = -1; e <= 1; e += 2) {
-            double z = e * 0.34, high = 0.15 * blink;
+            double z = e * 0.34, high = 0.15;
             slab(x, x + o, 1.1 - high - 0.05, 1.1 + high + 0.05, z - 0.13, z + 0.13, LINE);
             slab(x, x + o * 1.6, 1.1 - high, 1.1 + high, z - 0.085, z + 0.085, WHITE);
         }
@@ -142,9 +153,9 @@ final class CrawlerModel {
     }
 
     /** Its face again on its underside, seen as it rears. */
-    private void belly(float blink) {
+    private void belly() {
         for (int e = -1; e <= 1; e += 2) {
-            double x = e * 0.34, high = 0.15 * blink;
+            double x = e * 0.34, high = 0.15;
             box(x - 0.13, 0.12, -high - 0.05, x + 0.13, 0.17, high + 0.05, LINE);
             box(x - 0.085, 0.1, -high, x + 0.085, 0.17, high, WHITE);
         }
@@ -152,7 +163,7 @@ final class CrawlerModel {
         box(-0.085, 0.1, -0.31, 0.085, 0.17, -0.25, MOUTH);
         // (And before it, where the one ahead hides it but for when it stands.)
         for (int e = -1; e <= 1; e += 2) {
-            double x = e * 0.36, high = 0.15 * blink;
+            double x = e * 0.36, high = 0.15;
             box(x - 0.13, 1.02 - high - 0.05, 0.78, x + 0.13, 1.02 + high + 0.05, 0.83, LINE);
             box(x - 0.085, 1.02 - high, 0.78, x + 0.085, 1.02 + high, 0.85, WHITE);
         }
@@ -181,29 +192,36 @@ final class CrawlerModel {
         pose.popPose();
     }
 
-    /** A faceless one from its hips up, its arms reaching out ({@code reach}: degrees up from hanging). */
-    private void faceless(int who, float reach) {
-        int hair = HAIR[who % HAIR.length];
-        box(-0.25, -0.2, -0.14, 0.25, 0.56, 0.14, CLOTHES);
-        box(-0.26, 0.06, -0.15, 0.26, 0.14, 0.15, CLOTHES_DARK);
-        box(-0.09, 0.56, -0.08, 0.09, 0.64, 0.08, CLOTHES_DARK);
-        box(-0.27, 0.62, -0.24, 0.27, 1.12, 0.25, SKIN);
-        box(-0.31, 0.98, -0.28, 0.31, 1.2, 0.29, hair);
-        box(-0.31, 0.62, -0.3, 0.31, 1.0, -0.1, hair);
-        box(-0.31, 0.8, -0.1, -0.25, 1.0, 0.2, hair);
-        box(0.25, 0.8, -0.1, 0.31, 1.0, 0.2, hair);
-        if (who % 2 == 0) {
-            box(-0.29, 0.1, -0.29, 0.29, 0.64, -0.15, hair);
+    /** Where the one caught behind this piece is (null: none), which, its step. */
+    @Nullable
+    private Matrix4f caughtAt;
+    private int caughtWho, caughtStep;
+
+    /**
+     * That one: its picture, extruded, out from its hips between the two moles, turned about its own length to whoever looks,
+     * showing the side of it that is seen. (After all the rest of the piece: it is another texture's.)
+     */
+    void caught(MultiBufferSource buffers) {
+        if (caughtAt == null) {
+            return;
         }
-        for (int side = -1; side <= 1; side += 2) {
-            pose.pushPose();
-            pose.translate(side * 0.31F, 0.5F, 0);
-            pose.mulPose(Axis.XP.rotationDegrees(-reach - side * 12));
-            pose.mulPose(Axis.ZP.rotationDegrees(side * 18));
-            box(-0.07, -0.3, -0.07, 0.07, 0.05, 0.07, CLOTHES);
-            box(-0.06, -0.72, -0.06, 0.06, -0.3, 0.06, SKIN);
-            pose.popPose();
-        }
+        Vector3f eye = new Matrix4f(caughtAt).invert().transformPosition(new Vector3f());
+        float turn = (float) Math.toDegrees(Math.atan2(eye.x, eye.z));
+        int side = Math.abs(turn) <= 45 ? 0 : Math.abs(turn) >= 135 ? 3 : turn > 0 ? 1 : 2;
+        PoseStack at = new PoseStack();
+        at.mulPose(caughtAt);
+        at.mulPose(Axis.YP.rotationDegrees(turn));
+        at.scale(1 / 16F, 1 / 16F, 1 / 16F);
+        at.translate(0, -7, 0);
+        CutOutSprites.draw(buffers.getBuffer(RenderType.entityCutoutNoCull(FACELESS)), at, FACELESS, SHEET_W, SHEET_H, (caughtWho * 3 + caughtStep) * CELL, side * CELL,
+                CELL, CELL - UNDER[side], 2, 0xFF000000 | ink(0xFFFFFF));
+    }
+
+    /** So far from 0, one way or the other, always the same for that piece. */
+    private static float odd(int index, int of, float most) {
+        int hash = (index * 73856093 ^ of * 83492791) * 0x9E3779B1;
+        hash ^= hash >>> 15;
+        return ((hash >>> 8 & 0xFFFF) / 65535F * 2 - 1) * most;
     }
 
     // ---------------------------------------------------------------- its body
@@ -215,6 +233,12 @@ final class CrawlerModel {
         pose.scale(size, size, size);
         pose.pushPose();
         pose.scale(breath, breath, 1);
+        // (Each its own way, about its middle.)
+        pose.translate(odd(index, 5, 0.12F), 1.1F, 0);
+        pose.mulPose(Axis.YP.rotationDegrees(odd(index, 1, 62)));
+        pose.mulPose(Axis.ZP.rotationDegrees(odd(index, 2, 34)));
+        pose.mulPose(Axis.XP.rotationDegrees(odd(index, 3, 26)));
+        pose.translate(0, -1.1F, 0);
         for (int i = 0; i < ONION.length; i++) {
             float[] l = ONION[i];
             drawn(-l[2], l[0], -l[3], l[2], l[1], l[3], 0.17F, i < 2 ? HATCHED : PALE);
@@ -223,10 +247,9 @@ final class CrawlerModel {
             box(-w, l[0], l[3] - 0.045, w, l[1] + 0.012, l[3] - 0.005, i % 2 == 0 ? LINE : LINE_PINK);
             box(-w, l[0], -l[3] + 0.005, w, l[1] + 0.012, -l[3] + 0.045, LINE);
         }
-        float blink = (time + index * 37) % 90 < 4 ? 0.15F : 1;
-        face(1, blink);
-        face(-1, blink);
-        belly(blink);
+        face(1);
+        face(-1);
+        belly();
         pose.pushPose();
         pose.translate(0, 2.12F, 0);
         pose.mulPose(Axis.YP.rotationDegrees(index * 47 % 60 - 30));
@@ -241,8 +264,9 @@ final class CrawlerModel {
             pose.translate(side * 0.42F, 1.12F, -0.74F);
             pose.mulPose(Axis.ZP.rotationDegrees(side * -(52 + index * 13 % 34) + wave * 4));
             pose.mulPose(Axis.YP.rotationDegrees(side * (20 + index * 29 % 50)));
-            pose.scale(0.92F, 0.92F, 0.92F);
-            faceless(index / 2, 100 + 38 * wave);
+            caughtAt = new Matrix4f(pose.last().pose());
+            caughtWho = index / 2 % 5;
+            caughtStep = new int[]{0, 1, 2, 1}[(int) ((time + index * 5) / 4) & 3];
             pose.popPose();
         }
         for (int side = -1; side <= 1; side += 2) {

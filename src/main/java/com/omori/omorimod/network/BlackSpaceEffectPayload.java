@@ -54,6 +54,8 @@ public record BlackSpaceEffectPayload(Effect effect, Vec3 at) implements CustomP
         MELON,
         /** A piece of its melons in OMORI's eyes: red over the screen. */
         MELON_SPLAT,
+        /** TWOSIDE's last mirror broken ({@code at}: its tile): OMORI? comes out of it (client/twoside/BrokenMirrors). */
+        MIRROR_COMES,
         /** OMORI? goes to pieces of glass, {@code at} (blocks; client/twoside/BrokenMirrors). */
         MIRROR_SHATTERS,
         /** INCUBATION CHAMBER's KING CRAWLER comes up under its key ({@code at}: its entity id; client/crawler/CrawlerClient). */

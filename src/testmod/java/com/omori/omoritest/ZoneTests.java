@@ -5,6 +5,8 @@ import com.omori.omorimod.client.BlackSpaceClient;
 import com.omori.omorimod.client.CloudGuide;
 import com.omori.omorimod.client.EntityOverlays;
 import com.omori.omorimod.client.spider.SpiderOnScreen;
+import com.omori.omorimod.effect.ModEffects;
+import com.omori.omorimod.exp.OmoriExp;
 import com.omori.omorimod.juice.JuiceUtil;
 import com.omori.omorimod.something.SequenceSomethings;
 import com.omori.omorimod.something.SomethingMob;
@@ -16,6 +18,9 @@ import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.core.BlockPos;
+import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
 
@@ -24,13 +29,56 @@ import static com.omori.omoritest.OmoriTestMod.*;
 /** BLACK SPACE's flat sequences gone over (the user's nine points of 2026-12-24): what stands in the way there is what is seen. */
 final class ZoneTests {
 
+    /** NEIGHBORHOOD's houses, stood against as they are drawn (the user, 2026-12-24). */
+    static void houses(Minecraft mc) {
+        section("bs_04_houses");
+        enter(4);
+        serverCheck(1, "each house solid where it is drawn, nothing before nor behind it", player -> {
+            var place = com.omori.omorimod.headspace.HsWorld.placement(505);
+            int many = 0, wrong = 0;
+            for (var t : com.omori.omorimod.headspace.Headspace.map(505).things) {
+                if (t.style() != 1 || t.w() <= 120 || t.trunk() != 24 || t.planeZ() - t.top() >= 140 || t.left() < 0) {
+                    continue;
+                }
+                many++;
+                double x = place.blockX(0) + (t.left() + t.w() / 2.0) / 16, z = place.blockZ(0) + t.planeZ() / 16.0, y = place.y() + 1;
+                player.serverLevel().getChunkAt(BlockPos.containing(x, y, z));
+                boolean in = !player.level().noCollision(new AABB(x - 0.3, y + 1, z - 0.3, x + 0.3, y + 2, z + 0.3));
+                boolean high = !player.level().noCollision(new AABB(x - 0.3, y + 5, z - 0.3, x + 0.3, y + 6, z + 0.3));
+                if (!in || !high) {
+                    if (wrong++ < 6) {
+                        LOGGER.info("[OMORITEST] house at {}, {}: in {} high {}", x, z, in, high);
+                    }
+                }
+            }
+            LOGGER.info("[OMORITEST] {} houses, {} wrong", many, wrong);
+            // (One of them, drawn otherwise, has black there.)
+            return many > 60 && wrong <= 1;
+        });
+        step(1, () -> Boxes.shown = true);
+        view(505, "z4_front", 30, 24, 3, 5, 14);
+        view(505, "z4_side", 30, 24, 14, 5, 4);
+        step(1, () -> Boxes.shown = false);
+        view(505, "z4_behind", 30, 24, 8, 6, -12);
+        view(505, "z4_over", 34, 30, 0, 16, 22);
+        section("bs_05_stump");
+        enter(5);
+        view(454, "z5_stump", 185, 7, 0, 2, 6);
+        view(454, "z5_stump_side", 185, 7, 5, 2.4, 1.5);
+        view(454, "z5_stump_near", 185, 7, 1.5, 1.2, 3.2);
+    }
+
+
     private ZoneTests() {
     }
 
     static void enter(int sequence) {
         commands(1, "class @s omori", "gamemode survival", "blackspace @s reset", "clear @s", "charm @s equip none", "omoriexp @s level 40", "execute in minecraft:overworld run tp @s 1000.5 -60 1000.5 0 0");
         commands(20, "blackspace @s sequence " + sequence);
-        step(60, BlackSpaceClient::hush);
+        step(60, () -> {
+            BlackSpaceClient.hush();
+            Minecraft.getInstance().gui.getChat().clearMessages(true);
+        });
         commands(1, "gamemode creative");
     }
 
@@ -153,7 +201,10 @@ final class ZoneTests {
         view(445, "z2_hands", 49, 8, 0, 3, 5);
         view(445, "z2_hands_far", 49, 8, 0, 8, 34);
         commands(20, "blackspace @s sequence 15");
-        step(60, BlackSpaceClient::hush);
+        step(60, () -> {
+            BlackSpaceClient.hush();
+            Minecraft.getInstance().gui.getChat().clearMessages(true);
+        });
         serverCheck(1, "TWOSIDE's key", player -> {
             BlackSpace.keyHad(player, com.omori.omorimod.blackspace.BlackSpaceSequence.ALL.get(14));
             return true;
@@ -215,10 +266,10 @@ final class ZoneTests {
             int map = com.omori.omorimod.blackspace.BlackSpaceSequence.ALL.get(sequence - 1).map();
             enter(sequence);
             SomethingMob[] one = {null};
-            serverUntil(900, "one comes in the sequence " + sequence, player -> {
+            serverUntil(40, "some there already in the sequence " + sequence, player -> {
                 var about = SequenceSomethings.about(player.serverLevel(), player.position());
                 about.stream().findFirst().ifPresent(m -> one[0] = m);
-                return !about.isEmpty();
+                return about.size() >= 2;
             });
             serverCheck(1, "...of level 40, taking some hits, on the ground, away from OMORI", player -> {
                 SomethingMob m = one[0];
@@ -231,6 +282,17 @@ final class ZoneTests {
             step(1, () -> cameraAt(one[0].position().add(3, 2.4, 6), one[0].position().add(0, 1.3, 0)));
             step(14, () -> screenshot("omoritest_weak_" + sequence + ".png"));
             step(1, () -> cameraAt(null, null));
+            if (sequence == 1) {
+                int[] had = {0, 0};
+                serverCheck(30, "one beaten", player -> {
+                    had[0] = OmoriExp.getTotal(player);
+                    had[1] = player.getData(com.omori.omorimod.ModAttachments.CLAMS);
+                    one[0].hurt(player.damageSources().playerAttack(player), 1e6F);
+                    return one[0].isDeadOrDying();
+                });
+                serverCheck(60, "...no EXP, no CLAMS", player -> OmoriExp.getTotal(player) == had[0] && player.getData(com.omori.omorimod.ModAttachments.CLAMS) == had[1]
+                        && player.level().getEntitiesOfClass(net.minecraft.world.entity.ExperienceOrb.class, player.getBoundingBox().inflate(60)).isEmpty());
+            }
         }
         enter(6);
         serverCheck(400, "...none in another", player -> SequenceSomethings.about(player.serverLevel(), player.position()).isEmpty());
@@ -319,6 +381,41 @@ final class ZoneTests {
             return SpiderNest.on(player) == null && one != null && one.state() == SmallSpider.State.FALLEN && one.distanceTo(player) < 5
                     && one.hurt(player.damageSources().genericKill(), 1);
         });
+        // Several at once: one amplifier of SPEED DOWN for each.
+        double[] fast = {0};
+        serverCheck(1, "four more, onto it", player -> {
+            SmallSpider.climbsForTests = 0;
+            SpiderNest.ones().forEach(net.minecraft.world.entity.Entity::discard);
+            fast[0] = player.getAttributeValue(Attributes.MOVEMENT_SPEED);
+            for (int i = 0; i < 4; i++) {
+                SpiderNest.come(player.serverLevel(), player.position().add(1, 0, i)).climb(player);
+            }
+            return SpiderNest.allOn(player).size() == 4 && player.getEffect(ModEffects.SPEED_DOWN).getAmplifier() == 3;
+        });
+        step(10, () -> screenshot("omoritest_z9_on4.png"));
+        step(1, () -> check("...four on the screen", SpiderOnScreen.many() == 4 && mc.screen instanceof SpiderOnScreen));
+        serverCheck(70, "...still so after a while, slower", player -> {
+            player.setHealth(player.getMaxHealth());
+            LOGGER.info("[OMORITEST] speed {} of {}", player.getAttributeValue(Attributes.MOVEMENT_SPEED), fast[0]);
+            return player.getEffect(ModEffects.SPEED_DOWN).getAmplifier() == 3 && player.getAttributeValue(Attributes.MOVEMENT_SPEED) < fast[0] * 0.75;
+        });
+        step(1, () -> cameraAt(mc.player.position().add(1.6, 2.2, 2.4), mc.player.position().add(0, 1.5, 0)));
+        step(6, () -> screenshot("omoritest_z9_on4_seen.png"));
+        step(1, () -> cameraAt(null, null));
+        for (int left = 3; left >= 0; left--) {
+            int now = left;
+            for (int i = 0; i < SmallSpider.CLICKS; i++) {
+                step(2, () -> {
+                    float[] at = SpiderOnScreen.middle();
+                    if (mc.screen != null) {
+                        mc.screen.mouseClicked(at[0], at[1], 0);
+                    }
+                });
+            }
+            serverCheck(4, "...one off: " + left + " on it", player -> SpiderNest.allOn(player).size() == now
+                    && (now == 0 ? player.getEffect(ModEffects.SPEED_DOWN) == null : player.getEffect(ModEffects.SPEED_DOWN).getAmplifier() == now - 1));
+        }
+        until(10, "...none on the screen", () -> !SpiderOnScreen.on() && mc.screen == null);
         serverCheck(1, "(as it was)", player -> {
             SpiderNest.holdForTests = false;
             SmallSpider.climbsForTests = -1;
