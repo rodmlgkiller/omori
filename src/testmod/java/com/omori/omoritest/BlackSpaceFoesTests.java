@@ -1503,6 +1503,7 @@ final class BlackSpaceFoesTests {
         ZoneTests.segmentTwo(mc);
         ZoneTests.houses(mc);
         MirrorTests.eggs(mc);
+        WorldFearTests.all(mc);
         ZoneTests.segmentSeven(mc); ZoneTests.weakSomethings(mc); ZoneTests.spiders(mc); MelonTests.all(mc); MirrorTests.all(mc); CrawlerTests.all(mc);
 
         section("bs_sequence_19");

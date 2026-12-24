@@ -51,7 +51,7 @@ public final class EntityOverlays {
         // Your own props: an omori sees them over its portrait (and, in third person, its MISSes over itself too);
         // anyone else over itself, in third person.
         boolean omori = me != null && ClassUtil.hasClass(me, OmoriClassRules.OMORI);
-        if (me == null || (entity == me && CameraFix.firstPerson())) {
+        if (me == null || (entity == me && CameraFix.firstPerson()) || WorldFearClient.covered(entity) > 0.3F) {
             return;
         }
         Predicate<Popup> shown = entity == me && omori ? popup -> popup == Popup.MISS : popup -> true;

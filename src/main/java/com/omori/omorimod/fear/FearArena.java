@@ -88,6 +88,8 @@ public final class FearArena {
      * they hold down (blocks a tick).
      */
     public static final int BLACK_IN = 4, BLACK_HOLD = 20, BLACK_OUT = 8;
+    /** Going back, the fear beaten: ticks going black before it, all black, coming back. */
+    private static final int BACK_IN = 14, BACK_HOLD = 20, BACK_OUT = 20;
     private static final double DRAGGED = 0.7;
 
     /** Someone the hands hold: how deep they were last tick, how many ticks they have not gone down. */
@@ -204,6 +206,10 @@ public final class FearArena {
         final Arena arena;
         @Nullable
         UUID fear;
+        /** The fear itself, and how much of its HEART it had left: lost sight of (its place not loaded), it is not beaten. */
+        @Nullable
+        SomethingMob body;
+        float left = 1;
         long spawnAt, endAt = -1, revealAt = -1;
         /** DROWNING: when everything went black for the next stage; the stage the well is at (its floors gone); who the hands hold. */
         long blackAt = -1;
@@ -257,15 +263,25 @@ public final class FearArena {
 
     // ---------------------------------------------------------------- in and out
 
+    /** Whether the fight in that arena is won, everyone about to go back: nobody comes in now. */
+    public static boolean ending(Arena arena) {
+        Fight fight = FIGHTS.get(arena);
+        return fight != null && fight.won;
+    }
+
     /** Into the fear's arena (put back as new if nobody is fighting there): its house, the fear coming. */
     public static void enter(ServerPlayer player, Arena arena) {
+        enter(player, arena, new ReturnPoint(player.level().dimension(), player.getX(), player.getY(), player.getZ(), player.getYRot(), player.getXRot()));
+    }
+
+    /** ...to go back to {@code from} after it (fear/WorldFears: where it was before the fear took it). */
+    public static void enter(ServerPlayer player, Arena arena, ReturnPoint from) {
         ServerLevel level = player.server.getLevel(LEVEL);
         if (level == null) {
             return;
         }
         if (player.level() != level) {
-            player.setData(ModAttachments.FEAR_ARENA_RETURN, new ReturnPoint(player.level().dimension(),
-                    player.getX(), player.getY(), player.getZ(), player.getYRot(), player.getXRot()));
+            player.setData(ModAttachments.FEAR_ARENA_RETURN, from);
         }
         if (!FIGHTS.containsKey(arena)) {
             build(level, arena);
@@ -289,9 +305,16 @@ public final class FearArena {
             player.teleportTo(level, spawn.getX() + 0.5, spawn.getY(), spawn.getZ() + 0.5, level.getSharedSpawnAngle(), 0);
         } else {
             player.teleportTo(level, back.x(), back.y(), back.z(), back.yRot(), back.xRot());
+            if (level.dimension() == Level.OVERWORLD) {
+                // (Out of the dark that took it: fear/WorldFears.)
+                WorldFears.dark(level, player);
+            }
         }
         player.setData(ModAttachments.FEAR_ARENA_RETURN, ReturnPoint.NONE);
         player.removeEffect(ModEffects.DROWNING);
+        player.setAirSupply(player.getMaxAirSupply());
+        player.setDeltaMovement(Vec3.ZERO);
+        player.fallDistance = 0;
     }
 
     /** A fear left over in an arena from a fight gone (saved with its chunk), loaded again: not the fight's there now, gone. */
@@ -343,6 +366,21 @@ public final class FearArena {
         long now = level.getGameTime();
         List<ServerPlayer> players = playersIn(level, arena);
         Entity fear = fight.fear == null ? null : level.getEntity(fight.fear);
+        if (fear == null && fight.body != null && !fight.body.isDeadOrDying()) {
+            if (!fight.body.isRemoved()) {
+                // (There, its chunk not quite: it is waited for.)
+                return;
+            }
+            if (!players.isEmpty() && !fight.won && fight.body.getRemovalReason() != Entity.RemovalReason.KILLED) {
+                // Gone without being beaten: it comes again, as hurt as it was.
+                com.mojang.logging.LogUtils.getLogger().info("The fear in the arena of {} was gone ({}), not beaten: again", arena.id(), fight.body.getRemovalReason());
+                fight.fear = null;
+                fight.body = null;
+                fight.revealAt = -1;
+                fight.spawnAt = now + 20;
+                return;
+            }
+        }
         if (players.isEmpty()) {
             // Nobody left: the fear goes too.
             if (fear != null) {
@@ -352,6 +390,13 @@ public final class FearArena {
             return;
         }
         if (fight.won) {
+            if (now == fight.endAt - BACK_IN) {
+                // (Back through the dark.)
+                for (ServerPlayer player : players) {
+                    net.neoforged.neoforge.network.PacketDistributor.sendToPlayer(player,
+                            new com.omori.omorimod.network.FearBlackoutPayload(BACK_IN - 2, BACK_HOLD, BACK_OUT));
+                }
+            }
             if (now >= fight.endAt) {
                 players.forEach(FearArena::sendBack);
                 FIGHTS.remove(arena);
@@ -372,7 +417,7 @@ public final class FearArena {
                 players.stream().filter(p -> inRoom(p) && p.getZ() < SPIDERS_HALF - 1 && p.getY() < SPIDERS_FLOOR + 4).findFirst()
                         .ifPresent(p -> spidersReveal(level, fight, players, p));
             } else if (now >= fight.spawnAt) {
-                fight.fear = spawnFear(level, arena, players, arena.fearAt()).getUUID();
+                is(fight, spawnFear(level, arena, players, arena.fearAt()));
             }
             return;
         }
@@ -388,7 +433,7 @@ public final class FearArena {
             }
             return;
         }
-        float left = mob.getHealth() / mob.getMaxHealth();
+        float left = fight.left = mob.getHealth() / mob.getMaxHealth();
         int phase = left > 2 / 3F ? 1 : left > 1 / 3F ? 2 : 3;
         while (fight.phase < phase) {
             fight.phase++;
@@ -424,7 +469,7 @@ public final class FearArena {
         fear.setNoGravity(true);
         fear.setInvulnerable(true);
         fear.setRevealed(false);
-        fight.fear = fear.getUUID();
+        is(fight, fear);
         fight.revealAt = level.getGameTime();
         for (ServerPlayer player : players) {
             level.playSound(null, at.x, at.y, at.z, se("se_bs_creature"), SoundSource.HOSTILE, 1.2F, 0.6F);
@@ -493,6 +538,15 @@ public final class FearArena {
         }
     }
 
+    /** {@code fear} is that fight's. */
+    private static void is(Fight fight, SomethingMob fear) {
+        fight.fear = fear.getUUID();
+        fight.body = fear;
+        if (fight.left < 1) {
+            fear.setHealth(Math.max(1, fear.getMaxHealth() * fight.left));
+        }
+    }
+
     private static SomethingMob spawnFear(ServerLevel level, Arena arena, List<ServerPlayer> players, Vec3 at) {
         SomethingMob fear = SomethingEntities.type(arena.kind).create(level);
         // Looking at whoever comes in (the fear of heights: down at the landing).
@@ -520,7 +574,10 @@ public final class FearArena {
             Headspace.setOvercomeElsewhere(player, fight.arena.fear, true);
             player.removeEffect(ModEffects.DROWNING);
             player.removeEffect(MobEffects.DARKNESS);
-            OmoriMessages.show(player, Component.translatable(KEY + "overcome." + fight.arena.id()));
+            // (Out there it is the dark that OMORI feared: fear/WorldFears.)
+            boolean dark = fight.arena == Arena.HEIGHTS && WorldFears.brought(player);
+            WorldFears.beaten(player);
+            OmoriMessages.show(player, Component.translatable(KEY + "overcome." + (dark ? "dark" : fight.arena.id())));
         }
     }
 
@@ -725,7 +782,7 @@ public final class FearArena {
         fear.setNoGravity(true);
         fear.setInvulnerable(true);
         fear.setRevealed(false);
-        fight.fear = fear.getUUID();
+        is(fight, fear);
         fight.revealAt = level.getGameTime();
         fight.climbTo = land;
         for (ServerPlayer player : players) {

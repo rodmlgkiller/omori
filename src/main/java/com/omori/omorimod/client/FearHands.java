@@ -174,26 +174,36 @@ public final class FearHands {
             if (held == null) {
                 continue;
             }
-            Vec3 from = each.getValue(), ankle = held.getPosition(partial).add(0, 0.2, 0), way = ankle.subtract(from);
-            double length = way.length();
-            if (length < 0.05) {
-                // (Pulled all the way: the hand holds it where it is.)
-                way = new Vec3(0, 1, 0);
-                length = 1;
-                from = ankle.subtract(way);
-            }
-            Vec3 along = way.scale(1 / length), wrist = ankle.subtract(along.scale(0.85));
-            double cord = Math.max(0, length - 0.85);
-            VertexConsumer out = buffers.getBuffer(RenderType.entityCutoutNoCull(CORD));
-            for (double d = 0; d < cord; d++) {
-                double end = Math.min(d + 1, cord);
-                ribbon(out, pose, m, from.add(along.scale(d)).subtract(cam), from.add(along.scale(end)).subtract(cam), 0.5F, frame, (float) (end - d));
-            }
-            ribbon(buffers.getBuffer(RenderType.entityCutoutNoCull(HAND)), pose, m, wrist.subtract(cam), ankle.add(along.scale(0.15)).subtract(cam), 0.5F,
-                    frame, 1);
+            one(buffers, pose, m, cam, each.getValue(), held.getPosition(partial).add(0, 0.2, 0), frame, 1, 0.15);
         }
-        buffers.endBatch(RenderType.entityCutoutNoCull(CORD));
-        buffers.endBatch(RenderType.entityCutoutNoCull(HAND));
+        drawn(buffers);
+    }
+
+    /** One of them from {@code from} (what it comes out of) to {@code to} (what it holds), so big, drawn now (client/WorldFearClient). */
+    static void reaching(PoseStack pose, MultiBufferSource.BufferSource buffers, Vec3 cam, Vec3 from, Vec3 to, float size, float partial) {
+        one(buffers, pose, pose.last().pose(), cam, from, to, (int) ((Minecraft.getInstance().level.getGameTime() + partial) / WAVE_TICKS) % WAVE, size, 0.4);
+        drawn(buffers);
+    }
+
+    private static void one(MultiBufferSource.BufferSource buffers, PoseStack pose, Matrix4f m, Vec3 cam, Vec3 from, Vec3 ankle, int frame,
+                            float size, double past) {
+        Vec3 way = ankle.subtract(from);
+        double length = way.length();
+        if (length < 0.05) {
+            // (Pulled all the way: the hand holds it where it is.)
+            way = new Vec3(0, 1, 0);
+            length = 1;
+            from = ankle.subtract(way);
+        }
+        Vec3 along = way.scale(1 / length), wrist = ankle.subtract(along.scale((1 - past) * size));
+        double cord = Math.max(0, length - (1 - past) * size);
+        VertexConsumer out = buffers.getBuffer(RenderType.entityCutoutNoCull(CORD));
+        for (double d = 0; d < cord; d += size) {
+            double end = Math.min(d + size, cord);
+            ribbon(out, pose, m, from.add(along.scale(d)).subtract(cam), from.add(along.scale(end)).subtract(cam), 0.5F * size, frame, (float) (end - d) / size);
+        }
+        ribbon(buffers.getBuffer(RenderType.entityCutoutNoCull(HAND)), pose, m, wrist.subtract(cam), ankle.add(along.scale(past * size)).subtract(cam), 0.5F * size,
+                frame, 1);
     }
 
     /**
@@ -222,12 +232,16 @@ public final class FearHands {
      * camera: frame {@code frame} of its texture, the lowest {@code shown} of it.
      */
     private static void ribbon(VertexConsumer out, PoseStack pose, Matrix4f m, Vec3 a, Vec3 b, float half, int frame, float shown) {
+        ribbon(out, pose, m, a, b, half, (frame + 1 - shown) / WAVE, (frame + 1F) / WAVE);
+    }
+
+    /** ...from {@code v1} of its texture (at {@code a}) to {@code v0} (at {@code b}). */
+    static void ribbon(VertexConsumer out, PoseStack pose, Matrix4f m, Vec3 a, Vec3 b, float half, float v0, float v1) {
         Vec3 side = b.subtract(a).cross(a.add(b).scale(0.5));
         if (side.lengthSqr() < 1e-8) {
             side = new Vec3(1, 0, 0);
         }
         side = side.normalize().scale(half);
-        float v0 = (frame + 1 - shown) / WAVE, v1 = (frame + 1F) / WAVE;
         vertex(out, pose, m, (float) (b.x - side.x), (float) (b.y - side.y), (float) (b.z - side.z), 0, v0);
         vertex(out, pose, m, (float) (a.x - side.x), (float) (a.y - side.y), (float) (a.z - side.z), 0, v1);
         vertex(out, pose, m, (float) (a.x + side.x), (float) (a.y + side.y), (float) (a.z + side.z), 1, v1);
@@ -253,7 +267,7 @@ public final class FearHands {
         vertex(out, pose, m, x1, y1, z1, 1, v0);
     }
 
-    private static void vertex(VertexConsumer out, PoseStack pose, Matrix4f m, float x, float y, float z, float u, float v) {
+    static void vertex(VertexConsumer out, PoseStack pose, Matrix4f m, float x, float y, float z, float u, float v) {
         out.addVertex(m, x, y, z).setColor(0xFFFFFFFF).setUv(u, v).setOverlay(OverlayTexture.NO_OVERLAY).setLight(LightTexture.FULL_BRIGHT)
                 .setNormal(pose.last(), 0, 1, 0);
     }

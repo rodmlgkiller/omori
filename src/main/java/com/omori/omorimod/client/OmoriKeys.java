@@ -75,7 +75,8 @@ public final class OmoriKeys {
      */
     @SubscribeEvent
     public static void onRenderLayer(RenderGuiLayerEvent.Pre event) {
-        if (hidesHud() && !event.getName().equals(BlackSpaceClient.FLASH_LAYER) && !event.getName().equals(HeadspaceClient.FEAR_LAYER)) {
+        if (hidesHud() && !event.getName().equals(BlackSpaceClient.FLASH_LAYER) && !event.getName().equals(HeadspaceClient.FEAR_LAYER)
+                && !event.getName().equals(WorldFearClient.LAYER)) {
             event.setCanceled(true);
         }
     }

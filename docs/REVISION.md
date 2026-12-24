@@ -1895,3 +1895,40 @@ in capitals, OMORI's hand pointing. Nothing of anyone else's screens changes.
   "Do you want to look at the EMOTION CHART now?", OMORI's own lines, jingle and page turning. Kept in IMPORTANT; used there, it is looked at.
 - In OMORI, HERO gives it in this same map once the HAPPY SPROUT MOLE is beaten. MY DECISIONS: found lying (the user's words: "encontrar" and "recogerlo"), without
   HERO's lines, and before the moles, so that it is had by the time it is needed. The drawing's words stay in English, as HERO wrote them.
+
+## The fears in the OVERWORLD (2026-12-24)
+
+Asked by the user: near a fear, the Vast Forest's picture and music closing in and everything else gone deaf; more while near
+it, slowly less away from it; at its fullest it trembles, its sound, and something takes OMORI to that fear's fight; beaten,
+OMORI is back where it was and never afraid of it again out there. Overcome in the Vast Forest is not overcome here, nor the
+other way (`ModAttachments.WORLD_FEARS_OVERCOME`, `/fear <who> <fear> overcome|afraid world`). Server: `fear/WorldFears`;
+client: `client/WorldFearClient`; the fights are the ones there were (`fear/FearArena`).
+
+- **Drowning.** In deep water (3 blocks or more): 28 seconds to its fullest, 15 with its head under. A black hand of the well's
+  comes out of the bottom a little before it, up through the water (blue as in the fight, for it to be seen), stops, takes its ankle and
+  drags it down as it goes dark (the user: "que se vea la mano salir de las profundidades no solo teletransportarse al jugador"). Back at the water's place it was in, its breath whole.
+- **The dark** (the fear of heights' fight, SOMETHING IN THE DARK's). Light 3 or less, not under the sky: 45 to 70 seconds. The arm
+  that takes it is SOMETHING IN THE DARK's own, cut out of its drawing (`tools/fear/DarkArm.java`).
+- **Spiders.** Near spiders (12 blocks, seen or close by), and a tenth more with each hurt from anything the BANE OF ARTHROPODS is
+  for. From 15 % on, while anything of theirs is near, small ones dig out about it, the sooner the more afraid (12 at most at
+  once); each adds to it, so they come without end unless beaten. They cover it, and the screen.
+- **From outside** (the user): what takes it is seen by all; the dark gathers on it, armour and all, till only its black shape is left,
+  its name and bars hidden, and it comes apart in dark particles (`client/DarkBuffers`, `WorldFears.dark`). Back, the same particles.
+
+Decided alone (for the user to review):
+
+- By the water it only gets to 40 % and out at night under the sky to 30 %: uneasy, never taken. Else every shore and every night
+  would end in a fight. In water, in caves and in unlit rooms, to its fullest.
+- Only in Minecraft's own overworld, in survival or adventure; none in peaceful. NIGHT VISION: no fear of the dark.
+- The fears' fights keep their own levels (40 to 50), whoever is taken. The small spiders are of OMORI's own level.
+- Beaten by the fear: WHITE SPACE, as anywhere; out of it, OMORI is where it was before the fight (it used to be the empty arena)
+  and left alone for 5 minutes.
+- Nothing hurts it while it is being taken, nor can it move. Beaten in the dark's fight, it says the fear of the dark, not of heights.
+- The BANE OF ARTHROPODS now works on the small spiders and the BABY SPIDERS.
+- By the water, in the sea and in the dark the screen gets less dark than in the Vast Forest (68 %, not 92 %), and lighter while it is taken: at
+  92 % nothing of what comes for it was seen.
+- A small spider's bite adds 4 %, not 10 %: with many at once it went from nothing to its fullest in seconds.
+- Found on the way: a fear's fight was won by itself if the fear was, for a moment, not loaded. Now it is waited for, or comes again
+  with the HEART it had left (`FearArena.is`, `Fight.body`).
+
+Tests: `world_fears` (water, dark, spiders, seen). Pictures: `docs/miedos`.

@@ -18,8 +18,8 @@ import java.util.Set;
 /**
  * While its own OMORI is being taken back to WHITE SPACE (any of its ways, client/DefeatClient) or its PLOT ARMOR has
  * just saved it: the music and the world's sounds muffled (quieter), the moment's own sounds as they are. Once it has
- * stabbed itself, the music stops altogether (as in OMORI) until it is up again. (SoundEngineMixin asks
- * {@link #volume}.)
+ * stabbed itself, the music stops altogether (as in OMORI) until it is up again. And as it grows afraid in the
+ * overworld (client/WorldFearClient). (SoundEngineMixin asks {@link #volume}.)
  */
 @EventBusSubscriber(modid = OmoriMod.MOD_ID, value = Dist.CLIENT)
 public final class SoundMuffle {
@@ -29,7 +29,7 @@ public final class SoundMuffle {
     /** Per tick, towards where it is going. */
     private static final float EASE = 0.15F;
 
-    private static float others = 1, music = 1;
+    private static float others = 1, music = 1, afraid;
 
     private SoundMuffle() {
     }
@@ -50,6 +50,7 @@ public final class SoundMuffle {
 
     /** SoundEngineMixin: {@code volume} (as the options make it) for {@code sound}, muffled or not. */
     public static float volume(SoundInstance sound, float volume) {
+        volume *= WorldFearClient.heard(sound);
         if (others >= 1 && music >= 1) {
             return volume;
         }
@@ -75,7 +76,10 @@ public final class SoundMuffle {
         float othersWas = others, musicWas = music;
         others = ease(others, othersTo);
         music = musicTo == 0 ? 0 : ease(music, musicTo);
-        if (others != othersWas || music != musicWas) {
+        float afraidWas = afraid;
+        // (Told in steps: the sound engine goes over all it plays each time.)
+        afraid = Math.round(WorldFearClient.fear() * 50) / 50F;
+        if (others != othersWas || music != musicWas || afraid != afraidWas) {
             for (SoundSource source : SoundSource.values()) {
                 if (source != SoundSource.MASTER) {
                     mc.getSoundManager().updateSourceVolume(source, mc.options.getSoundSourceVolume(source));

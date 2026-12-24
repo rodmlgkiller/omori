@@ -47,6 +47,11 @@ public final class OmoriNameTags {
             event.setCanRender(net.neoforged.neoforge.common.util.TriState.FALSE);
             return;
         }
+        if (WorldFearClient.covered(event.getEntity()) > 0.3F) {
+            // (A fear's dark over it.)
+            event.setCanRender(net.neoforged.neoforge.common.util.TriState.FALSE);
+            return;
+        }
         // (OMORI?: its own name.)
         if (event.getEntity() instanceof Player player && !com.omori.omorimod.twoside.MirrorOmori.is(player) && OmoriNamesConfig.nameTag() && ClassUtil.hasClass(player, OmoriClassRules.OMORI)) {
             event.setContent(Component.literal(OmoriNamesConfig.name()));

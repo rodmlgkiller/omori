@@ -135,6 +135,7 @@ public final class HeadspaceClient {
         FearRevealClient.init0();
         FearBlackout.init0();
         FearHands.init0();
+        WorldFearClient.init0();
         BasilStageClient.init0();
         com.omori.omorimod.network.SyncFearsPayload.clientHandler = payload -> overcome = payload.overcome();
         com.omori.omorimod.network.ScreenFadePayload.clientHandler = payload -> {
@@ -297,13 +298,13 @@ public final class HeadspaceClient {
         }
         int width = graphics.guiWidth(), height = graphics.guiHeight();
         if (fear > 0 && fearKind != null) {
-            drawFear(graphics, fearKind, OVERLAY_MAX * fear, Mth.lerp(fear, SCALE_FROM, SCALE_TO), fear);
+            drawWorldFear(graphics, fearKind, fear, OVERLAY_MAX * fear, 0, 0, 1);
         } else if (subsideStart >= 0 && subsideKind != null) {
             // Bursting away: its picture to 300%, gone; the dark gone a little after.
             long since = System.currentTimeMillis() - subsideStart;
             float picture = Mth.clamp(since / (float) SUBSIDE_PICTURE_MS, 0, 1), dark = Mth.clamp(since / (float) SUBSIDE_DARK_MS, 0, 1);
             drawFear(graphics, subsideKind, OVERLAY_MAX * subsideFrom * (1 - dark),
-                    Mth.lerp(picture, Mth.lerp(subsideFrom, SCALE_FROM, SCALE_TO), 3), subsideFrom * (1 - picture));
+                    Mth.lerp(picture, Mth.lerp(subsideFrom, SCALE_FROM, SCALE_TO), 3), subsideFrom * (1 - picture), 0, 0);
         }
         long since = System.currentTimeMillis() - fadeStart;
         if (fadeOutStart >= 0) {
@@ -315,13 +316,18 @@ public final class HeadspaceClient {
         }
     }
 
-    /** A fear over the screen: its dark ({@code dark} 0..1), its picture {@code scale} of its size, {@code alpha} of it showing. */
-    private static void drawFear(GuiGraphics graphics, HsFear.Kind kind, float dark, float scale, float alpha) {
+    /** A fear over the screen, that much afraid (0..1), so dark (0..1), its picture so far off its place and so much bigger (client/WorldFearClient). */
+    static void drawWorldFear(GuiGraphics graphics, HsFear.Kind kind, float fear, float dark, float dx, float dy, float grow) {
+        drawFear(graphics, kind, dark, Mth.lerp(fear, SCALE_FROM, SCALE_TO) * grow, fear, dx, dy);
+    }
+
+    /** ...its dark ({@code dark} 0..1), its picture {@code scale} of its size, {@code alpha} of it showing. */
+    private static void drawFear(GuiGraphics graphics, HsFear.Kind kind, float dark, float scale, float alpha, float dx, float dy) {
         int width = graphics.guiWidth(), height = graphics.guiHeight();
         graphics.fill(0, 0, width, height, Math.round(dark * 255) << 24);
         float unit = Math.max(width / 640F, height / 480F);
         int size = Math.round(PICTURE_PX * scale * unit);
-        int centerX = width / 2, centerY = Math.round((kind == HsFear.Kind.DROWNING ? 150 : 180) * unit);
+        int centerX = Math.round(width / 2F + dx), centerY = Math.round((kind == HsFear.Kind.DROWNING ? 150 : 180) * unit + dy);
         RenderSystem.enableBlend();
         graphics.setColor(1, 1, 1, alpha);
         graphics.blit(OmoriSprites.rl(switch (kind) {

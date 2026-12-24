@@ -61,8 +61,10 @@ public final class SpiderNest {
     }
 
     static boolean there(ServerPlayer player) {
+        // (Or in the overworld, afraid of them: fear/WorldFears.)
         return player.isAlive() && !player.isRemoved() && !player.isSpectator() && !OmoriDefeat.active(player)
-                && Headspace.mapAt(player.getX(), player.getY(), player.getZ()) == MAP;
+                && (player.level().dimension() == Headspace.levelOf(MAP) && Headspace.mapAt(player.getX(), player.getY(), player.getZ()) == MAP
+                || com.omori.omorimod.fear.WorldFears.spidersAfter(player));
     }
 
     @Nullable
@@ -123,6 +125,11 @@ public final class SpiderNest {
         if (now >= 0) {
             player.addEffect(new MobEffectInstance(ModEffects.SPEED_DOWN, SLOWS, now));
         }
+    }
+
+    /** Those on it still: its SPEED DOWN told anew (fear/WorldFears). */
+    public static void keepSlow(ServerPlayer player) {
+        slow(player);
     }
 
     /** A click of that player's on that one of those over its eyes. */
@@ -195,16 +202,25 @@ public final class SpiderNest {
     /** One of them out of the ground there. */
     @Nullable
     public static SmallSpider come(ServerLevel level, Vec3 at) {
+        SmallSpider one = oneMore(level, at, SmallSpiderKind.LEVEL);
+        if (one != null) {
+            ones.add(one);
+        }
+        return one;
+    }
+
+    /** One of them out of the ground there, of that level, not one of the nest's (the overworld's: fear/WorldFears). */
+    @Nullable
+    public static SmallSpider oneMore(ServerLevel level, Vec3 at, int omoriLevel) {
         SmallSpider one = SpiderEntities.SMALL.get().create(level);
         if (one == null) {
             return null;
         }
         one.moveTo(at.x, at.y, at.z, level.random.nextFloat() * 360, 0);
         one.finalizeSpawn(level, level.getCurrentDifficultyAt(BlockPos.containing(at)), MobSpawnType.EVENT, null);
-        one.setOmoriLevel(SmallSpiderKind.LEVEL);
+        one.setOmoriLevel(omoriLevel);
         one.setHealth(one.getMaxHealth());
         level.addFreshEntity(one);
-        ones.add(one);
         return one;
     }
 

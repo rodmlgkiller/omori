@@ -1,0 +1,343 @@
+package com.omori.omoritest;
+
+import com.omori.omorimod.client.WorldFearClient;
+import com.omori.omorimod.exp.OmoriExp;
+import com.omori.omorimod.fear.FearArena;
+import com.omori.omorimod.fear.WorldFears;
+import com.omori.omorimod.headspace.Headspace;
+import com.omori.omorimod.headspace.HsFear;
+import com.omori.omorimod.something.SomethingMob;
+import com.omori.omorimod.spider.SmallSpider;
+import com.omori.omorimod.spider.SpiderNest;
+import com.omori.omorimod.whitespace.WhiteSpace;
+import net.minecraft.client.CameraType;
+import net.minecraft.client.Minecraft;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.Mob;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
+
+import static com.omori.omoritest.OmoriTestMod.*;
+
+/** OMORI's fears in the overworld (the user, 2026-12-24): near what it fears, at its fullest, its fight, back. */
+final class WorldFearTests {
+
+    private static final Vec3 RIM = new Vec3(998.5, -45, 1008.5), WATER = new Vec3(1006.5, -47.6, 1008.5), ROOM = new Vec3(1044.5, -59, 1004.5);
+
+    static void all(Minecraft mc) {
+        section("world_fears.setup");
+        commands(1, "class @s omori", "gamemode survival", "effect clear @s", "emotion @s neutral", "time set noon", "weather clear", "gamerule doMobSpawning false", "gamerule sendCommandFeedback false",
+                "gamerule doDaylightCycle false", "execute in minecraft:overworld run tp @s 1000.5 -60 990.5 0 0", "kill @e[type=!player]");
+        serverCheck(20, "(OMORI level 50, afraid of everything, out there and not)", player -> {
+            OmoriExp.setLevelAndSync(player, 50);
+            player.setHealth(player.getMaxHealth());
+            for (HsFear.Kind kind : HsFear.Kind.values()) {
+                Headspace.setOvercome(player, kind, false);
+                Headspace.setOvercomeElsewhere(player, kind, false);
+            }
+            return true;
+        });
+        step(0, () -> mc.options.setCameraType(CameraType.FIRST_PERSON));
+        water(mc);
+        dark(mc);
+        spiders(mc);
+        for (HsFear.Kind kind : HsFear.Kind.values()) {
+            seen(mc, kind);
+        }
+        section("world_fears.end");
+        commands(1, "execute in minecraft:overworld run tp @s 1000.5 -60 990.5 0 0", "gamemode creative", "gamerule sendCommandFeedback true", "gamerule doMobSpawning true", "gamerule doDaylightCycle true",
+                "time set noon", "kill @e[type=!player]");
+        step(1, () -> mc.options.setCameraType(CameraType.FIRST_PERSON));
+    }
+
+    /** A picture, nothing of the commands' over it. */
+    private static void shot(Minecraft mc, String name) {
+        mc.gui.getChat().clearMessages(false);
+        screenshot(name);
+    }
+
+    private static float fear(ServerPlayer player, HsFear.Kind kind) {
+        return WorldFears.fear(player, kind);
+    }
+
+    private static void water(Minecraft mc) {
+        section("world_fears.water");
+        // (A deep pool, its rim about it.)
+        commands(1, "fill 996 -60 1000 1016 -46 1016 minecraft:stone", "fill 1000 -58 1002 1014 -46 1014 minecraft:water",
+                "tp @s 998.5 -45 1008.5 -90 20");
+        serverUntil(100, "by deep water: afraid of drowning, little by little", player -> fear(player, HsFear.Kind.DROWNING) > 0.03F
+                && fear(player, HsFear.Kind.SPIDERS) == 0 && fear(player, HsFear.Kind.HEIGHTS) == 0);
+        serverCheck(1, "(nearly as much as it gets there)", player -> {
+            WorldFears.setForTests(player, HsFear.Kind.DROWNING, 0.6F);
+            return true;
+        });
+        serverCheck(80, "...never more than uneasy on the shore: it comes down to that", player -> {
+            LOGGER.info("[OMORITEST] on the shore {}", fear(player, HsFear.Kind.DROWNING));
+            return fear(player, HsFear.Kind.DROWNING) < 0.56F && fear(player, HsFear.Kind.DROWNING) > 0.3F;
+        });
+        step(1, () -> {
+            LOGGER.info("[OMORITEST] shown {}, the world at {}, music {}", WorldFearClient.fear(), WorldFearClient.quiet(), WorldFearClient.music());
+            check("...seen, its music playing, the rest quiet", WorldFearClient.fear() > 0.3F && WorldFearClient.music() && WorldFearClient.quiet() < 0.35F);
+        });
+        step(1, () -> shot(mc, "omoritest_wf_shore.png"));
+        commands(1, "tp @s 1006.5 -47.6 1008.5 -90 20");
+        float[] was = {0};
+        serverCheck(10, "(in the water)", player -> {
+            was[0] = fear(player, HsFear.Kind.DROWNING);
+            return player.isInWater();
+        });
+        serverCheck(40, "in it, more and more", player -> fear(player, HsFear.Kind.DROWNING) > was[0] + 0.04F);
+        serverCheck(1, "(all but at its fullest)", player -> {
+            WorldFears.setForTests(player, HsFear.Kind.DROWNING, 0.97F);
+            return true;
+        });
+        serverUntil(60, "at its fullest, taken", WorldFears::taking);
+        until(10, "...trembling", WorldFearClient::trembling);
+        step(12, () -> shot(mc, "omoritest_wf_tremble.png"));
+        until(40, "...the hand comes", () -> WorldFearClient.taken(mc.player));
+        for (int i = 0; i < 6; i++) {
+            int n = i;
+            step(8, () -> shot(mc, "omoritest_wf_water_rise" + n + ".png"));
+        }
+        until(20, "(at its ankle)", () -> true);
+        serverCheck(6, "...nothing hurts it now", player -> !player.hurt(player.damageSources().generic(), 5));
+        step(1, () -> mc.options.setCameraType(CameraType.THIRD_PERSON_BACK));
+        step(4, () -> shot(mc, "omoritest_wf_water_drag.png"));
+        step(1, () -> mc.options.setCameraType(CameraType.FIRST_PERSON));
+        serverUntil(30, "...dragged down", player -> player.getY() < WATER.y - 4);
+        step(1, () -> shot(mc, "omoritest_wf_water_down.png"));
+        fight(mc, FearArena.Arena.DROWNING);
+        serverUntil(400, "beaten, back in the water where it was", player -> {
+            boolean back = player.level().dimension() == Level.OVERWORLD;
+            if (back) {
+                LOGGER.info("[OMORITEST] back at {}", player.position());
+            }
+            return back && player.position().distanceTo(WATER) < 4 && player.isInWater();
+        });
+        serverCheck(120, "never again afraid of it out there, still so in the Vast Forest", player -> {
+            LOGGER.info("[OMORITEST] {} {} {}", Headspace.overcomeElsewhere(player, HsFear.Kind.DROWNING), Headspace.overcome(player, HsFear.Kind.DROWNING), fear(player, HsFear.Kind.DROWNING));
+            return Headspace.overcomeElsewhere(player, HsFear.Kind.DROWNING) && !Headspace.overcome(player, HsFear.Kind.DROWNING)
+                    && fear(player, HsFear.Kind.DROWNING) == 0 && player.isInWater();
+        });
+        step(1, () -> check("...nothing over its eyes, the music gone, heard as ever", WorldFearClient.fear() == 0 && !WorldFearClient.music() && WorldFearClient.quiet() == 1));
+        step(1, () -> shot(mc, "omoritest_wf_water_back.png"));
+    }
+
+    /** In its arena: its fight there; its fear beaten at once. */
+    private static void fight(Minecraft mc, FearArena.Arena arena) {
+        String id = arena.id();
+        checkOnceIn(FearArena.LEVEL, 60, id + ": in the fear's fight", () -> true);
+        serverCheck(1, id + ": its arena, a fight going on", player -> FearArena.Arena.at(player.getX()) == arena && FearArena.fighting(arena) && !WorldFears.taking(player));
+        step(1, () -> shot(mc, "omoritest_wf_" + id + "_arena.png"));
+        serverCheck(1, "(down where its fear shows itself)", player -> {
+            Vec3 at = arena.fearAt();
+            switch (arena) {
+                case HEIGHTS -> player.teleportTo(at.x, at.y + 0.2, at.z + 7);
+                case SPIDERS -> player.teleportTo(at.x, at.y + 0.2, at.z + 8);
+                default -> {
+                }
+            }
+            return true;
+        });
+        serverUntil(300, id + ": its fear there", player -> !fears(player, arena).isEmpty() && fears(player, arena).get(0).tickCount > 110);
+        serverCheck(1, "(beaten)", player -> {
+            player.setHealth(player.getMaxHealth());
+            fears(player, arena).forEach(f -> {
+                f.setInvulnerable(false);
+                f.kill();
+            });
+            return true;
+        });
+    }
+
+    private static java.util.List<SomethingMob> fears(ServerPlayer player, FearArena.Arena arena) {
+        return player.serverLevel().getEntitiesOfClass(SomethingMob.class, new AABB(arena.x - 40, -64, -40, arena.x + 40, 320, 100), m -> m.getTags().contains(FearArena.TAG));
+    }
+
+    private static void dark(Minecraft mc) {
+        section("world_fears.dark");
+        commands(1, "fill 1038 -61 998 1052 -52 1012 minecraft:stone", "fill 1039 -60 999 1051 -53 1011 minecraft:air",
+                "execute in minecraft:overworld run tp @s 1044.5 -60 1004.5 0 0");
+        serverUntil(120, "in the dark: afraid of it", player -> fear(player, HsFear.Kind.HEIGHTS) > 0.04F && fear(player, HsFear.Kind.DROWNING) == 0);
+        commands(1, "setblock 1046 -60 1006 minecraft:torch");
+        serverCheck(10, "(a light)", player -> {
+            WorldFears.setForTests(player, HsFear.Kind.HEIGHTS, 0.6F);
+            return true;
+        });
+        serverCheck(60, "by a light, slowly calm again", player -> {
+            LOGGER.info("[OMORITEST] by the torch {}", fear(player, HsFear.Kind.HEIGHTS));
+            return fear(player, HsFear.Kind.HEIGHTS) < 0.56F && fear(player, HsFear.Kind.HEIGHTS) > 0.4F;
+        });
+        step(1, () -> shot(mc, "omoritest_wf_dark.png"));
+        commands(1, "setblock 1046 -60 1006 minecraft:air");
+        serverCheck(10, "(the light gone; all but at its fullest)", player -> {
+            WorldFears.setForTests(player, HsFear.Kind.HEIGHTS, 0.98F);
+            return true;
+        });
+        serverUntil(60, "at its fullest, taken by the dark", WorldFears::taking);
+        until(60, "...a hand comes", () -> WorldFearClient.taken(mc.player));
+        step(5, () -> shot(mc, "omoritest_wf_dark_reach.png"));
+        step(7, () -> shot(mc, "omoritest_wf_dark_held.png"));
+        step(1, () -> mc.options.setCameraType(CameraType.THIRD_PERSON_FRONT));
+        step(3, () -> shot(mc, "omoritest_wf_dark_f5.png"));
+        step(1, () -> mc.options.setCameraType(CameraType.FIRST_PERSON));
+        fight(mc, FearArena.Arena.HEIGHTS);
+        serverUntil(400, "beaten, back in the dark room", player -> player.level().dimension() == Level.OVERWORLD && player.position().distanceTo(ROOM) < 3);
+        serverCheck(100, "the dark is nothing to it now", player -> fear(player, HsFear.Kind.HEIGHTS) == 0 && Headspace.overcomeElsewhere(player, HsFear.Kind.HEIGHTS)
+                && !Headspace.overcome(player, HsFear.Kind.HEIGHTS));
+        // Out at night: uneasy, never taken.
+        commands(1, "time set midnight", "execute in minecraft:overworld run tp @s 1000.5 -60 980.5 0 0");
+        serverCheck(20, "(afraid of the dark again, out at night)", player -> {
+            Headspace.setOvercomeElsewhere(player, HsFear.Kind.HEIGHTS, false);
+            WorldFears.setForTests(player, HsFear.Kind.HEIGHTS, 0.28F);
+            return true;
+        });
+        serverCheck(80, "out at night under the sky, uneasy and no more", player -> {
+            LOGGER.info("[OMORITEST] at night {}", fear(player, HsFear.Kind.HEIGHTS));
+            return Math.abs(fear(player, HsFear.Kind.HEIGHTS) - WorldFears.NIGHT) < 0.01F;
+        });
+        step(1, () -> shot(mc, "omoritest_wf_night.png"));
+        commands(1, "time set noon", "fear @s heights overcome world");
+    }
+
+    private static void spiders(Minecraft mc) {
+        section("world_fears.spiders");
+        Vec3[] before = {Vec3.ZERO};
+        commands(1, "time set noon", "execute in minecraft:overworld run tp @s 1000.5 -60 980.5 0 10", "summon minecraft:spider 1000.5 -60 986.5 {NoAI:1b}",
+                "fear @s heights overcome world", "fear @s drowning overcome world");
+        step(1, () -> SmallSpider.climbsForTests = 0);
+        serverUntil(80, "near a spider: afraid of them", player -> fear(player, HsFear.Kind.SPIDERS) > 0.03F);
+        float[] was = {0};
+        serverCheck(1, "hurt by one, more at once", player -> {
+            was[0] = fear(player, HsFear.Kind.SPIDERS);
+            Mob spider = player.serverLevel().getEntities(EntityType.SPIDER, e -> true).get(0);
+            player.invulnerableTime = 0;
+            boolean hurt = player.hurt(player.damageSources().mobAttack(spider), 3);
+            LOGGER.info("[OMORITEST] hurt {}: {} -> {}", hurt, was[0], fear(player, HsFear.Kind.SPIDERS));
+            return hurt && fear(player, HsFear.Kind.SPIDERS) >= was[0] + WorldFears.HURT - 0.01F;
+        });
+        serverCheck(1, "(as much by a silverfish)", player -> {
+            was[0] = fear(player, HsFear.Kind.SPIDERS);
+            Mob fish = EntityType.SILVERFISH.create(player.serverLevel());
+            player.invulnerableTime = 0;
+            return player.hurt(player.damageSources().mobAttack(fish), 3) && fear(player, HsFear.Kind.SPIDERS) >= was[0] + WorldFears.HURT - 0.01F;
+        });
+        serverUntil(300, "...small ones dig out about it", player -> {
+            player.setHealth(player.getMaxHealth());
+            return WorldFears.small(player).size() >= 2;
+        });
+        step(8, () -> shot(mc, "omoritest_wf_spiders_dig.png"));
+        commands(1, "kill @e[type=minecraft:spider]");
+        serverCheck(2, "(the big one gone, the small ones left)", player -> {
+            WorldFears.setForTests(player, HsFear.Kind.SPIDERS, 0.4F);
+            return WorldFears.small(player).stream().allMatch(s -> s.omoriLevel() == 50);
+        });
+        float[] most = {0};
+        serverUntil(500, "not beaten, more and more of them, and it more afraid", player -> {
+            player.setHealth(player.getMaxHealth());
+            most[0] = Math.max(most[0], fear(player, HsFear.Kind.SPIDERS));
+            WorldFears.setForTests(player, HsFear.Kind.SPIDERS, Math.min(0.8F, fear(player, HsFear.Kind.SPIDERS)));
+            return WorldFears.small(player).size() >= 5 && most[0] > 0.5F;
+        });
+        step(1, () -> shot(mc, "omoritest_wf_spiders_many.png"));
+        serverCheck(1, "(all beaten)", player -> {
+            LOGGER.info("[OMORITEST] {} small ones, fear {}", WorldFears.small(player).size(), fear(player, HsFear.Kind.SPIDERS));
+            WorldFears.small(player).forEach(Entity::discard);
+            WorldFears.setForTests(player, HsFear.Kind.SPIDERS, 0.5F);
+            return true;
+        });
+        serverCheck(100, "all of them beaten, no more come, calm again little by little", player -> {
+            LOGGER.info("[OMORITEST] {} small ones, fear {}", WorldFears.small(player).size(), fear(player, HsFear.Kind.SPIDERS));
+            return WorldFears.small(player).isEmpty() && fear(player, HsFear.Kind.SPIDERS) < 0.45F;
+        });
+        commands(1, "tp @s 1000.5 -60 980.5 0 10", "summon minecraft:spider 1000.5 -60 986.5 {NoAI:1b}");
+        serverCheck(1, "(all but at its fullest)", player -> {
+            WorldFears.setForTests(player, HsFear.Kind.SPIDERS, 0.985F);
+            return true;
+        });
+        serverUntil(60, "at its fullest, taken", WorldFears::taking);
+        serverCheck(1, "(where it was)", player -> {
+            before[0] = player.position();
+            return true;
+        });
+        until(60, "...they come", () -> WorldFearClient.taken(mc.player));
+        step(16, () -> shot(mc, "omoritest_wf_spiders_1.png"));
+        step(1, () -> mc.options.setCameraType(CameraType.THIRD_PERSON_FRONT));
+        step(3, () -> shot(mc, "omoritest_wf_spiders_f5_1.png"));
+        step(1, () -> mc.options.setCameraType(CameraType.FIRST_PERSON));
+        step(8, () -> shot(mc, "omoritest_wf_spiders_2.png"));
+        step(8, () -> shot(mc, "omoritest_wf_spiders_3.png"));
+        step(1, () -> mc.options.setCameraType(CameraType.THIRD_PERSON_FRONT));
+        step(3, () -> shot(mc, "omoritest_wf_spiders_f5_2.png"));
+        step(1, () -> mc.options.setCameraType(CameraType.FIRST_PERSON));
+        checkOnceIn(FearArena.LEVEL, 60, "spiders: in the fear's fight", () -> true);
+        step(1, () -> shot(mc, "omoritest_wf_spiders_arena.png"));
+        commands(1, "execute in minecraft:overworld run kill @e[type=minecraft:spider]");
+        // Beaten by it: WHITE SPACE; out of there, where it was before, left alone a while.
+        serverCheck(1, "(lost: to WHITE SPACE)", player -> {
+            WhiteSpace.skipNextArrival(player);
+            WhiteSpace.send(player);
+            return WhiteSpace.isIn(player.level());
+        });
+        serverCheck(60, "(and out of it)", player -> {
+            WhiteSpace.leave(player);
+            return true;
+        });
+        serverCheck(60, "lost: back where it was, still afraid of them, but left alone a while", player -> {
+            LOGGER.info("[OMORITEST] back at {}, fear {}", player.position(), fear(player, HsFear.Kind.SPIDERS));
+            return player.level().dimension() == Level.OVERWORLD && player.position().distanceTo(before[0]) < 3
+                    && !Headspace.overcomeElsewhere(player, HsFear.Kind.SPIDERS) && fear(player, HsFear.Kind.SPIDERS) == 0;
+        });
+        serverCheck(1, "(that while over)", player -> {
+            WorldFears.noRespiteForTests(player);
+            return SpiderNest.allOn(player).isEmpty();
+        });
+        commands(1, "execute at @s run summon minecraft:spider ~ ~ ~5 {NoAI:1b}");
+        serverUntil(80, "...then afraid again", player -> fear(player, HsFear.Kind.SPIDERS) > 0.03F);
+        commands(1, "gamemode creative");
+        serverCheck(20, "not in creative", player -> fear(player, HsFear.Kind.SPIDERS) == 0);
+        step(20, () -> check("...nothing of it left on the screen", WorldFearClient.fear() < 0.05F));
+        step(1, () -> SmallSpider.climbsForTests = -1);
+    }
+
+    /** As the others see it: another OMORI taken, covered in dark, gone in dark particles. */
+    private static void seen(Minecraft mc, HsFear.Kind kind) {
+        section("world_fears.seen");
+        boolean water = kind == HsFear.Kind.DROWNING;
+        Vec3 there = water ? new Vec3(1009.5, -51, 1010.5) : new Vec3(1000.5, -60, 984.5);
+        String id = kind.name().toLowerCase(java.util.Locale.ROOT);
+        commands(1, "gamemode creative", "time set noon", "kill @e[type=!player]", "fill 996 -60 1000 1016 -46 1016 minecraft:stone",
+                "fill 1000 -58 1002 1014 -46 1014 minecraft:water", water ? "tp @s 1001.5 -53.5 1006.5 -65 5" : "tp @s 1000.5 -60 980.5 0 5");
+        ServerPlayer[] other = {null};
+        serverCheck(20, id + ": (another OMORI)", player -> {
+            other[0] = com.omori.omorimod.testplayer.TestPlayers.put(player.serverLevel(), there, 180, 1024, true);
+            com.omori.omorimod.classes.ClassUtil.setIdentifierAndSync(other[0], com.omori.omorimod.classes.OmoriClassRules.OMORI);
+            return com.omori.omorimod.juice.JuiceUtil.isOmori(other[0]);
+        });
+        serverCheck(10, id + ": (taken)", player -> {
+            WorldFears.takeForTests(other[0], kind);
+            return WorldFears.taking(other[0]);
+        });
+        until(60, id + ": seen by the others, what takes it", () -> WorldFearClient.taken(mc.level.getEntity(other[0].getId())));
+        step(water ? 26 : 8, () -> shot(mc, "omoritest_wf_seen_" + id + "0.png"));
+        for (float covered : new float[]{0.4F, 0.8F, 1}) {
+            until(120, id + ": covered in dark " + covered, () -> mc.level.getEntity(other[0].getId()) != null
+                    && WorldFearClient.covered(mc.level.getEntity(other[0].getId())) >= covered);
+            step(1, () -> shot(mc, "omoritest_wf_seen_" + id + (covered < 0.5F ? 1 : covered < 0.9F ? 2 : 3) + ".png"));
+        }
+        until(60, id + ": gone", () -> mc.level.getEntity(other[0].getId()) == null);
+        step(2, () -> shot(mc, "omoritest_wf_seen_" + id + "4.png"));
+        step(8, () -> shot(mc, "omoritest_wf_seen_" + id + "5.png"));
+        serverCheck(1, id + ": it is in its fight", player -> {
+            boolean there2 = FearArena.isIn(other[0].level());
+            com.omori.omorimod.testplayer.TestPlayers.removeAll();
+            return there2;
+        });
+    }
+
+    private WorldFearTests() {
+    }
+}

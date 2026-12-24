@@ -141,7 +141,9 @@ public final class WhiteSpace {
         }
         if (!isIn(player.level()) && !NeighborsRoom.isIn(player.level()) && !Headspace.isIn(player.level())
                 && !com.omori.omorimod.blackspace.BlackSpace.anywhere(player.level())) {
-            player.setData(ModAttachments.WHITE_SPACE_RETURN, new ReturnPoint(player.level().dimension(),
+            // (Beaten in a fear's arena: back where it was before it, never to the arena, nobody there any more.)
+            ReturnPoint before = com.omori.omorimod.fear.FearArena.isIn(player.level()) ? player.getData(ModAttachments.FEAR_ARENA_RETURN) : ReturnPoint.NONE;
+            player.setData(ModAttachments.WHITE_SPACE_RETURN, before.known() ? before : new ReturnPoint(player.level().dimension(),
                     player.getX(), player.getY(), player.getZ(), player.getYRot(), player.getXRot()));
         }
         ensureRoom(level);
