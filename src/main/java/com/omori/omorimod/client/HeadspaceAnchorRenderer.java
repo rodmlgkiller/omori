@@ -265,12 +265,17 @@ public class HeadspaceAnchorRenderer implements BlockEntityRenderer<HsAnchorBloc
                 if (dx * dx + dz * dz > THING_DISTANCE * THING_DISTANCE) {
                     continue;
                 }
+                // (INCUBATION CHAMBER's bodies: eaten, or coming up out of the ground.)
+                float sunk = id == com.omori.omorimod.crawler.CrawlerFight.MAP ? com.omori.omorimod.client.crawler.CrawlerClient.sunk(thing.thing) : 0;
+                if (Float.isNaN(sunk)) {
+                    continue;
+                }
                 VertexBuffer mesh = thing.mesh();
                 if (bound != mesh) {
                     mesh.bind();
                     bound = mesh;
                 }
-                Matrix4f matrix = new Matrix4f(modelView).translate(thing.x, thing.y, thing.z);
+                Matrix4f matrix = new Matrix4f(modelView).translate(thing.x, thing.y + sunk, thing.z);
                 if (!thing.fixed) {
                     // (Clouds too: standing up there, turned to the camera.)
                     matrix.rotateY((float) Math.atan2(dx, dz));

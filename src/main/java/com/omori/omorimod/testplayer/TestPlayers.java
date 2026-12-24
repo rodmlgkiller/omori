@@ -162,6 +162,14 @@ public final class TestPlayers {
 
     private static TestPlayer put(ServerLevel level, int number, Vec3 at, float yaw, int hp, boolean armored) {
         TestPlayer player = new TestPlayer(level, profile(number), number, at, yaw, hp, armored);
+        join(player);
+        THERE[number - 1] = player;
+        return player;
+    }
+
+    /** Among the server's players, and into its level: every client told. (Also of twoside/MirrorOmori, that is none of those here.) */
+    public static void join(TestPlayer player) {
+        ServerLevel level = player.serverLevel();
         MinecraftServer server = level.getServer();
         PlayerListAccessor lists = (PlayerListAccessor) server.getPlayerList();
         lists.omori$players().add(player);
@@ -169,8 +177,6 @@ public final class TestPlayers {
         // Who it is first (a client makes no player it has not been told of), then its body into its level.
         server.getPlayerList().broadcastAll(ClientboundPlayerInfoUpdatePacket.createPlayerInitializing(List.of(player)));
         level.addNewPlayer(player);
-        THERE[number - 1] = player;
-        return player;
     }
 
     /** All of them taken away (those still to come back too). How many. */
@@ -179,7 +185,7 @@ public final class TestPlayers {
         BACK.clear();
         for (int i = 0; i < MOST; i++) {
             if (THERE[i] != null) {
-                take(THERE[i]);
+                leave(THERE[i]);
                 THERE[i] = null;
                 gone++;
             }
@@ -188,7 +194,7 @@ public final class TestPlayers {
     }
 
     /** Out of the game, as a player that leaves: whatever is kept of a player by its id let go, its body gone, every client told. */
-    private static void take(TestPlayer player) {
+    public static void leave(TestPlayer player) {
         MinecraftServer server = player.server;
         EventHooks.firePlayerLoggedOut(player);
         if (!player.isRemoved()) {
@@ -211,7 +217,7 @@ public final class TestPlayers {
             if (player != null && player.isRemoved()) {
                 THERE[i] = null;
                 boolean killed = player.getRemovalReason() == Entity.RemovalReason.KILLED;
-                take(player);
+                leave(player);
                 if (killed) {
                     BACK.add(new Back(player.number(), player.homeLevel(), player.home(), player.homeYaw(), player.hp(), player.armored(),
                             server.getTickCount() + BACK_AFTER));

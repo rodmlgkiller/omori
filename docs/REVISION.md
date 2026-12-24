@@ -1752,3 +1752,54 @@ matarlo por daño".
   - One dives at a time at each OMORI; missed or thrown off, it does not dive again for ten seconds.
   - The one that takes the leg comes even with twenty there.
 - Test sections: bs_11_learning, bs_11_grab, bs_11_dive (new). Sheet: docs/blackspace/segmento_11_correr_agarrar_lanzarse.png.
+
+## The user's nine points: RED HANDS, segments 1 to 17, JUICE bars, three bosses (2026-12-24)
+
+The words of all nine are in the project memory note `omori-nine-points`. Each point: what was made, then MY DECISIONS for the user to change.
+
+1. RED HANDS (once a sequence's key is had) are drawn after everything dark and with a red glow (`client/BrightTypes`).
+   - The hand's glow comes and goes slowly.
+2. Segment 2 (SUBCONSCIOUS SPILL). The cloud says "Follow the cloud!" when OMORI comes near and then goes before it to the key
+   (`client/CloudGuide`), waiting when OMORI falls behind. What stands there is walked into as it is drawn, and used where it is seen.
+   - The cloud has no body. It goes 7 blocks before OMORI and stops when OMORI is 12 behind.
+3. Weak SOMETHINGs, level 40 (`something/SequenceSomethings`): five or six about each OMORI in segments 1, 3, 4 and 5, three in 14.
+   - A hit takes 8% of HEART at most. Each gives 240 EXP and 40 CLAMS. They come from behind OMORI or from 22 blocks on.
+4. Segment 7's last melon becomes the MELON MIMIC (`melon/boss`, `client/melon`), level 42.
+   - Its attacks: a hand's blow, both hands and a ring to be jumped, melons spat up, seeds. Its body 40 hits, each arm 8.
+   - An arm gone grows again whole in 7 s; meanwhile the other guards and the body does nothing else.
+   - Beaten: 10 WATERMELON JUICES, 12000 EXP, 1200 CLAMS, the key.
+   - OMORI is put 7.5 blocks off as it comes together, so as not to be inside it.
+5. Segment 7 is walked into as it is drawn: only trees, what stands there and the map's sides.
+6. Segment 9 (`spider/`): up to 16 small spiders of level 40 about each OMORI, one about every 0.7 s, for as long as it is there.
+   - "Lockear la telaraña" was read as: the web always hangs between its two trees, whoever looks. It could also mean that the web
+     stays shut: to be asked.
+   - OMORI can walk while one is on its eyes. One at a time.
+7. Segment 15 (`twoside/`, `client/twoside`): the mirrors crack with OMORI's own six drawings and burst in pieces of glass. Behind the
+   last stands OMORI?, a player of the server's own with nobody behind it: the same rules as a player for knife, skills, follow-ups,
+   POCKET and PLOT ARMOR. `MirrorBrain` moves it: it closes in, circles, strikes, jumps back, uses its skills by what they are for,
+   follow-ups by what it feels, eats and drinks when low, and runs to do so.
+   - Its 7 things: 3 to eat, 2 to drink, a BIG RUBBER BAND, a toy that makes it feel. All follow-ups, even if OMORI has none.
+   - Its PLOT ARMOR saves it once, as a player's. 14000 EXP, 1400 CLAMS.
+   - MARI waits until it is beaten. The dark of the broken mirrors is less than half as strong while it is fought.
+   - The player's class level, charms and emotion are copied as they are when the last mirror breaks.
+8. JUICE bars (`juice/JuiceSync`): omori players see that of whoever has not all of it; everyone sees that of omori players, always.
+9. Segment 17's KING CRAWLER (`crawler/`, `client/crawler`), level 44. The key is at the east end (tile 73, 20) and no more at (9, 22).
+   Within 12 blocks of it the KING bursts out of the ground behind the key, comes down on it, chews, rears and roars. A head and 16
+   pieces going where the head has been.
+   - Of cuboids in code (`CrawlerModel`), after the picture the user sent on seeing the first one ("no se parece a su diseño del
+     juego"): each piece a pale blue SPROUT MOLE with its leaves and jointed legs; the head dark, scribbled in blue and violet, four
+     red eyes, two toothed pincers. Of the user's own words: the faceless ones caught between the moles.
+   - OMORI thrown onto the red edge in the south is sent back onto the ground, where the KING can reach.
+   - What it does: BITE; CHARGE along a red lane (stunned if the lane ends at the edge of the ground); BURROW and up under a red mark;
+     COIL round OMORI and bite; EAT a body (7% of its HEART back; 4.5% lost on its way and it lets it be); SHAKE each 15% lost.
+   - SHAKE: 1 to 5 glitched SPROUT MOLES and 1 or 2 faceless ones that run and dive, all level 40, nine at once at most. HEART it
+     gets back does not make it shake again for the same 15%.
+   - A hit on its body is three quarters of one on its head. Under the ground nothing hurts it.
+   - Bodies eaten come up again 20 s after (`CrawlerFight.BODY_BACK`), beaten or not.
+   - Beaten, it bursts from its tail to its head, and those it shook off go with it. 16000 EXP, 1600 CLAMS, the key.
+- Every boss has the fears' bar, never Minecraft's (the user, 2026-12-24): purple with twelve notches is how the mod knows one.
+- In all three fights the ENERGY bar is under the boss's, so follow-ups can be used. The segments' own music goes on: no boss music.
+- A key left by who was beaten lies there a little over a second before it can be taken (`DroppedKeys.LIES`), so that it is seen.
+- All three: OMORI gone or beaten, the boss goes too, and is there again when OMORI comes back.
+- Test sections: bs_02_cloud, bs_weak_somethings, bs_07_mimic, bs_07_views, bs_09_spiders, bs_15_mirror, bs_17_king.
+- Pictures: `docs/blackspace/nueve_1` to `nueve_4`.

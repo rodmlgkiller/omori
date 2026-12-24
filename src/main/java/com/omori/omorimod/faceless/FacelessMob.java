@@ -1,5 +1,6 @@
 package com.omori.omorimod.faceless;
 
+import com.omori.omorimod.crawler.CrawlerFight;
 import com.omori.omorimod.foe.FoeKind;
 import com.omori.omorimod.foe.GlitchingFoe;
 import net.minecraft.network.syncher.EntityDataAccessor;
@@ -82,7 +83,11 @@ public class FacelessMob extends GlitchingFoe {
     private static final int PIN_HITS = 30;
     private static final EntityDimensions HALF = EntityDimensions.scalable(0.95F, 1.2F);
 
+    /** One shaken off KING CRAWLER: before its first dive (ticks). */
+    private static final int SHAKEN_DIVES = 70;
+
     private int stateTicks, hitIn, diveIn, trembles = 60;
+    private boolean shaken;
     /** Whom it holds, or dives at; which way it dives. */
     @Nullable
     private ServerPlayer caught;
@@ -176,6 +181,34 @@ public class FacelessMob extends GlitchingFoe {
         glitchBurst(8);
     }
 
+    /** Shaken off KING CRAWLER (crawler/KingCrawler): in the air, it runs, and dives sooner; not one of MEAT ROOM's. */
+    public void shaken(Who who) {
+        shaken = true;
+        of(who, 0);
+        learn();
+        setState(State.JUMP);
+        diveIn = SHAKEN_DIVES;
+    }
+
+    private boolean there(ServerPlayer player) {
+        return shaken ? CrawlerFight.there(player) : MeatRoom.there(player);
+    }
+
+    /** Where {@code target} will be in so many ticks, going on as it goes. */
+    private Vec3 soon(LivingEntity target, int in) {
+        return shaken ? target.position().add(target.getKnownMovement().multiply(1, 0, 1).scale(in)) : MeatRoom.soon(target, in);
+    }
+
+    /** Whether it may dive at that one now: nobody else is at it. */
+    private boolean divedAt(ServerPlayer player) {
+        return shaken ? there(player) && Grip.open(player) && level().getEntitiesOfClass(FacelessMob.class, player.getBoundingBox().inflate(16), o -> o.dives(player)).isEmpty()
+                : MeatRoom.divedAt(player);
+    }
+
+    private boolean opening() {
+        return !shaken && MeatRoom.opening();
+    }
+
     /** For tests: one that runs, there for long. */
     public void learnForTests() {
         learn();
@@ -261,7 +294,7 @@ public class FacelessMob extends GlitchingFoe {
 
         @Override
         public void tick() {
-            LivingEntity target = MeatRoom.nearest(FacelessMob.this);
+            LivingEntity target = shaken ? CrawlerFight.nearest((ServerLevel) level(), position()) : MeatRoom.nearest(FacelessMob.this);
             setTarget(state() == State.WALK || state() == State.HIT ? target : null);
             stateTicks++;
             hitIn--;
@@ -327,7 +360,7 @@ public class FacelessMob extends GlitchingFoe {
         }
         // (OMORI running past it: the blow begun before it is there, to land as it is.)
         boolean near = near(target, REACH - 0.25)
-                || hitIn <= 0 && near(target, 3.2) && MeatRoom.soon(target, HITS).subtract(position()).horizontalDistance() < REACH - 0.25;
+                || hitIn <= 0 && near(target, 3.2) && soon(target, HITS).subtract(position()).horizontalDistance() < REACH - 0.25;
         if (!near && post != null) {
             if (post.subtract(position()).horizontalDistance() < 0.7) {
                 getNavigation().stop();
@@ -342,13 +375,13 @@ public class FacelessMob extends GlitchingFoe {
         if (!near) {
             // (Its way looked for again now and then, not every tick: there are twenty of them.)
             if (getNavigation().isDone() || (tickCount + getId()) % 4 == 0) {
-                getNavigation().moveTo(target, MeatRoom.opening() ? 0.6 : 1);
+                getNavigation().moveTo(target, opening() ? 0.6 : 1);
             }
             return;
         }
         getNavigation().stop();
         face(target.position());
-        if (hitIn <= 0 && !MeatRoom.opening()) {
+        if (hitIn <= 0 && !opening()) {
             setState(State.HIT);
         }
     }
@@ -357,7 +390,7 @@ public class FacelessMob extends GlitchingFoe {
 
     /** Whether it dives at that one now: running, there long enough, at the right distance, no other at it. */
     private boolean diving(LivingEntity target) {
-        if (!runs() || diveIn > 0 || tickCount < DIVES_FROM || !onGround() || !(target instanceof ServerPlayer player) || !MeatRoom.divedAt(player)) {
+        if (!runs() || diveIn > 0 || tickCount < DIVES_FROM && !shaken || !onGround() || !(target instanceof ServerPlayer player) || !divedAt(player)) {
             return false;
         }
         double far = player.position().subtract(position()).horizontalDistance();
@@ -372,7 +405,7 @@ public class FacelessMob extends GlitchingFoe {
         }
         // (Where OMORI will be as it gets there, going on as it goes.)
         double far = caught.position().subtract(position()).horizontalDistance();
-        Vec3 to = MeatRoom.soon(caught, CROUCHES - stateTicks + (int) Math.round(far / DIVE_ALONG)).subtract(position()).multiply(1, 0, 1);
+        Vec3 to = soon(caught, CROUCHES - stateTicks + (int) Math.round(far / DIVE_ALONG)).subtract(position()).multiply(1, 0, 1);
         face(position().add(to));
         if (stateTicks >= CROUCHES) {
             dive = to.lengthSqr() < 1e-4 ? Vec3.directionFromRotation(0, getYRot()) : to.normalize();
@@ -409,7 +442,7 @@ public class FacelessMob extends GlitchingFoe {
         playSe("blackspace.se.se_bs_shocking", 1.2F, 1.15F);
         playSe("blackspace.se.se_impact2", 0.9F, 0.9F);
         doHurtTarget(player);
-        if (!MeatRoom.there(player)) {
+        if (!there(player)) {
             // (Its last.)
             caught = null;
             setState(State.MISS);
@@ -506,7 +539,9 @@ public class FacelessMob extends GlitchingFoe {
     @Override
     public void die(DamageSource source) {
         if (!level().isClientSide) {
-            MeatRoom.died(this);
+            if (!shaken) {
+                MeatRoom.died(this);
+            }
             if (state() == State.GRAB) {
                 // (Beaten holding OMORI's leg: down its hole, as one stopped on its way out; not beaten on its feet.)
                 setHealth(1);
@@ -527,7 +562,9 @@ public class FacelessMob extends GlitchingFoe {
 
     @Override
     protected void gone() {
-        MeatRoom.beaten(this, beatenBy);
+        if (!shaken) {
+            MeatRoom.beaten(this, beatenBy);
+        }
     }
 
     /** (Falling, its picture goes a long way down from where it is.) */

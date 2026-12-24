@@ -196,6 +196,11 @@ public final class OmoriDefeat {
 
     /** Defeated: falling into the void, its door under it; else on its knees, its door coming. */
     public static void start(ServerPlayer player) {
+        if (player instanceof com.omori.omorimod.twoside.MirrorOmori mirror) {
+            // (No red hand comes for that one: glass.)
+            mirror.shatters();
+            return;
+        }
         if (active(player) || !(player.level() instanceof ServerLevel level)) {
             return;
         }

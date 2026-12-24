@@ -192,6 +192,9 @@ public final class BlackSpaceClient {
             case FACELESS -> com.omori.omorimod.client.faceless.FacelessScene.start(at);
             case MELON -> com.omori.omorimod.client.melon.MelonClient.told(at);
             case MELON_SPLAT -> com.omori.omorimod.client.melon.MelonClient.splat();
+            case CRAWLER -> com.omori.omorimod.client.crawler.CrawlerClient.told(at);
+            case BODY_EATEN -> com.omori.omorimod.client.crawler.CrawlerClient.eaten(at);
+            case MIRROR_SHATTERS -> com.omori.omorimod.client.twoside.BrokenMirrors.shattered(at);
             case DARKEN -> {
                 darken = at;
                 BlackSpaceSequence here = sequence();
@@ -462,9 +465,13 @@ public final class BlackSpaceClient {
             // (Not one given by someone there: the BUTLER's.)
             Vec3 key = BlackSpace.keyThere(progress, sequence) && !sequence.keyGiven() ? BlackSpace.tileCentre(map, sequence.key())
                     : droppedKey(map);
+            if (key == null && map == com.omori.omorimod.crawler.CrawlerFight.MAP) {
+                key = com.omori.omorimod.client.crawler.CrawlerClient.key();
+            }
+            Vec3 lies = key;
             if (key != null) {
                 int step = new int[]{0, 1, 2, 1}[(int) (now / KEY_MS % 4)];
-                standing(pose, camera, key, () -> CutOutSprites.draw(consumer, pose, SHEET,
+                standing(pose, camera, lies, () -> CutOutSprites.draw(consumer, pose, SHEET,
                         (int) SHEET_W, (int) SHEET_H, (KEY_COLUMN + step) * (int) FRAME, KEY_ROW * (int) FRAME, (int) FRAME, (int) FRAME, 2, 0xFFFFFFFF));
             }
             buffers.endBatch(RenderType.entityCutoutNoCull(SHEET));
@@ -581,7 +588,11 @@ public final class BlackSpaceClient {
                 }
             } else if (switchedAt != null && switchedAt != PENDING && event.after() != null) {
                 BlackSpaceSequence.After after = event.after().stage(stage(map, event, mc.screen == null));
-                if (after.sprite() != null) {
+                BlackSpaceSequence.Sprite cracking = com.omori.omorimod.client.twoside.BrokenMirrors.cracking(map, event, switchedAt,
+                        BlackSpace.tileCentre(map, new int[]{event.x(), event.y()}));
+                if (cracking != null) {
+                    sprite = cracking;
+                } else if (after.sprite() != null) {
                     sprite = after.sprite();
                     flat |= after.below();
                 } else if (event.fade() && switchedAt > 0 && Util.getMillis() - switchedAt < FADE_MS) {
@@ -709,6 +720,11 @@ public final class BlackSpaceClient {
             }
         }
         if (used < chase.many() || mc.player == null) {
+            return null;
+        }
+        if (sequence.map() == com.omori.omorimod.twoside.MirrorFight.MAP && droppedKey(sequence.map()) == null
+                && !BlackSpace.clientProgress.keyFound(sequence.index())) {
+            // (Not while OMORI? is to be beaten there.)
             return null;
         }
         long now = Util.getMillis();
@@ -1370,6 +1386,8 @@ public final class BlackSpaceClient {
         Matrix4f still = new Matrix4f();
         if (darkened) {
             float strength = (float) (Math.max(Math.abs(darken.x), Math.max(Math.abs(darken.y), Math.abs(darken.z))) / 255.0);
+            // (Half as dark while OMORI? is fought there, to be seen.)
+            strength *= com.omori.omorimod.client.twoside.BrokenMirrors.mirrorThere() ? 0.45F : 1;
             RenderSystem.setShader(GameRenderer::getPositionColorShader);
             BufferBuilder quad = Tesselator.getInstance().begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_COLOR);
             int colour = Math.round(strength * 0.75F * 255) << 24 | Mth.clamp((int) (128 + darken.x / 2), 0, 255) << 16

@@ -126,7 +126,7 @@ final class MelonTests {
             MelonArm arm = MelonFight.boss().arm(true);
             body[0] = MelonFight.boss().getHealth();
             arm.invulnerableTime = 0;
-            arm.hurt(player.damageSources().playerAttack(player), arm.getMaxHealth() * 0.6F);
+            arm.hurt(player.damageSources().generic(), arm.getMaxHealth() * 0.5F);
             return arm.getHealth() < arm.getMaxHealth() && MelonFight.boss().getHealth() == body[0];
         });
         serverCheck(12, "...broken, of its own HEART: it guards itself", player -> {

@@ -1177,6 +1177,14 @@ final class BlackSpaceFoesTests {
                 step(5, () -> screenshot("omoritest_bs15_broken.png"));
             }
         }
+        // OMORI? behind the last (MirrorTests): beaten here at once; MARI only after it.
+        serverUntil(80, "OMORI? there", player -> com.omori.omorimod.twoside.MirrorFight.mirror() != null && com.omori.omorimod.twoside.MirrorFight.mirror().fights());
+        step(1, () -> check("MARI not there yet", com.omori.omorimod.client.BlackSpaceClient.chaserAt() == null));
+        serverCheck(1, "...beaten", player -> {
+            com.omori.omorimod.twoside.MirrorFight.mirror().shatters();
+            return true;
+        });
+        serverCheck(5, "...the key left there", player -> com.omori.omorimod.blackspace.DroppedKeys.at(player, 512) != null);
         // MARI: still till OMORI comes within 2 tiles, then (a shock) lunging at OMORI, then following, slowly.
         Vec3[] mariAt = new Vec3[1];
         serverCheck(1, "OMORI 4 tiles from MARI", player -> {
@@ -1219,8 +1227,8 @@ final class BlackSpaceFoesTests {
         }
         commands(1, "gamemode survival");
         serverCheck(1, "the BLACK KEY", player -> {
-            var at = com.omori.omorimod.headspace.HsWorld.placement(512);
-            player.connection.teleport(at.blockX(14) + 1, at.y() + 1, at.blockZ(14) + 1, 0, 10);
+            var at = com.omori.omorimod.blackspace.DroppedKeys.at(player, 512);
+            player.connection.teleport(at.x, at.y, at.z, 0, 10);
             return true;
         });
         serverCheck(5, "...picked up", player -> com.omori.omorimod.blackspace.BlackSpace.progress(player).keyFound(14));
@@ -1348,11 +1356,11 @@ final class BlackSpaceFoesTests {
             step(1, com.omori.omorimod.client.BlackSpaceClient::hush);
         }
         serverCheck(1, "the BLACK KEY", player -> {
-            var at = com.omori.omorimod.headspace.HsWorld.placement(506);
-            player.connection.teleport(at.blockX(9) + 1, at.y() + 1, at.blockZ(22) + 1, 0, 10);
+            // (KING CRAWLER's, at the far end: CrawlerTests; here as if beaten.)
+            com.omori.omorimod.blackspace.DroppedKeys.drop(player, 506, player.position());
             return true;
         });
-        serverCheck(5, "...picked up", player -> com.omori.omorimod.blackspace.BlackSpace.progress(player).keyFound(16));
+        serverCheck(35, "...picked up", player -> com.omori.omorimod.blackspace.BlackSpace.progress(player).keyFound(16));
         step(1, () -> SceneScreen.speed = 1);
         commands(1, "blackspace @s reset", "execute in minecraft:overworld run tp @s 1000.5 -60 1000.5 0 0");
 
@@ -1477,7 +1485,7 @@ final class BlackSpaceFoesTests {
         FacelessTests.grabbed(mc);
         FacelessTests.dived(mc);
         ZoneTests.segmentTwo(mc);
-        ZoneTests.segmentSeven(mc); ZoneTests.weakSomethings(mc); ZoneTests.spiders(mc); MelonTests.all(mc);
+        ZoneTests.segmentSeven(mc); ZoneTests.weakSomethings(mc); ZoneTests.spiders(mc); MelonTests.all(mc); MirrorTests.all(mc); CrawlerTests.all(mc);
 
         section("bs_sequence_19");
         // SNOWY HILL (map 455): snowing; its terraces' cliffs standing, stairs up to the church; a statue ("... You feel

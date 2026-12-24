@@ -65,11 +65,25 @@ public final class AvatarSkins {
                 : new PlayerSkin(copy, skin.textureUrl(), skin.capeTexture(), skin.elytraTexture(), skin.model(), skin.secure());
     }
 
+    /** {@code skin} as OMORI?'s (twoside/MirrorOmori): a fifth greyer, cracked all over as a mirror is. */
+    public static PlayerSkin cracked(PlayerSkin skin) {
+        ResourceLocation copy = copyOf(skin.texture(), "cracked", com.omori.omorimod.client.twoside.CrackedSkin::of);
+        return copy == skin.texture() ? skin
+                : new PlayerSkin(copy, skin.textureUrl(), skin.capeTexture(), skin.elytraTexture(), skin.model(), skin.secure());
+    }
+
     private static ResourceLocation copy(ResourceLocation skin, OmoriAvatar avatar) {
         return copy(skin, avatar.getSerializedName(), image -> turn(image, avatar));
     }
 
     private static ResourceLocation copy(ResourceLocation skin, String name, java.util.function.Consumer<NativeImage> turn) {
+        return copyOf(skin, name, image -> {
+            turn.accept(image);
+            return image;
+        });
+    }
+
+    private static ResourceLocation copyOf(ResourceLocation skin, String name, java.util.function.UnaryOperator<NativeImage> turn) {
         String key = skin + "/" + name;
         ResourceLocation copy = COPIES.get(key);
         if (copy != null) {
@@ -86,7 +100,7 @@ public final class AvatarSkins {
                 NOT_READY.put(skin, Util.getMillis());
                 return skin;
             }
-            turn.accept(image);
+            image = turn.apply(image);
             copy = ResourceLocation.fromNamespaceAndPath(OmoriMod.MOD_ID, name + "_skin/" + skin.getNamespace() + "/" + skin.getPath());
             Minecraft.getInstance().getTextureManager().register(copy, new DynamicTexture(image));
             COPIES.put(key, copy);

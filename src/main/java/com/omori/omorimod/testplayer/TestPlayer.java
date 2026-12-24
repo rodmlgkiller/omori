@@ -63,9 +63,9 @@ import java.util.function.Consumer;
  * </ul>
  * It does nothing of its own: it stands where it was put, in survival, never hungry; with a player's 20 of health or as
  * much as it was asked for (/testplayer hp 100), in nothing or in unbreakable netherite armor with Protection IV
- * (/testplayer armored). Killed, nothing of it falls.
+ * (/testplayer armored). Killed, nothing of it falls. (twoside/MirrorOmori is one that does do things of its own.)
  */
-public final class TestPlayer extends ServerPlayer {
+public class TestPlayer extends ServerPlayer {
 
     /**
      * Which of them it is (its name: "Test" and this), where it was put (it comes back there if it is killed), turned which
@@ -79,7 +79,7 @@ public final class TestPlayer extends ServerPlayer {
     private final int hp;
     private final boolean armored;
 
-    TestPlayer(ServerLevel level, GameProfile profile, int number, Vec3 home, float yaw, int hp, boolean armored) {
+    protected TestPlayer(ServerLevel level, GameProfile profile, int number, Vec3 home, float yaw, int hp, boolean armored) {
         super(level.getServer(), level, profile, ClientInformation.createDefault());
         this.number = number;
         this.homeLevel = level.dimension();

@@ -163,7 +163,7 @@ public final class HappyFollowUps {
     private static final int DASH_GRACE = 6;
 
     /** What of one of them is going on: TRICKSHOT's and FRENZY's moments, in turn. */
-    private static final int THROWING = 0, FLYING = 1, STUCK = 2, KICKING = 3, GLITCHED = 4,
+    public static final int THROWING = 0, FLYING = 1, STUCK = 2, KICKING = 3, GLITCHED = 4,
             WINDING = 10, RUNNING = 11, BRAKING = 12, PUSHING = 13, FINISHING = 14, FAILING = 15;
 
     /** One of them going on: whose is the key of {@link #GOING}. */

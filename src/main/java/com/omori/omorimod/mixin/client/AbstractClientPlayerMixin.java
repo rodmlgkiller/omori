@@ -21,6 +21,9 @@ public abstract class AbstractClientPlayerMixin {
         AbstractClientPlayer player = (AbstractClientPlayer) (Object) this;
         if (KnifeRules.isOmori(player)) {
             PlayerSkin skin = AvatarSkins.of(player, cir.getReturnValue());
+            if (com.omori.omorimod.twoside.MirrorOmori.is(player)) {
+                skin = AvatarSkins.cracked(skin);
+            }
             // Not succumbing: blinking, its colours inverted every other moment.
             cir.setReturnValue(com.omori.omorimod.client.SuccumbBlink.inverted(player) ? AvatarSkins.inverted(skin) : skin);
         }

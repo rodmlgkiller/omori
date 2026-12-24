@@ -65,7 +65,6 @@ public final class EnergyBar {
     private static boolean here(LocalPlayer player) {
         return ClassUtil.hasClass(player, OmoriClassRules.OMORI) && !com.omori.omorimod.fear.FearArena.isIn(player.level())
                 && !com.omori.omorimod.client.kitekid.KiteKidClient.fightNear() && !com.omori.omorimod.client.friends.FriendsClient.fightNear()
-                && !com.omori.omorimod.client.melon.MelonClient.fightNear()
                 && !AbyssClient.fighting();
     }
 
@@ -73,6 +72,16 @@ public final class EnergyBar {
     public static boolean shown() {
         LocalPlayer player = Minecraft.getInstance().player;
         return player != null && here(player) && OmoriBattle.get(player).inCombat();
+    }
+
+    /**
+     * How far down it is (the screen's pixels): under the bar of the one fought, where there is one (WATERMELON's mimic, OMORI?,
+     * KING CRAWLER: the follow-ups are used against those).
+     */
+    private static double top() {
+        boolean under = com.omori.omorimod.client.melon.MelonClient.fightNear() || com.omori.omorimod.client.twoside.BrokenMirrors.mirrorThere()
+                || com.omori.omorimod.client.crawler.CrawlerClient.fightNear();
+        return MARGIN_PX + (under ? 20 * Minecraft.getInstance().getWindow().getGuiScale() : 0);
     }
 
     /** Its pixels' size on this screen now (the battle portrait's, less if it would be too wide). */
@@ -88,7 +97,7 @@ public final class EnergyBar {
     /** Where its bottom is on the screen (the screen's own units): what is shown under it (FollowUpClient: the follow-up ready). */
     static float bottom(int guiWidth) {
         Minecraft mc = Minecraft.getInstance();
-        return (float) ((MARGIN_PX + BAR_H * pixelScale(mc, guiWidth)) / mc.getWindow().getGuiScale());
+        return (float) ((top() + BAR_H * pixelScale(mc, guiWidth)) / mc.getWindow().getGuiScale());
     }
 
     private static void render(GuiGraphics graphics, DeltaTracker deltaTracker) {
@@ -109,7 +118,7 @@ public final class EnergyBar {
         int pixelScale = pixelScale(mc, graphics.guiWidth());
         PoseStack pose = graphics.pose();
         pose.pushPose();
-        pose.translate((screenWidth - BAR_W * pixelScale) / 2 / guiScale, MARGIN_PX / guiScale, 0);
+        pose.translate((screenWidth - BAR_W * pixelScale) / 2 / guiScale, top() / guiScale, 0);
         pose.scale((float) (pixelScale / guiScale), (float) (pixelScale / guiScale), 1);
         RenderSystem.enableBlend();
         RenderSystem.defaultBlendFunc();

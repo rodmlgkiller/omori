@@ -35,7 +35,7 @@ public final class OmoriNames {
     @SubscribeEvent
     public static void onTabListName(PlayerEvent.TabListNameFormat event) {
         Player player = event.getEntity();
-        if (OmoriNamesConfig.tabList() && ClassUtil.hasClass(player, OmoriClassRules.OMORI)) {
+        if (!com.omori.omorimod.twoside.MirrorOmori.is(player) && OmoriNamesConfig.tabList() && ClassUtil.hasClass(player, OmoriClassRules.OMORI)) {
             event.setDisplayName(struck(player));
         }
     }
@@ -43,7 +43,7 @@ public final class OmoriNames {
     @SubscribeEvent
     public static void onName(PlayerEvent.NameFormat event) {
         Player player = event.getEntity();
-        if (OmoriNamesConfig.chat() && ClassUtil.hasClass(player, OmoriClassRules.OMORI)) {
+        if (!com.omori.omorimod.twoside.MirrorOmori.is(player) && OmoriNamesConfig.chat() && ClassUtil.hasClass(player, OmoriClassRules.OMORI)) {
             event.setDisplayname(struck(player));
         }
     }

@@ -177,6 +177,8 @@ public final class EntityOverlays {
                         && (faceless.climbs() || com.omori.omorimod.client.faceless.FacelessScene.playing()))
                 // (WATERMELON's mimic: none over it nor its arms while it comes together.)
                 && !com.omori.omorimod.client.melon.MelonClient.forms(entity)
+                // (KING CRAWLER's body: its HEART is its head's.)
+                && !com.omori.omorimod.client.crawler.CrawlerClient.bare(entity)
                 && !(entity instanceof com.omori.omorimod.headspace.MariEntity mari && mari.isToast())
                 && !entity.isInvisibleTo(me)
                 && !(entity instanceof ArmorStand)

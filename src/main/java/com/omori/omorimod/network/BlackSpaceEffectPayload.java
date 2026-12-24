@@ -53,7 +53,13 @@ public record BlackSpaceEffectPayload(Effect effect, Vec3 at) implements CustomP
         /** WATERMELON's last melon, a mimic, comes together ({@code at}: its entity id, from how far on; client/melon/MelonClient). */
         MELON,
         /** A piece of its melons in OMORI's eyes: red over the screen. */
-        MELON_SPLAT
+        MELON_SPLAT,
+        /** OMORI? goes to pieces of glass, {@code at} (blocks; client/twoside/BrokenMirrors). */
+        MIRROR_SHATTERS,
+        /** INCUBATION CHAMBER's KING CRAWLER comes up under its key ({@code at}: its entity id; client/crawler/CrawlerClient). */
+        CRAWLER,
+        /** It has eaten one of the bodies lying there ({@code at}: which, how long ago in ticks). */
+        BODY_EATEN
     }
 
     public static final Type<BlackSpaceEffectPayload> TYPE =

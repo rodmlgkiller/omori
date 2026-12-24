@@ -159,7 +159,9 @@ public class Bs {
                     Matcher snow = Pattern.compile("\"code\":236,\"indent\":\\d+,\"parameters\":\\[\"snow\",(\\d+)").matcher(ev.toString());
                     if (snow.find()) seq.addProperty("snow", Integer.parseInt(snow.group(1)));
                     if (name.equals("Closing Door")) seq.add("door", at);
-                    else if (name.equals("Black Key")) {
+                    else if (name.equals("Black Key") && id == 512) {
+                        // (Not lying about: left by OMORI?, behind TWOSIDE's last mirror (twoside/MirrorFight).)
+                    } else if (name.equals("Black Key")) {
                         seq.add("key", at);
                         // (What is there once it is picked up: SAFE SPOT's daisy.)
                         JsonObject there = keySpot(ev);
@@ -243,7 +245,7 @@ public class Bs {
                     in.add(2);
                     hands.add(in);
                 }
-            } else if (!seq.has("key") && (givesKey != null || basil != null)) {
+            } else if (!seq.has("key") && id != 512 && id != 506 && (givesKey != null || basil != null)) {
                 // (Given by someone there once talked to, not lying about.)
                 seq.add("key", givesKey != null ? givesKey : basil);
                 seq.addProperty("keyGiven", true);

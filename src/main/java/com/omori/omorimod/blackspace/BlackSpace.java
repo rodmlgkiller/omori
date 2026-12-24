@@ -484,6 +484,10 @@ public final class BlackSpace {
      * RED HANDS touched take OMORI back to the room (CE 219). Whether the player was taken away.
      */
     public static boolean sequenceTick(ServerPlayer player, int map, float x, float y) {
+        if (player instanceof com.omori.omorimod.twoside.MirrorOmori) {
+            // (Nothing there is for that one.)
+            return true;
+        }
         // What was to happen by now (on a ride's map too: back to the room at its end).
         List<Later> due = LATER.get(player.getUUID());
         Level was = player.level();
@@ -815,6 +819,10 @@ public final class BlackSpace {
                         ? BlackSpaceEffectPayload.Effect.DARKEN : BlackSpaceEffectPayload.Effect.TINT,
                         new Vec3(event.tint()[0], event.tint()[1], event.tint()[2])));
             }
+        }
+        if (event.after() != null && !after && sequence.map() == com.omori.omorimod.twoside.MirrorFight.MAP) {
+            // The last of TWOSIDE's mirrors leaves OMORI? behind it (the user, 2026-12-24).
+            com.omori.omorimod.twoside.MirrorFight.broke(player, event.x(), event.y());
         }
         if (event.after() != null && !after && event.name().equals(sequence.keyIn()) && keyIn(player, sequence) == null
                 && !progress(player).keyFound(sequence.index())) {
@@ -1300,6 +1308,11 @@ public final class BlackSpace {
     /** Which stage of what it is after that event is at for that player (0: not used yet; 1: its after; 2: its next...). */
     public static int stage(Player player, int map, BlackSpaceSequence.Event event) {
         return stage(SWITCHED.get(player.getUUID()), map, event);
+    }
+
+    /** Whether all there is to use there that is something else after has been used by that player (TWOSIDE's mirrors broken). */
+    public static boolean allSwitched(Player player, BlackSpaceSequence sequence) {
+        return sequence.events().stream().filter(e -> e.after() != null).allMatch(e -> switched(player, sequence.map(), e));
     }
 
     private static int stage(@Nullable Set<String> switched, int map, BlackSpaceSequence.Event event) {

@@ -40,7 +40,8 @@ public final class OmoriNameTags {
             event.setCanRender(net.neoforged.neoforge.common.util.TriState.FALSE);
             return;
         }
-        if (event.getEntity() instanceof Player player && OmoriNamesConfig.nameTag() && ClassUtil.hasClass(player, OmoriClassRules.OMORI)) {
+        // (OMORI?: its own name.)
+        if (event.getEntity() instanceof Player player && !com.omori.omorimod.twoside.MirrorOmori.is(player) && OmoriNamesConfig.nameTag() && ClassUtil.hasClass(player, OmoriClassRules.OMORI)) {
             event.setContent(Component.literal(OmoriNamesConfig.name()));
         }
         if (event.getEntity() == net.minecraft.client.Minecraft.getInstance().player && Cinematic.playing()) {

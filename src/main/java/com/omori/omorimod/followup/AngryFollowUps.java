@@ -144,7 +144,7 @@ public final class AngryFollowUps {
     public static final double LIFT_UP = 0.75, LIFT_AWAY = 0.1;
 
     /** What of one of them is going on. */
-    private static final int STABBING = 0, CUTTING = 1, GUARDING = 2, PRIMED = 3, EXECUTING = 4;
+    public static final int STABBING = 0, CUTTING = 1, GUARDING = 2, PRIMED = 3, EXECUTING = 4;
 
     /** One of them going on: whose is the key of {@link #GOING}. */
     private static final class Going {

@@ -1,0 +1,246 @@
+package com.omori.omoritest;
+
+import com.omori.omorimod.blackspace.BlackSpace;
+import com.omori.omorimod.blackspace.BlackSpaceSequence;
+import com.omori.omorimod.blackspace.DroppedKeys;
+import com.omori.omorimod.client.CinematicScreen;
+import com.omori.omorimod.client.crawler.CrawlerClient;
+import com.omori.omorimod.crawler.CrawlerFight;
+import com.omori.omorimod.crawler.KingCrawler;
+import com.omori.omorimod.faceless.FacelessMob;
+import com.omori.omorimod.glitch.GlitchSproutMole;
+import net.minecraft.client.Minecraft;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.phys.Vec3;
+
+import static com.omori.omoritest.OmoriTestMod.*;
+
+/** INCUBATION CHAMBER's KING CRAWLER (the user's ninth point of 2026-12-24). */
+final class CrawlerTests {
+
+    private CrawlerTests() {
+    }
+
+    private static final int MAP = CrawlerFight.MAP;
+
+    private static void onServer(java.util.function.Consumer<ServerPlayer> does) {
+        serverCheck(1, "(so)", player -> {
+            does.accept(player);
+            return true;
+        });
+    }
+
+    /** From so far before it, to its left, up: at so high of it. */
+    private static void look(double near, double side, double up, double at) {
+        onServer(player -> {
+            KingCrawler boss = CrawlerFight.boss();
+            if (boss != null) {
+                Vec3 way = Vec3.directionFromRotation(0, boss.getYRot()), left = new Vec3(way.z, 0, -way.x);
+                Vec3 p = new Vec3(boss.getX(), CrawlerFight.keyAt().y, boss.getZ());
+                Minecraft.getInstance().execute(() -> cameraAt(p.add(way.scale(near)).add(left.scale(side)).add(0, up, 0), p.add(0, at, 0)));
+            }
+        });
+    }
+
+    private static void put(ServerPlayer player, Vec3 at) {
+        Vec3 to = CrawlerFight.within(at, 1);
+        player.setDeltaMovement(Vec3.ZERO);
+        player.connection.teleport(to.x, to.y, to.z, 90, 0);
+        player.setHealth(player.getMaxHealth());
+    }
+
+    private static void act(KingCrawler.Act act, double far, double near, double side, double up, int... shots) {
+        serverUntil(300, act + ": it waits", player -> {
+            player.setHealth(player.getMaxHealth());
+            return CrawlerFight.boss().act() == KingCrawler.Act.CRAWL;
+        });
+        onServer(player -> {
+            KingCrawler boss = CrawlerFight.boss();
+            put(player, boss.position().add(Vec3.directionFromRotation(0, boss.getYRot()).scale(far)));
+            boss.forced = act;
+        });
+        serverUntil(30, "...it does", player -> CrawlerFight.boss().act() == act);
+        look(near, side, up, 1.4);
+        int now = 1;
+        for (int tick : shots) {
+            step(Math.max(1, tick - now), () -> screenshot("omoritest_king_" + act.name().toLowerCase() + tick + ".png"));
+            now = tick;
+        }
+    }
+
+    static void all(Minecraft mc) {
+        section("bs_17_king");
+        onServer(player -> KingCrawler.holdForTests = true);
+        ZoneTests.enter(17);
+        commands(1, "gamemode survival");
+        BlackSpaceSequence sequence = BlackSpaceSequence.onMap(MAP);
+        serverCheck(1, "no key lying about", player -> sequence.key() == null);
+        serverCheck(1, "far from its key", player -> {
+            put(player, CrawlerFight.keyAt().add(-16, 0, 1));
+            return CrawlerFight.boss() == null;
+        });
+        step(20, () -> {
+            check("its key seen at the far end", CrawlerClient.key() != null);
+            cameraAt(CrawlerFight.keyAt().add(-6, 2, 1), CrawlerFight.keyAt().add(0, 1, 0));
+        });
+        step(3, () -> screenshot("omoritest_king_key.png"));
+        step(1, () -> cameraAt(null, null));
+        serverCheck(1, "nearer", player -> {
+            boolean none = CrawlerFight.boss() == null;
+            put(player, CrawlerFight.keyAt().add(-11, 0, 1));
+            return none;
+        });
+        serverUntil(20, "it comes", player -> CrawlerFight.boss() != null && CrawlerFight.boss().act() == KingCrawler.Act.COME);
+        until(20, "...watched", () -> CrawlerClient.playing() && mc.screen instanceof CinematicScreen);
+        for (int i = 0; i < 18; i++) {
+            int n = i;
+            step(i == 0 ? 6 : 9, () -> screenshot("omoritest_king_come" + (n < 10 ? "0" : "") + n + ".png"));
+        }
+        until(60, "...and over: OMORI's own eyes again", () -> !CrawlerClient.playing() && mc.screen == null);
+        step(1, () -> check("its key eaten", CrawlerClient.key() == null));
+        serverCheck(4, "...it fights", player -> {
+            KingCrawler boss = CrawlerFight.boss();
+            LOGGER.info("[OMORITEST] KING CRAWLER HEART {} x{}, pieces {}; OMORI's {}", boss.getMaxHealth(), boss.heartScale(), boss.piecesForTests().size(), player.getMaxHealth());
+            return boss.fights() && boss.piecesForTests().size() == KingCrawler.SEGMENTS;
+        });
+        step(4, () -> screenshot("omoritest_king_eyes.png"));
+        look(6, 2, 2, 1.8);
+        step(3, () -> screenshot("omoritest_king_front.png"));
+        look(1, 7, 2.4, 1.4);
+        step(3, () -> screenshot("omoritest_king_side.png"));
+        look(-9, 9, 9, 1);
+        step(3, () -> screenshot("omoritest_king_all.png"));
+        float[] was = {0};
+        serverCheck(1, "a piece of it hit: its HEART's", player -> {
+            KingCrawler boss = CrawlerFight.boss();
+            was[0] = boss.getHealth();
+            boss.invulnerableTime = 0;
+            boss.piecesForTests().get(3).hurt(player.damageSources().generic(), 10);
+            return boss.getHealth() < was[0];
+        });
+        act(KingCrawler.Act.BITE, 3.6, 3, 7, 2.6, 8, 14);
+        act(KingCrawler.Act.CHARGE, 9, 5, 8, 7, 20, 30, 38);
+        act(KingCrawler.Act.BURROW, 8, 6, 9, 5, 12, 22, 50, 74, 85, 92, 104);
+        act(KingCrawler.Act.COIL, 6, 1, 13, 13, 40, 70);
+        // Hurt: it eats.
+        int[] body = {0};
+        serverUntil(200, "it waits", player -> CrawlerFight.boss().act() == KingCrawler.Act.CRAWL);
+        serverCheck(1, "hurt; to a body", player -> {
+            KingCrawler boss = CrawlerFight.boss();
+            boss.setHealth(boss.getMaxHealth() * 0.88F);
+            was[0] = boss.getHealth();
+            boss.forced = KingCrawler.Act.EAT;
+            return true;
+        });
+        look(2, 8, 5, 1);
+        step(18, () -> screenshot("omoritest_king_eat0.png"));
+        serverUntil(200, "...eaten, its HEART more", player -> {
+            for (int i = 0; i < CrawlerFight.bodies().size(); i++) {
+                if (!CrawlerFight.thereStill(i)) {
+                    body[0] = i;
+                    return CrawlerFight.boss().getHealth() > was[0];
+                }
+            }
+            return false;
+        });
+        look(4, 7, 3, 1);
+        step(4, () -> screenshot("omoritest_king_eat1.png"));
+        long[] since = {0};
+        serverCheck(30, "(it goes on)", player -> {
+            since[0] = player.level().getGameTime() - CrawlerFight.eatenForTests(body[0]);
+            return !CrawlerFight.thereStill(body[0]);
+        });
+        // 15% less: it shakes.
+        serverUntil(200, "it waits", player -> CrawlerFight.boss().act() == KingCrawler.Act.CRAWL);
+        serverCheck(1, "15% of its HEART lost", player -> {
+            KingCrawler boss = CrawlerFight.boss();
+            boss.setHealth(boss.getMaxHealth() * 0.84F);
+            return true;
+        });
+        serverUntil(10, "...it shakes", player -> CrawlerFight.boss().act() == KingCrawler.Act.SHAKE);
+        look(0, 9, 6, 1);
+        step(10, () -> screenshot("omoritest_king_shake10.png"));
+        step(10, () -> screenshot("omoritest_king_shake20.png"));
+        serverCheck(1, "...SPROUT MOLES and faceless ones off it, of level 40", player -> {
+            var brood = CrawlerFight.boss().broodForTests();
+            long moles = brood.stream().filter(m -> m instanceof GlitchSproutMole).count(), faceless = brood.stream().filter(m -> m instanceof FacelessMob f && f.runs()).count();
+            LOGGER.info("[OMORITEST] shaken off: {} moles, {} faceless", moles, faceless);
+            return moles >= 1 && moles <= 5 && faceless >= 1 && moles + faceless == brood.size()
+                    && brood.stream().allMatch(m -> ((com.omori.omorimod.foe.OmoriFoe) m).omoriLevel() == 40);
+        });
+        step(22, () -> screenshot("omoritest_king_shake42.png"));
+        // (It goes away from there.)
+        act(KingCrawler.Act.CHARGE, 12, 5, 8, 7, 36);
+        serverUntil(500, "the body back, twenty seconds after", player -> {
+            player.setHealth(player.getMaxHealth());
+            if (CrawlerFight.eatenForTests(body[0]) == CrawlerFight.BODY_BACK + 12) {
+                Vec3 at = CrawlerFight.bodies().get(body[0]);
+                mc.execute(() -> cameraAt(at.add(0, 1.2, -3), at.add(0, 0.2, 0)));
+            }
+            return CrawlerFight.eatenForTests(body[0]) >= CrawlerFight.BODY_BACK + 18;
+        });
+        step(1, () -> screenshot("omoritest_king_body_rises.png"));
+        serverUntil(60, "...whole", player -> CrawlerFight.thereStill(body[0]) && Math.abs(player.level().getGameTime() - since[0] - 434) <= 14);
+        step(6, () -> screenshot("omoritest_king_body_back.png"));
+        step(1, () -> cameraAt(null, null));
+        long[] took = {0};
+        serverCheck(1, "left to fight a while", player -> {
+            KingCrawler.holdForTests = false;
+            took[0] = player.level().getGameTime();
+            return true;
+        });
+        java.util.Set<KingCrawler.Act> kinds = java.util.EnumSet.noneOf(KingCrawler.Act.class);
+        java.util.Set<FacelessMob.State> dives = java.util.EnumSet.noneOf(FacelessMob.State.class);
+        int[] hits = {0}, shots = {0};
+        serverUntil(1100, "...of all it does, and it hits", player -> {
+            KingCrawler boss = CrawlerFight.boss();
+            kinds.add(boss.act());
+            boss.broodForTests().stream().filter(m -> m instanceof FacelessMob).forEach(m -> dives.add(((FacelessMob) m).state()));
+            if (player.getHealth() < player.getMaxHealth() - 0.5F) {
+                hits[0]++;
+                LOGGER.info("[OMORITEST] {} took {} of {}", boss.act(), player.getMaxHealth() - player.getHealth(), player.getMaxHealth());
+                player.setHealth(player.getMaxHealth());
+            }
+            long t = player.level().getGameTime() - took[0];
+            if (t % 90 == 40 && shots[0] < 8) {
+                int n = shots[0]++;
+                mc.execute(() -> screenshot("omoritest_king_fight" + n + ".png"));
+            }
+            return t > 800 && kinds.size() >= 5 && hits[0] >= 3;
+        });
+        step(1, () -> LOGGER.info("[OMORITEST] it did {}; its faceless ones {}", kinds, dives));
+        serverCheck(1, "hurt badly", player -> {
+            KingCrawler.holdForTests = true;
+            CrawlerFight.boss().setHealth(CrawlerFight.boss().getMaxHealth() * 0.1F);
+            return true;
+        });
+        serverUntil(400, "it waits", player -> CrawlerFight.boss().act() == KingCrawler.Act.CRAWL || CrawlerFight.boss().act() == KingCrawler.Act.SHAKE);
+        look(4, 9, 6, 1);
+        serverCheck(1, "beaten", player -> {
+            // (Off from where it falls: its key is taken by whoever stands there.)
+            Vec3 off = new Vec3(CrawlerFight.boss().getX() - 12, player.getY(), CrawlerFight.boss().getZ());
+            player.connection.teleport(off.x, off.y, off.z, -90, 0);
+            CrawlerFight.boss().hurt(player.damageSources().genericKill(), 1e6F);
+            return CrawlerFight.boss().isDeadOrDying();
+        });
+        for (int t : new int[]{20, 50, 80, 98, 104}) {
+            step(t == 20 ? 20 : t == 98 ? 18 : t == 104 ? 6 : 30, () -> screenshot("omoritest_king_dies" + t + ".png"));
+        }
+        serverUntil(40, "...gone, none of its brood left, the key on the ground", player -> CrawlerFight.boss() == null && DroppedKeys.at(player, MAP) != null
+                && player.level().getEntitiesOfClass(net.minecraft.world.entity.Mob.class, player.getBoundingBox().inflate(80),
+                m -> m instanceof FacelessMob || m instanceof GlitchSproutMole || m instanceof com.omori.omorimod.crawler.CrawlerSegment).isEmpty());
+        step(20, () -> screenshot("omoritest_king_left.png"));
+        step(1, () -> cameraAt(null, null));
+        serverCheck(1, "to the key", player -> {
+            Vec3 at = DroppedKeys.at(player, MAP);
+            player.connection.teleport(at.x, at.y, at.z, 0, 0);
+            return true;
+        });
+        serverUntil(60, "...had", player -> BlackSpace.progress(player).keyFound(sequence.index()));
+        serverCheck(80, "...and no other KING CRAWLER", player -> {
+            KingCrawler.holdForTests = false;
+            return CrawlerFight.boss() == null;
+        });
+        step(1, () -> mc.setScreen(null));
+    }
+}

@@ -167,10 +167,10 @@ public final class MelonClient {
         }
     }
 
-    /** (Nobody in the way of it while they are still one and more: OMORI stood right by it.) */
+    /** (Nobody in the way of it: OMORI stood right by it, and is put before it meanwhile.) */
     @SubscribeEvent
     public static void onRenderPlayer(RenderPlayerEvent.Pre event) {
-        if (watched >= 0 && age < MelonMimic.FUSES) {
+        if (watched >= 0) {
             event.setCanceled(true);
         }
     }

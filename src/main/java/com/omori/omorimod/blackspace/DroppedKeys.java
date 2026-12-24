@@ -30,8 +30,13 @@ public final class DroppedKeys {
     private DroppedKeys() {
     }
 
+    /** How long it lies there before it can be taken (ticks): whoever stands on it sees it too. And from when, for each. */
+    private static final int LIES = 24;
+    private static final Map<UUID, Long> SEEN_FROM = new HashMap<>();
+
     public static void drop(ServerPlayer player, int map, Vec3 at) {
         DROPPED.computeIfAbsent(player.getUUID(), u -> new HashMap<>()).put(map, at);
+        SEEN_FROM.put(player.getUUID(), player.level().getGameTime() + LIES);
         tell(player, map);
     }
 
@@ -52,12 +57,13 @@ public final class DroppedKeys {
     /** All of them forgotten for {@code player} (/blackspace reset). */
     static void forget(ServerPlayer player) {
         DROPPED.remove(player.getUUID());
+        SEEN_FROM.remove(player.getUUID());
     }
 
     /** Whether {@code player} comes to its key there now: taken (BlackSpace has it then). */
     static boolean takes(ServerPlayer player, int map) {
         Vec3 at = at(player, map);
-        if (at == null || player.position().distanceToSqr(at) > REACH * REACH) {
+        if (at == null || player.level().getGameTime() < SEEN_FROM.getOrDefault(player.getUUID(), 0L) || player.position().distanceToSqr(at) > REACH * REACH) {
             return false;
         }
         DROPPED.get(player.getUUID()).remove(map);
