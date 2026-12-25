@@ -3,8 +3,8 @@ package com.omori.omorimod.stalker;
 import java.util.Random;
 
 /**
- * SOMETHING's game (the user, 2026-12-25): it moves before OMORI so as to be looked at, and W, A, S and D turn OMORI's
- * eyes away. A flat plane of pixels: where the eyes are ({@code x}, {@code y}), where SOMETHING is ({@code sx},
+ * SOMETHING's game (the user, 2026-12-25): it moves before OMORI so as to be looked at, and the mouse turns OMORI's eyes
+ * away. A flat plane of pixels: where the eyes are ({@code x}, {@code y}), where SOMETHING is ({@code sx},
  * {@code sy}), and how much it has been looked at ({@code look}: full, lost; fifteen seconds without that, won). It
  * creeps toward the eyes, draws back and lunges where they are going, and comes apart to take shape ahead of them.
  * Plain arithmetic, a tick at a time (the client plays it, client/GazeScreen).
@@ -17,8 +17,8 @@ public final class GazeGame {
     public static final float RANGE_X = 140, RANGE_Y = 64;
     /** Half what counts as looking straight at it: across, and up and down. */
     public static final float LOOK_X = 30, LOOK_Y = 30;
-    /** The eyes' fastest (a tick), and how much of the way to it they get each tick. */
-    private static final float EYES = 6.0F, EASE = 0.4F;
+    /** The farthest the eyes turn in a tick, however fast the mouse goes. */
+    public static final float EYES = 6.0F;
     /** How much a tick of looking adds, and a tick of not looking takes away. */
     private static final float LOOKED = 1 / 24F, FORGOTTEN = 1 / 130F;
     /** Ticks: drawing back before it lunges, coming apart, taking shape. */
@@ -61,8 +61,8 @@ public final class GazeGame {
         return !(move == Move.GOES && since >= GOES / 2) && !(move == Move.COMES && since < COMES * 2 / 3);
     }
 
-    /** A tick, the keys pushing the eyes {@code across} (-1 left, 1 right) and {@code down} (-1 up, 1 down). */
-    public void step(int across, int down) {
+    /** A tick, the eyes turned {@code across} and {@code down} (pixels; no farther than {@link #EYES} in all). */
+    public void step(float across, float down) {
         if (over()) {
             return;
         }
@@ -74,20 +74,19 @@ public final class GazeGame {
         lost = look >= 1;
     }
 
-    private void eyes(int across, int down) {
-        float long_ = across != 0 && down != 0 ? 0.7071F : 1;
-        vx += (Integer.signum(across) * EYES * long_ - vx) * EASE;
-        vy += (Integer.signum(down) * EYES * long_ - vy) * EASE;
-        x += vx;
-        y += vy;
-        if (Math.abs(x) > RANGE_X) {
-            x = Math.copySign(RANGE_X, x);
-            vx = 0;
-        }
-        if (Math.abs(y) > RANGE_Y) {
-            y = Math.copySign(RANGE_Y, y);
-            vy = 0;
-        }
+    /** How much of a turn of {@code across}, {@code down} the eyes make in a tick. */
+    public static float share(float across, float down) {
+        float far = (float) Math.hypot(across, down);
+        return far > EYES ? EYES / far : 1;
+    }
+
+    private void eyes(float across, float down) {
+        float share = share(across, down);
+        // (Which way they are going: what it lunges at and takes shape ahead of.)
+        vx += (across * share - vx) * 0.5F;
+        vy += (down * share - vy) * 0.5F;
+        x = clamp(x + across * share, RANGE_X);
+        y = clamp(y + down * share, RANGE_Y);
     }
 
     private void something() {
@@ -97,7 +96,7 @@ public final class GazeGame {
             case CREEPS -> {
                 // Toward the eyes, weaving.
                 float dx = x - sx, dy = y - sy, far = (float) Math.max(1, Math.hypot(dx, dy));
-                float fast = Math.min(far, 1.5F + 1.0F * on), weave = 0.9F * (float) Math.sin(t * 0.17F + phase);
+                float fast = Math.min(far, 1.7F + 1.1F * on), weave = 0.9F * (float) Math.sin(t * 0.17F + phase);
                 sx += dx / far * fast - dy / far * weave;
                 sy += dy / far * fast + dx / far * weave;
                 if (since >= lasts) {
@@ -113,7 +112,7 @@ public final class GazeGame {
                 }
             }
             case LUNGES -> {
-                float dx = toX - sx, dy = toY - sy, far = (float) Math.hypot(dx, dy), fast = 7.0F + 2F * on;
+                float dx = toX - sx, dy = toY - sy, far = (float) Math.hypot(dx, dy), fast = 7.6F + 2F * on;
                 if (far <= fast || since > 30) {
                     sx = far <= fast ? toX : sx;
                     sy = far <= fast ? toY : sy;

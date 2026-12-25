@@ -1,6 +1,5 @@
 package com.omori.omorimod.client;
 
-import com.mojang.blaze3d.platform.InputConstants;
 import com.mojang.blaze3d.platform.NativeImage;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.omori.omorimod.OmoriMod;
@@ -9,7 +8,6 @@ import com.omori.omorimod.network.GazeResultPayload;
 import com.omori.omorimod.sound.ModSounds;
 import com.omori.omorimod.stalker.GazeGame;
 import net.minecraft.Util;
-import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.Screen;
@@ -32,7 +30,7 @@ import java.io.UncheckedIOException;
 
 /**
  * SOMETHING's game on the screen (the user's, 2026-12-25: in place of the balance game, one where it moves before the
- * player so as to be looked at, and W, A, S, D turn away): the screen darkens, OMORI's window opens on what OMORI sees,
+ * player so as to be looked at, turned away from with the mouse): the screen darkens, what OMORI sees opens over all of it,
  * and the eyes are kept off SOMETHING (stalker/GazeGame, drawn by GazePicture) for fifteen seconds. Held: a sound, and
  * SOMETHING is gone. Looked at too long: it rushes into the eyes, its face all over the screen, and the chase. Neither
  * Escape nor anything else leaves it; it waits while the game's window is not in front.
@@ -52,15 +50,19 @@ public final class GazeScreen extends Screen {
 
     @Nullable
     private static GazeScreen current;
-    /** For tests: the keys held in place of the keyboard (across, down: -1, 0, 1 each), or null. */
+    /** For tests: how the eyes are turned each tick in place of the mouse (across, down), or null. */
     @Nullable
-    private static int[] keysForTests;
+    private static float[] mouseForTests;
+    /** For tests: where the mouse is said to be (window pixels), or null. */
+    @Nullable
+    private static double[] cursorForTests;
 
     private final GazeGame game;
     private Phase phase = Phase.DARKENS;
     private int since;
-    /** The keys held: up, left, down, right. */
-    private final boolean[] keys = new boolean[4];
+    /** Where the mouse was at the last tick (window pixels), and how many of them make one of the picture's. */
+    private double mouseX, mouseY;
+    private int whole = 1;
     private GazeGame.Move shown = GazeGame.Move.COMES;
     /** Where the eyes and it were the tick before (drawn between the two). */
     private float lastX, lastY, lastSx, lastSy;
@@ -120,20 +122,10 @@ public final class GazeScreen extends Screen {
             mc.setScreen(screen);
         }
         screen.step(mc);
+        screen.mouseSeen(mc);
     }
 
     private void step(Minecraft mc) {
-        KeyMapping[] bound = {mc.options.keyUp, mc.options.keyLeft, mc.options.keyDown, mc.options.keyRight};
-        int[] arrows = {GLFW.GLFW_KEY_UP, GLFW.GLFW_KEY_LEFT, GLFW.GLFW_KEY_DOWN, GLFW.GLFW_KEY_RIGHT};
-        for (int k = 0; k < 4; k++) {
-            keys[k] = held(mc, bound[k], arrows[k]);
-        }
-        if (keysForTests != null) {
-            keys[0] = keysForTests[1] < 0;
-            keys[1] = keysForTests[0] < 0;
-            keys[2] = keysForTests[1] > 0;
-            keys[3] = keysForTests[0] > 0;
-        }
         lastX = game.x;
         lastY = game.y;
         lastSx = game.sx;
@@ -143,10 +135,12 @@ public final class GazeScreen extends Screen {
             case DARKENS -> next(since >= DARKENS, Phase.READY);
             case READY -> next(since >= READY, Phase.PLAYS);
             case PLAYS -> {
-                if (keysForTests == null && !mc.isWindowActive()) {
+                if (mouseForTests == null && cursorForTests == null && !mc.isWindowActive()) {
+                    mouseSeen(mc);
                     return;
                 }
-                game.step((keys[3] ? 1 : 0) - (keys[1] ? 1 : 0), (keys[2] ? 1 : 0) - (keys[0] ? 1 : 0));
+                float[] turn = mouseForTests != null ? mouseForTests : turned(mc);
+                game.step(turn[0], turn[1]);
                 if (game.move != shown) {
                     shown = game.move;
                     moved(mc);
@@ -181,6 +175,29 @@ public final class GazeScreen extends Screen {
         }
     }
 
+    /** How far the mouse has turned the eyes since the last tick (the picture's pixels). */
+    private float[] turned(Minecraft mc) {
+        double[] at = cursor(mc);
+        float across = (float) (at[0] - mouseX) / whole, down = (float) (at[1] - mouseY) / whole;
+        return new float[] {across, mc.options.invertYMouse().get() ? -down : down};
+    }
+
+    private void mouseSeen(Minecraft mc) {
+        double[] at = cursor(mc);
+        mouseX = at[0];
+        mouseY = at[1];
+    }
+
+    /** Where the mouse is (window pixels; hidden, it goes on for ever). */
+    private static double[] cursor(Minecraft mc) {
+        if (cursorForTests != null) {
+            return cursorForTests.clone();
+        }
+        double[] x = new double[1], y = new double[1];
+        GLFW.glfwGetCursorPos(mc.getWindow().getWindow(), x, y);
+        return new double[] {x[0], y[0]};
+    }
+
     private void next(boolean when, Phase to) {
         if (when) {
             phase = to;
@@ -203,18 +220,24 @@ public final class GazeScreen extends Screen {
         }
     }
 
-    private static boolean held(Minecraft mc, KeyMapping key, int arrow) {
-        long window = mc.getWindow().getWindow();
-        InputConstants.Key bound = key.getKey();
-        return bound.getType() == InputConstants.Type.KEYSYM && bound.getValue() > 0
-                && InputConstants.isKeyDown(window, bound.getValue()) || InputConstants.isKeyDown(window, arrow);
-    }
-
     private static void sound(String name, float pitch, float volume) {
         Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(SomethingArt.event(name), pitch, volume));
     }
 
     // ---------------------------------------------------------------- its picture
+
+    /** The mouse, hidden and free to go on for ever, as in the world. */
+    @Override
+    protected void init() {
+        GLFW.glfwSetInputMode(minecraft.getWindow().getWindow(), GLFW.GLFW_CURSOR, GLFW.GLFW_CURSOR_DISABLED);
+        mouseSeen(minecraft);
+    }
+
+    @Override
+    public void removed() {
+        // (Back in the world the game takes it again by itself; on another screen it must be there.)
+        GLFW.glfwSetInputMode(minecraft.getWindow().getWindow(), GLFW.GLFW_CURSOR, GLFW.GLFW_CURSOR_NORMAL);
+    }
 
     @Override
     public boolean isPauseScreen() {
@@ -248,37 +271,36 @@ public final class GazeScreen extends Screen {
         if (phase == Phase.DARKENS || phase == Phase.WON && since > OUTRO - 6) {
             return;
         }
-        upload(partial);
-        // (Its pixels square and whole: so many of the window's to one of its own.)
+        // (Its pixels square and whole, the canvas as big as fills the window: so many of the window's to one of its own.)
         var window = Minecraft.getInstance().getWindow();
-        int whole = Math.max(1, Math.min(window.getWidth() / GazePicture.W, window.getHeight() / GazePicture.H));
+        whole = Math.max(1, Math.min(Math.round(window.getHeight() / (float) GazePicture.USUAL_H), window.getWidth() / GazePicture.LEAST_W));
+        int wide = Mth.positiveCeilDiv(window.getWidth(), whole), high = Mth.positiveCeilDiv(window.getHeight(), whole);
+        upload(partial, wide, high);
         float scale = (float) (whole / window.getGuiScale());
         graphics.pose().pushPose();
-        graphics.pose().translate((width - GazePicture.W * scale) / 2, (height - GazePicture.H * scale) / 2, 0);
         graphics.pose().scale(scale, scale, 1);
         RenderSystem.enableBlend();
-        graphics.blit(TEXTURE, 0, 0, 0, 0, GazePicture.W, GazePicture.H, GazePicture.W, GazePicture.H);
-        boolean open = phase != Phase.READY || since >= 6;
-        if (open) {
-            words(graphics);
+        graphics.blit(TEXTURE, 0, 0, 0, 0, wide, high, wide, high);
+        if (phase != Phase.READY || since >= 6) {
+            words(graphics, wide, high);
         }
         RenderSystem.disableBlend();
         graphics.pose().popPose();
     }
 
-    private void words(GuiGraphics graphics) {
-        var mc = Minecraft.getInstance();
-        centred(graphics, title, GazePicture.W / 2, 8, 0xFFFFFFFF);
-        KeyMapping[] bound = {mc.options.keyUp, mc.options.keyLeft, mc.options.keyDown, mc.options.keyRight};
-        for (int k = 0; k < 4; k++) {
-            centred(graphics, bound[k].getTranslatedKeyMessage(), GazePicture.KEYS[k][0] + 6, GazePicture.KEYS[k][1] + 6,
-                    keys[k] ? 0xFF000000 : 0xFFFFFFFF);
+    private void words(GuiGraphics graphics, int wide, int high) {
+        centred(graphics, title, wide / 2, 13, 0xFFFFFFFF);
+        Component said = said();
+        if (said != null) {
+            centred(graphics, said, wide / 2, high - 38, 0xFFFFFFFF);
         }
-        if (phase == Phase.READY) {
-            centred(graphics, Component.translatable("screen." + OmoriMod.MOD_ID + ".gaze.ready"), GazePicture.W / 2, 97, 0xFFFFFFFF);
-        } else if (phase == Phase.WON) {
-            centred(graphics, Component.translatable("screen." + OmoriMod.MOD_ID + ".gaze.won"), GazePicture.W / 2, 97, 0xFFFFFFFF);
-        }
+    }
+
+    /** What is said over the foot now, or null. */
+    @Nullable
+    private Component said() {
+        String what = phase == Phase.READY && since >= 6 ? "ready" : phase == Phase.WON ? "won" : null;
+        return what == null ? null : Component.translatable("screen." + OmoriMod.MOD_ID + ".gaze." + what);
     }
 
     private void centred(GuiGraphics graphics, Component text, int x, int y, int colour) {
@@ -303,19 +325,35 @@ public final class GazeScreen extends Screen {
         graphics.pose().popPose();
     }
 
-    private void upload(float partial) {
+    private void upload(float partial, int wide, int high) {
         if (picture == null) {
             picture = new GazePicture(read("textures/entity/something_stalker.png"), SomethingArt.FORMING, strip("chase_floor"),
                     strip("chase_wall"));
         }
+        if (texture != null && (texture.getPixels().getWidth() != wide || texture.getPixels().getHeight() != high)) {
+            // (The window changed size.)
+            Minecraft.getInstance().getTextureManager().release(TEXTURE);
+            texture = null;
+        }
         if (texture == null) {
-            texture = new DynamicTexture(GazePicture.W, GazePicture.H, true);
+            texture = new DynamicTexture(wide, high, true);
             Minecraft.getInstance().getTextureManager().register(TEXTURE, texture);
         }
         GazePicture.Now now = new GazePicture.Now();
+        now.w = wide;
+        now.h = high;
+        Component said = said();
+        now.message = said == null ? 0 : font.width(said) / 2;
         float between = phase == Phase.PLAYS ? partial : 1;
         now.x = Mth.lerp(between, lastX, game.x);
         now.y = Mth.lerp(between, lastY, game.y);
+        if (phase == Phase.PLAYS && mouseForTests == null && Minecraft.getInstance().isWindowActive()) {
+            // (The eyes follow the mouse at once, every frame, as the next tick will have them.)
+            float[] turn = turned(Minecraft.getInstance());
+            float share = GazeGame.share(turn[0], turn[1]);
+            now.x = Mth.clamp(game.x + turn[0] * share, -GazeGame.RANGE_X, GazeGame.RANGE_X);
+            now.y = Mth.clamp(game.y + turn[1] * share, -GazeGame.RANGE_Y, GazeGame.RANGE_Y);
+        }
         now.sx = Mth.lerp(between, lastSx, game.sx);
         now.sy = Mth.lerp(between, lastSy, game.sy);
         now.look = game.look;
@@ -343,12 +381,11 @@ public final class GazeScreen extends Screen {
         if (now.winds) {
             now.step = game.since;
         }
-        System.arraycopy(keys, 0, now.keys, 0, 4);
         int[] px = picture.draw(now);
         NativeImage image = texture.getPixels();
-        for (int y = 0; y < GazePicture.H; y++) {
-            for (int x = 0; x < GazePicture.W; x++) {
-                image.setPixelRGBA(x, y, swapped(px[y * GazePicture.W + x]));
+        for (int y = 0; y < high; y++) {
+            for (int x = 0; x < wide; x++) {
+                image.setPixelRGBA(x, y, swapped(px[y * wide + x]));
             }
         }
         texture.upload();
@@ -403,7 +440,11 @@ public final class GazeScreen extends Screen {
         return current == null ? null : current.game;
     }
 
-    public static void keysForTests(@Nullable int[] held) {
-        keysForTests = held;
+    public static void cursorForTests(@Nullable double[] at) {
+        cursorForTests = at;
+    }
+
+    public static void mouseForTests(@Nullable float[] turn) {
+        mouseForTests = turn;
     }
 }

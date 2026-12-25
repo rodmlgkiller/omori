@@ -2,7 +2,6 @@ package com.omori.omorimod.client;
 
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
-import com.mojang.logging.LogUtils;
 import com.omori.omorimod.OmoriMod;
 import com.omori.omorimod.network.MariCinematicPayload;
 import com.omori.omorimod.network.SceneActionPayload;
@@ -14,7 +13,6 @@ import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.client.renderer.LightTexture;
 import net.minecraft.client.renderer.MultiBufferSource;
-import net.minecraft.client.renderer.PostChain;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.client.resources.sounds.SimpleSoundInstance;
@@ -27,7 +25,6 @@ import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent;
 import net.neoforged.neoforge.client.event.RenderFrameEvent;
-import net.neoforged.neoforge.client.event.RenderGuiEvent;
 import net.neoforged.neoforge.network.PacketDistributor;
 import org.joml.Matrix4f;
 
@@ -49,7 +46,6 @@ public final class MariCinematic {
     private static final ResourceLocation PICTURE = OmoriSprites.rl("textures/mari/picture.png");
     private static final ResourceLocation GLITCH = OmoriSprites.rl("textures/mari/glitch.png");
     private static final int GLITCH_FRAMES = 21;
-    private static final ResourceLocation DESATURATE = ResourceLocation.fromNamespaceAndPath(OmoriMod.MOD_ID, "shaders/post/mari_desaturate.json");
     /** The picture: 180 x 360, this tall (blocks). */
     private static final float HEIGHT = 2.7F, WIDTH = HEIGHT / 2;
     /** Her picture fading in (ticks) once OMORI stops; not before MIN_WALK (its eyes turning to it meanwhile). */
@@ -73,9 +69,6 @@ public final class MariCinematic {
     /** The glitch frame shown (-1: her picture), how far it is pushed aside. */
     private static int frame = -1;
     private static float jitter, stretch = 1;
-    @Nullable
-    private static PostChain desaturate;
-    private static int chainW, chainH;
 
     static {
         MariCinematicPayload.clientHandler = payload -> start(new Vec3(payload.x(), payload.y(), payload.z()), payload.way());
@@ -315,41 +308,14 @@ public final class MariCinematic {
         player.yHeadRotO = yaw;
     }
 
-    /** The colours drained (OMORI's screen going grey), over the world, under the HUD. */
-    @SubscribeEvent
-    public static void onRenderGui(RenderGuiEvent.Pre event) {
-        float s = running() ? saturation() : 1;
-        if (s >= 0.999F) {
-            return;
-        }
-        Minecraft mc = Minecraft.getInstance();
-        try {
-            if (desaturate == null) {
-                desaturate = new PostChain(mc.getTextureManager(), mc.getResourceManager(), mc.getMainRenderTarget(), DESATURATE);
-                chainW = chainH = -1;
-            }
-            int w = mc.getWindow().getWidth(), h = mc.getWindow().getHeight();
-            if (w != chainW || h != chainH) {
-                desaturate.resize(w, h);
-                chainW = w;
-                chainH = h;
-            }
-            desaturate.setUniform("Saturation", s);
-            desaturate.process(event.getPartialTick().getGameTimeDeltaTicks());
-            mc.getMainRenderTarget().bindWrite(false);
-        } catch (Exception e) {
-            LogUtils.getLogger().warn("MARI's desaturation", e);
-            desaturate = null;
-        }
+    /** How much colour its screen leaves (OMORI's going grey; ScreenColours drains it). */
+    static float saturationNow() {
+        return running() ? saturation() : 1;
     }
 
     @SubscribeEvent
     public static void onLogout(ClientPlayerNetworkEvent.LoggingOut event) {
         stop();
-        if (desaturate != null) {
-            desaturate.close();
-            desaturate = null;
-        }
     }
 
     /** While it plays: nothing to do but watch (no pause, nothing over the world). */

@@ -2176,3 +2176,19 @@ Decisions taken alone (for review):
 pickets of map 105 (left as boxes when BASIL's were changed) are now OMORI's picket and rail, the same as the crops':
 tools/headspace/PicketCut copies them into the map's things; HeadspaceAnchorRenderer.addPicket. Same places, same
 collision; corners joined as the crops'. Test section station_fence; sheet docs/station/3_vallas.png.
+
+## SOMETHING's game full screen and with the mouse; the colours drain with the fears (the user, 2026-12-25)
+
+"que el minijuego ocurra en pantalla completa, y baja la saturacion de color segun los miedos", then "que el minijuego se
+controle con el mouse y quita el simbolo del ojo al lado de la barra roja".
+
+- The game's picture is made as big as the window (the same big pixels); the mouse turns the eyes (no keys), the cursor
+  hidden; no eye beside the red bar, no key boxes.
+- The world under the HUD loses colour with the highest of the fears (Vast Forest's, the worlds', SOMETHING's):
+  client/ScreenColours, MARI's scene's greying too.
+
+Decisions taken alone (for review):
+- At the fullest fear 90% of the colour is gone; the HUD keeps its colour.
+- The eyes turn no faster than before however fast the mouse goes (so that a flick does not win), SOMETHING a little
+  faster than with the keys so that it stays as hard. Offline: reaction of 0.25 s wins 97%, 0.35 s 64%; still, lost in 4 s.
+- The mouse's "invert Y" setting is followed. The small eye at the window's edge (where it is when out of sight) stays.

@@ -4,6 +4,7 @@ import com.omori.omorimod.battle.DefeatConfig;
 import com.omori.omorimod.battle.WhiteDoorEntity;
 import com.omori.omorimod.client.NowPlaying;
 import com.omori.omorimod.client.GazeScreen;
+import com.omori.omorimod.client.ScreenColours;
 import com.omori.omorimod.client.SomethingChaseClient;
 import com.omori.omorimod.stalker.GazeGame;
 import com.omori.omorimod.client.SomethingStalkerClient;
@@ -46,6 +47,7 @@ final class SomethingTests {
         step(0, () -> mc.options.setCameraType(CameraType.FIRST_PERSON));
         stalk(mc);
         gaze(mc);
+        colours(mc);
         chase(mc);
         looks(mc);
         arms(mc);
@@ -192,6 +194,31 @@ final class SomethingTests {
         serverUntil(80, "...and takes it to its corridor", player -> SomethingChase.active(player) && SomethingChase.isIn(player.level()));
     }
 
+    /** The world's colours drain as OMORI grows afraid (the user, 2026-12-25). */
+    private static void colours(Minecraft mc) {
+        section("something.colours");
+        commands(5, "gamemode survival", "execute in minecraft:overworld run tp @s 1000.5 -60 990.5 0 10", "kill @e[type=!player]",
+                "something @s reset");
+        step(30, () -> {
+            check("not afraid: all its colour", ScreenColours.saturation() > 0.99F);
+            shot(mc, "omoritest_colours_0.png");
+        });
+        for (int part : new int[] {50, 90}) {
+            serverCheck(1, "(" + part + "% afraid of SOMETHING)", player -> {
+                SomethingStalker.holdForTests = true;
+                SomethingStalker.setFear(player, part / 100F);
+                return true;
+            });
+            step(60, () -> {
+                float left = ScreenColours.saturation(), want = 1 - 0.9F * part / 100F;
+                check(part + "% afraid: " + left + " of its colour left", Math.abs(left - want) < 0.06F);
+                shot(mc, "omoritest_colours_" + part + ".png");
+            });
+        }
+        commands(5, "something @s reset");
+        step(60, () -> check("...and back with the fear gone", ScreenColours.saturation() > 0.97F));
+    }
+
     private static float fearAtGame;
 
     /** The way to turn the eyes that keeps SOMETHING furthest from their middle (across, down). */
@@ -256,10 +283,11 @@ final class SomethingTests {
         until(420, "not looked at for fifteen seconds", () -> {
             GazeGame g = GazeScreen.gameForTests();
             if (g == null || "WON".equals(GazeScreen.phaseForTests()) || g.lost) {
-                GazeScreen.keysForTests(null);
+                GazeScreen.mouseForTests(null);
                 return true;
             }
-            GazeScreen.keysForTests(away(g));
+            int[] way = away(g);
+            GazeScreen.mouseForTests(new float[] {way[0] * 6, way[1] * 6});
             if (g.t > 30 && shots[0] == 0 || g.t > 170 && shots[0] == 1) {
                 shot(mc, "omoritest_gaze_playing_" + shots[0]++ + ".png");
             }
@@ -274,9 +302,22 @@ final class SomethingTests {
         commands(1, "execute in minecraft:overworld run fill 998 -60 988 1002 -55 992 minecraft:air");
         commands(5, "something @s minigame");
         until(80, "(its game again)", () -> "PLAYS".equals(GazeScreen.phaseForTests()));
+        // The mouse (its place said by the test: Windows lets no program move it in a window that is not in front): moved
+        // to the right, the eyes turn that way; still, no farther.
+        float[] eyes = new float[1];
+        step(1, () -> GazeScreen.cursorForTests(new double[] {400, 300}));
+        step(2, () -> {
+            eyes[0] = GazeScreen.gameForTests().x;
+            GazeScreen.cursorForTests(new double[] {900, 300});
+        });
+        step(2, () -> check("the mouse moved right: the eyes turned right, from " + eyes[0] + " to " + GazeScreen.gameForTests().x,
+                GazeScreen.gameForTests().x > eyes[0] + 3));
+        step(1, () -> eyes[0] = GazeScreen.gameForTests().x);
+        step(4, () -> check("...and stay while it is still", Math.abs(GazeScreen.gameForTests().x - eyes[0]) < 0.01F));
+        step(1, () -> GazeScreen.cursorForTests(null));
         boolean[] looked = {false};
         until(300, "eyes left still: looked at too long", () -> {
-            GazeScreen.keysForTests(new int[] {0, 0});
+            GazeScreen.mouseForTests(new float[] {0, 0});
             GazeGame g = GazeScreen.gameForTests();
             if (g != null && g.look > 0.55F && !looked[0]) {
                 looked[0] = true;
@@ -285,7 +326,7 @@ final class SomethingTests {
             return !"PLAYS".equals(GazeScreen.phaseForTests());
         });
         step(1, () -> {
-            GazeScreen.keysForTests(null);
+            GazeScreen.mouseForTests(null);
             check("...lost: " + GazeScreen.phaseForTests(), "FELL".equals(GazeScreen.phaseForTests()));
         });
         step(5, () -> shot(mc, "omoritest_gaze_fell.png"));
