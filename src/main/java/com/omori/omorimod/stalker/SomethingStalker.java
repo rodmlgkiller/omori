@@ -38,8 +38,9 @@ import java.util.UUID;
 /**
  * SOMETHING coming to watch an OMORI out of the mod's own dimensions (the user, 2026-12-24): the longer out there, the
  * likelier it shows up far off, watching; it comes apart and takes shape elsewhere, with its sound; only OMORI see it.
- * While it watches, OMORI grows afraid: more the nearer it is, far faster while looking at it; unwatched, it slowly
- * calms. At its fullest, SOMETHING takes it to its chase (SomethingChase). Then the quiet starts again.
+ * While it watches, OMORI grows afraid: more the nearer it is, far faster while looking at it; once looked at, not
+ * seeing it is no rest (before that, or in the mod's own places, it slowly calms). At its fullest, SOMETHING takes it to
+ * its chase (SomethingChase). Then the quiet starts again.
  */
 @EventBusSubscriber(modid = OmoriMod.MOD_ID)
 public final class SomethingStalker {
@@ -274,7 +275,9 @@ public final class SomethingStalker {
             }
         }
         if (!holdForTests) {
-            if (watched) {
+            // (Once OMORI has seen it, not seeing it is no rest (the user's): hidden from it or between its places, it
+            // goes on as if it watched from there, not looked at.)
+            if (watched || stalk.met) {
                 float near = (float) Mth.clamp((FAR - far) / (FAR - NEAR), 0, 1);
                 float gain = (1 + NEAR_FASTER * near) * (looked ? LOOKED_FASTER : 1) / (WATCHED_SECONDS * 20);
                 stalk.gained += gain;

@@ -24,7 +24,8 @@ public final class StalkConfig {
         CHASE = builder.comment("Seconds the chase lasts.").defineInRange("runSeconds", 90, 10, 180);
         SPEED = builder.comment("How fast SOMETHING comes in the chase (1: nearly impossible to get away; 0.9: fair).")
                 .defineInRange("somethingSpeed", 1.0, 0.5, 1.5);
-        LOSES = builder.comment("The fear of SOMETHING is lost this many times as fast as it was last gained.")
+        LOSES = builder.comment("The fear of SOMETHING is lost this many times as fast as it was last gained: before OMORI",
+                        "has looked at it, or in the mod's own places. Once looked at, not seeing it does not lower it.")
                 .defineInRange("fearLostTimesGained", 0.75, 0.0, 5.0);
         MOVES = builder.comment("Chance that a scare in the chase moves the obstacles ahead about.")
                 .defineInRange("scareMovesObstacles", 0.5, 0.0, 1.0);

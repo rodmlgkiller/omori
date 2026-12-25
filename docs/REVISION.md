@@ -2126,3 +2126,15 @@ screenshot: a side faced to where it meets the back). A side's rails began half 
 corner, but the corner's picket, turned across that side, reaches only half its depth (2 px) that way: a gap of 2.5 px
 in every corner of the six plots. A short length of the same rail now goes from inside the corner picket to the first
 rail, at both ends of each side (HeadspaceAnchorRenderer.addFence). Sheet: docs/basil/23_vallas_las_esquinas.
+
+## SOMETHING: no arms in the chase, unseen the fear goes on (the user, 2026-12-25)
+
+"podrias quitar los brazos de la escena de chase en primera persona y que aunque no veas a something este siga subiendo el
+miedo y se te ha olvidado poner la musica con los creditos como pasa con las demas".
+
+- The chase in first person: none of OMORI's arms (nor what it holds). Seen from outside (F5) it runs as before.
+- Once OMORI has looked at SOMETHING, hidden from it or between its places the fear goes on growing as if watched
+  unlooked (with the nearness while it is there). So from then on only the mod's own places bring it down. Decided alone
+  (not answered): the other reading was "only while it is there, falling while it is gone".
+- Its music and its name in the corner: not reproduced. In the test game Acrophobia sounds (isPlayingMusic) and its box
+  shows as RUN! comes and in the pause menu; asked the user what they heard and saw.

@@ -42,7 +42,6 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.sounds.Music;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.Mth;
-import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.phys.Vec3;
@@ -814,41 +813,11 @@ public final class SomethingChaseClient {
         event.setPitch(event.getPitch() + 1.4F * Mth.abs(Mth.sin(phase)) * much);
     }
 
-    /** Before its own eyes: its two arms pumping wildly; stumbling, thrown out before it. */
+    /** Before its own eyes: none of its arms, nor what it holds (the user's); its run is seen from outside only. */
     @SubscribeEvent(priority = EventPriority.HIGHEST)
     public static void onRenderHand(RenderHandEvent event) {
-        if (!inCorridor() || outcome != 0) {
-            return;
-        }
-        event.setCanceled(true);
-        if (event.getHand() != InteractionHand.MAIN_HAND || t < ChaseLayout.RUNS) {
-            return;
-        }
-        LocalPlayer me = Minecraft.getInstance().player;
-        float phase = Mth.lerp(event.getPartialTick(), strideWas, stride), much = Mth.clamp(going / 0.3F, 0, 1);
-        boolean stumbling = t - stumbled < ChaseLayout.STUMBLE_TICKS;
-        PoseStack pose = event.getPoseStack();
-        for (int side = 1; side >= -1; side -= 2) {
-            // (With the run seen from outside: its right fist furthest forward as that arm is.)
-            float s = Mth.sin(phase - 1.25F) * side * much;
-            float[] v = new float[AngryOwnEyes.CHANNELS];
-            // (Its fist: out to its side, pumping up and ahead, down and back; stumbling, thrown out before it.)
-            v[AngryOwnEyes.RIGHT] = stumbling ? 0.34F : 0.52F - 0.12F * s;
-            v[AngryOwnEyes.UP] = stumbling ? -0.24F : -0.46F + 0.3F * s + 0.04F * Mth.abs(Mth.cos(phase)) * much;
-            v[AngryOwnEyes.AHEAD] = stumbling ? 0.95F : 0.76F + 0.3F * s;
-            v[AngryOwnEyes.YAW] = (float) Math.toRadians(stumbling ? -4 : -20);
-            v[AngryOwnEyes.PITCH] = (float) Math.toRadians(stumbling ? 8 : 40 + 36 * s);
-            v[AngryOwnEyes.ELBOW] = stumbling ? 0.2F : 1.1F - 0.55F * s;
-            Matrix4f at = AngryOwnEyes.arm(v);
-            pose.pushPose();
-            if (side > 0) {
-                pose.mulPose(at);
-                BentLimbs.ownArm(pose, event.getMultiBufferSource(), event.getPackedLight(), me, v[AngryOwnEyes.ELBOW]);
-            } else {
-                pose.mulPose(new Matrix4f().scaling(-1, 1, 1).mul(at).scale(-1, 1, 1));
-                BentLimbs.ownLeftArm(pose, event.getMultiBufferSource(), event.getPackedLight(), me, v[AngryOwnEyes.ELBOW]);
-            }
-            pose.popPose();
+        if (inCorridor()) {
+            event.setCanceled(true);
         }
     }
 

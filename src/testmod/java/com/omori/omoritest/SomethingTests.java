@@ -111,6 +111,8 @@ final class SomethingTests {
     private static void stalk(Minecraft mc) {
         section("something.stalk");
         commands(5, "kill @e[type=!player]");
+        // (Looking at the floor, so it is not looked at the moment it comes.)
+        step(5, () -> mc.player.setXRot(90));
         serverCheck(20, "/something appear: it watches from far off, where it is seen", player -> {
             SomethingStalker.holdForTests = true;
             boolean came = SomethingStalker.appearNow(player);
@@ -217,6 +219,17 @@ final class SomethingTests {
         step(1, () -> mc.options.keyUp.setDown(true));
         step(20, () -> shot(mc, "omoritest_something_run_eyes.png"));
         step(3, () -> shot(mc, "omoritest_something_run_eyes_2.png"));
+        // Its music really sounding (not only its box asked up), seconds on, and in the pause menu.
+        step(60, () -> {
+            check("its music still sounding, seconds into the chase",
+                    mc.getMusicManager().isPlayingMusic(SomethingChaseClient.MUSIC));
+            mc.setScreen(new net.minecraft.client.gui.screens.PauseScreen(true));
+        });
+        step(10, () -> {
+            check("paused: its name in the corner: " + NowPlaying.shownForTests(), "Acrophobia".equals(NowPlaying.shownForTests()));
+            shot(mc, "omoritest_something_chase_paused.png");
+        });
+        step(2, () -> mc.setScreen(null));
         step(1, () -> mc.options.setCameraType(CameraType.THIRD_PERSON_BACK));
         step(8, () -> shot(mc, "omoritest_something_run_third.png"));
         step(1, () -> mc.options.setCameraType(CameraType.THIRD_PERSON_FRONT));
@@ -541,16 +554,37 @@ final class SomethingTests {
             had = SomethingStalker.fear(player);
             return SomethingStalker.spot(player) == null;
         });
-        serverCheck(20, "not seen: lost at three quarters of that", player -> {
-            float lost = had - SomethingStalker.fear(player);
-            LOGGER.info("[OMORITEST] ran fear: rose {} a second, lost {}", rose, lost);
+        // (Once looked at, not seeing it is no rest: it goes on as if watched from far, not looked at.)
+        serverCheck(20, "gone from sight, once seen: the fear goes on growing", player -> {
+            float more = SomethingStalker.fear(player) - had;
+            float far = 20 / (SomethingStalker.WATCHED_SECONDS * 20);
+            LOGGER.info("[OMORITEST] ran fear: rose {} a second looked at, {} unseen ({} expected)", rose, more, far);
             SomethingStalker.holdForTests = true;
-            return Math.abs(lost - 0.75F * rose) < rose * 0.2F;
+            return Math.abs(more - far) < far * 0.2F && more < rose;
+        });
+        // (Never looked at, it still calms. It comes and, before OMORI has seen it, is left far behind: gone.)
+        serverCheck(2, "(a new one, not looked at)", player -> {
+            SomethingStalker.reset(player);
+            double x = player.getX();
+            boolean came = SomethingStalker.appearNow(player);
+            // (Its back to where it came.)
+            player.connection.teleport(x + 400, player.getY(), player.getZ(), -90, 0);
+            SomethingStalker.setFear(player, 0.3F);
+            SomethingStalker.holdForTests = false;
+            return came;
+        });
+        serverCheck(20, "never looked at, nothing to see: the fear calms", player -> {
+            boolean never = !SomethingStalker.met(player);
+            float less = 0.3F - SomethingStalker.fear(player);
+            SomethingStalker.holdForTests = true;
+            LOGGER.info("[OMORITEST] ran fear: never looked at, lost {} in a second, met {}", less, !never);
+            return never && less > 0;
         });
         serverCheck(2, "(over)", player -> {
             SomethingStalker.reset(player);
             return true;
         });
+        commands(1, "execute in minecraft:overworld run tp @s 1000.5 -60 990.5 0 0");
         step(20, () -> {});
     }
 
