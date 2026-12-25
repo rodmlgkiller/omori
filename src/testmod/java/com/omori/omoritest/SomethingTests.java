@@ -304,10 +304,10 @@ final class SomethingTests {
             return SomethingStalker.playing(player) && SomethingStalker.spot(player) == null && fearAtGame > 0.1F;
         });
         // First it sits down on the floor and its arms come over its eyes: as it sees that.
-        step(8, () -> shot(mc, "omoritest_gaze_covers_1.png"));
-        step(11, () -> shot(mc, "omoritest_gaze_covers_2.png"));
+        step(12, () -> shot(mc, "omoritest_gaze_covers_1.png"));
+        step(5, () -> shot(mc, "omoritest_gaze_covers_2.png"));
         step(6, () -> shot(mc, "omoritest_gaze_covers_3.png"));
-        step(5, () -> {
+        step(7, () -> {
             check("...down on the floor, its arms over its eyes, before the game (" + GazeScreen.phaseForTests() + ")",
                     SomethingPoseClient.posedForTests(mc.player)[0] == SomethingPosePayload.COVERS && "COVERS".equals(GazeScreen.phaseForTests()));
             check("...its own arms drawn before its eyes", SomethingPoseClient.ownArmsForTests() > 0);

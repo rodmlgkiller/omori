@@ -2220,3 +2220,9 @@ Decisions taken alone (for review):
 - The covering takes 1.8 s before the game; losing, 2.3 s (was 1.5) before the chase, for the others to see it hauled off.
 - Winning, it stays sat until the game's picture is gone, then gets up (1.1 s); it cannot move meanwhile, nor be hurt.
 - SOMETHING stands right behind it when it loses (seen by OMORIs, as always).
+
+### Its own arms, simpler (the user, 2026-12-25: "las animaciones de los brazos en primera persona son bastante inconexas, no necesita ser algo complicado")
+
+Two straight arms that come up together and cross before its eyes, then draw a little closer. Its skin's arms are white all
+over, so they are lined in OMORI's ink (their outline and a line at the wrist: BentLimbs.ownArmInk / ownWristInk,
+textures/misc/ink.png) and the right one is drawn over the left one whole (sheet docs/something/11_brazos_mas_simples.png).

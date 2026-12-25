@@ -1,5 +1,8 @@
 package com.omori.omorimod.client;
 
+import org.lwjgl.opengl.GL11;
+import net.minecraft.client.renderer.MultiBufferSource;
+import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.math.Axis;
 import com.omori.omorimod.OmoriMod;
@@ -256,6 +259,11 @@ public final class SomethingPoseClient {
     }
 
     /** Its own arms before its eyes, in place of the hands the game holds out. */
+    /** Where an arm is, the left one the right one's mirror image. */
+    private static void mirrored(PoseStack pose, Matrix4f at, boolean left) {
+        pose.mulPose(left ? new Matrix4f().scaling(-1, 1, 1).mul(at).scale(-1, 1, 1) : at);
+    }
+
     @SubscribeEvent(priority = EventPriority.HIGH)
     public static void onRenderHand(RenderHandEvent event) {
         Minecraft mc = Minecraft.getInstance();
@@ -273,10 +281,8 @@ public final class SomethingPoseClient {
         if (p.pose == SomethingPosePayload.COVERS) {
             take = Math.min(t, GazeMotion.COVERED);
         } else if (p.pose == SomethingPosePayload.UP) {
-            // (Parted and down: the way they came, faster.)
-            float up = Math.max(0, t - p.ticks);
-            take = GazeMotion.COVERED - up * 2.6F;
-            away = FollowUpMotion.ease(up / 8);
+            // (Down the way they came, faster.)
+            take = GazeMotion.COVERED - Math.max(0, t - p.ticks) * 2.6F;
         } else {
             take = GazeMotion.COVERED;
             away = FollowUpMotion.ease(t / 6);
@@ -288,18 +294,33 @@ public final class SomethingPoseClient {
         float held = FollowUpMotion.ease((t - GazeMotion.COVERED) / 6);
         PoseStack pose = event.getPoseStack();
         float[] v = new float[AngryOwnEyes.CHANNELS];
+        MultiBufferSource buffers = event.getMultiBufferSource();
+        // The left one behind, then the right one over it whole (they cross: else they would run into each other).
         for (int side = 0; side < 2; side++) {
-            (side == 0 ? GazeMotion.OWN_LEFT : GazeMotion.OWN_RIGHT).sample(take, v);
+            boolean left = side == 0;
+            (left ? GazeMotion.OWN_LEFT : GazeMotion.OWN_RIGHT).sample(take, v);
             pose.pushPose();
-            pose.translate((side == 0 ? -1 : 1) * 0.35F * away, -0.3F * away + held * 0.006F * Mth.sin(t * (side == 0 ? 1.9F : 1.7F)), 0);
-            if (side == 0) {
-                pose.mulPose(new Matrix4f().scaling(-1, 1, 1).mul(AngryOwnEyes.arm(v)).scale(-1, 1, 1));
-                BentLimbs.ownLeftArm(pose, event.getMultiBufferSource(), event.getPackedLight(), mc.player, v[AngryOwnEyes.ELBOW]);
+            pose.translate((left ? -1 : 1) * 0.35F * away, -0.3F * away + held * 0.006F * Mth.sin(t * (left ? 1.9F : 1.7F)), 0);
+            pose.pushPose();
+            mirrored(pose, AngryOwnEyes.arm(v), left);
+            if (left) {
+                BentLimbs.ownLeftArm(pose, buffers, event.getPackedLight(), mc.player, v[AngryOwnEyes.ELBOW]);
             } else {
-                pose.mulPose(AngryOwnEyes.arm(v));
-                BentLimbs.ownArm(pose, event.getMultiBufferSource(), event.getPackedLight(), mc.player, v[AngryOwnEyes.ELBOW]);
+                BentLimbs.ownArm(pose, buffers, event.getPackedLight(), mc.player, v[AngryOwnEyes.ELBOW]);
             }
+            BentLimbs.ownArmInk(pose, buffers, mc.player, v[AngryOwnEyes.ELBOW], left);
             pose.popPose();
+            pose.pushPose();
+            mirrored(pose, AngryOwnEyes.forearm(v), left);
+            BentLimbs.ownWristInk(pose, buffers, mc.player, left);
+            pose.popPose();
+            pose.popPose();
+            if (buffers instanceof MultiBufferSource.BufferSource batch) {
+                batch.endBatch();
+                if (left) {
+                    RenderSystem.clear(GL11.GL_DEPTH_BUFFER_BIT, Minecraft.ON_OSX);
+                }
+            }
         }
         ownArmsDrawn++;
     }

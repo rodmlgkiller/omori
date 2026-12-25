@@ -158,18 +158,16 @@ public final class GazeMotion {
     // ---------------------------------------------------------------- its own arms, before its eyes
 
     /**
-     * One of its arms as it sees it come over its eyes (the right one; the left is its mirror): from out of sight below, up
-     * beside its face and across it, pressed close. {@code higher}: how much higher its fist ends than the middle.
+     * One of its arms as it sees it come over its eyes (the right one; the left is its mirror), {@code ahead} blocks
+     * before them: straight, from below, up and across in one move, then drawn a little closer. (Nothing more: bent at
+     * the elbow they looked like loose pieces; the user's, 2026-12-25: "bastante inconexas".)
      */
-    private static AngryOwnEyes.Take over(float higher, float late) {
-        AngryOwnEyes.Key gone = AngryOwnEyes.key().at(0.5F, -1.0F, 0.55F).points(-60, 60, 180).holds(0, 0.6F);
-        AngryOwnEyes.Key rising = AngryOwnEyes.key().at(0.24F, -0.44F + higher, 0.55F + late * 0.06F).points(-80, 66, 180).holds(0, 0.8F);
-        AngryOwnEyes.Key near = AngryOwnEyes.key().at(-0.08F, -0.06F + higher, 0.52F + late * 0.06F).points(-96, 50, 180).holds(0, 0.9F);
-        AngryOwnEyes.Key over = AngryOwnEyes.key().at(-0.24F, 0.08F + higher, 0.46F + late * 0.07F).points(-102, 40, 180).holds(0, 1.0F);
-        AngryOwnEyes.Key pressed = AngryOwnEyes.key().at(-0.24F, 0.08F + higher, 0.36F + late * 0.07F).points(-104, 40, 180).holds(0, 1.0F);
-        return new AngryOwnEyes.Maker().rest(0, gone).rest(14 + late, gone).pass(19 + late, rising).pass(25 + late, near).rest(30 + late, over)
-                .rest(COVERED, pressed).take(COVERED);
+    private static AngryOwnEyes.Take over(float ahead) {
+        AngryOwnEyes.Key below = AngryOwnEyes.key().at(0.24F, -0.72F, ahead).points(-90, 52, 180).holds(0, 0);
+        AngryOwnEyes.Key across = AngryOwnEyes.key().at(-0.21F, 0.12F, ahead).points(-90, 52, 180).holds(0, 0);
+        AngryOwnEyes.Key close = AngryOwnEyes.key().at(-0.2F, 0.11F, ahead - 0.07F).points(-90, 52, 180).holds(0, 0);
+        return new AngryOwnEyes.Maker().rest(0, below).rest(7, below).rest(26, across).rest(COVERED, close).take(COVERED);
     }
 
-    public static final AngryOwnEyes.Take OWN_RIGHT = over(0.07F, -1), OWN_LEFT = over(0.03F, 0);
+    public static final AngryOwnEyes.Take OWN_RIGHT = over(0.44F), OWN_LEFT = over(0.48F);
 }
