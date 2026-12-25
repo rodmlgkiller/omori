@@ -1340,6 +1340,9 @@ public class HeadspaceAnchorRenderer implements BlockEntityRenderer<HsAnchorBloc
         HsMap.Thing drawn = map.things.stream().filter(o -> o.fence() && !o.turned()).findFirst().orElse(t);
         Pic picket = new Pic(drawn.u() + 27, drawn.v() + 5, 9, 20, map.atlasWidth, map.atlasHeight);
         Pic rail = new Pic(drawn.u() + 36, drawn.v() + 12, 7, 8, map.atlasWidth, map.atlasHeight);
+        // (A side's rails start half a picket's WIDTH from its corner, but the corner's picket, turned across it, only
+        // goes half its DEPTH that way: a short length of rail from inside the picket to them, at each end.)
+        Pic join = new Pic(drawn.u() + 36, drawn.v() + 12, 3, 8, map.atlasWidth, map.atlasHeight);
         float side = HsMap.GATE_SIDE;
         float[][] runs = {{lx, top, rx, top}, {lx, top, lx, bottom}, {rx, top, rx, bottom},
                 {lx, bottom, lx + side, bottom}, {rx - side, bottom, rx, bottom}};
@@ -1355,6 +1358,13 @@ public class HeadspaceAnchorRenderer implements BlockEntityRenderer<HsAnchorBloc
                 }
                 if (i < n) {
                     addPicture(q, mask, rail, 4.5F / PX, 0, 5 / PX, THING_DEPTH - 0.5F / PX);
+                }
+                if (along && i == 0) {
+                    addPicture(q, mask, join, 1.5F / PX, 0, 5 / PX, THING_DEPTH - 0.5F / PX);
+                }
+                if (along && i == n - 1) {
+                    // (From the last rail's end on to the corner's picket.)
+                    addPicture(q, mask, join, 11.5F / PX, 0, 5 / PX, THING_DEPTH - 0.5F / PX);
                 }
                 // To its place; the sides' turned a quarter.
                 for (int k = from; k < q.size; k += 5) {

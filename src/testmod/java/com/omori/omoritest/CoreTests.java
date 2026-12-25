@@ -2979,6 +2979,37 @@ final class CoreTests {
         commands(1, "recycle request 1");
         serverCheck(1, "/recycle request 1: the first again", player -> com.omori.omorimod.recycle.RecycleMachine.request(player.server) == 0);
 
+        section("fence_corners");
+        // BASIL's crops' fences (the user, 2026-12-25: "las vallas de madera estan separadas dejando huecos entre si"):
+        // each corner of a plot with its gate at the bottom and of one turned, seen from inside and close.
+        commands(1, "class @s omori", "gamemode spectator", "vastforest unlock all", "time set noon");
+        for (int style : new int[]{7, 11}) {
+            var plot = Headspace.map(95).things.stream().filter(t -> t.style() == style).findFirst().orElseThrow();
+            HsWorld.Placement at = HsWorld.placement(95);
+            double cx = at.blockX(0) + (plot.left() + plot.w() / 2.0) / 16, cz = at.blockZ(0) + plot.planeZ() / 16.0, y = at.y() + 1;
+            commands(1, String.format(java.util.Locale.ROOT, "execute in omori:vast_forest run tp @s %.2f %.2f %.2f 180 25", cx, y + 6, cz));
+            step(OmoriTestMod.seenAfter(95, 26, 32) + 60, () -> mc.options.hideGui = true);
+            double[][] corners = {{-6.5, -5.125}, {6.5, -5.125}, {6.5, 4.75}, {-6.5, 4.75}};
+            for (int i = 0; i < corners.length; i++) {
+                double x = cx + corners[i][0], z = cz + corners[i][1], inX = x < cx ? 1 : -1, inZ = z < cz ? 1 : -1;
+                String name = "omoritest_fence_" + style + "_" + i + ".png";
+                step(1, () -> cameraAt(new Vec3(x + 2.2 * inX, y + 2.2, z + 2.6 * inZ), new Vec3(x, y + 0.6, z)));
+                step(8, () -> screenshot(name));
+            }
+            // As the user saw it: at eye height in the plot, a side faced to where it meets the back, the back's run
+            // coming toward them.
+            for (int way : new int[]{-1, 1}) {
+                double x = cx + 6.5 * way, z = cz + (style == 7 ? -5.125 : 4.75), in = style == 7 ? 1 : -1;
+                String name = "omoritest_fence_" + style + "_face_" + (way < 0 ? "west" : "east") + ".png";
+                step(1, () -> cameraAt(new Vec3(x - 3.5 * way, y + 1.62, z + 0.9 * in), new Vec3(x, y + 0.8, z + 0.9 * in)));
+                step(8, () -> screenshot(name));
+            }
+            step(1, () -> {
+                cameraAt(null, null);
+                mc.options.hideGui = false;
+            });
+        }
+
         section("recycle_crops");
         // The RECYCLING MACHINE's second request: 5 saplings, 10 seeds, 6 different flowers, 10 logs, 30 dirt (only what
         // it asks for: the rest kept, a second flower of a kind too); each heard setting off; recycled, the KEY F out

@@ -2118,3 +2118,11 @@ long legs no de cough mask".
   PoolTentacleArt), 2 px deep, turned to the camera round the pool's middle; three standing drawings (0 1 2 1, 400 ms,
   with the pool) and the three of its going under (7 frames each, then the empty puddle). The puddle as it was. Its
   interaction box as it was.
+
+## BASIL's crops' fences: the corners joined (the user, 2026-12-25)
+
+"las vallas de madera estan separadas dejando huecos entre si, podrias juntarlas, estan en el jardin de basil" (their
+screenshot: a side faced to where it meets the back). A side's rails began half a picket's width (4.5 px) from the
+corner, but the corner's picket, turned across that side, reaches only half its depth (2 px) that way: a gap of 2.5 px
+in every corner of the six plots. A short length of the same rail now goes from inside the corner picket to the first
+rail, at both ends of each side (HeadspaceAnchorRenderer.addFence). Sheet: docs/basil/23_vallas_las_esquinas.
