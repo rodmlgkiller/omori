@@ -3,7 +3,7 @@ package com.omori.omorimod.classes;
 import net.neoforged.neoforge.common.ModConfigSpec;
 
 /**
- * serverconfig/omori-names-server.toml (per world, sent to the players): what OMORI players are called, over their heads,
+ * config/omori-names-server.toml (per world, sent to the players): what OMORI players are called, over their heads,
  * in the player list, the chat and messages (OmoriNames; client/OmoriNameTags).
  */
 public final class OmoriNamesConfig {

@@ -1954,7 +1954,7 @@ Built: `stalker/SomethingStalker` (watching), `stalker/SomethingChase` (the corr
 `SomethingStalkerClient` / `SomethingChaseClient`, art by `tools/SomethingChaseArt.java` from OMORI's map 213 PHOTO FRAME (reached from
 the barn, map 329): wallpaper and floor tiles 705 / 673, the hanging cord, the family photo and the stand, SOMETHING's walking and
 forming frames (WS_Mari), its overlays. `/something <players> appear|chase|fear <0-1>|reset|status`;
-`serverconfig/omori-something-server.toml`. Tests: `something` (setup, stalk, chase, caught, end).
+`config/omori-something-server.toml`. Tests: `something` (setup, stalk, chase, caught, end).
 
 Decided alone (for the user to review):
 
@@ -1989,7 +1989,7 @@ no que sean un sprite axtraidosiguiendo la camara del jugador"
 
 Built:
 
-- `fear/FearConfig`, `serverconfig/omori-fears-server.toml`: every time, distance and limit of the three fears of the world (dark, water,
+- `fear/FearConfig`, `config/omori-fears-server.toml`: every time, distance and limit of the three fears of the world (dark, water,
   spiders), and for each whether it is on at all. The fears work in every dimension outside the mod's.
 - The dark: rises at light 5 or less. To its fullest: 10 s in light 0 with no sky, 15 s in light 1..5 with no sky, 20 s under the open sky at
   night. Calming takes 40 s, the respite after a lost fight 5 minutes (`/fear ... afraid world` now clears it too: it did not, so a fear

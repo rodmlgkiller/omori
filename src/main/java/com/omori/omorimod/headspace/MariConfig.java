@@ -2,7 +2,7 @@ package com.omori.omorimod.headspace;
 
 import net.neoforged.neoforge.common.ModConfigSpec;
 
-/** serverconfig/omori-mari-server.toml (per world): how "Mari?" behaves, and her shop (MariShop). */
+/** config/omori-mari-server.toml (per world): how "Mari?" behaves, and her shop (MariShop). */
 public final class MariConfig {
 
     /** Whom "Mari?" (at her picnic) fights when they hurt an OMORI. */

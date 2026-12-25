@@ -3,7 +3,7 @@ package com.omori.omorimod.glitch;
 import net.neoforged.neoforge.common.ModConfigSpec;
 
 /**
- * serverconfig/omori-glitch-server.toml (per world): how the Vast Forest's glitches come (GlitchSpawner), and the GLITCH
+ * config/omori-glitch-server.toml (per world): how the Vast Forest's glitches come (GlitchSpawner), and the GLITCH
  * RIFTS that tear into the Overworld once a part of it is restored (rift/GlitchRifts).
  */
 public final class GlitchConfig {

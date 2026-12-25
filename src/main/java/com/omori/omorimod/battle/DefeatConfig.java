@@ -3,7 +3,7 @@ package com.omori.omorimod.battle;
 import net.neoforged.neoforge.common.ModConfigSpec;
 
 /**
- * serverconfig/omori-defeat-server.toml (per world): OMORI's PLOT ARMOR and what an OMORI loses when it is defeated
+ * config/omori-defeat-server.toml (per world): OMORI's PLOT ARMOR and what an OMORI loses when it is defeated
  * without it (OmoriDefeat: the red hands take it back to WHITE SPACE).
  */
 public final class DefeatConfig {

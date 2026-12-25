@@ -7,7 +7,7 @@ import java.util.List;
 import java.util.stream.IntStream;
 
 /**
- * serverconfig/omori-server.toml (per world, synced to clients): OMORI's stats per level, one list of 50 values
+ * config/omori-server.toml (per world, synced to clients): OMORI's stats per level, one list of 50 values
  * (levels 1 to 50) per stat. A list with the wrong length falls back to the default table.
  */
 public final class OmoriStatsConfig {
