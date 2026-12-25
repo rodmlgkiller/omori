@@ -44,6 +44,7 @@ final class WorldFearTests {
         water(mc);
         dark(mc);
         spiders(mc);
+        lost(mc);
         for (HsFear.Kind kind : HsFear.Kind.values()) {
             seen(mc, kind);
         }
@@ -97,6 +98,8 @@ final class WorldFearTests {
         serverUntil(60, "at its fullest, taken", WorldFears::taking);
         until(10, "...trembling", WorldFearClient::trembling);
         step(12, () -> shot(mc, "omoritest_wf_tremble.png"));
+        int[] hands = {0};
+        step(0, () -> hands[0] = com.omori.omorimod.client.GrabView.drawnForTests());
         until(40, "...the hand comes", () -> WorldFearClient.taken(mc.player));
         for (int i = 0; i < 6; i++) {
             int n = i;
@@ -114,6 +117,7 @@ final class WorldFearTests {
             float dark = com.omori.omorimod.client.GrabView.darkness();
             LOGGER.info("[OMORITEST] at the bottom, dark {}", dark);
             check("...the screen gone dark with the depth, all but black down there", dark > 0.7F);
+            check("...and no hand drawn over the screen out here", com.omori.omorimod.client.GrabView.drawnForTests() == hands[0]);
             shot(mc, "omoritest_wf_water_bottom.png");
         });
         fight(mc, FearArena.Arena.DROWNING);
@@ -306,7 +310,7 @@ final class WorldFearTests {
         checkOnceIn(FearArena.LEVEL, 60, "spiders: in the fear's fight", () -> true);
         step(1, () -> shot(mc, "omoritest_wf_spiders_arena.png"));
         commands(1, "execute in minecraft:overworld run kill @e[type=minecraft:spider]");
-        // Beaten by it: WHITE SPACE; out of there, where it was before, left alone a while.
+        // Beaten by it: WHITE SPACE; out of there, where it was before, still afraid of them.
         serverCheck(1, "(lost: to WHITE SPACE)", player -> {
             WhiteSpace.skipNextArrival(player);
             WhiteSpace.send(player);
@@ -316,10 +320,10 @@ final class WorldFearTests {
             WhiteSpace.leave(player);
             return true;
         });
-        serverCheck(60, "lost: back where it was, still afraid of them, but left alone a while", player -> {
+        serverCheck(60, "lost: back where it was, still afraid of them", player -> {
             LOGGER.info("[OMORITEST] back at {}, fear {}", player.position(), fear(player, HsFear.Kind.SPIDERS));
             return player.level().dimension() == Level.OVERWORLD && player.position().distanceTo(before[0]) < 3
-                    && !Headspace.overcomeElsewhere(player, HsFear.Kind.SPIDERS) && fear(player, HsFear.Kind.SPIDERS) == 0;
+                    && !Headspace.overcomeElsewhere(player, HsFear.Kind.SPIDERS);
         });
         serverCheck(1, "(that while over)", player -> {
             WorldFears.forgive(player);
@@ -332,6 +336,68 @@ final class WorldFearTests {
         step(20, () -> check("...nothing of it left on the screen", WorldFearClient.fear() < 0.05F));
         step(1, () -> SmallSpider.climbsForTests = -1);
     }
+
+    /**
+     * Beaten by each fear for real (blows it cannot take, the whole defeat), its fear dying while OMORI falls: still
+     * afraid of it.
+     */
+    private static void lost(Minecraft mc) {
+        section("world_fears.lost");
+        for (HsFear.Kind kind : HsFear.Kind.values()) {
+            String id = kind.name().toLowerCase(java.util.Locale.ROOT);
+            FearArena.Arena arena = FearArena.Arena.of(kind);
+            commands(1, "gamemode survival", "execute in minecraft:overworld run tp @s 1000.5 -60 980.5 0 0");
+            serverCheck(20, id + ": (afraid of it, taken by it)", player -> {
+                Headspace.setOvercomeElsewhere(player, kind, false);
+                player.setHealth(player.getMaxHealth());
+                WorldFears.takeForTests(player, kind);
+                return true;
+            });
+            checkOnceIn(FearArena.LEVEL, 300, id + ": in its fight", () -> true);
+            serverCheck(1, id + ": (down where its fear shows itself)", player -> {
+                Vec3 at = arena.fearAt();
+                if (kind == HsFear.Kind.HEIGHTS) player.teleportTo(at.x, at.y + 0.2, at.z + 7);
+                if (kind == HsFear.Kind.SPIDERS) player.teleportTo(at.x, at.y + 0.2, at.z + 8);
+                return true;
+            });
+            step(150, () -> {});
+            // (Blows till the defeat takes it: it gets through the first one with its last HEART.)
+            serverUntil(400, id + ": falling", player -> {
+                if (!FearArena.isIn(player.level()) || com.omori.omorimod.battle.OmoriDefeat.active(player)) {
+                    return true;
+                }
+                player.invulnerableTime = 0;
+                player.hurt(player.damageSources().generic(), 100000);
+                return false;
+            });
+            serverCheck(1, id + ": (its fear dying as OMORI falls)", player -> {
+                if (FearArena.isIn(player.level())) {
+                    var dying = fears(player, arena);
+                    LOGGER.info("[OMORITEST] ran {}: defeated {}, its fear killed meanwhile: {}", id,
+                            com.omori.omorimod.battle.OmoriDefeat.active(player), dying.size());
+                    dying.forEach(f -> {
+                        f.setInvulnerable(false);
+                        f.kill();
+                    });
+                }
+                return true;
+            });
+            serverUntil(400, id + ": lost, in WHITE SPACE", player -> com.omori.omorimod.whitespace.WhiteSpace.isIn(player.level())
+                    && !com.omori.omorimod.battle.OmoriDefeat.active(player));
+            serverCheck(20, id + ": (out of it)", player -> {
+                com.omori.omorimod.whitespace.WhiteSpace.leave(player);
+                return true;
+            });
+            serverCheck(80, id + ": losing is not beating it: still afraid of it", player ->
+                    !Headspace.overcomeElsewhere(player, kind) && player.level().dimension() == Level.OVERWORLD);
+        }
+        // No truce after losing: afraid again at once.
+        commands(1, "execute at @s run summon minecraft:spider ~ ~ ~5 {NoAI:1b}");
+        serverUntil(80, "...and afraid again straight away", player -> fear(player, HsFear.Kind.SPIDERS) > 0.03F);
+        commands(1, "kill @e[type=minecraft:spider]", "gamemode creative");
+        step(20, () -> {});
+    }
+
 
     /** As the others see it: another OMORI taken, covered in dark, gone in dark particles. */
     private static void seen(Minecraft mc, HsFear.Kind kind) {

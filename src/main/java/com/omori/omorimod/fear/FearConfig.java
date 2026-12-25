@@ -20,7 +20,9 @@ public final class FearConfig {
                 "Times are seconds from 0 to 1.").push("general");
         CREATIVE = b.comment("Also to an OMORI in creative (never in spectator).").define("alsoInCreative", false);
         CALM = b.comment("Away from it: seconds from 1 back to 0.").defineInRange("calmSeconds", 40, 1, 3600);
-        RESPITE = b.comment("Beaten by a fear: minutes without any of them after getting back.").defineInRange("respiteMinutes", 5.0, 0, 600);
+        // (Losing is not beating it: afraid again at once unless told otherwise.)
+        RESPITE = b.comment("Beaten by a fear: seconds without any of them after getting back (0: afraid again at once).")
+                .defineInRange("secondsLeftAloneAfterLosing", 0.0, 0, 36000);
         b.pop().push("dark");
         DARK = b.define("enabled", true);
         DARK_LIGHT = b.comment("Afraid at this light or less where OMORI is (0 to 15). NIGHT VISION: no fear of the dark.")
@@ -77,7 +79,7 @@ public final class FearConfig {
     }
 
     public static long respiteTicks() {
-        return (long) (get(RESPITE) * 1200);
+        return (long) (get(RESPITE) * 20);
     }
 
     public static boolean drowning() {

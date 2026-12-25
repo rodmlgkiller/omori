@@ -24,7 +24,8 @@ import javax.annotation.Nullable;
 /**
  * A black hand of the water as the one it takes sees it (the user, 2026-12-25): the screen going dark the nearer it is
  * dragged to the bottom (all black down there), and the hand itself over it, rushing at its eyes, shut on it, and
- * drawing back as it lets go. In the fear of drowning's fight (FearHands) and out in the world (WorldFearClient).
+ * drawing back as it lets go. In the fear of drowning's fight (FearHands); out in the world (WorldFearClient) only the
+ * dark, no hand over the screen.
  */
 @EventBusSubscriber(modid = OmoriMod.MOD_ID, value = Dist.CLIENT, bus = EventBusSubscriber.Bus.MOD)
 public final class GrabView {
@@ -82,12 +83,10 @@ public final class GrabView {
         long now = Util.getMillis();
         float passed = Math.min(100, now - last);
         last = now;
-        Hand hand = FearHands.mine();
-        if (hand == null) {
-            hand = WorldFearClient.waterHand();
-        }
+        // (The hand over the screen only in its fight; out in the world, only the dark it drags one into.)
+        Hand hand = FearHands.mine(), holds = hand != null ? hand : WorldFearClient.waterHand();
         // The dark: by how near the bottom it is, while a hand has it (or drags it down, out of the screen's say).
-        boolean has = hand != null && hand.released < 0 && hand.since >= hand.reach || FearHands.holds(mc.player);
+        boolean has = holds != null && holds.released < 0 && holds.since >= holds.reach || FearHands.holds(mc.player);
         float aim = has ? depth(mc.player) : 0;
         dark = dark < aim ? Math.min(aim, dark + passed / DARKENS_MS) : Math.max(aim, dark - passed / CLEARS_MS);
         int width = graphics.guiWidth(), height = graphics.guiHeight();

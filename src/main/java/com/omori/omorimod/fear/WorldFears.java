@@ -73,7 +73,7 @@ import java.util.UUID;
  *     (spider/SmallSpider) dig their way out of the ground about it, each adding to it: more and more of them unless
  *     beaten. They cover it.</li>
  * </ul>
- * In survival and adventure (creative if set). Beaten by the fear instead, OMORI is left alone a while.
+ * In survival and adventure (creative if set). Beaten by the fear instead, OMORI is as afraid of it as ever (FearConfig may set a truce).
  */
 @EventBusSubscriber(modid = OmoriMod.MOD_ID)
 public final class WorldFears {

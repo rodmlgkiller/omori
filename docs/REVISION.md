@@ -2017,3 +2017,19 @@ Decided alone (for the user to review):
 - "something" in the /something commands: SOMETHING (the watcher and its chase), and the three fears too, in case.
 - Spiders: nothing in the fear itself was found wrong with a real spider (from none to taken in 9 s). What can keep it away: already
   overcome, the 5 minute respite (now cleared by the command), creative mode, being paused.
+
+## Losing is not beating it, shorter cords, no hand on screen out in the world (the user, 2026-12-25)
+
+"parece ser que perder contra el miedo cuenta como superarlo eso no deberia ser asi y por defecto el jugador omori debe tener todos los
+miedos si no era ya asi, otra cosa he notado que se han alargado las manos negras mucho mas que como estaban antes en la pelea de something
+in the heighs, podrias quitar el visual en la pantalla del jugador de ser agarrado por una mano negra pero solamente en la animacion de el
+miedo en el world, dime como funcionan la duracion de acumular/ perder miedo segun cada condicion en todos los miedos del world"
+
+- Losing: tried for real in the three arenas, it did not mark them beaten. A hole was left: a defeated OMORI stays in the arena some
+  seconds; its fear dying then (bleeding, a blow on its way) counted as a win. It does not now. The 5 minutes without any fear after
+  losing, which looked like having beaten it, are gone (`secondsLeftAloneAfterLosing`, 0).
+- Every fear is there for an OMORI from the start: nothing is beaten until its fight is won (or `/fear ... overcome`). Not in creative.
+- The dark's cords: the short ones seen before were stubs left by older builds; cleared, only the long ones were left. Now half are short
+  (5 to 12, hands up by the house) and half 8 to 49 (hands down the stairs to the landing), not 20 to 89.
+- Out in the world the water's hand is no longer drawn over the screen (the dark with depth stays, and the hand in the world itself). The
+  dark's blue arm over the screen stays: taken as not meant by "mano negra".

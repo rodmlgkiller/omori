@@ -564,6 +564,13 @@ public final class FearArena {
     }
 
     private static void win(ServerLevel level, Fight fight, List<ServerPlayer> players) {
+        // (Whoever is falling, defeated, has lost: its fear dying meanwhile, bleeding or a blow on its way, is no victory
+        // of theirs. With nobody left standing it was not beaten at all: gone, the house put back next time.)
+        players = players.stream().filter(p -> !com.omori.omorimod.battle.OmoriDefeat.active(p)).toList();
+        if (players.isEmpty()) {
+            FIGHTS.remove(fight.arena);
+            return;
+        }
         fight.won = true;
         letAllGo(fight, players);
         level.getEntitiesOfClass(SomethingMob.class, new net.minecraft.world.phys.AABB(fight.arena.x - 40, -64, -40, fight.arena.x + 40, 320, 100),
@@ -1407,15 +1414,23 @@ public final class FearArena {
         // Black cords hanging from the dark, all along the walls.
         for (int side = -1; side <= 1; side += 2) {
             for (int z = -6; z <= 61; z += 2 + random.nextInt(3)) {
-                cord(level, cx + side * 11, z, HEIGHTS_ROOM + 4, 20 + random.nextInt(70));
+                cord(level, cx + side * 11, z, HEIGHTS_ROOM + 4, cordLength(random));
             }
         }
         for (int x = -10; x <= 10; x += 2 + random.nextInt(3)) {
-            cord(level, cx + x, 62, HEIGHTS_ROOM + 4, 20 + random.nextInt(70));
+            cord(level, cx + x, 62, HEIGHTS_ROOM + 4, cordLength(random));
         }
     }
 
     /** A cord hanging from y down {@code length} blocks (where there is air), a black hand at its end reaching down. */
+    /**
+     * How long a cord hangs: half of them short, their hands up by the house; the others down to anywhere over the
+     * landing (the dark hides what is far under one's feet: longer, their hands were never seen).
+     */
+    private static int cordLength(RandomSource random) {
+        return random.nextBoolean() ? 5 + random.nextInt(8) : 8 + random.nextInt(42);
+    }
+
     private static void cord(ServerLevel level, int x, int z, int top, int length) {
         BlockPos last = null;
         for (int y = top; y > top - length && y >= 101; y--) {
