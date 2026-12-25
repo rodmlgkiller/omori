@@ -13,14 +13,14 @@ import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
 import net.neoforged.neoforge.network.handling.IPayloadContext;
 
-/** An OMORI's client -> server: how its balance game against SOMETHING ended. */
+/** An OMORI's client -> server: how its game of not looking at SOMETHING ended. */
 @EventBusSubscriber(modid = OmoriMod.MOD_ID)
-public record BalanceResultPayload(boolean won) implements CustomPacketPayload {
+public record GazeResultPayload(boolean won) implements CustomPacketPayload {
 
-    public static final Type<BalanceResultPayload> TYPE = new Type<>(
-            ResourceLocation.fromNamespaceAndPath(OmoriMod.MOD_ID, "balance_result"));
-    public static final StreamCodec<FriendlyByteBuf, BalanceResultPayload> STREAM_CODEC = StreamCodec.composite(
-            ByteBufCodecs.BOOL, BalanceResultPayload::won, BalanceResultPayload::new);
+    public static final Type<GazeResultPayload> TYPE = new Type<>(
+            ResourceLocation.fromNamespaceAndPath(OmoriMod.MOD_ID, "gaze_result"));
+    public static final StreamCodec<FriendlyByteBuf, GazeResultPayload> STREAM_CODEC = StreamCodec.composite(
+            ByteBufCodecs.BOOL, GazeResultPayload::won, GazeResultPayload::new);
 
     @Override
     public Type<? extends CustomPacketPayload> type() {
@@ -29,10 +29,10 @@ public record BalanceResultPayload(boolean won) implements CustomPacketPayload {
 
     @SubscribeEvent
     public static void register(RegisterPayloadHandlersEvent event) {
-        event.registrar("1").playToServer(TYPE, STREAM_CODEC, BalanceResultPayload::handle);
+        event.registrar("1").playToServer(TYPE, STREAM_CODEC, GazeResultPayload::handle);
     }
 
-    private static void handle(BalanceResultPayload payload, IPayloadContext context) {
+    private static void handle(GazeResultPayload payload, IPayloadContext context) {
         if (context.player() instanceof ServerPlayer player) {
             SomethingStalker.played(player, payload.won());
         }

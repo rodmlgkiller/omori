@@ -13,18 +13,18 @@ import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
 import java.util.function.Consumer;
 
 /**
- * Server -> the OMORI that got out of SOMETHING's sight: its balance game starts ({@code start}, with its {@code seed}),
- * or is called off (stalker/SomethingStalker, client/BalanceScreen).
+ * Server -> the OMORI that got out of SOMETHING's sight: its game of not looking starts ({@code start}, with its {@code seed}),
+ * or is called off (stalker/SomethingStalker, client/GazeScreen).
  */
 @EventBusSubscriber(modid = OmoriMod.MOD_ID)
-public record BalancePayload(boolean start, long seed) implements CustomPacketPayload {
+public record GazePayload(boolean start, long seed) implements CustomPacketPayload {
 
-    public static final Type<BalancePayload> TYPE = new Type<>(ResourceLocation.fromNamespaceAndPath(OmoriMod.MOD_ID, "balance"));
-    public static final StreamCodec<FriendlyByteBuf, BalancePayload> STREAM_CODEC = StreamCodec.composite(
-            ByteBufCodecs.BOOL, BalancePayload::start, ByteBufCodecs.VAR_LONG, BalancePayload::seed, BalancePayload::new);
+    public static final Type<GazePayload> TYPE = new Type<>(ResourceLocation.fromNamespaceAndPath(OmoriMod.MOD_ID, "gaze"));
+    public static final StreamCodec<FriendlyByteBuf, GazePayload> STREAM_CODEC = StreamCodec.composite(
+            ByteBufCodecs.BOOL, GazePayload::start, ByteBufCodecs.VAR_LONG, GazePayload::seed, GazePayload::new);
 
     /** Set by the client code. */
-    public static Consumer<BalancePayload> clientHandler = payload -> {
+    public static Consumer<GazePayload> clientHandler = payload -> {
     };
 
     @Override

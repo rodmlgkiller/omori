@@ -4,7 +4,7 @@ import com.omori.omorimod.OmoriMod;
 import com.omori.omorimod.battle.OmoriDefeat;
 import com.omori.omorimod.fear.WorldFears;
 import com.omori.omorimod.juice.JuiceUtil;
-import com.omori.omorimod.network.BalancePayload;
+import com.omori.omorimod.network.GazePayload;
 import com.omori.omorimod.network.FearBlackoutPayload;
 import com.omori.omorimod.network.StalkFearPayload;
 import com.omori.omorimod.network.StalkerPayload;
@@ -41,7 +41,7 @@ import java.util.UUID;
  * likelier it shows up far off, watching; it comes apart and takes shape elsewhere, with its sound; only OMORI see it.
  * While it watches, OMORI grows afraid: more the nearer it is, far faster while looking at it; once it has shown itself,
  * seen or not, it is no rest (only the mod's own places calm it). Looked at and then kept out of sight five seconds, a
- * balance game (BalanceGame): won, it is shaken off; lost, the chase. At its fullest, SOMETHING takes it to
+ * game of not looking at it (GazeGame): won, it is shaken off; lost, the chase. At its fullest, SOMETHING takes it to
  * its chase (SomethingChase). Then the quiet starts again.
  */
 @EventBusSubscriber(modid = OmoriMod.MOD_ID)
@@ -77,7 +77,7 @@ public final class SomethingStalker {
         boolean met;
         /** It has shown itself somewhere: from then on the fear only grows. */
         boolean came;
-        /** Ticks it has been out of sight, once looked at; its balance game, ticks played (-1: none). */
+        /** Ticks it has been out of sight, once looked at; its game, ticks played (-1: none). */
         int lost, playing = -1;
         /** The game lost: ticks of its face over the screen before the chase (-1: none). */
         int caught = -1;
@@ -98,7 +98,7 @@ public final class SomethingStalker {
 
     private static final Map<UUID, Stalk> STALKS = new HashMap<>();
 
-    /** Once looked at, this long out of sight (ticks): the balance game. */
+    /** Once looked at, this long out of sight (ticks): its game. */
     public static final int LOSE_IT = 5 * 20;
     /** The game lost: its screamer this long (ticks), then the chase. */
     public static final int SCREAMS = 30;
@@ -128,7 +128,7 @@ public final class SomethingStalker {
         return stalk != null && stalk.taking >= 0;
     }
 
-    /** Whether {@code player} is at its balance game, or being caught for losing it. */
+    /** Whether {@code player} is at its game, or being caught for losing it. */
     public static boolean playing(Player player) {
         Stalk stalk = STALKS.get(player.getUUID());
         return stalk != null && (stalk.playing >= 0 || stalk.caught >= 0);
@@ -198,7 +198,7 @@ public final class SomethingStalker {
         return true;
     }
 
-    /** Its balance game now (/something ... minigame). */
+    /** Its game now (/something ... minigame). */
     public static boolean gameNow(ServerPlayer player) {
         if (!watchable(player) || playing(player) || taking(player)) {
             return false;
@@ -209,7 +209,7 @@ public final class SomethingStalker {
         return true;
     }
 
-    /** OMORI got out of its sight long enough: it must keep its balance. */
+    /** OMORI got out of its sight long enough: it must not look at it. */
     private static void game(ServerPlayer player, Stalk stalk) {
         stalk.playing = 0;
         stalk.lost = 0;
@@ -218,7 +218,7 @@ public final class SomethingStalker {
         player.stopUsingItem();
         player.stopRiding();
         player.setSprinting(false);
-        PacketDistributor.sendToPlayer(player, new BalancePayload(true, player.getRandom().nextLong()));
+        PacketDistributor.sendToPlayer(player, new GazePayload(true, player.getRandom().nextLong()));
     }
 
     /** The game over: held, SOMETHING gives up and the quiet starts again; lost, it has OMORI. */
@@ -228,7 +228,7 @@ public final class SomethingStalker {
             return;
         }
         // (Not won before it could have been.)
-        if (won && stalk.playing >= BalanceGame.TICKS / 2) {
+        if (won && stalk.playing >= GazeGame.TICKS / 2) {
             reset(player);
             return;
         }
@@ -240,7 +240,7 @@ public final class SomethingStalker {
     private static void held(ServerPlayer player, Stalk stalk) {
         if (!player.isAlive() || OmoriDefeat.active(player) || !watchable(player)) {
             // (Something else has it.)
-            PacketDistributor.sendToPlayer(player, new BalancePayload(false, 0));
+            PacketDistributor.sendToPlayer(player, new GazePayload(false, 0));
             stalk.playing = stalk.caught = -1;
             return;
         }
@@ -254,7 +254,7 @@ public final class SomethingStalker {
             STALKS.remove(player.getUUID());
             player.getPersistentData().remove(OUT_THERE);
             PacketDistributor.sendToPlayer(player, new StalkFearPayload(0, false));
-            PacketDistributor.sendToPlayer(player, new BalancePayload(false, 0));
+            PacketDistributor.sendToPlayer(player, new GazePayload(false, 0));
             SomethingChase.begin(player);
         }
     }
@@ -264,7 +264,7 @@ public final class SomethingStalker {
         Stalk stalk = STALKS.remove(player.getUUID());
         if (stalk != null) {
             if (stalk.playing >= 0 || stalk.caught >= 0) {
-                PacketDistributor.sendToPlayer(player, new BalancePayload(false, 0));
+                PacketDistributor.sendToPlayer(player, new GazePayload(false, 0));
             }
             if (stalk.spot != null) {
                 vanish(player, stalk, StalkerPayload.GONE);
@@ -348,7 +348,7 @@ public final class SomethingStalker {
             stalk.stared = looked ? stalk.stared + 1 : 0;
             stalk.hidden = watched ? 0 : stalk.hidden + 1;
             // (Once looked at, out of its sight it waits where it is: LOSE_IT of that and it is shaken off, if OMORI
-            // keeps its balance.)
+            // looks away.)
             stalk.lost = stalk.met && !watched && !holdForTests ? stalk.lost + 1 : 0;
             gets = stalk.lost >= LOSE_IT;
             if (looked && !stalk.met) {

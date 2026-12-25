@@ -4,10 +4,10 @@ import com.mojang.blaze3d.platform.InputConstants;
 import com.mojang.blaze3d.platform.NativeImage;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.omori.omorimod.OmoriMod;
-import com.omori.omorimod.network.BalancePayload;
-import com.omori.omorimod.network.BalanceResultPayload;
+import com.omori.omorimod.network.GazePayload;
+import com.omori.omorimod.network.GazeResultPayload;
 import com.omori.omorimod.sound.ModSounds;
-import com.omori.omorimod.stalker.BalanceGame;
+import com.omori.omorimod.stalker.GazeGame;
 import net.minecraft.Util;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
@@ -31,51 +31,57 @@ import java.io.InputStream;
 import java.io.UncheckedIOException;
 
 /**
- * SOMETHING's balance game on the screen (the user's, 2026-12-25): the screen darkens, OMORI's window opens, and A and D
- * keep the circle on the board (stalker/BalanceGame, drawn by BalancePicture) for fifteen seconds. Held: a sound, and
- * SOMETHING is gone. Lost: its face all over the screen, and the chase. Neither Escape nor anything else leaves it; it
- * waits while the game's window is not in front.
+ * SOMETHING's game on the screen (the user's, 2026-12-25: in place of the balance game, one where it moves before the
+ * player so as to be looked at, and W, A, S, D turn away): the screen darkens, OMORI's window opens on what OMORI sees,
+ * and the eyes are kept off SOMETHING (stalker/GazeGame, drawn by GazePicture) for fifteen seconds. Held: a sound, and
+ * SOMETHING is gone. Looked at too long: it rushes into the eyes, its face all over the screen, and the chase. Neither
+ * Escape nor anything else leaves it; it waits while the game's window is not in front.
  */
 @EventBusSubscriber(modid = OmoriMod.MOD_ID, value = Dist.CLIENT)
-public final class BalanceScreen extends Screen {
+public final class GazeScreen extends Screen {
 
     private enum Phase {
         DARKENS, READY, PLAYS, WON, FELL
     }
 
-    private static final ResourceLocation TEXTURE = OmoriSprites.rl("dynamic/balance"),
+    private static final ResourceLocation TEXTURE = OmoriSprites.rl("dynamic/gaze"),
             FACE = OmoriSprites.rl("textures/chase/face.png");
     private static final int FACE_W = 472, FACE_H = 1490, FACE_EYE_X = 235, FACE_EYE_Y = 370;
-    /** Ticks: the dark coming over, the window and "ready", the outro held, off the end before the face. */
+    /** Ticks: the dark coming over, the window and "ready", the outro held, its rush into the eyes before the face. */
     private static final int DARKENS = 20, READY = 30, OUTRO = 30, FALLS = 9;
 
     @Nullable
-    private static BalanceScreen current;
-    /** For tests: the key held in place of the keyboard (-1, 0, 1), or null. */
+    private static GazeScreen current;
+    /** For tests: the keys held in place of the keyboard (across, down: -1, 0, 1 each), or null. */
     @Nullable
-    private static Integer keyForTests;
+    private static int[] keysForTests;
 
-    private final BalanceGame game;
+    private final GazeGame game;
     private Phase phase = Phase.DARKENS;
-    private int since, shownKnock;
-    private boolean a, d;
+    private int since;
+    /** The keys held: up, left, down, right. */
+    private final boolean[] keys = new boolean[4];
+    private GazeGame.Move shown = GazeGame.Move.COMES;
+    /** Where the eyes and it were the tick before (drawn between the two). */
+    private float lastX, lastY, lastSx, lastSy;
     @Nullable
-    private BalancePicture picture;
+    private GazePicture picture;
     @Nullable
     private DynamicTexture texture;
 
-    private BalanceScreen(long seed) {
-        super(Component.translatable("screen." + OmoriMod.MOD_ID + ".balance.title"));
-        game = new BalanceGame(seed);
-        shownKnock = game.knockedAt;
+    private GazeScreen(long seed) {
+        super(Component.translatable("screen." + OmoriMod.MOD_ID + ".gaze.title"));
+        game = new GazeGame(seed);
+        lastSx = game.sx;
+        lastSy = game.sy;
     }
 
     /** (The payload's handler.) */
-    public static void told(BalancePayload payload) {
+    public static void told(GazePayload payload) {
         Minecraft mc = Minecraft.getInstance();
         if (payload.start()) {
             drop();
-            current = new BalanceScreen(payload.seed());
+            current = new GazeScreen(payload.seed());
             mc.setScreen(current);
         } else if (current != null && current.phase != Phase.WON) {
             drop();
@@ -83,7 +89,7 @@ public final class BalanceScreen extends Screen {
     }
 
     private static void drop() {
-        BalanceScreen screen = current;
+        GazeScreen screen = current;
         current = null;
         if (screen == null) {
             return;
@@ -101,7 +107,7 @@ public final class BalanceScreen extends Screen {
 
     @SubscribeEvent
     public static void onClientTick(ClientTickEvent.Post event) {
-        BalanceScreen screen = current;
+        GazeScreen screen = current;
         Minecraft mc = Minecraft.getInstance();
         if (screen == null) {
             return;
@@ -117,27 +123,39 @@ public final class BalanceScreen extends Screen {
     }
 
     private void step(Minecraft mc) {
-        a = held(mc, mc.options.keyLeft, GLFW.GLFW_KEY_LEFT) || keyForTests != null && keyForTests < 0;
-        d = held(mc, mc.options.keyRight, GLFW.GLFW_KEY_RIGHT) || keyForTests != null && keyForTests > 0;
+        KeyMapping[] bound = {mc.options.keyUp, mc.options.keyLeft, mc.options.keyDown, mc.options.keyRight};
+        int[] arrows = {GLFW.GLFW_KEY_UP, GLFW.GLFW_KEY_LEFT, GLFW.GLFW_KEY_DOWN, GLFW.GLFW_KEY_RIGHT};
+        for (int k = 0; k < 4; k++) {
+            keys[k] = held(mc, bound[k], arrows[k]);
+        }
+        if (keysForTests != null) {
+            keys[0] = keysForTests[1] < 0;
+            keys[1] = keysForTests[0] < 0;
+            keys[2] = keysForTests[1] > 0;
+            keys[3] = keysForTests[0] > 0;
+        }
+        lastX = game.x;
+        lastY = game.y;
+        lastSx = game.sx;
+        lastSy = game.sy;
         since++;
         switch (phase) {
             case DARKENS -> next(since >= DARKENS, Phase.READY);
             case READY -> next(since >= READY, Phase.PLAYS);
             case PLAYS -> {
-                if (keyForTests == null && !mc.isWindowActive()) {
+                if (keysForTests == null && !mc.isWindowActive()) {
                     return;
                 }
-                game.step((d ? 1 : 0) - (a ? 1 : 0));
-                if (game.knockedAt != shownKnock) {
-                    shownKnock = game.knockedAt;
-                    sound("something.se.gen_just_smash", 0.7F, 0.45F);
-                    CameraShake.shake(200, 40, 0.8F, true);
+                game.step((keys[3] ? 1 : 0) - (keys[1] ? 1 : 0), (keys[2] ? 1 : 0) - (keys[0] ? 1 : 0));
+                if (game.move != shown) {
+                    shown = game.move;
+                    moved(mc);
                 }
-                if (game.fell) {
-                    PacketDistributor.sendToServer(new BalanceResultPayload(false));
+                if (game.lost) {
+                    PacketDistributor.sendToServer(new GazeResultPayload(false));
                     next(true, Phase.FELL);
                 } else if (game.won()) {
-                    PacketDistributor.sendToServer(new BalanceResultPayload(true));
+                    PacketDistributor.sendToServer(new GazeResultPayload(true));
                     mc.getSoundManager().play(SimpleSoundInstance.forUI(ModSounds.NEIGHBORS_SOMETHING_DISAPPEARS.get(), 1, 1));
                     next(true, Phase.WON);
                 }
@@ -167,6 +185,21 @@ public final class BalanceScreen extends Screen {
         if (when) {
             phase = to;
             since = 0;
+        }
+    }
+
+    /** It does something else: the sound of it (the ones it makes out in the world). */
+    private void moved(Minecraft mc) {
+        switch (game.move) {
+            case WINDS -> sound("abyss.se_evil9", 1.4F, 0.35F);
+            case LUNGES -> {
+                sound("something.se.ba_something_engulf", 1.3F, 0.7F);
+                CameraShake.shake(200, 40, 0.8F, true);
+            }
+            case GOES -> mc.getSoundManager().play(SimpleSoundInstance.forUI(ModSounds.NEIGHBORS_SOMETHING_DISAPPEARS.get(), 1.4F, 0.35F));
+            case COMES -> mc.getSoundManager().play(SimpleSoundInstance.forUI(ModSounds.DEFEAT_SOMETHING.get(), 1.3F, 0.4F));
+            default -> {
+            }
         }
     }
 
@@ -218,13 +251,13 @@ public final class BalanceScreen extends Screen {
         upload(partial);
         // (Its pixels square and whole: so many of the window's to one of its own.)
         var window = Minecraft.getInstance().getWindow();
-        int whole = Math.max(1, Math.min(window.getWidth() / BalancePicture.W, window.getHeight() / BalancePicture.H));
+        int whole = Math.max(1, Math.min(window.getWidth() / GazePicture.W, window.getHeight() / GazePicture.H));
         float scale = (float) (whole / window.getGuiScale());
         graphics.pose().pushPose();
-        graphics.pose().translate((width - BalancePicture.W * scale) / 2, (height - BalancePicture.H * scale) / 2, 0);
+        graphics.pose().translate((width - GazePicture.W * scale) / 2, (height - GazePicture.H * scale) / 2, 0);
         graphics.pose().scale(scale, scale, 1);
         RenderSystem.enableBlend();
-        graphics.blit(TEXTURE, 0, 0, 0, 0, BalancePicture.W, BalancePicture.H, BalancePicture.W, BalancePicture.H);
+        graphics.blit(TEXTURE, 0, 0, 0, 0, GazePicture.W, GazePicture.H, GazePicture.W, GazePicture.H);
         boolean open = phase != Phase.READY || since >= 6;
         if (open) {
             words(graphics);
@@ -235,13 +268,16 @@ public final class BalanceScreen extends Screen {
 
     private void words(GuiGraphics graphics) {
         var mc = Minecraft.getInstance();
-        centred(graphics, title, BalancePicture.W / 2, 13, 0xFFFFFFFF);
-        centred(graphics, mc.options.keyLeft.getTranslatedKeyMessage(), 28, 123, a ? 0xFF000000 : 0xFFFFFFFF);
-        centred(graphics, mc.options.keyRight.getTranslatedKeyMessage(), 212, 123, d ? 0xFF000000 : 0xFFFFFFFF);
+        centred(graphics, title, GazePicture.W / 2, 8, 0xFFFFFFFF);
+        KeyMapping[] bound = {mc.options.keyUp, mc.options.keyLeft, mc.options.keyDown, mc.options.keyRight};
+        for (int k = 0; k < 4; k++) {
+            centred(graphics, bound[k].getTranslatedKeyMessage(), GazePicture.KEYS[k][0] + 6, GazePicture.KEYS[k][1] + 6,
+                    keys[k] ? 0xFF000000 : 0xFFFFFFFF);
+        }
         if (phase == Phase.READY) {
-            centred(graphics, Component.translatable("screen." + OmoriMod.MOD_ID + ".balance.ready"), BalancePicture.W / 2, 105, 0xFFFFFFFF);
+            centred(graphics, Component.translatable("screen." + OmoriMod.MOD_ID + ".gaze.ready"), GazePicture.W / 2, 97, 0xFFFFFFFF);
         } else if (phase == Phase.WON) {
-            centred(graphics, Component.translatable("screen." + OmoriMod.MOD_ID + ".balance.won"), BalancePicture.W / 2, 105, 0xFFFFFFFF);
+            centred(graphics, Component.translatable("screen." + OmoriMod.MOD_ID + ".gaze.won"), GazePicture.W / 2, 97, 0xFFFFFFFF);
         }
     }
 
@@ -269,29 +305,50 @@ public final class BalanceScreen extends Screen {
 
     private void upload(float partial) {
         if (picture == null) {
-            picture = new BalancePicture(floor(), BalancePicture.eyeOf(read("textures/chase/eye.png"), 26));
+            picture = new GazePicture(read("textures/entity/something_stalker.png"), SomethingArt.FORMING, strip("chase_floor"),
+                    strip("chase_wall"));
         }
         if (texture == null) {
-            texture = new DynamicTexture(BalancePicture.W, BalancePicture.H, true);
+            texture = new DynamicTexture(GazePicture.W, GazePicture.H, true);
             Minecraft.getInstance().getTextureManager().register(TEXTURE, texture);
         }
-        BalancePicture.Now now = new BalancePicture.Now();
-        now.x = game.x;
-        now.tilt = game.tilt;
-        now.left = 1 - game.t / (float) BalanceGame.TICKS;
-        now.falling = phase == Phase.FELL ? since + partial : -1;
-        float knock = phase == Phase.PLAYS ? game.t - game.knockedAt : 100;
-        now.knocked = knock < 8 ? game.knockWay : 0;
-        now.shake = knock < 8 ? 1 - knock / 8 : 0;
-        now.eye = phase == Phase.WON ? Math.max(0, 1 - (since + partial) / 14) : 1;
+        GazePicture.Now now = new GazePicture.Now();
+        float between = phase == Phase.PLAYS ? partial : 1;
+        now.x = Mth.lerp(between, lastX, game.x);
+        now.y = Mth.lerp(between, lastY, game.y);
+        now.sx = Mth.lerp(between, lastSx, game.sx);
+        now.sy = Mth.lerp(between, lastSy, game.sy);
+        now.look = game.look;
+        now.seen = phase == Phase.PLAYS && game.seen;
+        now.left = 1 - game.t / (float) GazeGame.TICKS;
+        now.step = (int) (Util.getMillis() / 170);
         now.open = phase == Phase.READY ? (since + partial) / 6 : 1;
-        now.a = a;
-        now.d = d;
+        int last = SomethingArt.FORMING.length - 1;
+        if (phase == Phase.WON) {
+            // Before the eyes (wherever it was): it comes apart.
+            float come = Mth.clamp((since + partial) / 6, 0, 1);
+            now.sx = Mth.lerp(come, now.sx, now.x + Mth.clamp(now.sx - now.x, -60, 60));
+            now.sy = Mth.lerp(come, now.sy, now.y + Mth.clamp(now.sy - now.y, -8, 8));
+            if (since > 8) {
+                now.forming = Math.max(0, last - (int) (since - 8 + partial));
+            }
+        } else if (phase == Phase.FELL) {
+            now.rush = (since + partial) / FALLS;
+        } else if (game.move == GazeGame.Move.GOES) {
+            now.forming = Math.max(0, last - Math.round(game.since / (float) GazeGame.GOES * last));
+        } else if (game.move == GazeGame.Move.COMES) {
+            now.forming = Math.min(last, Math.round(game.since / (float) GazeGame.COMES * last));
+        }
+        now.winds = phase == Phase.PLAYS && game.move == GazeGame.Move.WINDS;
+        if (now.winds) {
+            now.step = game.since;
+        }
+        System.arraycopy(keys, 0, now.keys, 0, 4);
         int[] px = picture.draw(now);
         NativeImage image = texture.getPixels();
-        for (int y = 0; y < BalancePicture.H; y++) {
-            for (int x = 0; x < BalancePicture.W; x++) {
-                image.setPixelRGBA(x, y, swapped(px[y * BalancePicture.W + x]));
+        for (int y = 0; y < GazePicture.H; y++) {
+            for (int x = 0; x < GazePicture.W; x++) {
+                image.setPixelRGBA(x, y, swapped(px[y * GazePicture.W + x]));
             }
         }
         texture.upload();
@@ -302,18 +359,19 @@ public final class BalanceScreen extends Screen {
         return c & 0xFF00FF00 | (c & 0xFF) << 16 | c >> 16 & 0xFF;
     }
 
-    private static BalancePicture.Image floor() {
+    /** The corridor's four tiles of a kind, side by side. */
+    private static GazePicture.Image strip(String name) {
         int[] strip = new int[64 * 16];
         for (int i = 0; i < 4; i++) {
-            BalancePicture.Image tile = read("textures/block/chase_floor_" + i + ".png");
+            GazePicture.Image tile = read("textures/block/" + name + "_" + i + ".png");
             for (int y = 0; y < 16; y++) {
                 System.arraycopy(tile.px(), y * 16, strip, y * 64 + i * 16, 16);
             }
         }
-        return new BalancePicture.Image(64, 16, strip);
+        return new GazePicture.Image(64, 16, strip);
     }
 
-    private static BalancePicture.Image read(String path) {
+    private static GazePicture.Image read(String path) {
         try (InputStream in = Minecraft.getInstance().getResourceManager().open(OmoriSprites.rl(path));
              NativeImage image = NativeImage.read(in)) {
             int w = image.getWidth(), h = image.getHeight();
@@ -323,7 +381,7 @@ public final class BalanceScreen extends Screen {
                     px[y * w + x] = swapped(image.getPixelRGBA(x, y));
                 }
             }
-            return new BalancePicture.Image(w, h, px);
+            return new GazePicture.Image(w, h, px);
         } catch (IOException e) {
             throw new UncheckedIOException(e);
         }
@@ -341,11 +399,11 @@ public final class BalanceScreen extends Screen {
     }
 
     @Nullable
-    public static BalanceGame gameForTests() {
+    public static GazeGame gameForTests() {
         return current == null ? null : current.game;
     }
 
-    public static void keyForTests(@Nullable Integer key) {
-        keyForTests = key;
+    public static void keysForTests(@Nullable int[] held) {
+        keysForTests = held;
     }
 }

@@ -2157,3 +2157,15 @@ Decisions taken alone (for review):
   knocks it (a red mark on that side). Offline: reaction of 0.25 s wins 94%, 0.35 s 66%; no key or mashing, lost.
 - It waits while the window is not in front; Escape does not leave it; OMORI cannot be hurt meanwhile.
 - /something minigame now starts this game (it started the chase before; /something chase still does).
+
+## SOMETHING: the game of not looking at it, in place of the balance game (the user, 2026-12-25)
+
+"mejor en vez de ese minijuego pon un minijuego en el que something se movera delante de el jugador para que lo mire y el
+jugador debera con las teclas wasd esquivarlo para intentar no mirarlo". The balance game above is gone; what brings the
+game, and what winning and losing it do, stay as they were.
+
+Decisions taken alone (for review):
+- The window is what OMORI sees; W A S D (and the arrows) turn the eyes. SOMETHING creeps to their middle, draws back
+  (a red "!") and lunges where they are going, or comes apart and takes shape ahead. Its own sheet, untouched, on a mist.
+- Looking = its middle inside the four corners. A second or so of it fills the bar (it empties slowly); full, lost.
+- Still 15 seconds and still OMORI's pixel art. Offline: reaction of 0.25 s wins 92%, 0.35 s 60%; no key, lost in 4 s.
