@@ -4,6 +4,9 @@ import com.omori.omorimod.battle.DefeatConfig;
 import com.omori.omorimod.battle.WhiteDoorEntity;
 import com.omori.omorimod.client.NowPlaying;
 import com.omori.omorimod.client.GazeScreen;
+import com.omori.omorimod.network.SomethingPosePayload;
+import com.omori.omorimod.client.WorldFearClient;
+import com.omori.omorimod.client.SomethingPoseClient;
 import com.omori.omorimod.client.ScreenColours;
 import com.omori.omorimod.client.SomethingChaseClient;
 import com.omori.omorimod.stalker.GazeGame;
@@ -191,6 +194,14 @@ final class SomethingTests {
         });
         serverUntil(20, "at its fullest: it comes for it", SomethingStalker::taking);
         step(14, () -> shot(mc, "omoritest_something_taking.png"));
+        // Taken as it stands, it is covered in the dark as by the other fears: as others see it.
+        step(16, () -> cameraAt(sideOf(mc.player, 2.4, 1.3, 1.4), mc.player.position().add(0, 1, 0)));
+        step(2, () -> {
+            check("...covered in the dark as it is taken: " + WorldFearClient.covered(mc.player), WorldFearClient.covered(mc.player) > 0.5F
+                    && SomethingPoseClient.posedForTests(mc.player)[0] == SomethingPosePayload.TAKEN);
+            shot(mc, "omoritest_something_taken_dark.png");
+            cameraAt(null, null);
+        });
         serverUntil(80, "...and takes it to its corridor", player -> SomethingChase.active(player) && SomethingChase.isIn(player.level()));
     }
 
@@ -248,6 +259,17 @@ final class SomethingTests {
         return Math.max(Math.abs(g.sx - x) / GazeGame.LOOK_X, Math.abs(g.sy - y) / GazeGame.LOOK_Y);
     }
 
+    /** OMORI seen from outside: {@code right} blocks to its right, {@code ahead} more before it, {@code up} over its feet. */
+    private static void seenFrom(Minecraft mc, double right, double ahead, double up) {
+        GazeScreen.hiddenForTests(true);
+        cameraAt(sideOf(mc.player, right, up, ahead), mc.player.position().add(0, 0.7, 0));
+    }
+
+    private static void seenOwn(Minecraft mc) {
+        cameraAt(null, null);
+        GazeScreen.hiddenForTests(false);
+    }
+
     private static void gaze(Minecraft mc) {
         section("something.gaze");
         // Looked at and then kept out of sight five seconds: its game (the user, 2026-12-25). OMORI shut in a box
@@ -281,13 +303,30 @@ final class SomethingTests {
             fearAtGame = SomethingStalker.fear(player);
             return SomethingStalker.playing(player) && SomethingStalker.spot(player) == null && fearAtGame > 0.1F;
         });
-        step(12, () -> shot(mc, "omoritest_gaze_darkens.png"));
+        // First it sits down on the floor and its arms come over its eyes: as it sees that.
+        step(8, () -> shot(mc, "omoritest_gaze_covers_1.png"));
+        step(11, () -> shot(mc, "omoritest_gaze_covers_2.png"));
+        step(6, () -> shot(mc, "omoritest_gaze_covers_3.png"));
+        step(5, () -> {
+            check("...down on the floor, its arms over its eyes, before the game (" + GazeScreen.phaseForTests() + ")",
+                    SomethingPoseClient.posedForTests(mc.player)[0] == SomethingPosePayload.COVERS && "COVERS".equals(GazeScreen.phaseForTests()));
+            check("...its own arms drawn before its eyes", SomethingPoseClient.ownArmsForTests() > 0);
+            shot(mc, "omoritest_gaze_covers_4.png");
+        });
         until(60, "ready", () -> "READY".equals(GazeScreen.phaseForTests()));
         step(15, () -> shot(mc, "omoritest_gaze_ready.png"));
         until(60, "playing", () -> "PLAYS".equals(GazeScreen.phaseForTests()));
         // Played as it should be (seen at once: it is that hard), the eyes turned wherever keeps SOMETHING furthest from
         // their middle: the first game is one that way of playing is known to hold (seed 1).
         int[] shots = {0};
+        commands(1, "execute in minecraft:overworld run fill 998 -60 988 1002 -55 992 minecraft:air");
+        step(2, () -> seenFrom(mc, 1.9, 0.3, 1.0));
+        step(3, () -> shot(mc, "omoritest_gaze_sat_side.png"));
+        step(1, () -> seenFrom(mc, 1.0, 1.3, 1.25));
+        step(3, () -> shot(mc, "omoritest_gaze_sat_front.png"));
+        step(1, () -> seenFrom(mc, -1.2, 1.4, 1.1));
+        step(3, () -> shot(mc, "omoritest_gaze_sat_behind.png"));
+        step(1, () -> seenOwn(mc));
         until(420, "not looked at for fifteen seconds", () -> {
             GazeGame g = GazeScreen.gameForTests();
             if (g == null || "WON".equals(GazeScreen.phaseForTests()) || g.lost) {
@@ -303,12 +342,17 @@ final class SomethingTests {
         step(5, () -> check("...held: " + GazeScreen.phaseForTests(), "WON".equals(GazeScreen.phaseForTests())));
         step(8, () -> shot(mc, "omoritest_gaze_won.png"));
         until(60, "...the game gone", () -> !GazeScreen.activeForTests() && mc.screen == null);
+        step(1, () -> check("...and it gets up", SomethingPoseClient.posedForTests(mc.player)[0] == SomethingPosePayload.UP));
+        step(1, () -> seenFrom(mc, 2.6, 0.4, 1.3));
+        step(7, () -> shot(mc, "omoritest_gaze_up.png"));
+        step(1, () -> seenOwn(mc));
+        step(30, () -> check("...stood again", SomethingPoseClient.posedForTests(mc.player)[0] == -1));
         serverCheck(2, "...SOMETHING gone, the fear too, and its quiet starting again", player -> !SomethingStalker.stalking(player)
                 && SomethingStalker.fear(player) == 0 && SomethingStalker.spot(player) == null && SomethingStalker.outThere(player) < 100);
         // Lost (/something minigame): no key touched, it comes into the middle; its face, and the chase.
         commands(1, "execute in minecraft:overworld run fill 998 -60 988 1002 -55 992 minecraft:air");
         commands(5, "something @s minigame");
-        until(80, "(its game again)", () -> "PLAYS".equals(GazeScreen.phaseForTests()));
+        until(160, "(its game again)", () -> "PLAYS".equals(GazeScreen.phaseForTests()));
         // The mouse (its place said by the test: Windows lets no program move it in a window that is not in front): moved
         // to the right, the eyes turn that way; still, no farther.
         float[] eyes = new float[1];
@@ -337,7 +381,26 @@ final class SomethingTests {
             check("...lost: " + GazeScreen.phaseForTests(), "FELL".equals(GazeScreen.phaseForTests()));
         });
         step(5, () -> shot(mc, "omoritest_gaze_fell.png"));
-        step(11, () -> shot(mc, "omoritest_gaze_screamer.png"));
+        // Lost, as others see it: torn out of its hiding by SOMETHING behind it, and hauled into the dark.
+        step(1, () -> {
+            GazeScreen.hiddenForTests(true);
+            seenFrom(mc, 2.9, 0.3, 1.3);
+        });
+        step(1, () -> shot(mc, "omoritest_gaze_broken_1.png"));
+        step(6, () -> {
+            check("...broken out of it", SomethingPoseClient.posedForTests(mc.player)[0] == SomethingPosePayload.BROKEN);
+            shot(mc, "omoritest_gaze_broken_2.png");
+        });
+        step(7, () -> shot(mc, "omoritest_gaze_broken_3.png"));
+        step(8, () -> shot(mc, "omoritest_gaze_broken_4.png"));
+        step(8, () -> shot(mc, "omoritest_gaze_broken_5.png"));
+        step(6, () -> {
+            check("...covered in the dark: " + WorldFearClient.covered(mc.player), WorldFearClient.covered(mc.player) > 0.8F);
+            shot(mc, "omoritest_gaze_broken_6.png");
+            GazeScreen.hiddenForTests(false);
+            seenOwn(mc);
+        });
+        step(1, () -> shot(mc, "omoritest_gaze_screamer.png"));
         serverUntil(60, "...and the chase begins", player -> SomethingChase.active(player) && SomethingChase.isIn(player.level()));
         until(120, "(its intro on the client; the game gone)", () -> SomethingChaseClient.active() && !GazeScreen.activeForTests()
                 && SomethingChaseClient.ticks() >= ChaseLayout.FORMS + 14);

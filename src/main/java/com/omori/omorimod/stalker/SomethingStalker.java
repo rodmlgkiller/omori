@@ -5,6 +5,7 @@ import com.omori.omorimod.battle.OmoriDefeat;
 import com.omori.omorimod.fear.WorldFears;
 import com.omori.omorimod.juice.JuiceUtil;
 import com.omori.omorimod.network.GazePayload;
+import com.omori.omorimod.network.SomethingPosePayload;
 import com.omori.omorimod.network.FearBlackoutPayload;
 import com.omori.omorimod.network.StalkFearPayload;
 import com.omori.omorimod.network.StalkerPayload;
@@ -100,8 +101,8 @@ public final class SomethingStalker {
 
     /** Once looked at, this long out of sight (ticks): its game. */
     public static final int LOSE_IT = 5 * 20;
-    /** The game lost: its screamer this long (ticks), then the chase. */
-    public static final int SCREAMS = 30;
+    /** The game lost: its screamer this long (ticks: OMORI torn out of its hiding and hauled into the dark), then the chase. */
+    public static final int SCREAMS = 46;
     /** A game never answered counts as lost after this long (ticks). */
     private static final int UNANSWERED = 120 * 20;
 
@@ -198,6 +199,11 @@ public final class SomethingStalker {
         return true;
     }
 
+    /** Its game won: its picture gone this long after (ticks), then getting up takes so long (client/GazeMotion.UP). */
+    private static final int GONE_AFTER = 26, UP_TICKS = 22;
+    /** Who is getting up from it, till when (game time). */
+    private static final Map<UUID, Long> RISING = new HashMap<>();
+
     /** Its game now (/something ... minigame). */
     public static boolean gameNow(ServerPlayer player) {
         if (!watchable(player) || playing(player) || taking(player)) {
@@ -214,6 +220,7 @@ public final class SomethingStalker {
         stalk.playing = 0;
         stalk.lost = 0;
         vanish(player, stalk, StalkerPayload.GONE);
+        pose(player, SomethingPosePayload.COVERS, 0);
         player.closeContainer();
         player.stopUsingItem();
         player.stopRiding();
@@ -229,11 +236,29 @@ public final class SomethingStalker {
         }
         // (Not won before it could have been.)
         if (won && stalk.playing >= GazeGame.TICKS / 2) {
+            stalk.playing = -1;
+            // (Up again once its game's picture is gone; nothing gets at it till it is.)
+            pose(player, SomethingPosePayload.UP, GONE_AFTER);
+            RISING.put(player.getUUID(), player.level().getGameTime() + GONE_AFTER + UP_TICKS);
             reset(player);
             return;
         }
         stalk.playing = -1;
         stalk.caught = 0;
+        pose(player, SomethingPosePayload.BROKEN, 0);
+        // There it is, right behind it.
+        Vec3 way = Vec3.directionFromRotation(0, player.yBodyRot);
+        Vec3 wall = player.level().clip(new ClipContext(player.getEyePosition(), player.getEyePosition().subtract(way.scale(1.7)),
+                ClipContext.Block.VISUAL, ClipContext.Fluid.NONE, player)).getLocation();
+        double behind = Math.max(0.5, wall.subtract(player.getEyePosition()).horizontalDistance() - 0.2);
+        stalk.spot = player.position().subtract(way.scale(behind));
+        stalk.height = TALL;
+        send(player, stalk, StalkerPayload.APPEAR, stalk.spot);
+    }
+
+    /** What that does to OMORI's body, for all who see it. */
+    private static void pose(ServerPlayer player, int pose, int ticks) {
+        PacketDistributor.sendToPlayersTrackingEntityAndSelf(player, new SomethingPosePayload(player.getId(), pose, ticks));
     }
 
     /** At its game (still, nothing else at it), or caught for losing it. */
@@ -241,6 +266,7 @@ public final class SomethingStalker {
         if (!player.isAlive() || OmoriDefeat.active(player) || !watchable(player)) {
             // (Something else has it.)
             PacketDistributor.sendToPlayer(player, new GazePayload(false, 0));
+            pose(player, SomethingPosePayload.END, 0);
             stalk.playing = stalk.caught = -1;
             return;
         }
@@ -251,6 +277,8 @@ public final class SomethingStalker {
                 played(player, false);
             }
         } else if (++stalk.caught >= SCREAMS) {
+            vanish(player, stalk, StalkerPayload.GONE);
+            pose(player, SomethingPosePayload.END, 0);
             STALKS.remove(player.getUUID());
             player.getPersistentData().remove(OUT_THERE);
             PacketDistributor.sendToPlayer(player, new StalkFearPayload(0, false));
@@ -265,6 +293,9 @@ public final class SomethingStalker {
         if (stalk != null) {
             if (stalk.playing >= 0 || stalk.caught >= 0) {
                 PacketDistributor.sendToPlayer(player, new GazePayload(false, 0));
+            }
+            if (stalk.playing >= 0 || stalk.caught >= 0 || stalk.taking >= 0) {
+                pose(player, SomethingPosePayload.END, 0);
             }
             if (stalk.spot != null) {
                 vanish(player, stalk, StalkerPayload.GONE);
@@ -539,6 +570,7 @@ public final class SomethingStalker {
         int t = ++stalk.taking;
         if (t == DARKENS) {
             WorldFears.dark(player.serverLevel(), player);
+            pose(player, SomethingPosePayload.TAKEN, TAKEN - DARKENS);
             PacketDistributor.sendToPlayer(player, new FearBlackoutPayload(TAKEN - DARKENS - 2, 12, 10));
         }
         if (t >= TAKEN) {
@@ -548,6 +580,7 @@ public final class SomethingStalker {
             STALKS.remove(player.getUUID());
             player.getPersistentData().remove(OUT_THERE);
             PacketDistributor.sendToPlayer(player, new StalkFearPayload(0, false));
+            pose(player, SomethingPosePayload.END, 0);
             SomethingChase.begin(player);
         }
     }
@@ -555,7 +588,7 @@ public final class SomethingStalker {
     /** Being taken, nothing else hurts it nor goes after it. */
     @SubscribeEvent
     public static void onIncomingDamage(LivingIncomingDamageEvent event) {
-        if (event.getEntity() instanceof ServerPlayer player && (taking(player) || playing(player))
+        if (event.getEntity() instanceof ServerPlayer player && (taking(player) || playing(player) || rising(player))
                 && !event.getSource().is(DamageTypeTags.BYPASSES_INVULNERABILITY)) {
             event.setCanceled(true);
         }
@@ -563,7 +596,7 @@ public final class SomethingStalker {
 
     @SubscribeEvent
     public static void onChangeTarget(LivingChangeTargetEvent event) {
-        if (event.getNewAboutToBeSetTarget() instanceof ServerPlayer player && (taking(player) || playing(player))) {
+        if (event.getNewAboutToBeSetTarget() instanceof ServerPlayer player && (taking(player) || playing(player) || rising(player))) {
             event.setCanceled(true);
         }
     }
@@ -577,6 +610,11 @@ public final class SomethingStalker {
     @SubscribeEvent
     public static void onServerStopped(ServerStoppedEvent event) {
         STALKS.clear();
+        RISING.clear();
+    }
+
+    private static boolean rising(ServerPlayer player) {
+        return player.level().getGameTime() < RISING.getOrDefault(player.getUUID(), 0L);
     }
 
     /** (Kept with the player however it is brought back.) */

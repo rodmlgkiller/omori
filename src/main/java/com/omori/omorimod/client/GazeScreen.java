@@ -39,17 +39,19 @@ import java.io.UncheckedIOException;
 public final class GazeScreen extends Screen {
 
     private enum Phase {
-        DARKENS, READY, PLAYS, WON, FELL
+        COVERS, DARKENS, READY, PLAYS, WON, FELL
     }
 
     private static final ResourceLocation TEXTURE = OmoriSprites.rl("dynamic/gaze"),
             FACE = OmoriSprites.rl("textures/chase/face.png");
     private static final int FACE_W = 472, FACE_H = 1490, FACE_EYE_X = 235, FACE_EYE_Y = 370;
-    /** Ticks: the dark coming over, the window and "ready", the outro held, its rush into the eyes before the face. */
-    private static final int DARKENS = 20, READY = 30, OUTRO = 30, FALLS = 9;
+    /** Ticks: all dark, the window and "ready", the outro held, its rush into the eyes before the face. */
+    private static final int DARKENS = 6, READY = 30, OUTRO = 30, FALLS = 9;
 
     @Nullable
     private static GazeScreen current;
+    /** For tests: nothing of it drawn (for OMORI's body to be seen from outside). */
+    private static boolean hiddenForTests;
     /** For tests: how the eyes are turned each tick in place of the mouse (across, down), or null. */
     @Nullable
     private static float[] mouseForTests;
@@ -63,7 +65,7 @@ public final class GazeScreen extends Screen {
     private static double[] cursorForTests;
 
     private final GazeGame game;
-    private Phase phase = Phase.DARKENS;
+    private Phase phase = Phase.COVERS;
     private int since;
     /** Where the mouse was at the last tick (window pixels), and how many of them make one of the picture's. */
     private double mouseX, mouseY;
@@ -137,6 +139,8 @@ public final class GazeScreen extends Screen {
         lastSy = game.sy;
         since++;
         switch (phase) {
+            // (OMORI down on the floor, covering its eyes: client/SomethingPoseClient; the game once that is all dark.)
+            case COVERS -> next(since >= GazeMotion.COVERED, Phase.DARKENS);
             case DARKENS -> next(since >= DARKENS, Phase.READY);
             case READY -> next(since >= READY, Phase.PLAYS);
             case PLAYS -> {
@@ -266,14 +270,17 @@ public final class GazeScreen extends Screen {
 
     @Override
     public void render(GuiGraphics graphics, int mouseX, int mouseY, float partial) {
-        float dark = phase == Phase.DARKENS ? (since + partial) / DARKENS
+        if (hiddenForTests) {
+            return;
+        }
+        float dark = phase == Phase.COVERS ? GazeMotion.dark(since + partial)
                 : phase == Phase.WON ? 1 - Math.max(0, since + partial - OUTRO + 10) / 10 : 1;
-        graphics.fill(0, 0, width, height, Math.round(Mth.clamp(dark, 0, 1) * 0.93F * 255) << 24);
+        graphics.fill(0, 0, width, height, Math.round(Mth.clamp(dark, 0, 1) * 255) << 24);
         if (phase == Phase.FELL && since >= FALLS) {
             screamer(graphics, since - FALLS + partial);
             return;
         }
-        if (phase == Phase.DARKENS || phase == Phase.WON && since > OUTRO - 6) {
+        if (phase == Phase.COVERS || phase == Phase.DARKENS || phase == Phase.WON && since > OUTRO - 6) {
             return;
         }
         // (Its pixels square and whole, the canvas as big as fills the window: so many of the window's to one of its own.)
@@ -455,6 +462,10 @@ public final class GazeScreen extends Screen {
 
     public static void playerForTests(@Nullable java.util.function.Function<GazeGame, float[]> player) {
         playerForTests = player;
+    }
+
+    public static void hiddenForTests(boolean hidden) {
+        hiddenForTests = hidden;
     }
 
     public static void mouseForTests(@Nullable float[] turn) {

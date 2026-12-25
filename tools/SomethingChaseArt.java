@@ -1,4 +1,11 @@
 import java.awt.AlphaComposite;
+import java.util.Set;
+import java.util.HashSet;
+import java.awt.Rectangle;
+import java.awt.Polygon;
+import java.awt.Point;
+import java.util.List;
+import java.util.ArrayList;
 import java.awt.Graphics2D;
 import java.awt.image.BufferedImage;
 import java.io.File;
@@ -59,9 +66,9 @@ public class SomethingChaseArt {
         write(read("img/pictures/hangman_something.png"), "textures/chase/face.png");
         write(read("img/pictures/something_attack[5x2].png"), "textures/chase/tendrils.png");
         // (The many eyes without their black: only the eyes, for the walls behind a chased OMORI.)
-        write(keyed(read("img/pictures/something_engulf_2.png")), "textures/chase/wall_eyes.png");
+        write(shut(read("img/pictures/something_engulf_2.png")), "textures/chase/wall_eyes.png");
         // (The closing eyes of something_border for the fear: its eyes and strokes alone, without the light in its middle.)
-        write(ring(keyed(read("img/pictures/something_border.png")), 150, 235), "textures/chase/border_eyes.png");
+        write(ring(irises(read("img/pictures/something_border.png")), 150, 235), "textures/chase/border_eyes.png");
         // The hands out of its floor: SOMETHING IN THE DARK's arm, in the barn's greys (on black its blue was a stain).
         write(greys(ImageIO.read(new File(to, "textures/effect/dark_arm.png")), 2.2, 14), "textures/chase/arm.png");
         // The pale light at SOMETHING's back, for its black to be seen against the corridor's black (no picture: a light).
@@ -161,8 +168,8 @@ public class SomethingChaseArt {
         return out;
     }
 
-    /** Its brightness its alpha: the black of it gone. */
-    private static BufferedImage keyed(BufferedImage in) {
+    /** Its brightness its alpha: the black of it gone (not the black of its eyes' irises: {@link #shut}, {@link #irises}). */
+    static BufferedImage keyed(BufferedImage in) {
         BufferedImage out = new BufferedImage(in.getWidth(), in.getHeight(), BufferedImage.TYPE_INT_ARGB);
         for (int y = 0; y < in.getHeight(); y++) {
             for (int x = 0; x < in.getWidth(); x++) {
@@ -172,5 +179,219 @@ public class SomethingChaseArt {
             }
         }
         return out;
+    }
+
+    /** {@link #keyed}, its eyes' irises kept: each shut in by its eye's white, so the black the picture's edge is not reached from. */
+    static BufferedImage shut(BufferedImage in) {
+        BufferedImage out = keyed(in);
+        int w = in.getWidth(), h = in.getHeight();
+        boolean[] black = new boolean[w * h], done = new boolean[w * h];
+        for (int i = 0; i < w * h; i++) {
+            int c = in.getRGB(i % w, i / w);
+            black[i] = (c >>> 24) == 0 || Math.max(c >> 16 & 255, Math.max(c >> 8 & 255, c & 255)) < 40;
+        }
+        for (int i = 0; i < w * h; i++) {
+            if (black[i] && !done[i] && (i % w == 0 || i % w == w - 1 || i < w || i >= w * (h - 1))) {
+                piece(black, done, i, w);
+            }
+        }
+        for (int i = 0; i < w * h; i++) {
+            if (!black[i] || done[i]) {
+                continue;
+            }
+            List<Integer> hole = piece(black, done, i, w);
+            // (Not the grain's tiny holes.)
+            if (hole.size() < 24) {
+                continue;
+            }
+            List<Integer> round = new ArrayList<>();
+            for (int at : hole) {
+                for (int by : disc(at, 3, w, h)) {
+                    if (!black[by]) {
+                        round.add(out.getRGB(by % w, by / w) >>> 24);
+                    }
+                }
+            }
+            round.sort(null);
+            int solid = round.isEmpty() ? 255 : round.get(round.size() * 3 / 4);
+            for (int at : hole) {
+                out.setRGB(at % w, at / w, solid << 24);
+            }
+        }
+        return out;
+    }
+
+    /**
+     * The black of an eye's iris kept, as solid as the white round it (the user's, 2026-12-25: "los iris de los ojos [...]
+     * se tranparentan mas que la esclera"): in each eye (a big enough piece of white), its iris is the widest black that
+     * fits inside the eye's outline; the grain's tiny holes are left as they are.
+     */
+    static BufferedImage irises(BufferedImage in) {
+        BufferedImage out = keyed(in);
+        int w = in.getWidth(), h = in.getHeight();
+        boolean[] white = new boolean[w * h], near = new boolean[w * h], done = new boolean[w * h];
+        for (int i = 0; i < w * h; i++) {
+            int c = in.getRGB(i % w, i / w);
+            white[i] = (c >>> 24) != 0 && Math.max(c >> 16 & 255, Math.max(c >> 8 & 255, c & 255)) >= 32;
+        }
+        for (int i = 0; i < w * h; i++) {
+            if (white[i]) {
+                for (int at : disc(i, 2, w, h)) {
+                    near[at] = true;
+                }
+            }
+        }
+        for (int i = 0; i < w * h; i++) {
+            if (!near[i] || done[i]) {
+                continue;
+            }
+            List<Integer> eye = piece(near, done, i, w);
+            List<Point> points = new ArrayList<>();
+            for (int at : eye) {
+                if (white[at]) {
+                    points.add(new Point(at % w, at / w));
+                }
+            }
+            if (points.size() < EYE_LEAST) {
+                continue;
+            }
+            iris(out, white, hull(points), w, h);
+        }
+        return out;
+    }
+
+    /** How many pixels of white an eye has at the least (its strokes have fewer). */
+    static final int EYE_LEAST = 160;
+
+    private static void iris(BufferedImage out, boolean[] white, Polygon outline, int w, int h) {
+        // (The black in its outline furthest from any white: the middle of its iris, and that far its half.)
+        Rectangle box = outline.getBounds();
+        int middle = -1;
+        double widest = 0;
+        for (int y = box.y; y < box.y + box.height; y++) {
+            for (int x = box.x; x < box.x + box.width; x++) {
+                if (!outline.contains(x, y) || white[y * w + x]) {
+                    continue;
+                }
+                double far = clear(white, x, y, w, h, outline);
+                if (far > widest) {
+                    widest = far;
+                    middle = y * w + x;
+                }
+            }
+        }
+        if (widest < 2) {
+            return;
+        }
+        // (All of it: every black round that fits in it, wide enough not to slip through the grain.)
+        int small = Math.max(2, (int) Math.round(widest * 0.55));
+        Set<Integer> iris = new HashSet<>();
+        for (int at : disc(middle, (int) Math.ceil(widest * 1.6), w, h)) {
+            if (outline.contains(at % w, at / w) && clear(white, at % w, at / w, w, h, outline) >= small) {
+                for (int in : disc(at, small, w, h)) {
+                    if (!white[in]) {
+                        iris.add(in);
+                    }
+                }
+            }
+        }
+        // (...and out to its rim, a few pixels more, no further than a round iris that big goes.)
+        double cx = iris.stream().mapToInt(at -> at % w).average().orElse(0), cy = iris.stream().mapToInt(at -> at / w).average().orElse(0);
+        double far = Math.sqrt(iris.size() / Math.PI) * 1.4;
+        for (int more = 0; more < 5; more++) {
+            Set<Integer> next = new HashSet<>();
+            for (int at : iris) {
+                for (int by : disc(at, 1, w, h)) {
+                    if (!white[by] && outline.contains(by % w, by / w) && Math.hypot(by % w - cx, by / w - cy) <= far) {
+                        next.add(by);
+                    }
+                }
+            }
+            iris.addAll(next);
+        }
+        // (As solid as the white round it: the brighter of it.)
+        List<Integer> round = new ArrayList<>();
+        for (int at : disc(middle, (int) Math.ceil(widest) + 5, w, h)) {
+            if (white[at]) {
+                round.add(out.getRGB(at % w, at / w) >>> 24);
+            }
+        }
+        round.sort(null);
+        int solid = round.isEmpty() ? 255 : round.get(round.size() * 3 / 4);
+        for (int at : iris) {
+            out.setRGB(at % w, at / w, solid << 24);
+        }
+    }
+
+    /** How far from (x, y) the nearest white, or the outline's edge, is. */
+    private static double clear(boolean[] white, int x, int y, int w, int h, Polygon outline) {
+        for (int r = 1; r < 80; r++) {
+            for (int dy = -r; dy <= r; dy++) {
+                for (int dx = -r; dx <= r; dx++) {
+                    if (dx * dx + dy * dy > r * r || dx * dx + dy * dy <= (r - 1) * (r - 1)) {
+                        continue;
+                    }
+                    int ax = x + dx, ay = y + dy;
+                    if (ax < 0 || ay < 0 || ax >= w || ay >= h || white[ay * w + ax] || !outline.contains(ax, ay)) {
+                        return r - 1;
+                    }
+                }
+            }
+        }
+        return 80;
+    }
+
+    private static List<Integer> disc(int middle, int r, int w, int h) {
+        List<Integer> found = new ArrayList<>();
+        for (int dy = -r; dy <= r; dy++) {
+            for (int dx = -r; dx <= r; dx++) {
+                int x = middle % w + dx, y = middle / w + dy;
+                if (dx * dx + dy * dy <= r * r && x >= 0 && y >= 0 && x < w && y < h) {
+                    found.add(y * w + x);
+                }
+            }
+        }
+        return found;
+    }
+
+    /** The outline round those points (their convex hull). */
+    private static Polygon hull(List<Point> points) {
+        points.sort((a, b) -> a.x != b.x ? a.x - b.x : a.y - b.y);
+        Point[] found = new Point[points.size() * 2];
+        int n = 0;
+        for (int pass = 0, floor = 0; pass < 2; pass++, floor = n - 1) {
+            for (int k = 0; k < points.size(); k++) {
+                Point p = points.get(pass == 0 ? k : points.size() - 1 - k);
+                while (n >= floor + 2 && (long) (found[n - 1].x - found[n - 2].x) * (p.y - found[n - 2].y)
+                        - (long) (found[n - 1].y - found[n - 2].y) * (p.x - found[n - 2].x) <= 0) {
+                    n--;
+                }
+                found[n++] = p;
+            }
+            n--;
+            found[n] = points.get(pass == 0 ? points.size() - 1 : 0);
+            n++;
+        }
+        Polygon outline = new Polygon();
+        for (int k = 0; k < n - 1; k++) {
+            outline.addPoint(found[k].x, found[k].y);
+        }
+        return outline;
+    }
+
+    /** The pixels joined to {@code from} (side by side), marked done. */
+    static List<Integer> piece(boolean[] set, boolean[] done, int from, int w) {
+        List<Integer> found = new ArrayList<>(List.of(from));
+        done[from] = true;
+        for (int n = 0; n < found.size(); n++) {
+            int at = found.get(n);
+            for (int next : new int[] {at % w > 0 ? at - 1 : -1, at % w < w - 1 ? at + 1 : -1, at - w, at + w}) {
+                if (next >= 0 && next < set.length && set[next] && !done[next]) {
+                    done[next] = true;
+                    found.add(next);
+                }
+            }
+        }
+        return found;
     }
 }

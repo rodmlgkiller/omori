@@ -2198,3 +2198,25 @@ Decisions taken alone (for review):
 "haz el minijuego extremadamente dificil". SOMETHING creeps faster, draws back shorter (the "!" 9 ticks), lunges faster
 and more often; the bar fills in under a second of looking and empties more slowly. Offline: seen at once it is held 82%
 of the time; with a reaction of 0.2 s 25%, 0.25 s 13%, 0.35 s 3%. Still 15 seconds (decided alone). GazeGame's constants.
+
+## OMORI down on the floor over its eyes at SOMETHING's game; the eyes' irises (the user, 2026-12-25)
+
+"cuando omori vaya a iniciar el minijuego haz una animacion en la que se siente en el suelo similar a la animacion del
+followup 3 de sad, y se cubra la camara con los brazos, desde primera persona se vera esto cuando se oscurezca
+completamente la pantalla debido a cubrila con las manos comenzara el minijuego, la animacion de omori sentado de esta
+manera se mantendra mientras este en el minijuego y haz la animacion de esto siendo interrumpido por something si falla el
+minijuego, no puedo verlo desde primera persona pero haz que cuando something se lleva a omori a la chase desaparezca
+cubriendoso de oscuridad como pasa con los otros miedos, otra cosa, vi que por algun motivo los iris de los ojos que salen
+cuando something sube el medidor de miedo se tranparentan mas que la esclera lo cual da un efecto extraño"
+
+- client/GazeMotion (keys: sit, cover, hold, broken out of it, up), client/SomethingPoseClient (every player's pose, its
+  own eyes lowered and its own two arms, the dark over it), network/SomethingPosePayload. The dark is the other fears'
+  (WorldFearClient.covered), for both ways SOMETHING takes it (the game lost; the gauge full).
+- tools/SomethingChaseArt: the irises were the black keyed out with the background; now kept, as solid as their white
+  (border_eyes, wall_eyes).
+
+Decisions taken alone (for review):
+- Its knife put away while it covers its eyes (nothing in its hands).
+- The covering takes 1.8 s before the game; losing, 2.3 s (was 1.5) before the chase, for the others to see it hauled off.
+- Winning, it stays sat until the game's picture is gone, then gets up (1.1 s); it cannot move meanwhile, nor be hurt.
+- SOMETHING stands right behind it when it loses (seen by OMORIs, as always).

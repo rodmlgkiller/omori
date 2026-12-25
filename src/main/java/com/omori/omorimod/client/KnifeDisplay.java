@@ -18,6 +18,10 @@ public final class KnifeDisplay {
 
     /** @param real what vanilla would show in that hand */
     public static ItemStack shown(LivingEntity entity, InteractionHand hand, ItemStack real) {
+        // (Its hands over its eyes at SOMETHING's game: nothing in them.)
+        if (SomethingPoseClient.emptyHanded(entity)) {
+            return ItemStack.EMPTY;
+        }
         // Without its knife (not found yet in WHITE SPACE): just what it really holds.
         if (!(entity instanceof Player player) || !KnifeRules.isOmori(player)
                 || !KnifeRules.isKnife(player.getInventory().getItem(KnifeRules.KNIFE_SLOT))

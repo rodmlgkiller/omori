@@ -293,18 +293,19 @@ public final class WorldFearClient {
 
     /** How covered in dark that one is (0 to 1): from being held on, all of it a little before it goes. */
     public static float covered(Entity entity) {
+        float theirs = SomethingPoseClient.covered(entity);
         Taken taken = TAKEN.get(entity.getId());
         if (taken == null) {
-            return 0;
+            return theirs;
         }
         float k = Mth.clamp((Util.getMillis() - taken.since - taken.reach) / Math.max(1, taken.holds - GONE_MS - ALL_BLACK_MS), 0, 1);
-        return k * (2 - k);
+        return Math.max(theirs, k * (2 - k));
     }
 
     /** Darker and darker, armour and all, till only its shape is left. */
     @SubscribeEvent(priority = EventPriority.LOWEST)
     public static void onRenderPlayer(RenderPlayerEvent.Pre event) {
-        if (darkening || TAKEN.isEmpty() || !(event.getEntity() instanceof AbstractClientPlayer player)) {
+        if (darkening || !(event.getEntity() instanceof AbstractClientPlayer player)) {
             return;
         }
         float covered = covered(player);
@@ -322,7 +323,7 @@ public final class WorldFearClient {
     }
 
     /** The dark gathering on it, coming off it. */
-    private static void darkAbout(Minecraft mc, Entity omori) {
+    static void darkAbout(Minecraft mc, Entity omori) {
         float covered = covered(omori);
         if (covered <= 0 || omori == mc.player && mc.options.getCameraType().isFirstPerson()) {
             return;

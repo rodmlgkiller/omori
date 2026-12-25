@@ -92,6 +92,7 @@ public final class SomethingStalkerClient {
     public static void init0() {
         StalkerPayload.clientHandler = SomethingStalkerClient::told;
         com.omori.omorimod.network.GazePayload.clientHandler = GazeScreen::told;
+        com.omori.omorimod.network.SomethingPosePayload.clientHandler = SomethingPoseClient::told;
         StalkFearPayload.clientHandler = payload -> {
             told = payload.fear();
             if (payload.full()) {
