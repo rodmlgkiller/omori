@@ -417,8 +417,27 @@ final class SomethingTests {
             until(20, "the " + names[i] + " arm gives", () -> SomethingChaseClient.armsForTests().stream()
                     .anyMatch(a -> a[0] == z[0] && a[1] == source));
             step(3, () -> shot(mc, "omoritest_something_arm_" + names[source] + "_cracks.png"));
-            step(12, () -> shot(mc, "omoritest_something_arm_" + names[source] + ".png"));
+            step(6, () -> {
+                shot(mc, "omoritest_something_arm_" + names[source] + "_bursts.png");
+                check("...the " + names[source] + " arm's wood flies", SomethingChaseClient.boardsForTests() >= 7);
+            });
+            step(14, () -> shot(mc, "omoritest_something_arm_" + names[source] + ".png"));
+            // (The hole head on: from across the corridor, or from over or under it.)
             step(1, () -> {
+                double origin = SomethingChaseClient.originForTests(), near = z[0] + 0.5;
+                boolean left = source == 0 || source == 4 && Math.floorMod(z[0], 2) == 0;
+                Vec3 hole = new Vec3(origin + (source == 2 || source == 3 ? 3 : left ? 0 : ChaseLayout.WIDTH), ChaseLayout.FLOOR
+                        + (source == 2 ? 0 : source == 3 ? ChaseLayout.HEIGHT : source == 4 ? 0.6 : 1.7), near);
+                mc.options.hideGui = true;
+                OmoriTestMod.cameraAt(source == 2 ? hole.add(0, 3.2, -2.2) : source == 3 ? hole.add(0, -3.6, -2.2)
+                        : hole.add(left ? 5.6 : -5.6, 0, -0.6), hole);
+            });
+            step(3, () -> shot(mc, "omoritest_something_arm_" + names[source] + "_hole.png"));
+            step(1, () -> {
+                mc.options.hideGui = false;
+                OmoriTestMod.cameraAt(null, null);
+                mc.player.setYRot(0);
+                mc.player.setXRot(4);
                 tripped[0] = SomethingChaseClient.stumbledForTests();
                 mc.options.keyUp.setDown(true);
             });

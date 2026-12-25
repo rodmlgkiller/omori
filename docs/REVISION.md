@@ -2086,3 +2086,16 @@ desorientar al jugador"
 - Scares every 5 to 9 s: lights out and its eye; its face; the corridor turning over; colours inverted twice; the world stretching; arms
   that are not there. Each moves what is ahead (14 blocks on and farther) half the times (`scareMovesObstacles`), under a moment's dark.
   `disorientingEffects = false` leaves the first two.
+
+## The walls break as OMORI's wood does (the user, 2026-12-25)
+
+"haz las roturas en la pared sean similares a como se rompe la madera en omori por ejemplo el como se rompe el estadio de swetheart"
+
+- OMORI: map 171 (SWEETHEART'S CASTLE STAGE), her wedding: the stage broken through (`[SF]SW_Hole`, `_2`, `_3`), gen_just_smash at
+  half speed. Downloaded, asked first (from github.com/Escartem/OmoriSource): img/characters/[SF]SW_Hole.png 3,420 B,
+  [SF]SW_Hole_2.png 3,622 B, audio/se/gen_just_smash.ogg 90,749 B.
+- `tools/something/WoodBreak.java` -> textures/chase/wood_hole.png, wood_planks.png. Where an arm comes through (walls, floor,
+  ceiling): the splintered hole opens while it gives, its boards' snapped ends stand out of the rim, boards fly, fall and lie there.
+  The pale cracks and the square holes in the corridor's blocks are gone.
+- Mine: black and white as the corridor (OMORI's are pink, the wood's side dark purple: here light and widened, to be seen on
+  black); the board snapped in two along teeth; the floor's PIT obstacles as before. Sheet: docs/something/5_madera.png.

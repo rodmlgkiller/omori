@@ -197,6 +197,7 @@
   "something.se.ba_basic_attack_soft": {"sounds": ["omori:something/se/ba_basic_attack_soft"]},
   "something.se.ba_basic_attack_solid": {"sounds": ["omori:something/se/ba_basic_attack_solid"]},
   "something.se.ba_grab": {"sounds": ["omori:something/se/ba_grab"]},
+  "something.se.gen_just_smash": {"sounds": ["omori:something/se/gen_just_smash"]},
   "something.se.ba_something_bite": {"sounds": ["omori:something/se/ba_something_bite"]},
   "something.se.ba_something_engulf": {"sounds": ["omori:something/se/ba_something_engulf"]},
   "something.se.ba_stab": {"sounds": ["omori:something/se/ba_stab"]},

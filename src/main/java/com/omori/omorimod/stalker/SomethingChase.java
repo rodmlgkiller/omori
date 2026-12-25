@@ -333,7 +333,7 @@ public final class SomethingChase {
                             through = wall.free();
                         }
                     }
-                    arm = burst(level, chase, o.z(), lane, through, player.getRandom());
+                    arm = burst(chase, o.z(), lane, through, player.getRandom());
                     PacketDistributor.sendToPlayer(player, message(ChasePayload.BURST, chase, new int[]{o.z(), arm[0], arm[1]}));
                 }
             } else if (chase.t - arm[2] >= ChaseLayout.WARNS && chase.t - chase.stumbled > 30 && (arm[1] & 1 << lane) != 0
@@ -350,7 +350,7 @@ public final class SomethingChase {
      * An arm out at {@code z}, at OMORI in {@code lane}: from a wall over two lanes, up or down into its own, or low across.
      * With a gap still to be come through ({@code through}, its lane), never two lanes of it: one step aside is left.
      */
-    private static int[] burst(ServerLevel level, Chase chase, int z, int lane, int through, RandomSource random) {
+    private static int[] burst(Chase chase, int z, int lane, int through, RandomSource random) {
         int pick = armForTests >= 0 ? new int[]{0, 0, 4, 6, 8}[armForTests] : random.nextInt(10), source, mask;
         if (armForTests < 0 && through >= 0) {
             lane = through;
@@ -367,19 +367,7 @@ public final class SomethingChase {
             source = ChaseLayout.SWEEP;
             mask = 7;
         }
-        // (The wall or the ceiling broken open where it comes through.)
-        BlockState air = Blocks.AIR.defaultBlockState();
-        if (source == ChaseLayout.FROM_LEFT || source == ChaseLayout.FROM_RIGHT) {
-            for (int row = 0; row < 3; row++) {
-                set(level, chase, source == ChaseLayout.FROM_LEFT ? -1 : ChaseLayout.WIDTH, ChaseLayout.FLOOR + row, z, air);
-            }
-        } else if (source == ChaseLayout.SWEEP) {
-            set(level, chase, random.nextBoolean() ? -1 : ChaseLayout.WIDTH, ChaseLayout.FLOOR, z, air);
-        } else if (source == ChaseLayout.FROM_CEILING) {
-            for (int x = lane * ChaseLayout.LANE; x < (lane + 1) * ChaseLayout.LANE; x++) {
-                set(level, chase, x, ChaseLayout.FLOOR + ChaseLayout.HEIGHT, z, air);
-            }
-        }
+        // (The corridor's blocks stay: the broken wood is drawn over them, splintered as OMORI breaks it, not in squares.)
         int[] arm = {source, mask, chase.t};
         chase.arms.put(z, arm);
         return arm;

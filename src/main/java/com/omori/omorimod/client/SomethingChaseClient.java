@@ -8,7 +8,6 @@ import com.mojang.blaze3d.vertex.DefaultVertexFormat;
 import com.mojang.blaze3d.vertex.Tesselator;
 import com.mojang.blaze3d.vertex.VertexFormat;
 import net.minecraft.client.renderer.GameRenderer;
-import net.minecraft.world.level.block.state.BlockState;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.math.Axis;
@@ -137,6 +136,19 @@ public final class SomethingChaseClient {
     private static final Map<Integer, int[]> ARMS = new HashMap<>();
     /** Arms that are not there (a scare): z, lane, since when. */
     private static final List<int[]> PHANTOMS = new ArrayList<>();
+    /** A board of the broken wood flying, or lying: where and how turned (and a tick ago), its speeds, which piece, how long. */
+    private static final class Board {
+        double x, y, z, wasX, wasY, wasZ, vx, vy, vz;
+        float yaw, pitch, roll, wasYaw, wasPitch, wasRoll, turnYaw, turnPitch, turnRoll, size;
+        int part;
+        boolean still;
+    }
+
+    private static final List<Board> BOARDS = new ArrayList<>();
+    /** The broken wood, from OMORI's drawings of SWEETHEART's stage broken through (tools/something/WoodBreak). */
+    private static final ResourceLocation WOOD_HOLE = OmoriSprites.rl("textures/chase/wood_hole.png"),
+            WOOD_PLANKS = OmoriSprites.rl("textures/chase/wood_planks.png");
+    private static final int PLANK_W = 57, PLANK_H = 13;
     /** The last scare, when, and whether what is ahead moved under it. */
     private static int scare, scaredAt = -1000;
     private static boolean moved;
@@ -170,6 +182,7 @@ public final class SomethingChaseClient {
                 scaredAt = -1000;
                 ARMS.clear();
                 PHANTOMS.clear();
+                BOARDS.clear();
                 SomethingChaseFigure.reset();
                 WALL_HANDS.clear();
                 BURST.clear();
@@ -300,6 +313,10 @@ public final class SomethingChaseClient {
         return new int[]{scare, scaredAt, moved ? 1 : 0};
     }
 
+    public static int boardsForTests() {
+        return BOARDS.size();
+    }
+
     public static int phantomsForTests() {
         return PHANTOMS.size();
     }
@@ -422,26 +439,106 @@ public final class SomethingChaseClient {
         var random = mc.level.random;
         ARMS.keySet().removeIf(z -> z < me.getZ() - 20);
         PHANTOMS.removeIf(p -> t - p[2] > 60 || p[0] < me.getZ());
+        BOARDS.removeIf(b -> b.z < me.getZ() - 20);
         for (Map.Entry<Integer, int[]> entry : ARMS.entrySet()) {
             int z = entry.getKey(), source = entry.getValue()[0], mask = entry.getValue()[1], since = t - entry.getValue()[2];
-            if (since > ChaseLayout.WARNS) {
+            if (since != ChaseLayout.WARNS) {
                 continue;
             }
-            boolean bursts = since == ChaseLayout.WARNS;
             Vec3 at = hole(z, source, mask);
-            BlockState what = (source == ChaseLayout.FROM_FLOOR ? ChaseBlocks.FLOOR : source == ChaseLayout.FROM_CEILING
-                    ? ChaseBlocks.CEILING : ChaseBlocks.WALL).get().defaultBlockState();
-            for (int i = 0; i < (bursts ? 60 : 4); i++) {
-                double speed = bursts ? 0.45 : 0.05;
-                mc.level.addParticle(new BlockParticleOption(ParticleTypes.BLOCK, what), at.x + random.nextGaussian() * 0.3,
-                        at.y + random.nextGaussian() * (source == ChaseLayout.FROM_LEFT || source == ChaseLayout.FROM_RIGHT ? 0.8 : 0.15),
-                        at.z + random.nextGaussian() * 0.3, random.nextGaussian() * speed, random.nextGaussian() * speed,
-                        random.nextGaussian() * speed);
-            }
-            if (bursts) {
-                mc.level.playLocalSound(at.x, at.y, at.z, SoundEvents.ZOMBIE_BREAK_WOODEN_DOOR, SoundSource.HOSTILE, 1.4F, 0.6F, false);
-                mc.level.playLocalSound(at.x, at.y, at.z, SoundEvents.DEEPSLATE_BREAK, SoundSource.HOSTILE, 2, 0.5F, false);
-                CameraShake.shake(400, 90, 1.8F, true);
+            snap(at, source, random);
+            // (The stage broken through, as OMORI sounds it: at half its speed.)
+            mc.level.playLocalSound(at.x, at.y, at.z, SomethingArt.event("something.se.gen_just_smash"), SoundSource.HOSTILE, 1.6F,
+                    0.5F, false);
+            CameraShake.shake(400, 90, 1.8F, true);
+        }
+        for (Board b : BOARDS) {
+            fly(b);
+        }
+    }
+
+    /** Which way out of the surface an arm comes through. */
+    private static Vec3 out(Vec3 at, int source) {
+        return switch (source) {
+            case ChaseLayout.FROM_FLOOR -> new Vec3(0, 1, 0);
+            case ChaseLayout.FROM_CEILING -> new Vec3(0, -1, 0);
+            default -> new Vec3(at.x < originX + ChaseLayout.WIDTH / 2.0 ? 1 : -1, 0, 0);
+        };
+    }
+
+    /** The boards snapped off where an arm bursts through. */
+    private static void snap(Vec3 at, int source, net.minecraft.util.RandomSource random) {
+        Vec3 way = out(at, source);
+        boolean wall = way.x != 0;
+        for (int i = 0; i < (source == ChaseLayout.SWEEP ? 7 : 12); i++) {
+            Board b = new Board();
+            b.x = at.x + way.x * 0.2 + (wall ? 0 : (random.nextDouble() - 0.5) * 1.4);
+            b.y = at.y + way.y * 0.2 + (wall ? (random.nextDouble() - 0.5) * (source == ChaseLayout.SWEEP ? 0.6 : 1.8) : 0);
+            b.z = at.z + (random.nextDouble() - 0.5) * 1.6;
+            double force = 0.14 + random.nextDouble() * 0.24;
+            b.vx = way.x * force + random.nextGaussian() * 0.07;
+            b.vy = way.y * force + random.nextGaussian() * 0.07 + (source == ChaseLayout.FROM_CEILING ? 0 : 0.1);
+            // (Some of it toward whoever comes.)
+            b.vz = random.nextGaussian() * 0.08 - 0.05;
+            b.yaw = random.nextFloat() * 360;
+            b.pitch = random.nextFloat() * 360;
+            b.roll = random.nextFloat() * 360;
+            b.turnYaw = (float) random.nextGaussian() * 22;
+            b.turnPitch = (float) random.nextGaussian() * 28;
+            b.turnRoll = (float) random.nextGaussian() * 22;
+            b.part = i < 3 ? 0 : 1 + i % 2;
+            b.size = 1.0F + random.nextFloat() * 0.6F;
+            b.wasX = b.x;
+            b.wasY = b.y;
+            b.wasZ = b.z;
+            b.wasYaw = b.yaw;
+            b.wasPitch = b.pitch;
+            b.wasRoll = b.roll;
+            BOARDS.add(b);
+        }
+    }
+
+    /** A tick of a board's fall: off the walls, a hop on the floor, then lying flat there. */
+    private static void fly(Board b) {
+        b.wasX = b.x;
+        b.wasY = b.y;
+        b.wasZ = b.z;
+        b.wasYaw = b.yaw;
+        b.wasPitch = b.pitch;
+        b.wasRoll = b.roll;
+        if (b.still) {
+            return;
+        }
+        b.vy -= 0.045;
+        b.x += b.vx;
+        b.y += b.vy;
+        b.z += b.vz;
+        b.yaw += b.turnYaw;
+        b.pitch += b.turnPitch;
+        b.roll += b.turnRoll;
+        double left = originX + 0.2, right = originX + ChaseLayout.WIDTH - 0.2;
+        if (b.x < left || b.x > right) {
+            b.x = Mth.clamp(b.x, left, right);
+            b.vx *= -0.35;
+        }
+        if (b.y > ChaseLayout.FLOOR + ChaseLayout.HEIGHT - 0.1) {
+            b.y = ChaseLayout.FLOOR + ChaseLayout.HEIGHT - 0.1;
+            b.vy = Math.min(0, b.vy);
+        }
+        double floor = ChaseLayout.FLOOR + 0.07;
+        if (b.y < floor) {
+            b.y = floor;
+            if (b.vy < -0.15) {
+                b.vy *= -0.32;
+                b.vx *= 0.6;
+                b.vz *= 0.6;
+                b.turnYaw *= 0.5F;
+                b.turnPitch *= 0.5F;
+                b.turnRoll *= 0.5F;
+            } else {
+                b.still = true;
+                b.pitch = b.wasPitch = 90;
+                b.roll = b.wasRoll = 0;
             }
         }
     }
@@ -905,7 +1002,7 @@ public final class SomethingChaseClient {
         for (Map.Entry<Integer, int[]> entry : ARMS.entrySet()) {
             int z = entry.getKey(), source = entry.getValue()[0], mask = entry.getValue()[1];
             float since = t + partial - entry.getValue()[2], k = (since - ChaseLayout.WARNS) / 4;
-            cracks(pose, buffers, camera, z, source, mask, Math.min(1, since / ChaseLayout.WARNS));
+            broken(pose, buffers, camera, z, source, mask, since);
             // (Out fast, past its length and back; drawn in again once gone by.)
             float out = k <= 0 ? 0 : k >= 1 ? 1 : 1 + 2.7F * (k - 1) * (k - 1) * (k - 1) + 1.7F * (k - 1) * (k - 1);
             out *= 1 - Mth.clamp((float) (me.getZ() - z - 2.5) / 4, 0, 1);
@@ -947,6 +1044,7 @@ public final class SomethingChaseClient {
             }
             buffers.endBatch(RenderType.entityCutoutNoCull(ARM));
         }
+        boards(pose, buffers, camera, partial);
         for (int[] phantom : PHANTOMS) {
             float near = Mth.clamp((float) (phantom[0] - me.getZ() - 2) / 4, 0, 1);
             int color = Math.round(190 * near * Mth.clamp((t + partial - phantom[2]) / 5, 0, 1)) << 24 | 0xFFFFFF;
@@ -970,23 +1068,65 @@ public final class SomethingChaseClient {
         pose.popPose();
     }
 
-    /** Pale cracks running out over the wall, floor or ceiling where an arm comes through. */
-    private static void cracks(PoseStack pose, MultiBufferSource.BufferSource buffers, Vec3 camera, int z, int source, int mask, float grown) {
-        RenderType type = RenderType.entityTranslucent(WHITE);
-        Vec3 at = hole(z, source, mask);
-        boolean wall = source != ChaseLayout.FROM_FLOOR && source != ChaseLayout.FROM_CEILING;
-        VertexConsumer out = buffers.getBuffer(type);
-        for (int i = 0; i < 11; i++) {
-            int seed = (int) ((z * 31L + i * 17) * 2654435761L >>> 8);
+    /**
+     * The wood broken where an arm comes through, as OMORI breaks SWEETHEART's stage: its splintered hole, opening while
+     * it gives and wide at once as it bursts, and the boards' snapped ends standing out round its edge.
+     */
+    private static void broken(PoseStack pose, MultiBufferSource.BufferSource buffers, Vec3 camera, int z, int source, int mask,
+                               float since) {
+        Vec3 at = hole(z, source, mask), way = out(at, source);
+        boolean wall = way.x != 0, low = source == ChaseLayout.SWEEP;
+        float burst = (since - ChaseLayout.WARNS) / 4;
+        float open = burst < 0 ? 0.22F + 0.3F * Math.max(0, since) / ChaseLayout.WARNS
+                : burst < 1 ? Mth.lerp(burst, 0.75F, 1.15F) : Math.max(1, 1.15F - (burst - 1) * 0.15F);
+        float across = (low ? 3.0F : wall ? 4.4F : 3.4F) * open, tall = (low ? 1.5F : wall ? 3.3F : 2.6F) * open;
+        pose.pushPose();
+        // (On a wall, never down through the floor.)
+        pose.translate(at.x + way.x * 0.02 - camera.x, (wall ? Math.max(low ? 0 : at.y, ChaseLayout.FLOOR + 0.02 + tall / 2)
+                : at.y + way.y * 0.02) - camera.y, at.z - camera.z);
+        // (Its own flat: x and y along the surface, z out of it.)
+        pose.mulPose(wall ? Axis.YP.rotationDegrees(way.x > 0 ? 90 : -90) : Axis.XP.rotationDegrees(way.y > 0 ? -90 : 90));
+        RenderType hole = RenderType.entityCutoutNoCull(WOOD_HOLE);
+        SomethingArt.quad(buffers.getBuffer(hole), pose, -across / 2, -tall / 2, across / 2, tall / 2, 0, 0, 1, 1, -1);
+        buffers.endBatch(hole);
+        RenderType planks = RenderType.entityCutoutNoCull(WOOD_PLANKS);
+        VertexConsumer out = buffers.getBuffer(planks);
+        float stand = burst < 0 ? 0.25F * Math.max(0, since) / ChaseLayout.WARNS : Mth.clamp(burst * 1.4F, 0.25F, 1);
+        for (int i = 0; i < 5; i++) {
+            int seed = (int) ((z * 31L + i * 17 + 5) * 2654435761L >>> 8);
+            float round = i * Mth.TWO_PI / 5 + Math.floorMod(seed, 90) / 100F;
+            float size = (low ? 0.7F : 0.95F) + Math.floorMod(seed >>> 7, 6) * 0.1F;
             pose.pushPose();
-            pose.translate(at.x - camera.x, at.y - camera.y, at.z - camera.z);
-            pose.mulPose(wall ? Axis.YP.rotationDegrees(90) : Axis.XP.rotationDegrees(90));
-            pose.mulPose(Axis.ZP.rotationDegrees(i * 360F / 11 + Math.floorMod(seed, 24)));
-            float long_ = grown * (1.2F + Math.floorMod(seed >>> 5, 12) * 0.14F);
-            SomethingArt.quad(out, pose, 0.15F, -0.065F, 0.15F + long_ * 0.6F, 0.065F, 0, 0, 1, 1, 0xFFFFFFFF);
-            pose.translate(0.15F + long_ * 0.6F, 0, 0);
-            pose.mulPose(Axis.ZP.rotationDegrees((seed & 1) == 0 ? 38 : -38));
-            SomethingArt.quad(out, pose, 0, -0.04F, long_ * 0.5F, 0.04F, 0, 0, 1, 1, 0xFFDCDCDC);
+            pose.translate(Mth.cos(round) * across * 0.34F, Mth.sin(round) * tall * 0.34F, 0.01F);
+            // (Each torn from the rim: its straight end there, its teeth toward the middle, bent out with the arm.)
+            pose.mulPose(Axis.ZP.rotation(round + Mth.PI + (Math.floorMod(seed >>> 3, 9) - 4) * 0.07F));
+            pose.mulPose(Axis.YP.rotationDegrees(-stand * (45 + Math.floorMod(seed >>> 11, 35))));
+            pose.scale(size / PLANK_W, size / PLANK_W, size / PLANK_W);
+            pose.translate(PLANK_W / 2F, -PLANK_H / 2F, 0);
+            CutOutSprites.draw(out, pose, WOOD_PLANKS, PLANK_W, PLANK_H * 3, 0, PLANK_H, PLANK_W, PLANK_H, 5, -1);
+            pose.popPose();
+        }
+        buffers.endBatch(planks);
+        pose.popPose();
+    }
+
+    /** The boards snapped off, falling and lying. */
+    private static void boards(PoseStack pose, MultiBufferSource.BufferSource buffers, Vec3 camera, float partial) {
+        if (BOARDS.isEmpty()) {
+            return;
+        }
+        RenderType type = RenderType.entityCutoutNoCull(WOOD_PLANKS);
+        VertexConsumer out = buffers.getBuffer(type);
+        for (Board b : BOARDS) {
+            pose.pushPose();
+            pose.translate(Mth.lerp(partial, b.wasX, b.x) - camera.x, Mth.lerp(partial, b.wasY, b.y) - camera.y,
+                    Mth.lerp(partial, b.wasZ, b.z) - camera.z);
+            pose.mulPose(Axis.YP.rotationDegrees(Mth.lerp(partial, b.wasYaw, b.yaw)));
+            pose.mulPose(Axis.XP.rotationDegrees(Mth.lerp(partial, b.wasPitch, b.pitch)));
+            pose.mulPose(Axis.ZP.rotationDegrees(Mth.lerp(partial, b.wasRoll, b.roll)));
+            pose.scale(b.size / PLANK_W, b.size / PLANK_W, b.size / PLANK_W);
+            pose.translate(0, -PLANK_H / 2F, 0);
+            CutOutSprites.draw(out, pose, WOOD_PLANKS, PLANK_W, PLANK_H * 3, 0, b.part * PLANK_H, PLANK_W, PLANK_H, 5, -1);
             pose.popPose();
         }
         buffers.endBatch(type);
