@@ -259,6 +259,9 @@ public final class SomethingPoseClient {
     }
 
     /** Its own arms before its eyes, in place of the hands the game holds out. */
+    /** How much of its light the arm behind keeps. */
+    private static final float BEHIND_LIGHT = 0.78F;
+
     /** Where an arm is, the left one the right one's mirror image. */
     private static void mirrored(PoseStack pose, Matrix4f at, boolean left) {
         pose.mulPose(left ? new Matrix4f().scaling(-1, 1, 1).mul(at).scale(-1, 1, 1) : at);
@@ -304,15 +307,11 @@ public final class SomethingPoseClient {
             pose.pushPose();
             mirrored(pose, AngryOwnEyes.arm(v), left);
             if (left) {
-                BentLimbs.ownLeftArm(pose, buffers, event.getPackedLight(), mc.player, v[AngryOwnEyes.ELBOW]);
+                // (A little in shadow: a skin's arms of one colour would be one shape where they cross.)
+                BentLimbs.ownLeftArmShaded(pose, buffers, event.getPackedLight(), mc.player, v[AngryOwnEyes.ELBOW], BEHIND_LIGHT);
             } else {
                 BentLimbs.ownArm(pose, buffers, event.getPackedLight(), mc.player, v[AngryOwnEyes.ELBOW]);
             }
-            BentLimbs.ownArmInk(pose, buffers, mc.player, v[AngryOwnEyes.ELBOW], left);
-            pose.popPose();
-            pose.pushPose();
-            mirrored(pose, AngryOwnEyes.forearm(v), left);
-            BentLimbs.ownWristInk(pose, buffers, mc.player, left);
             pose.popPose();
             pose.popPose();
             if (buffers instanceof MultiBufferSource.BufferSource batch) {

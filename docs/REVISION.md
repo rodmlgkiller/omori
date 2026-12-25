@@ -2226,3 +2226,6 @@ Decisions taken alone (for review):
 Two straight arms that come up together and cross before its eyes, then draw a little closer. Its skin's arms are white all
 over, so they are lined in OMORI's ink (their outline and a line at the wrist: BentLimbs.ownArmInk / ownWristInk,
 textures/misc/ink.png) and the right one is drawn over the left one whole (sheet docs/something/11_brazos_mas_simples.png).
+
+(Then, "las manos estan bien colocadas ahora pero que sean las del jugador": the ink outline and wrist line gone; the
+player's own arms as its skin shows them, the one behind a little in shadow where they cross.)

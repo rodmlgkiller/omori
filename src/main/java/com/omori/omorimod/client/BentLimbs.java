@@ -1,14 +1,12 @@
 package com.omori.omorimod.client;
 
+import com.omori.omorimod.OmoriMod;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.math.Axis;
-import com.omori.omorimod.OmoriMod;
-import net.minecraft.resources.ResourceLocation;
 import net.minecraft.client.model.PlayerModel;
 import net.minecraft.client.model.geom.ModelPart;
 import net.minecraft.client.player.AbstractClientPlayer;
-import net.minecraft.client.renderer.LightTexture;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.entity.LivingEntityRenderer;
@@ -198,38 +196,15 @@ public final class BentLimbs {
         }
     }
 
-    /** OMORI's black: the lines it is drawn with. */
-    private static final ResourceLocation INK = ResourceLocation.fromNamespaceAndPath(OmoriMod.MOD_ID, "textures/misc/ink.png");
+    /** The colour the skin is drawn with (white: as it is). */
+    private static int tint = -1;
 
-    /**
-     * {@link #ownArm}'s outline in OMORI's ink (its skin's arms are white all over: two of them together are one shape
-     * without it): the arm a little bigger, black, inside out (mirrored about its own middle), so only its rim shows.
-     * Draw it with the arm, in the same place.
-     */
-    public static void ownArmInk(PoseStack pose, MultiBufferSource buffers, AbstractClientPlayer player, float elbow, boolean left) {
-        int w = player.getSkin().model() == PlayerSkin.Model.SLIM ? 3 : 4;
-        float x = left ? -1 : 1 - w, middle = (x + w / 2F) / 16;
-        pose.pushPose();
-        pose.translate(middle, 0, 0);
-        pose.scale(-1, 1, 1);
-        pose.translate(-middle, 0, 0);
-        box(pose.last(), buffers.getBuffer(RenderType.entityCutout(INK)), LightTexture.FULL_BRIGHT,
-                net.minecraft.client.renderer.texture.OverlayTexture.NO_OVERLAY, 40, 16, x, w, -2, ELBOW, 0.33F, -elbow);
-        pose.popPose();
-    }
-
-    /** ...and a line round its wrist, so its hand is told from its sleeve ({@code pose} its forearm's space). */
-    public static void ownWristInk(PoseStack pose, MultiBufferSource buffers, AbstractClientPlayer player, boolean left) {
-        int w = player.getSkin().model() == PlayerSkin.Model.SLIM ? 3 : 4;
-        float x0 = (left ? -1 : 1 - w) - 0.27F, x1 = x0 + w + 0.54F, z0 = -2.27F, z1 = 2.27F, y0 = 6.9F, y1 = 7.1F;
-        VertexConsumer out = buffers.getBuffer(RenderType.entityCutoutNoCull(INK));
-        Vector3f[] c = {new Vector3f(x0, y0, z0), new Vector3f(x1, y0, z0), new Vector3f(x1, y1, z0), new Vector3f(x0, y1, z0),
-                new Vector3f(x0, y0, z1), new Vector3f(x1, y0, z1), new Vector3f(x1, y1, z1), new Vector3f(x0, y1, z1)};
-        int none = net.minecraft.client.renderer.texture.OverlayTexture.NO_OVERLAY, lit = LightTexture.FULL_BRIGHT;
-        face(out, pose.last(), c, 1, 0, 3, 2, 0, 0, 4, 4, 0, 0, -1, lit, none);
-        face(out, pose.last(), c, 4, 5, 6, 7, 0, 0, 4, 4, 0, 0, 1, lit, none);
-        face(out, pose.last(), c, 0, 4, 7, 3, 0, 0, 4, 4, -1, 0, 0, lit, none);
-        face(out, pose.last(), c, 5, 1, 2, 6, 0, 0, 4, 4, 1, 0, 0, lit, none);
+    /** {@link #ownLeftArm} in shadow ({@code light} of its colour): the one behind where both arms cross before its eyes. */
+    public static void ownLeftArmShaded(PoseStack pose, MultiBufferSource buffers, int packed, AbstractClientPlayer player, float elbow, float light) {
+        int grey = Math.round(light * 255);
+        tint = 0xFF000000 | grey << 16 | grey << 8 | grey;
+        ownLeftArm(pose, buffers, packed, player, elbow);
+        tint = -1;
     }
 
     /** That limb's two halves where {@code at} is (its own space, from its hip or shoulder). */
@@ -280,7 +255,7 @@ public final class BentLimbs {
 
     private static void vertex(VertexConsumer out, PoseStack.Pose at, Vector3f p, float u, float v, float nx, float ny, float nz, int light, int overlay) {
         // (Pixels to blocks, as the model's own parts are drawn.)
-        out.addVertex(at, p.x / 16, p.y / 16, p.z / 16).setColor(-1).setUv(u / SKIN, v / SKIN).setOverlay(overlay).setLight(light)
+        out.addVertex(at, p.x / 16, p.y / 16, p.z / 16).setColor(tint).setUv(u / SKIN, v / SKIN).setOverlay(overlay).setLight(light)
                 .setNormal(at, nx, ny, nz);
     }
 }
