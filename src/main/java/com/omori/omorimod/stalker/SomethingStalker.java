@@ -4,6 +4,7 @@ import com.omori.omorimod.OmoriMod;
 import com.omori.omorimod.battle.OmoriDefeat;
 import com.omori.omorimod.fear.WorldFears;
 import com.omori.omorimod.juice.JuiceUtil;
+import com.omori.omorimod.network.BalancePayload;
 import com.omori.omorimod.network.FearBlackoutPayload;
 import com.omori.omorimod.network.StalkFearPayload;
 import com.omori.omorimod.network.StalkerPayload;
@@ -38,8 +39,9 @@ import java.util.UUID;
 /**
  * SOMETHING coming to watch an OMORI out of the mod's own dimensions (the user, 2026-12-24): the longer out there, the
  * likelier it shows up far off, watching; it comes apart and takes shape elsewhere, with its sound; only OMORI see it.
- * While it watches, OMORI grows afraid: more the nearer it is, far faster while looking at it; once looked at, not
- * seeing it is no rest (before that, or in the mod's own places, it slowly calms). At its fullest, SOMETHING takes it to
+ * While it watches, OMORI grows afraid: more the nearer it is, far faster while looking at it; once it has shown itself,
+ * seen or not, it is no rest (only the mod's own places calm it). Looked at and then kept out of sight five seconds, a
+ * balance game (BalanceGame): won, it is shaken off; lost, the chase. At its fullest, SOMETHING takes it to
  * its chase (SomethingChase). Then the quiet starts again.
  */
 @EventBusSubscriber(modid = OmoriMod.MOD_ID)
@@ -73,6 +75,12 @@ public final class SomethingStalker {
         boolean stalking;
         /** OMORI has looked at it this time round: till then it makes no sound. */
         boolean met;
+        /** It has shown itself somewhere: from then on the fear only grows. */
+        boolean came;
+        /** Ticks it has been out of sight, once looked at; its balance game, ticks played (-1: none). */
+        int lost, playing = -1;
+        /** The game lost: ticks of its face over the screen before the chase (-1: none). */
+        int caught = -1;
         float fear, told;
         /** What being watched has added to it, over how many ticks: it is lost by that rate. */
         float gained;
@@ -89,6 +97,13 @@ public final class SomethingStalker {
     }
 
     private static final Map<UUID, Stalk> STALKS = new HashMap<>();
+
+    /** Once looked at, this long out of sight (ticks): the balance game. */
+    public static final int LOSE_IT = 5 * 20;
+    /** The game lost: its screamer this long (ticks), then the chase. */
+    public static final int SCREAMS = 30;
+    /** A game never answered counts as lost after this long (ticks). */
+    private static final int UNANSWERED = 120 * 20;
 
     /** For tests: nothing comes, leaves nor grows by itself. */
     public static boolean holdForTests;
@@ -111,6 +126,12 @@ public final class SomethingStalker {
     public static boolean taking(Player player) {
         Stalk stalk = STALKS.get(player.getUUID());
         return stalk != null && stalk.taking >= 0;
+    }
+
+    /** Whether {@code player} is at its balance game, or being caught for losing it. */
+    public static boolean playing(Player player) {
+        Stalk stalk = STALKS.get(player.getUUID());
+        return stalk != null && (stalk.playing >= 0 || stalk.caught >= 0);
     }
 
     /** How afraid of SOMETHING {@code player} is (0 to 1). */
@@ -177,10 +198,74 @@ public final class SomethingStalker {
         return true;
     }
 
+    /** Its balance game now (/something ... minigame). */
+    public static boolean gameNow(ServerPlayer player) {
+        if (!watchable(player) || playing(player) || taking(player)) {
+            return false;
+        }
+        Stalk stalk = STALKS.computeIfAbsent(player.getUUID(), u -> new Stalk());
+        stalk.stalking = stalk.came = stalk.met = true;
+        game(player, stalk);
+        return true;
+    }
+
+    /** OMORI got out of its sight long enough: it must keep its balance. */
+    private static void game(ServerPlayer player, Stalk stalk) {
+        stalk.playing = 0;
+        stalk.lost = 0;
+        vanish(player, stalk, StalkerPayload.GONE);
+        player.closeContainer();
+        player.stopUsingItem();
+        player.stopRiding();
+        player.setSprinting(false);
+        PacketDistributor.sendToPlayer(player, new BalancePayload(true, player.getRandom().nextLong()));
+    }
+
+    /** The game over: held, SOMETHING gives up and the quiet starts again; lost, it has OMORI. */
+    public static void played(ServerPlayer player, boolean won) {
+        Stalk stalk = STALKS.get(player.getUUID());
+        if (stalk == null || stalk.playing < 0) {
+            return;
+        }
+        // (Not won before it could have been.)
+        if (won && stalk.playing >= BalanceGame.TICKS / 2) {
+            reset(player);
+            return;
+        }
+        stalk.playing = -1;
+        stalk.caught = 0;
+    }
+
+    /** At its game (still, nothing else at it), or caught for losing it. */
+    private static void held(ServerPlayer player, Stalk stalk) {
+        if (!player.isAlive() || OmoriDefeat.active(player) || !watchable(player)) {
+            // (Something else has it.)
+            PacketDistributor.sendToPlayer(player, new BalancePayload(false, 0));
+            stalk.playing = stalk.caught = -1;
+            return;
+        }
+        player.setDeltaMovement(0, Math.min(0, player.getDeltaMovement().y), 0);
+        player.fallDistance = 0;
+        if (stalk.playing >= 0) {
+            if (++stalk.playing > UNANSWERED) {
+                played(player, false);
+            }
+        } else if (++stalk.caught >= SCREAMS) {
+            STALKS.remove(player.getUUID());
+            player.getPersistentData().remove(OUT_THERE);
+            PacketDistributor.sendToPlayer(player, new StalkFearPayload(0, false));
+            PacketDistributor.sendToPlayer(player, new BalancePayload(false, 0));
+            SomethingChase.begin(player);
+        }
+    }
+
     /** Gone, and the quiet starts again. */
     public static void reset(ServerPlayer player) {
         Stalk stalk = STALKS.remove(player.getUUID());
         if (stalk != null) {
+            if (stalk.playing >= 0 || stalk.caught >= 0) {
+                PacketDistributor.sendToPlayer(player, new BalancePayload(false, 0));
+            }
             if (stalk.spot != null) {
                 vanish(player, stalk, StalkerPayload.GONE);
             }
@@ -204,6 +289,10 @@ public final class SomethingStalker {
         Stalk stalk = STALKS.get(player.getUUID());
         if (stalk != null && stalk.taking >= 0) {
             take(player, stalk);
+            return;
+        }
+        if (stalk != null && (stalk.playing >= 0 || stalk.caught >= 0)) {
+            held(player, stalk);
             return;
         }
         if (!watchable(player)) {
@@ -245,7 +334,7 @@ public final class SomethingStalker {
                 stalk.next = now + AWAY;
             }
         }
-        boolean watched = false, looked = false;
+        boolean watched = false, looked = false, gets = false;
         double far = FAR;
         if (stalk.spot == null) {
             if (!holdForTests && now >= stalk.next && !appear(player, stalk)) {
@@ -258,6 +347,10 @@ public final class SomethingStalker {
             looked = watched && player.getViewVector(1).dot(to.normalize()) > LOOKED;
             stalk.stared = looked ? stalk.stared + 1 : 0;
             stalk.hidden = watched ? 0 : stalk.hidden + 1;
+            // (Once looked at, out of its sight it waits where it is: LOSE_IT of that and it is shaken off, if OMORI
+            // keeps its balance.)
+            stalk.lost = stalk.met && !watched && !holdForTests ? stalk.lost + 1 : 0;
+            gets = stalk.lost >= LOSE_IT;
             if (looked && !stalk.met) {
                 // (The first time: it screams into OMORI's eyes, which are drawn to it a while; it stays for that.)
                 stalk.met = true;
@@ -265,7 +358,8 @@ public final class SomethingStalker {
                 stalk.until = Math.max(stalk.until, now + FIRST_LOOK);
                 send(player, stalk, StalkerPayload.SEEN, stalk.spot);
             }
-            if (!holdForTests && (now >= stalk.until || far < TOO_NEAR || far > TOO_FAR || stalk.stared > STARED || stalk.hidden > HIDDEN)) {
+            if (!holdForTests && stalk.lost == 0
+                    && (now >= stalk.until || far < TOO_NEAR || far > TOO_FAR || stalk.stared > STARED || stalk.hidden > HIDDEN)) {
                 vanish(player, stalk, StalkerPayload.VANISH);
                 int gone = AWAY + player.getRandom().nextInt(AWAY_MORE);
                 // (The more afraid, the sooner it is back.)
@@ -275,17 +369,14 @@ public final class SomethingStalker {
             }
         }
         if (!holdForTests) {
-            // (Once OMORI has seen it, not seeing it is no rest (the user's): hidden from it or between its places, it
-            // goes on as if it watched from there, not looked at.)
-            if (watched || stalk.met) {
+            // (Once it has shown itself, seen or not, it is no rest (the user's): behind something or between its places,
+            // the fear goes on as if it watched from there, not looked at.)
+            if (watched || stalk.came) {
                 float near = (float) Mth.clamp((FAR - far) / (FAR - NEAR), 0, 1);
                 float gain = (1 + NEAR_FASTER * near) * (looked ? LOOKED_FASTER : 1) / (WATCHED_SECONDS * 20);
                 stalk.gained += gain;
                 stalk.watched++;
                 stalk.fear += gain;
-            } else if (stalk.fear < 1) {
-                // (At its fullest it stays so until it can be taken: off a jump, onto the ground.)
-                stalk.fear -= calms(stalk);
             }
             stalk.fear = Mth.clamp(stalk.fear, 0, 1);
             if (stalk.fear == 0) {
@@ -294,8 +385,13 @@ public final class SomethingStalker {
             }
         }
         tell(player, stalk, now);
-        if (stalk.fear >= 1 && (player.onGround() || player.isInWater() || player.isPassenger())) {
-            begin(player, stalk);
+        // (On its feet: not snatched out of a jump.)
+        if (player.onGround() || player.isInWater() || player.isPassenger()) {
+            if (stalk.fear >= 1) {
+                begin(player, stalk);
+            } else if (gets) {
+                game(player, stalk);
+            }
         }
     }
 
@@ -336,7 +432,8 @@ public final class SomethingStalker {
         stalk.spot = found.at;
         stalk.height = found.height;
         stalk.until = now + STAYS + player.getRandom().nextInt(STAYS_MORE);
-        stalk.stared = stalk.hidden = 0;
+        stalk.stared = stalk.hidden = stalk.lost = 0;
+        stalk.came = true;
         stalk.dimension = player.level().dimension().location().toString();
         send(player, stalk, StalkerPayload.APPEAR, found.at);
         return true;
@@ -458,14 +555,15 @@ public final class SomethingStalker {
     /** Being taken, nothing else hurts it nor goes after it. */
     @SubscribeEvent
     public static void onIncomingDamage(LivingIncomingDamageEvent event) {
-        if (event.getEntity() instanceof ServerPlayer player && taking(player) && !event.getSource().is(DamageTypeTags.BYPASSES_INVULNERABILITY)) {
+        if (event.getEntity() instanceof ServerPlayer player && (taking(player) || playing(player))
+                && !event.getSource().is(DamageTypeTags.BYPASSES_INVULNERABILITY)) {
             event.setCanceled(true);
         }
     }
 
     @SubscribeEvent
     public static void onChangeTarget(LivingChangeTargetEvent event) {
-        if (event.getNewAboutToBeSetTarget() instanceof ServerPlayer player && taking(player)) {
+        if (event.getNewAboutToBeSetTarget() instanceof ServerPlayer player && (taking(player) || playing(player))) {
             event.setCanceled(true);
         }
     }

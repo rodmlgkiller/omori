@@ -3,7 +3,9 @@ package com.omori.omoritest;
 import com.omori.omorimod.battle.DefeatConfig;
 import com.omori.omorimod.battle.WhiteDoorEntity;
 import com.omori.omorimod.client.NowPlaying;
+import com.omori.omorimod.client.BalanceScreen;
 import com.omori.omorimod.client.SomethingChaseClient;
+import com.omori.omorimod.stalker.BalanceGame;
 import com.omori.omorimod.client.SomethingStalkerClient;
 import com.omori.omorimod.exp.OmoriExp;
 import com.omori.omorimod.stalker.ChaseLayout;
@@ -43,6 +45,7 @@ final class SomethingTests {
         });
         step(0, () -> mc.options.setCameraType(CameraType.FIRST_PERSON));
         stalk(mc);
+        balance(mc);
         chase(mc);
         looks(mc);
         arms(mc);
@@ -187,6 +190,86 @@ final class SomethingTests {
         serverUntil(20, "at its fullest: it comes for it", SomethingStalker::taking);
         step(14, () -> shot(mc, "omoritest_something_taking.png"));
         serverUntil(80, "...and takes it to its corridor", player -> SomethingChase.active(player) && SomethingChase.isIn(player.level()));
+    }
+
+    private static float fearAtGame;
+
+    private static void balance(Minecraft mc) {
+        section("something.balance");
+        // Looked at and then kept out of sight five seconds: the balance game (the user, 2026-12-25). OMORI shut in a box
+        // of stone, so that it cannot be seen from where it watches.
+        commands(5, "gamemode survival", "execute in minecraft:overworld run tp @s 1000.5 -60 990.5 0 0", "kill @e[type=!player]",
+                "something @s reset");
+        step(5, () -> mc.player.setXRot(90));
+        serverCheck(20, "(it watches)", player -> {
+            SomethingStalker.holdForTests = true;
+            return SomethingStalker.appearNow(player);
+        });
+        step(5, () -> look(mc, SomethingStalkerClient.figure(mc.player.getId()).add(0, 2, 0)));
+        step(70, () -> {});
+        commands(1, "execute in minecraft:overworld run fill 998 -61 988 1002 -55 992 minecraft:stone hollow",
+                "execute in minecraft:overworld run setblock 1000 -60 991 minecraft:torch");
+        serverCheck(2, "(looked at, now walled off)", player -> {
+            SomethingStalker.holdForTests = false;
+            SomethingStalker.setFear(player, 0.1F);
+            return SomethingStalker.met(player);
+        });
+        step(60, () -> check("three seconds out of its sight: no game yet", !BalanceScreen.activeForTests()));
+        until(80, "five seconds out of its sight: the dark, and its game", BalanceScreen::activeForTests);
+        serverCheck(1, "...OMORI held still, safe, the fear kept", player -> {
+            fearAtGame = SomethingStalker.fear(player);
+            return SomethingStalker.playing(player) && SomethingStalker.spot(player) == null && fearAtGame > 0.1F;
+        });
+        step(12, () -> shot(mc, "omoritest_balance_darkens.png"));
+        until(60, "ready", () -> "READY".equals(BalanceScreen.phaseForTests()));
+        step(15, () -> shot(mc, "omoritest_balance_ready.png"));
+        until(60, "playing", () -> "PLAYS".equals(BalanceScreen.phaseForTests()));
+        // Played as it should be: against the way the circle goes.
+        int[] shots = {0};
+        until(420, "kept on for fifteen seconds", () -> {
+            BalanceGame g = BalanceScreen.gameForTests();
+            if (g == null || "WON".equals(BalanceScreen.phaseForTests()) || g.fell) {
+                BalanceScreen.keyForTests(null);
+                return true;
+            }
+            float e = g.x + 0.45F * g.speed;
+            BalanceScreen.keyForTests(e > 0.08F ? -1 : e < -0.08F ? 1 : 0);
+            if (g.t > 60 && shots[0] == 0 || g.t > 180 && shots[0] == 1) {
+                shot(mc, "omoritest_balance_playing_" + shots[0]++ + ".png");
+            }
+            return false;
+        });
+        step(5, () -> check("...held: " + BalanceScreen.phaseForTests(), "WON".equals(BalanceScreen.phaseForTests())));
+        step(8, () -> shot(mc, "omoritest_balance_won.png"));
+        until(60, "...the game gone", () -> !BalanceScreen.activeForTests() && mc.screen == null);
+        serverCheck(2, "...SOMETHING gone, the fear too, and its quiet starting again", player -> !SomethingStalker.stalking(player)
+                && SomethingStalker.fear(player) == 0 && SomethingStalker.spot(player) == null && SomethingStalker.outThere(player) < 100);
+        // Lost (/something minigame): off the end at once, its face, and the chase.
+        commands(1, "execute in minecraft:overworld run fill 998 -60 988 1002 -55 992 minecraft:air");
+        commands(5, "something @s minigame");
+        until(80, "(its game again)", () -> "PLAYS".equals(BalanceScreen.phaseForTests()));
+        until(300, "one key held: off the end", () -> {
+            BalanceScreen.keyForTests(-1);
+            return !"PLAYS".equals(BalanceScreen.phaseForTests());
+        });
+        step(1, () -> {
+            BalanceScreen.keyForTests(null);
+            check("...lost: " + BalanceScreen.phaseForTests(), "FELL".equals(BalanceScreen.phaseForTests()));
+            shot(mc, "omoritest_balance_fell.png");
+        });
+        step(16, () -> shot(mc, "omoritest_balance_screamer.png"));
+        serverUntil(60, "...and the chase begins", player -> SomethingChase.active(player) && SomethingChase.isIn(player.level()));
+        until(120, "(its intro on the client; the game gone)", () -> SomethingChaseClient.active() && !BalanceScreen.activeForTests()
+                && SomethingChaseClient.ticks() >= ChaseLayout.FORMS + 14);
+        step(1, () -> shot(mc, "omoritest_balance_chase.png"));
+        serverCheck(1, "(over)", player -> {
+            SomethingStalker.holdForTests = true;
+            SomethingStalker.reset(player);
+            SomethingChase.endForTests(player);
+            return true;
+        });
+        commands(20, "execute in minecraft:overworld run tp @s 1000.5 -60 990.5 0 0",
+                "execute in minecraft:overworld run fill 998 -61 988 1002 -61 992 minecraft:grass_block");
     }
 
     private static void chase(Minecraft mc) {
@@ -562,7 +645,7 @@ final class SomethingTests {
             SomethingStalker.holdForTests = true;
             return Math.abs(more - far) < far * 0.2F && more < rose;
         });
-        // (Never looked at, it still calms. It comes and, before OMORI has seen it, is left far behind: gone.)
+        // (Never looked at, it grows just the same. It comes and, before OMORI has seen it, is left far behind: gone.)
         serverCheck(2, "(a new one, not looked at)", player -> {
             SomethingStalker.reset(player);
             double x = player.getX();
@@ -573,12 +656,12 @@ final class SomethingTests {
             SomethingStalker.holdForTests = false;
             return came;
         });
-        serverCheck(20, "never looked at, nothing to see: the fear calms", player -> {
+        serverCheck(20, "never looked at, nothing to see: the fear grows all the same", player -> {
             boolean never = !SomethingStalker.met(player);
             float less = 0.3F - SomethingStalker.fear(player);
             SomethingStalker.holdForTests = true;
-            LOGGER.info("[OMORITEST] ran fear: never looked at, lost {} in a second, met {}", less, !never);
-            return never && less > 0;
+            LOGGER.info("[OMORITEST] ran fear: never looked at, gained {} in a second, met {}", -less, !never);
+            return never && less < 0;
         });
         serverCheck(2, "(over)", player -> {
             SomethingStalker.reset(player);

@@ -148,6 +148,7 @@ public final class WorldFears {
         return out(player.level().dimension()) && player.isAlive() && !player.isRemoved() && !player.isSpectator()
                 && (!player.isCreative() || FearConfig.inCreative())
                 && !(player instanceof com.omori.omorimod.twoside.MirrorOmori) && JuiceUtil.isOmori(player) && !OmoriDefeat.active(player)
+                && !com.omori.omorimod.stalker.SomethingStalker.playing(player)
                 && ALONE.getOrDefault(player.getUUID(), 0L) <= player.level().getGameTime();
     }
 

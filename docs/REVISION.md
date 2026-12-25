@@ -2138,3 +2138,22 @@ miedo y se te ha olvidado poner la musica con los creditos como pasa con las dem
   (not answered): the other reading was "only while it is there, falling while it is gone".
 - Its music and its name in the corner: not reproduced. In the test game Acrophobia sounds (isPlayingMusic) and its box
   shows as RUN! comes and in the pause menu; asked the user what they heard and saw.
+
+## SOMETHING: the fear grows unseen too; shaken off by getting out of its sight, and the balance game (the user, 2026-12-25)
+
+"y haz que something suba el miedo aunque no lo hayas visto, haz que para que something desaparezca terminando ese evento
+de acechamiento el jugador omori deba despues de haber visto a something cortar linea de vision durante 5 segundos,
+despues de eso se oscurecera la pantalla y aparecera un minijuego [...] controlando las teclas ad se debera mantener un
+circulo 2d con fisicas durante 15 segundos sin caerse en una superficie que es una tabla de madera con las texturas del
+pasillo de la escena de chase [...] fallar [...] screamer de something y something apareciendo iniciando la secuencia de
+chase, si se consigue [...] un sonido y something desaparecera entrando en cooldown". Then: "el minijuego debe tener el
+estilo pixelart y de omori".
+
+Decisions taken alone (for review):
+- The fear grows from the first time SOMETHING shows itself, looked at or not; only the mod's own places bring it down.
+- Out of sight = something in the way (blocks). Turning one's back does not count. It waits where it is meanwhile.
+- "Seen" = looked at once during this haunting.
+- A/D (and the arrows) tilt the board, so the circle rolls the way of the key. The board rocks by itself and SOMETHING
+  knocks it (a red mark on that side). Offline: reaction of 0.25 s wins 94%, 0.35 s 66%; no key or mashing, lost.
+- It waits while the window is not in front; Escape does not leave it; OMORI cannot be hurt meanwhile.
+- /something minigame now starts this game (it started the chase before; /something chase still does).

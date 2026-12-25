@@ -67,7 +67,7 @@ public final class SomethingCommand {
                     SomethingStalker.setFear(player, EVENT_FEAR);
                     return true;
                 })))
-                .then(Commands.literal("minigame").executes(ctx -> each(ctx, who, "chase", SomethingStalker::takeNow)))
+                .then(Commands.literal("minigame").executes(ctx -> each(ctx, who, "minigame", SomethingStalker::gameNow)))
                 .then(Commands.literal("appear").executes(ctx -> each(ctx, who, "appear", SomethingStalker::appearNow)))
                 .then(Commands.literal("chase").executes(ctx -> each(ctx, who, "chase", SomethingStalker::takeNow)))
                 .then(Commands.literal("fear").then(Commands.argument("fear", FloatArgumentType.floatArg(0, 1))
