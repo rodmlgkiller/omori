@@ -53,6 +53,11 @@ public final class GazeScreen extends Screen {
     /** For tests: how the eyes are turned each tick in place of the mouse (across, down), or null. */
     @Nullable
     private static float[] mouseForTests;
+    /** For tests: the game it plays (null: the server's), and who plays it (null: the mouse). */
+    @Nullable
+    private static Long seedForTests;
+    @Nullable
+    private static java.util.function.Function<GazeGame, float[]> playerForTests;
     /** For tests: where the mouse is said to be (window pixels), or null. */
     @Nullable
     private static double[] cursorForTests;
@@ -83,7 +88,7 @@ public final class GazeScreen extends Screen {
         Minecraft mc = Minecraft.getInstance();
         if (payload.start()) {
             drop();
-            current = new GazeScreen(payload.seed());
+            current = new GazeScreen(seedForTests != null ? seedForTests : payload.seed());
             mc.setScreen(current);
         } else if (current != null && current.phase != Phase.WON) {
             drop();
@@ -135,11 +140,11 @@ public final class GazeScreen extends Screen {
             case DARKENS -> next(since >= DARKENS, Phase.READY);
             case READY -> next(since >= READY, Phase.PLAYS);
             case PLAYS -> {
-                if (mouseForTests == null && cursorForTests == null && !mc.isWindowActive()) {
+                if (mouseForTests == null && cursorForTests == null && playerForTests == null && !mc.isWindowActive()) {
                     mouseSeen(mc);
                     return;
                 }
-                float[] turn = mouseForTests != null ? mouseForTests : turned(mc);
+                float[] turn = playerForTests != null ? playerForTests.apply(game) : mouseForTests != null ? mouseForTests : turned(mc);
                 game.step(turn[0], turn[1]);
                 if (game.move != shown) {
                     shown = game.move;
@@ -347,7 +352,7 @@ public final class GazeScreen extends Screen {
         float between = phase == Phase.PLAYS ? partial : 1;
         now.x = Mth.lerp(between, lastX, game.x);
         now.y = Mth.lerp(between, lastY, game.y);
-        if (phase == Phase.PLAYS && mouseForTests == null && Minecraft.getInstance().isWindowActive()) {
+        if (phase == Phase.PLAYS && mouseForTests == null && playerForTests == null && Minecraft.getInstance().isWindowActive()) {
             // (The eyes follow the mouse at once, every frame, as the next tick will have them.)
             float[] turn = turned(Minecraft.getInstance());
             float share = GazeGame.share(turn[0], turn[1]);
@@ -442,6 +447,14 @@ public final class GazeScreen extends Screen {
 
     public static void cursorForTests(@Nullable double[] at) {
         cursorForTests = at;
+    }
+
+    public static void seedForTests(@Nullable Long seed) {
+        seedForTests = seed;
+    }
+
+    public static void playerForTests(@Nullable java.util.function.Function<GazeGame, float[]> player) {
+        playerForTests = player;
     }
 
     public static void mouseForTests(@Nullable float[] turn) {

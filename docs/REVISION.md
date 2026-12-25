@@ -2192,3 +2192,9 @@ Decisions taken alone (for review):
 - The eyes turn no faster than before however fast the mouse goes (so that a flick does not win), SOMETHING a little
   faster than with the keys so that it stays as hard. Offline: reaction of 0.25 s wins 97%, 0.35 s 64%; still, lost in 4 s.
 - The mouse's "invert Y" setting is followed. The small eye at the window's edge (where it is when out of sight) stays.
+
+## SOMETHING's game extremely hard (the user, 2026-12-25)
+
+"haz el minijuego extremadamente dificil". SOMETHING creeps faster, draws back shorter (the "!" 9 ticks), lunges faster
+and more often; the bar fills in under a second of looking and empties more slowly. Offline: seen at once it is held 82%
+of the time; with a reaction of 0.2 s 25%, 0.25 s 13%, 0.35 s 3%. Still 15 seconds (decided alone). GazeGame's constants.

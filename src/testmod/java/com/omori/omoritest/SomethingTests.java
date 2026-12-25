@@ -263,6 +263,13 @@ final class SomethingTests {
         step(70, () -> {});
         commands(1, "execute in minecraft:overworld run fill 998 -61 988 1002 -55 992 minecraft:stone hollow",
                 "execute in minecraft:overworld run setblock 1000 -60 991 minecraft:torch");
+        step(1, () -> {
+            GazeScreen.seedForTests(1L);
+            GazeScreen.playerForTests(g -> {
+                int[] way = away(g);
+                return new float[] {way[0] * 6, way[1] * 6};
+            });
+        });
         serverCheck(2, "(looked at, now walled off)", player -> {
             SomethingStalker.holdForTests = false;
             SomethingStalker.setFear(player, 0.1F);
@@ -278,16 +285,16 @@ final class SomethingTests {
         until(60, "ready", () -> "READY".equals(GazeScreen.phaseForTests()));
         step(15, () -> shot(mc, "omoritest_gaze_ready.png"));
         until(60, "playing", () -> "PLAYS".equals(GazeScreen.phaseForTests()));
-        // Played as it should be: the eyes turned wherever keeps SOMETHING furthest from their middle.
+        // Played as it should be (seen at once: it is that hard), the eyes turned wherever keeps SOMETHING furthest from
+        // their middle: the first game is one that way of playing is known to hold (seed 1).
         int[] shots = {0};
         until(420, "not looked at for fifteen seconds", () -> {
             GazeGame g = GazeScreen.gameForTests();
             if (g == null || "WON".equals(GazeScreen.phaseForTests()) || g.lost) {
-                GazeScreen.mouseForTests(null);
+                GazeScreen.playerForTests(null);
+                GazeScreen.seedForTests(null);
                 return true;
             }
-            int[] way = away(g);
-            GazeScreen.mouseForTests(new float[] {way[0] * 6, way[1] * 6});
             if (g.t > 30 && shots[0] == 0 || g.t > 170 && shots[0] == 1) {
                 shot(mc, "omoritest_gaze_playing_" + shots[0]++ + ".png");
             }

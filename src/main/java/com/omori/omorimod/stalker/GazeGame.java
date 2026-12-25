@@ -20,9 +20,9 @@ public final class GazeGame {
     /** The farthest the eyes turn in a tick, however fast the mouse goes. */
     public static final float EYES = 6.0F;
     /** How much a tick of looking adds, and a tick of not looking takes away. */
-    private static final float LOOKED = 1 / 24F, FORGOTTEN = 1 / 130F;
+    private static final float LOOKED = 1 / 18F, FORGOTTEN = 1 / 200F;
     /** Ticks: drawing back before it lunges, coming apart, taking shape. */
-    public static final int WINDS = 12, GOES = 6, COMES = 12;
+    public static final int WINDS = 9, GOES = 6, COMES = 12;
 
     public enum Move {
         CREEPS, WINDS, LUNGES, GOES, COMES
@@ -96,7 +96,7 @@ public final class GazeGame {
             case CREEPS -> {
                 // Toward the eyes, weaving.
                 float dx = x - sx, dy = y - sy, far = (float) Math.max(1, Math.hypot(dx, dy));
-                float fast = Math.min(far, 1.7F + 1.1F * on), weave = 0.9F * (float) Math.sin(t * 0.17F + phase);
+                float fast = Math.min(far, 1.9F + 1.4F * on), weave = 0.9F * (float) Math.sin(t * 0.17F + phase);
                 sx += dx / far * fast - dy / far * weave;
                 sy += dy / far * fast + dx / far * weave;
                 if (since >= lasts) {
@@ -112,7 +112,7 @@ public final class GazeGame {
                 }
             }
             case LUNGES -> {
-                float dx = toX - sx, dy = toY - sy, far = (float) Math.hypot(dx, dy), fast = 7.6F + 2F * on;
+                float dx = toX - sx, dy = toY - sy, far = (float) Math.hypot(dx, dy), fast = 9.5F + 2F * on;
                 if (far <= fast || since > 30) {
                     sx = far <= fast ? toX : sx;
                     sy = far <= fast ? toY : sy;
@@ -138,7 +138,7 @@ public final class GazeGame {
 
     private void creep(float on) {
         to(Move.CREEPS);
-        lasts = 26 + random.nextInt(24) - Math.round(14 * on);
+        lasts = 20 + random.nextInt(18) - Math.round(10 * on);
     }
 
     private void to(Move next) {
