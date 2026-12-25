@@ -8,6 +8,7 @@
     "ArmorSlotMixin",
     "CreeperAccessor",
     "ExperienceOrbMixin",
+    "ItemEntityMergeMixin",
     "LivingEntityMixin",
     "PlayerListAccessor",
     "PlayerListMixin",

@@ -2,6 +2,7 @@ package com.omori.omorimod.stalker;
 
 import com.omori.omorimod.ModAttachments;
 import com.omori.omorimod.OmoriMod;
+import com.omori.omorimod.battle.BlackDoorSpit;
 import com.omori.omorimod.battle.OmoriDefeat;
 import com.omori.omorimod.battle.WhiteDoorEntity;
 import com.omori.omorimod.fear.WorldFears;
@@ -93,20 +94,7 @@ public final class SomethingChase {
     }
 
     /** A black door spitting out what was lost, where OMORI was taken from. */
-    private static final class Spit {
-        ResourceKey<Level> level;
-        Vec3 at;
-        float yaw;
-        UUID door;
-        long from;
-        final Deque<ItemStack> items = new ArrayDeque<>();
-        int exp;
-    }
-
     private static final Map<UUID, Chase> CHASES = new HashMap<>();
-    private static final List<Spit> SPITS = new ArrayList<>();
-
-    private static final TicketType<Integer> DOOR_TICKET = TicketType.create("omori_something_door", Integer::compareTo, 200);
 
     /** For tests: SOMETHING stays where it is. */
     public static boolean holdForTests;
@@ -535,11 +523,6 @@ public final class SomethingChase {
                 bringBack(player);
             }
         }
-        for (Iterator<Spit> it = SPITS.iterator(); it.hasNext(); ) {
-            if (spit(server, it.next(), false)) {
-                it.remove();
-            }
-        }
     }
 
     private static void tick(ServerPlayer player, Chase chase) {
@@ -667,83 +650,9 @@ public final class SomethingChase {
     private static void lose(ServerPlayer player) {
         ReturnPoint back = from(player);
         OmoriDefeat.Losses losses = OmoriDefeat.takeLosses(player);
-        if (!losses.nothing()) {
-            spitOut(player.server, back, losses);
-        }
+        BlackDoorSpit.spit(player.server, back, losses, false);
         OmoriDefeat.takenAway(player, back);
         player.setData(ModAttachments.SOMETHING_RETURN, ReturnPoint.NONE);
-    }
-
-    /** A black door where OMORI was, to spit {@code losses} out. */
-    private static void spitOut(MinecraftServer server, ReturnPoint back, OmoriDefeat.Losses losses) {
-        ServerLevel level = server.getLevel(back.dimension());
-        BlockPos at = BlockPos.containing(back.x(), back.y(), back.z());
-        level.getChunkSource().addRegionTicket(DOOR_TICKET, new ChunkPos(at), 2, at.hashCode());
-        level.getChunk(at);
-        Spit spit = new Spit();
-        spit.level = back.dimension();
-        spit.at = new Vec3(back.x(), back.y(), back.z());
-        spit.yaw = back.yRot();
-        spit.items.addAll(losses.items());
-        spit.exp = losses.exp();
-        long now = level.getGameTime();
-        WhiteDoorEntity door = door(level, spit.at, spit.yaw);
-        if (door != null) {
-            long appear = now + 16, open = appear + WhiteDoorEntity.APPEAR_TICKS + 4;
-            // (Open as long as it takes to spit it all out, a stack or two at a time.)
-            door.schedule(appear, open, open + WhiteDoorEntity.OPEN_TICKS + spit.items.size() + 34);
-            spit.door = door.getUUID();
-        }
-        spit.from = now + 16 + WhiteDoorEntity.APPEAR_TICKS + 4 + WhiteDoorEntity.OPEN_TICKS;
-        SPITS.add(spit);
-    }
-
-    @Nullable
-    private static WhiteDoorEntity door(ServerLevel level, Vec3 at, float yaw) {
-        WhiteDoorEntity door = ModEntities.WHITE_DOOR.get().create(level);
-        if (door == null) {
-            return null;
-        }
-        door.moveTo(at.x, at.y, at.z, yaw, 0);
-        door.setYHeadRot(yaw);
-        door.setBlack(true);
-        level.addFreshEntity(door);
-        return door;
-    }
-
-    /** A bit more of it out of the door; {@code all}: everything now. Whether there is nothing left. */
-    private static boolean spit(MinecraftServer server, Spit spit, boolean all) {
-        ServerLevel level = server.getLevel(spit.level);
-        if (level == null) {
-            return true;
-        }
-        long now = level.getGameTime();
-        if (!all && (now < spit.from || (now & 1) != 0)) {
-            return false;
-        }
-        Vec3 way = Vec3.directionFromRotation(0, spit.yaw);
-        Vec3 mouth = spit.at.add(way.scale(0.35)).add(0, 0.9, 0);
-        RandomSource random = level.random;
-        do {
-            ItemStack stack = spit.items.poll();
-            if (stack != null) {
-                Vec3 motion = way.scale(all ? 0.05 : 0.18 + random.nextDouble() * 0.14)
-                        .add((random.nextDouble() - 0.5) * 0.16, 0.18 + random.nextDouble() * 0.14, (random.nextDouble() - 0.5) * 0.16);
-                ItemEntity item = new ItemEntity(level, mouth.x, mouth.y, mouth.z, stack, motion.x, motion.y, motion.z);
-                item.setDefaultPickUpDelay();
-                // (What a defeated OMORI drops no PASSIVE CLEANUP takes, the user's: nor this.)
-                PassiveCleanup.keep(item);
-                level.addFreshEntity(item);
-                level.playSound(null, mouth.x, mouth.y, mouth.z, net.minecraft.sounds.SoundEvents.ITEM_PICKUP,
-                        net.minecraft.sounds.SoundSource.NEUTRAL, 0.5F, 0.5F + random.nextFloat() * 0.3F);
-            }
-            if (spit.exp > 0) {
-                int some = all || spit.items.isEmpty() ? spit.exp : Math.max(1, spit.exp / (spit.items.size() + 4));
-                ExperienceOrb.award(level, mouth.add(way.scale(0.5)), some);
-                spit.exp -= some;
-            }
-        } while (all && (!spit.items.isEmpty() || spit.exp > 0));
-        return spit.items.isEmpty() && spit.exp <= 0;
     }
 
     /** Escaped: out of a black door, back where it was taken from. */
@@ -752,7 +661,7 @@ public final class SomethingChase {
         bringBack(player);
         ServerLevel level = player.serverLevel();
         Vec3 way = Vec3.directionFromRotation(0, back.yRot());
-        WhiteDoorEntity door = door(level, new Vec3(back.x() - way.x * 0.9, back.y(), back.z() - way.z * 0.9), back.yRot());
+        WhiteDoorEntity door = BlackDoorSpit.standing(level, new Vec3(back.x() - way.x * 0.9, back.y(), back.z() - way.z * 0.9), back.yRot());
         if (door != null) {
             long now = level.getGameTime();
             door.openNow(now, now + 30);
@@ -798,16 +707,7 @@ public final class SomethingChase {
     }
 
     @SubscribeEvent
-    public static void onServerStopping(ServerStoppingEvent event) {
-        for (Spit spit : SPITS) {
-            spit(event.getServer(), spit, true);
-        }
-        SPITS.clear();
-    }
-
-    @SubscribeEvent
     public static void onServerStopped(ServerStoppedEvent event) {
         CHASES.clear();
-        SPITS.clear();
     }
 }

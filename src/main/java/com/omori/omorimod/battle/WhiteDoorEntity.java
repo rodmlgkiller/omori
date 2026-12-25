@@ -55,6 +55,9 @@ public class WhiteDoorEntity extends Entity {
      */
     private static final EntityDataAccessor<Boolean> BLACK = SynchedEntityData.defineId(WhiteDoorEntity.class, EntityDataSerializers.BOOLEAN);
 
+    /** Lying over one, its doorway facing down (fear/FearExit: fallen out of). */
+    private static final EntityDataAccessor<Boolean> OVERHEAD = SynchedEntityData.defineId(WhiteDoorEntity.class, EntityDataSerializers.BOOLEAN);
+
     /** Where it leads: null for WHITE SPACE, else back out of it to there. */
     @Nullable
     private ResourceKey<Level> destinationLevel;
@@ -85,6 +88,7 @@ public class WhiteDoorEntity extends Entity {
         builder.define(CLOSE_AT, 0L);
         builder.define(LYING, false);
         builder.define(BLACK, false);
+        builder.define(OVERHEAD, false);
     }
 
     public boolean black() {
@@ -149,6 +153,14 @@ public class WhiteDoorEntity extends Entity {
 
     public void setLying(boolean lying) {
         entityData.set(LYING, lying);
+    }
+
+    public boolean overhead() {
+        return entityData.get(OVERHEAD);
+    }
+
+    public void setOverhead(boolean overhead) {
+        entityData.set(OVERHEAD, overhead);
     }
 
     /** How long it takes to come out of nothing. */

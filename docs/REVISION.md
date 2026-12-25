@@ -2229,3 +2229,23 @@ textures/misc/ink.png) and the right one is drawn over the left one whole (sheet
 
 (Then, "las manos estan bien colocadas ahora pero que sean las del jugador": the ink outline and wrist line gone; the
 player's own arms as its skin shows them, the one behind a little in shadow where they cross.)
+
+## Out of a BLACK SPACE door after the fears (the user, 2026-12-26)
+
+"podrias hacer que cuando omori venza a los miedos agua, oscuridad, y arañas salga por una puerta del blackspace tumbada
+haciendo una animacion de caer de ella amortiguando su caida en el suelo en la posicion en la que fue llevado al miedo
+originalmente, de igualmanera saldran sus drops por esa puerta si dropea algo al perder contra el miedo en todos estos
+casos ten en cuenta los objetos para que no sean absorbidos por el cleanup del remote executor ya que son drops de omori"
+
+- Beaten: fear/FearExit (a black door lying over the spot, its doorway down), client/FearExitClient + FearExitMotion
+  (hung in it, falls, breaks its fall on a knee and a hand, gets up; no harm, nothing after it meanwhile).
+- Lost: battle/BlackDoorSpit (SOMETHING's chase's door spitting, now shared): the lying door lets it all fall where it was
+  taken from, never to a PASSIVE CLEANUP; mixin/ItemEntityMergeMixin keeps that when piles merge.
+- Sheet docs/miedos/2_la_puerta_al_ganar_o_perder.png.
+
+Decisions taken alone (for review):
+- "tumbada" read as the door lying flat overhead, OMORI falling out of it.
+- Where it was taken in water, the door is over the surface and it splashes down (no landing on a knee).
+- Under a low ceiling the door is lower (2 to 4.8 blocks over the spot).
+- Lost, the things fall out at once (while OMORI is in WHITE SPACE), and last as any dropped thing.
+- Also from a fight entered by /fear (back to where the command was given).

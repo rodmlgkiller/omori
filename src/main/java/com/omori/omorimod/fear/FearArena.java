@@ -398,7 +398,10 @@ public final class FearArena {
                 }
             }
             if (now >= fight.endAt) {
-                players.forEach(FearArena::sendBack);
+                players.forEach(each -> {
+                    sendBack(each);
+                    FearExit.comeOut(each);
+                });
                 FIGHTS.remove(arena);
             }
             return;

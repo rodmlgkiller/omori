@@ -161,7 +161,7 @@ public final class Kite {
      * free into its door, which comes under it reckoning so; held up, it floated down and never got to it).
      */
     private static boolean canHold(ServerPlayer player) {
-        return player.isAlive() && !player.isSpectator() && !com.omori.omorimod.battle.OmoriDefeat.active(player) && !player.getAbilities().flying && !player.isFallFlying() && !player.isPassenger()
+        return player.isAlive() && !player.isSpectator() && !com.omori.omorimod.battle.OmoriDefeat.active(player) && !com.omori.omorimod.fear.FearExit.falling(player) && !player.getAbilities().flying && !player.isFallFlying() && !player.isPassenger()
                 && !player.isInWater() && !player.isInLava() && !player.onClimbable() && JuiceUtil.isOmori(player) && has(player)
                 && mayHoldThere(player);
     }

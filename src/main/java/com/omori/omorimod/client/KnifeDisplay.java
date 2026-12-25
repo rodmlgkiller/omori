@@ -19,7 +19,7 @@ public final class KnifeDisplay {
     /** @param real what vanilla would show in that hand */
     public static ItemStack shown(LivingEntity entity, InteractionHand hand, ItemStack real) {
         // (Its hands over its eyes at SOMETHING's game: nothing in them.)
-        if (SomethingPoseClient.emptyHanded(entity)) {
+        if (SomethingPoseClient.emptyHanded(entity) || FearExitClient.acting(entity)) {
             return ItemStack.EMPTY;
         }
         // Without its knife (not found yet in WHITE SPACE): just what it really holds.

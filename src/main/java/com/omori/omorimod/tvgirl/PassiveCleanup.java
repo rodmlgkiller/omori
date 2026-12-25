@@ -64,6 +64,11 @@ public final class PassiveCleanup {
         }
     }
 
+    /** Whether that thing lying about never goes to cleanup. */
+    public static boolean kept(ItemEntity item) {
+        return item.getPersistentData().getBoolean(KEPT);
+    }
+
     /** That thing lying about never goes to cleanup. */
     public static void keep(ItemEntity item) {
         item.getPersistentData().putBoolean(KEPT, true);

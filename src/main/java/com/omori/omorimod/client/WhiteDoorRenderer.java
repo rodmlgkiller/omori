@@ -75,9 +75,9 @@ public class WhiteDoorRenderer extends EntityRenderer<WhiteDoorEntity> {
         // Coming out of nothing: risen to its height as it shows, a flicker at the start.
         float grow = 0.85F + 0.15F * Mth.clamp(appear / appearTicks, 0, 1);
         if (door.lying()) {
-            // Flat, its doorway up, its top the way it faces, its middle on its position.
+            // Flat, its doorway up (overhead: down), its top the way it faces, its middle on its position.
             pose.mulPose(Axis.YP.rotationDegrees(180 - door.getYRot()));
-            pose.mulPose(Axis.XP.rotationDegrees(-90));
+            pose.mulPose(Axis.XP.rotationDegrees(door.overhead() ? 90 : -90));
             pose.translate(0, -length() / 2 * grow, 0);
         } else {
             pose.mulPose(Axis.YP.rotationDegrees(-door.getYRot()));

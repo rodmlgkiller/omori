@@ -543,6 +543,7 @@ public final class DefeatClient {
             // throwing (MariPoses); what bends drawn by BentLimbs too.
             float[] bends = !(entity instanceof Player) ? MariPoses.pose(model, entity, ageInTicks)
                     : SomethingPoseClient.acting(entity) ? SomethingPoseClient.pose(model, entity, ageInTicks)
+                    : FearExitClient.acting(entity) ? FearExitClient.pose(model, entity, ageInTicks)
                     : FollowUpClient.acting(entity) ? FollowUpClient.pose(model, entity, ageInTicks)
                     : AngryClient.acting(entity) ? AngryClient.pose(model, entity, ageInTicks)
                     : MementoClient.acting(entity) ? MementoClient.pose(model, entity, ageInTicks)

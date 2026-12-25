@@ -1,6 +1,15 @@
 package com.omori.omoritest;
 
 import com.omori.omorimod.client.WorldFearClient;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.server.level.ServerLevel;
+import com.omori.omorimod.whitespace.ReturnPoint;
+import com.omori.omorimod.tvgirl.PassiveCleanup;
+import com.omori.omorimod.client.FearExitClient;
+import com.omori.omorimod.battle.OmoriDefeat;
+import com.omori.omorimod.battle.BlackDoorSpit;
 import com.omori.omorimod.exp.OmoriExp;
 import com.omori.omorimod.fear.FearArena;
 import com.omori.omorimod.fear.WorldFears;
@@ -124,6 +133,7 @@ final class WorldFearTests {
             shot(mc, "omoritest_wf_water_bottom.png");
         });
         fight(mc, FearArena.Arena.DROWNING);
+        comesOut(mc, "drowning", true);
         serverUntil(400, "beaten, back in the water where it was", player -> {
             boolean back = player.level().dimension() == Level.OVERWORLD;
             if (back) {
@@ -217,6 +227,7 @@ final class WorldFearTests {
         step(3, () -> shot(mc, "omoritest_wf_dark_f5.png"));
         step(1, () -> mc.options.setCameraType(CameraType.FIRST_PERSON));
         fight(mc, FearArena.Arena.HEIGHTS);
+        comesOut(mc, "dark", false);
         serverUntil(400, "beaten, back in the dark room", player -> player.level().dimension() == Level.OVERWORLD && player.position().distanceTo(ROOM) < 3);
         serverCheck(100, "the dark is nothing to it now", player -> fear(player, HsFear.Kind.HEIGHTS) == 0 && Headspace.overcomeElsewhere(player, HsFear.Kind.HEIGHTS)
                 && !Headspace.overcome(player, HsFear.Kind.HEIGHTS));
@@ -373,6 +384,8 @@ final class WorldFearTests {
             serverCheck(20, id + ": (afraid of it, taken by it)", player -> {
                 Headspace.setOvercomeElsewhere(player, kind, false);
                 player.setHealth(player.getMaxHealth());
+                player.server.overworld().getEntitiesOfClass(ItemEntity.class, new AABB(1000.5, -60, 980.5, 1000.5, -60, 980.5).inflate(8)).forEach(Entity::discard);
+                player.getInventory().add(new ItemStack(Items.DIRT, 40));
                 WorldFears.takeForTests(player, kind);
                 return true;
             });
@@ -407,6 +420,14 @@ final class WorldFearTests {
             });
             serverUntil(400, id + ": lost, in WHITE SPACE", player -> com.omori.omorimod.whitespace.WhiteSpace.isIn(player.level())
                     && !com.omori.omorimod.battle.OmoriDefeat.active(player));
+            serverCheck(1, id + ": what it lost fell out of a door where it was taken from, never to be cleaned up", player -> {
+                var lost = player.server.overworld().getEntitiesOfClass(ItemEntity.class, new AABB(1000.5, -60, 980.5, 1000.5, -60, 980.5).inflate(8, 8, 8));
+                LOGGER.info("[OMORITEST] ran {}: lying there {}", id, lost.stream().map(e -> e.getItem() + " kept " + PassiveCleanup.kept(e)).toList());
+                boolean all = !lost.isEmpty() && lost.stream().allMatch(PassiveCleanup::kept)
+                        && player.serverLevel().getEntitiesOfClass(ItemEntity.class, player.getBoundingBox().inflate(32)).isEmpty();
+                lost.forEach(Entity::discard);
+                return all;
+            });
             serverCheck(20, id + ": (out of it)", player -> {
                 com.omori.omorimod.whitespace.WhiteSpace.leave(player);
                 return true;
@@ -414,6 +435,8 @@ final class WorldFearTests {
             serverCheck(80, id + ": losing is not beating it: still afraid of it", player ->
                     !Headspace.overcomeElsewhere(player, kind) && player.level().dimension() == Level.OVERWORLD);
         }
+        spidersBeaten(mc);
+        doorSpits(mc);
         // No truce after losing: afraid again at once.
         commands(1, "execute at @s run summon minecraft:spider ~ ~ ~5 {NoAI:1b}");
         serverUntil(80, "...and afraid again straight away", player -> fear(player, HsFear.Kind.SPIDERS) > 0.03F);
@@ -421,6 +444,90 @@ final class WorldFearTests {
         step(20, () -> {});
     }
 
+
+    private static void spidersBeaten(Minecraft mc) {
+        commands(1, "gamemode survival", "execute in minecraft:overworld run tp @s 1000.5 -60 980.5 0 0", "kill @e[type=!player]");
+        serverCheck(20, "(into the fear of spiders)", player -> {
+            Headspace.setOvercomeElsewhere(player, HsFear.Kind.SPIDERS, false);
+            FearArena.enter(player, FearArena.Arena.SPIDERS);
+            return true;
+        });
+        fight(mc, FearArena.Arena.SPIDERS);
+        comesOut(mc, "spiders", false);
+        serverCheck(1, "(afraid of them again)", player -> {
+            Headspace.setOvercomeElsewhere(player, HsFear.Kind.SPIDERS, false);
+            return true;
+        });
+    }
+
+    /**
+     * Beaten: back out of a black door lying over where it was taken from, held in it, falling, breaking its fall
+     * (in water: splashing down), unhurt.
+     */
+    private static void comesOut(Minecraft mc, String id, boolean water) {
+        float[] health = {0};
+        until(500, id + ": out of the black door", () -> mc.player != null && FearExitClient.outForTests(mc.player) == 0);
+        serverCheck(1, id + ": (as it was)", player -> {
+            health[0] = player.getHealth();
+            return true;
+        });
+        // (The dark: as it sees it itself. The others: from beside it.)
+        boolean own = id.equals("dark");
+        step(34, () -> {
+            shot(mc, "omoritest_exit_" + id + "_own.png");
+            if (!own) {
+                cameraAt(sideOf(mc.player, 3.4, -0.6, 1.2), mc.player.position());
+            }
+        });
+        step(2, () -> shot(mc, "omoritest_exit_" + id + "_door.png"));
+        until(60, id + ": ...falling out of it", () -> FearExitClient.outForTests(mc.player) != 0);
+        step(4, () -> shot(mc, "omoritest_exit_" + id + "_falling.png"));
+        if (!water) {
+            until(60, id + ": ...breaking its fall", () -> FearExitClient.outForTests(mc.player) == 2);
+            step(1, () -> {
+                if (!own) {
+                    cameraAt(sideOf(mc.player, 2.6, 1.1, 1.4), mc.player.position().add(0, 0.7, 0));
+                }
+            });
+            step(6, () -> shot(mc, "omoritest_exit_" + id + "_landed.png"));
+            step(14, () -> shot(mc, "omoritest_exit_" + id + "_rising.png"));
+        }
+        until(100, id + ": ...and it is its own again", () -> FearExitClient.outForTests(mc.player) == -1);
+        step(1, () -> cameraAt(null, null));
+        serverCheck(1, id + ": the fall did it no harm", player -> player.getHealth() >= health[0] - 0.01F);
+    }
+
+    /** The door as it spits out what a defeat takes, seen (nobody there to see it as it is lost in a fight). */
+    private static void doorSpits(Minecraft mc) {
+        commands(1, "gamemode survival", "execute in minecraft:overworld run tp @s 1000.5 -60 980.5 0 0", "kill @e[type=!player]", "clear @s", "give @s minecraft:dirt 64",
+                "give @s minecraft:bread 64", "give @s minecraft:apple 64");
+        serverCheck(30, "(what a defeat takes, out of the door over it)", player -> {
+            var losses = OmoriDefeat.takeLosses(player);
+            BlackDoorSpit.spit(player.server, new ReturnPoint(Level.OVERWORLD, 1000.5, -60, 982.5, 0, 0), losses, true);
+            return !losses.nothing();
+        });
+        step(1, () -> cameraAt(new Vec3(1005, -58.6, 984.5), new Vec3(1000.5, -57.5, 982.5)));
+        step(40, () -> shot(mc, "omoritest_exit_spit0.png"));
+        step(8, () -> shot(mc, "omoritest_exit_spit1.png"));
+        step(60, () -> shot(mc, "omoritest_exit_spit2.png"));
+        step(1, () -> cameraAt(null, null));
+        // (Two piles of one thing lying together, one of them kept: the pile they become is.)
+        commands(1, "kill @e[type=item]", "gamemode creative");
+        serverCheck(5, "(two piles lying together)", player -> {
+            ServerLevel level = player.serverLevel();
+            ItemEntity one = new ItemEntity(level, 1000.5, -59.5, 988.5, new ItemStack(Items.STICK, 40), 0, 0, 0);
+            ItemEntity other = new ItemEntity(level, 1000.6, -59.5, 988.5, new ItemStack(Items.STICK, 2), 0, 0, 0);
+            PassiveCleanup.keep(other);
+            level.addFreshEntity(one);
+            level.addFreshEntity(other);
+            return true;
+        });
+        serverCheck(80, "merged, the pile is still never cleaned up", player -> {
+            var piles = player.serverLevel().getEntitiesOfClass(ItemEntity.class, new AABB(1000.5, -60, 988.5, 1000.5, -60, 988.5).inflate(3));
+            return piles.size() == 1 && piles.get(0).getItem().getCount() == 42 && PassiveCleanup.kept(piles.get(0));
+        });
+        commands(1, "kill @e[type=item]", "gamemode survival");
+    }
 
     /** As the others see it: another OMORI taken, covered in dark, gone in dark particles. */
     private static void seen(Minecraft mc, HsFear.Kind kind) {

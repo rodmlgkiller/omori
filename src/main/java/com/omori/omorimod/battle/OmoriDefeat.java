@@ -491,6 +491,14 @@ public final class OmoriDefeat {
      */
     static void dropLosses(ServerPlayer player, @Nullable Vec3 at) {
         Losses losses = takeLosses(player);
+        // Lost to a fear (drowning, the dark, spiders): out of a black door lying over where it was taken from, the
+        // user's, 2026-12-26.
+        com.omori.omorimod.whitespace.ReturnPoint taken = player.getData(com.omori.omorimod.ModAttachments.FEAR_ARENA_RETURN);
+        if (com.omori.omorimod.fear.FearArena.isIn(player.level()) && taken.known()
+                && !taken.dimension().equals(com.omori.omorimod.fear.FearArena.LEVEL) && player.server.getLevel(taken.dimension()) != null) {
+            BlackDoorSpit.spit(player.server, taken, losses, true);
+            return;
+        }
         for (ItemStack dropped : losses.items()) {
             if (at == null) {
                 // (Dropped defeated by damage: never taken by a PASSIVE CLEANUP, the user's. What falls with it into the void can be.)
