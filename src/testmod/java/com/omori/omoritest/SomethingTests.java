@@ -8,6 +8,7 @@ import com.omori.omorimod.client.SomethingStalkerClient;
 import com.omori.omorimod.exp.OmoriExp;
 import com.omori.omorimod.stalker.ChaseLayout;
 import com.omori.omorimod.stalker.StalkConfig;
+import net.minecraft.util.Mth;
 import com.omori.omorimod.stalker.SomethingChase;
 import com.omori.omorimod.stalker.SomethingStalker;
 import com.omori.omorimod.whitespace.WhiteSpace;
@@ -15,6 +16,7 @@ import net.minecraft.client.CameraType;
 import net.minecraft.client.Minecraft;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import java.util.List;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.Level;
@@ -43,6 +45,9 @@ final class SomethingTests {
         stalk(mc);
         chase(mc);
         looks(mc);
+        arms(mc);
+        scares(mc);
+        calms(mc);
         hard(mc);
         caught(mc);
         command(mc);
@@ -324,26 +329,35 @@ final class SomethingTests {
             SomethingChase.holdForTests = true;
             return SomethingStalker.takeNow(player);
         });
-        until(200, "in its corridor", () -> SomethingChaseClient.active() && SomethingChaseClient.ticks() >= ChaseLayout.RUNS + 2);
+        // (Once RUN! is off the screen.)
+        until(200, "in its corridor", () -> SomethingChaseClient.active() && SomethingChaseClient.ticks() >= ChaseLayout.RUNS + 70);
         serverCheck(2, "(by the wall)", player -> {
-            player.teleportTo(SomethingChase.originX(player) + 0.8, ChaseLayout.FLOOR, 10.5);
+            player.teleportTo(SomethingChase.originX(player) + 4.6, ChaseLayout.FLOOR, 8.5);
             SomethingChase.setSomethingForTests(player, -20);
             return true;
         });
-        // (Facing the other wall and going left: along the corridor, seen from its side.)
+        // (Up the corridor, the camera at its right going along with it: in profile.)
+        Runnable beside = () -> OmoriTestMod.cameraAt(OmoriTestMod.sideOf(mc.player, 3.2, 1.0, 0.4), mc.player.position().add(0, 0.95, 0.4));
         step(4, () -> {
-            mc.options.setCameraType(CameraType.THIRD_PERSON_BACK);
-            mc.player.setYRot(90);
-            mc.player.setXRot(8);
-            mc.options.keyLeft.setDown(true);
+            mc.options.hideGui = true;
+            mc.player.setYRot(0);
+            mc.player.setXRot(0);
+            mc.options.keyUp.setDown(true);
         });
-        for (int i = 0; i < 6; i++) {
+        for (int i = 0; i < 8; i++) {
+            step(1, beside);
+        }
+        for (int i = 0; i < 10; i++) {
             int n = i;
-            step(i == 0 ? 8 : 2, () -> shot(mc, "omoritest_something_stride" + n + ".png"));
+            step(1, () -> {
+                beside.run();
+                shot(mc, "omoritest_something_stride" + n + ".png");
+            });
         }
         step(1, () -> {
-            mc.options.keyLeft.setDown(false);
-            mc.options.setCameraType(CameraType.FIRST_PERSON);
+            mc.options.keyUp.setDown(false);
+            mc.options.hideGui = false;
+            OmoriTestMod.cameraAt(null, null);
         });
         for (int i = 0; i < 2; i++) {
             int side = i;
@@ -355,9 +369,10 @@ final class SomethingTests {
             step(2, () -> look(mc, new Vec3(SomethingChaseClient.originForTests() + 3, ChaseLayout.FLOOR + 3, 16)));
             step(12, () -> shot(mc, "omoritest_something_eye" + side + ".png"));
             step(1, () -> {
-                float[] eye = SomethingChaseClient.eyeForTests();
-                LOGGER.info("[OMORITEST] ran eye: {} {}", eye[0], eye[1]);
-                check("its eye turned to OMORI's side", side == 0 ? eye[0] < 0 : eye[0] > 0);
+                double[] at = SomethingChaseClient.swingForTests();
+                double off = at[0] - SomethingChaseClient.originForTests() - 3;
+                LOGGER.info("[OMORITEST] ran swing: {} lean {}", off, at[3]);
+                check("it drifts after OMORI, swinging", side == 0 ? off < 0.6 : off > -0.6);
             });
         }
         serverCheck(2, "(over)", player -> {
@@ -365,6 +380,159 @@ final class SomethingTests {
             return true;
         });
         step(30, () -> {});
+    }
+
+    /** Each way an arm bursts out: warned, then through, and it trips who runs into it. */
+    private static void arms(Minecraft mc) {
+        String[] names = {"left", "right", "floor", "ceiling", "sweep"};
+        section("something.arms");
+        commands(5, "execute in minecraft:overworld run tp @s 1000.5 -60 990.5 0 0", "kill @e[type=!player]");
+        serverCheck(10, "(chased)", player -> {
+            SomethingStalker.holdForTests = true;
+            SomethingChase.holdForTests = true;
+            return SomethingStalker.takeNow(player);
+        });
+        until(200, "in its corridor", () -> SomethingChaseClient.active() && SomethingChaseClient.ticks() >= ChaseLayout.RUNS + 12);
+        int[] z = {0};
+        int[] tripped = {0};
+        for (int i = 0; i < names.length; i++) {
+            int source = i;
+            serverCheck(2, "(short of an arm)", player -> {
+                var next = SomethingChase.obstacles(player).stream().filter(o -> o.kind() == ChaseLayout.ARM && o.z() > z[0] + 12).findFirst();
+                if (next.isEmpty()) {
+                    return false;
+                }
+                z[0] = next.get().z();
+                SomethingChase.armForTests = source;
+                int lane = source == 0 ? 0 : source == 1 ? 2 : 1;
+                // (Past whatever stands before it: nothing is nearer to it than seven blocks.)
+                player.teleportTo(SomethingChase.originX(player) + lane * ChaseLayout.LANE + 1, ChaseLayout.FLOOR, z[0] - 5.5);
+                SomethingChase.setSomethingForTests(player, z[0] - 40);
+                return true;
+            });
+            step(2, () -> {
+                mc.player.setYRot(0);
+                mc.player.setXRot(4);
+            });
+            until(20, "the " + names[i] + " arm gives", () -> SomethingChaseClient.armsForTests().stream()
+                    .anyMatch(a -> a[0] == z[0] && a[1] == source));
+            step(3, () -> shot(mc, "omoritest_something_arm_" + names[source] + "_cracks.png"));
+            step(12, () -> shot(mc, "omoritest_something_arm_" + names[source] + ".png"));
+            step(1, () -> {
+                tripped[0] = SomethingChaseClient.stumbledForTests();
+                mc.options.keyUp.setDown(true);
+            });
+            step(30, () -> {
+                mc.options.keyUp.setDown(false);
+                check("run into, the " + names[source] + " arm trips OMORI", SomethingChaseClient.stumbledForTests() > tripped[0]);
+            });
+        }
+        serverCheck(2, "(over)", player -> {
+            SomethingChase.armForTests = -1;
+            SomethingChase.endForTests(player);
+            return true;
+        });
+        step(30, () -> {});
+    }
+
+    private static List<String> laid;
+
+    private static List<String> laid(ServerPlayer player) {
+        return SomethingChase.obstacles(player).stream().map(o -> o.kind() + "@" + o.z() + "/" + o.free()).toList();
+    }
+
+    /** Each scare; and what is ahead moved under one, what is near left as it was. */
+    private static void scares(Minecraft mc) {
+        String[] names = {"blink", "face", "flip", "invert", "warp", "phantom"};
+        section("something.scares");
+        commands(5, "execute in minecraft:overworld run tp @s 1000.5 -60 990.5 0 0", "kill @e[type=!player]");
+        serverCheck(10, "(chased)", player -> {
+            SomethingStalker.holdForTests = true;
+            SomethingChase.holdForTests = true;
+            return SomethingStalker.takeNow(player);
+        });
+        until(200, "in its corridor", () -> SomethingChaseClient.active() && SomethingChaseClient.ticks() >= ChaseLayout.RUNS + 12);
+        serverCheck(5, "(down the corridor)", player -> {
+            player.teleportTo(SomethingChase.originX(player) + 3, ChaseLayout.FLOOR, 20);
+            SomethingChase.setSomethingForTests(player, -20);
+            return true;
+        });
+        for (int i = 0; i < names.length; i++) {
+            int which = i;
+            serverCheck(1, "(" + names[i] + ")", player -> {
+                laid = laid(player);
+                SomethingChase.scareForTests(player, which, which == ChaseLayout.BLINK);
+                return true;
+            });
+            step(which == ChaseLayout.FLIP ? 14 : 3, () -> shot(mc, "omoritest_something_scare_" + names[which] + ".png"));
+            if (which == ChaseLayout.BLINK) {
+                serverCheck(10, "...and what was ahead is elsewhere, what was near as it was", player -> {
+                    List<String> now = laid(player);
+                    boolean near = laid.stream().filter(o -> Integer.parseInt(o.substring(o.indexOf('@') + 1, o.indexOf('/'))) < 34)
+                            .allMatch(now::contains);
+                    LOGGER.info("[OMORITEST] ran moved: {} -> {}", laid.subList(0, 8), now.subList(0, 8));
+                    return near && !now.equals(laid);
+                });
+                step(1, () -> {
+                    int[] scare = SomethingChaseClient.scareForTests();
+                    check("...the client told of it", scare[0] == ChaseLayout.BLINK && scare[2] == 1);
+                });
+            } else if (which == ChaseLayout.PHANTOM) {
+                step(1, () -> check("...arms that are not there", SomethingChaseClient.phantomsForTests() == 3));
+            }
+            step(55, () -> {});
+        }
+        serverCheck(2, "(over)", player -> {
+            SomethingChase.endForTests(player);
+            return true;
+        });
+        step(30, () -> {});
+    }
+
+    private static float had, rose;
+
+    /** Its fear lost 0.75 times as fast as it was gained. */
+    private static void calms(Minecraft mc) {
+        section("something.calms");
+        commands(5, "execute in minecraft:overworld run tp @s 1000.5 -60 990.5 0 0", "kill @e[type=!player]", "something @s reset");
+        serverCheck(20, "(watching)", player -> {
+            SomethingStalker.holdForTests = true;
+            return SomethingStalker.appearNow(player);
+        });
+        step(15, () -> look(mc, SomethingStalkerClient.figure(mc.player.getId()).add(0, 2, 0)));
+        // (Past its first scream, its eyes drawn to it.)
+        step(50, () -> look(mc, SomethingStalkerClient.figure(mc.player.getId()).add(0, 2, 0)));
+        serverCheck(1, "(looked at)", player -> {
+            SomethingStalker.holdForTests = false;
+            SomethingStalker.setFear(player, 0.3F);
+            had = SomethingStalker.fear(player);
+            return true;
+        });
+        serverCheck(20, "looked at: afraid more", player -> {
+            rose = SomethingStalker.fear(player) - had;
+            had = SomethingStalker.fear(player);
+            return rose > 0.01F;
+        });
+        // (It sees OMORI's back as well: out of its sight altogether, farther than it watches from, it goes.)
+        serverCheck(4, "(far away)", player -> {
+            player.teleportTo(player.getX() + 400, player.getY(), player.getZ());
+            return true;
+        });
+        serverCheck(1, "(gone)", player -> {
+            had = SomethingStalker.fear(player);
+            return SomethingStalker.spot(player) == null;
+        });
+        serverCheck(20, "not seen: lost at three quarters of that", player -> {
+            float lost = had - SomethingStalker.fear(player);
+            LOGGER.info("[OMORITEST] ran fear: rose {} a second, lost {}", rose, lost);
+            SomethingStalker.holdForTests = true;
+            return Math.abs(lost - 0.75F * rose) < rose * 0.2F;
+        });
+        serverCheck(2, "(over)", player -> {
+            SomethingStalker.reset(player);
+            return true;
+        });
+        step(20, () -> {});
     }
 
     private static float nearest;
@@ -390,6 +558,8 @@ final class SomethingTests {
             mc.options.keyUp.setDown(false);
             mc.options.keyJump.setDown(false);
             mc.options.setCameraType(CameraType.FIRST_PERSON);
+            LOGGER.info("[OMORITEST] ran bot: {} arms, last scare {}", SomethingChaseClient.armsForTests().size(),
+                    SomethingChaseClient.scareForTests()[1]);
             LOGGER.info("[OMORITEST] ran bot: {} ticks of run, nearest {} blocks, {} bulbs burst, last surge at {}", ran, nearest,
                     SomethingChaseClient.burstForTests(), SomethingChaseClient.lungedForTests());
             check("...a minute and a half of it, its bulbs burst and it surged", ran >= 1700 && ran < 2200
@@ -431,9 +601,41 @@ final class SomethingTests {
             }
         }
         boolean jump = false;
+        // Arms out ahead: the low one jumped, the others' lanes left (with what walls and hands stand by them).
+        for (int[] arm : SomethingChaseClient.armsForTests().stream().sorted(java.util.Comparator.comparingInt(a -> a[0])).toList()) {
+            double to = arm[0] - z;
+            if (to < -1.5 || to > 9.5) {
+                continue;
+            }
+            if (arm[1] == ChaseLayout.SWEEP) {
+                jump |= to > 0.9 && to < 2.3;
+                continue;
+            }
+            // (Not before what stands on the way to it is passed.)
+            if (SomethingChaseClient.obstaclesForTests().stream().anyMatch(o -> (o[0] == ChaseLayout.WALLS || o[0] == ChaseLayout.HANDS)
+                    && o[1] < arm[0] && o[1] + (o[0] == ChaseLayout.HANDS ? ChaseLayout.HANDS_DEEP : 1) + 0.35 > z)) {
+                continue;
+            }
+            int allowed = 7 & ~arm[2];
+            for (int[] o : SomethingChaseClient.obstaclesForTests()) {
+                if ((o[0] == ChaseLayout.WALLS || o[0] == ChaseLayout.HANDS) && o[1] + 2 > z && Math.abs(o[1] - arm[0]) < 6
+                        && (allowed & 1 << o[2]) != 0 && o[1] < arm[0]) {
+                    allowed = 1 << o[2];
+                }
+            }
+            int at = Mth.clamp((int) (me.getX() - origin) / ChaseLayout.LANE, 0, 2);
+            if ((allowed & 1 << at) == 0) {
+                int to0 = (allowed & 1 << 1) != 0 ? 1 : (allowed & 1) != 0 ? 0 : 2;
+                lane = origin + to0 * ChaseLayout.LANE + 1;
+            } else {
+                // (Not across it for what comes after.)
+                lane = origin + at * ChaseLayout.LANE + 1;
+            }
+            break;
+        }
         for (int[] o : SomethingChaseClient.obstaclesForTests()) {
             double to = o[1] - z;
-            jump |= (o[0] == ChaseLayout.BAR && to > 1.2 && to < 2.3) || (o[0] == ChaseLayout.PIT && to > 0.6 && to < 2.3);
+            jump |= (o[0] == ChaseLayout.BAR && to > 1.2 && to < 2.3) || (o[0] == ChaseLayout.PIT && to > 0.6 && to < 1.7);
         }
         if (SomethingChaseClient.endZ() > 0 && z > SomethingChaseClient.endZ() - 12) {
             lane = origin + 3;
@@ -442,6 +644,11 @@ final class SomethingTests {
         me.setYRot((float) Math.toDegrees(Math.atan2(me.getX() - lane, 2.2)));
         me.setXRot(6);
         float gap = (float) (z - SomethingChaseClient.something());
+        for (int[] o : SomethingChaseClient.obstaclesForTests()) {
+            if (o[0] == ChaseLayout.PIT && o[1] - z < 3 && o[1] - z > -3) {
+                LOGGER.info("[OMORITEST] ran pit {}: t {} z {} y {} ground {} jump {}", o[1], t, (float) z, (float) me.getY(), me.onGround(), jump);
+            }
+        }
         if (t % 40 == 0 || me.horizontalCollision || SomethingChaseClient.stumbledForTests() == SomethingChaseClient.ticks() - 1
                 || SomethingChaseClient.lungedForTests() == SomethingChaseClient.ticks() - 1) {
             StringBuilder near = new StringBuilder();
@@ -450,9 +657,20 @@ final class SomethingTests {
                     near.append(' ').append(o[0]).append('@').append(o[1]).append('/').append(o[2]);
                 }
             }
+            for (int[] arm : SomethingChaseClient.armsForTests()) {
+                if (arm[0] > z - 6) {
+                    near.append(" arm@").append(arm[0]).append(" from ").append(arm[1]).append(" lanes ").append(arm[2]);
+                }
+            }
+            near.append(" steering ").append((float) (lane - origin));
             LOGGER.info("[OMORITEST] ran t {} x {} y {} z {} gap {} hit {} stumble {} surge {} near{}", t, (float) (me.getX() - origin),
                     (float) me.getY(), (float) z, gap, me.horizontalCollision, SomethingChaseClient.stumbledForTests() == SomethingChaseClient.ticks() - 1,
                     SomethingChaseClient.lungedForTests() == SomethingChaseClient.ticks() - 1, near);
+        }
+        for (int[] arm : SomethingChaseClient.armsForTests()) {
+            if (arm[1] == ChaseLayout.SWEEP && arm[0] - z < 5 && arm[0] - z > -2) {
+                LOGGER.info("[OMORITEST] ran sweep {}: t {} z {} y {} ground {} jump {}", arm[0], t, (float) z, (float) me.getY(), me.onGround(), jump);
+            }
         }
         mc.options.keyUp.setDown(true);
         mc.options.keyJump.setDown(jump && me.onGround());

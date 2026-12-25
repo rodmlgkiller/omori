@@ -2064,3 +2064,25 @@ sea casi impossible"
   by where OMORI is across the corridor (not by the line to the eyes that look, which holds it in the middle) and by how near.
 - Checked (docs/something/3_cambios.png): a bot that dodges everything gets to the door after the 90 s, never nearer to it than 3.8
   blocks; one that only runs ahead is caught. A stumble costs about 4 blocks of the 7 it keeps: two close together are the end.
+
+## The run by a tutorial, arms bursting out, scares that move things (the user, 2026-12-25)
+
+"usa este tutorial para hacer las animaciones de correr https://youtu.be/t1Hy26jIO3c. que el miedo generado por something decaiga por
+defecto a 0.75% la velocidad a la que se gana, que something persiga al jugador en la chase con su sprite sin cambios como esta
+originalmente, pero ese esprite se movera con inercia y un movimiento fluido, haz que la persecucion use obstaculos mas variados y
+espontaneos como manos del blackspace saliendo rompiendo la pared el techo o el suelo para sorprender al jugado, haz que entre los mini
+screamers que ocurren en la persecucion haya una provabilidad de que se cambien los obstaculos de sitio, y mas efectos visuales que puedan
+desorientar al jugador"
+
+- The run: the tutorial's key poses (contact, down, push off, up; 12 frames, the second step mirrored), watched in the browser, nothing
+  downloaded.
+- "0.75%" read as 0.75 TIMES the speed it was gained (`fearLostTimesGained`; the average while watched, as it varies with
+  distance and looking); 0.75 per cent would be all but never.
+- "Su sprite sin cambios": the sheet as it is, no bending and no moving pupil (asked the round before; taken out with this). It moves by
+  springs: drifting after OMORI, overshooting, leaning with its speed.
+- Arms (chase/arm.png with thickness, the arm the chase already used): out of a wall over two lanes, up from the floor or down from the
+  ceiling into one, or low across all three to be jumped. Unseen till 9 blocks off; cracks 0.35 s before. About a third of what stands.
+  With walls or hands still to be passed on the way, never two lanes: one step aside is left.
+- Scares every 5 to 9 s: lights out and its eye; its face; the corridor turning over; colours inverted twice; the world stretching; arms
+  that are not there. Each moves what is ahead (14 blocks on and farther) half the times (`scareMovesObstacles`), under a moment's dark.
+  `disorientingEffects = false` leaves the first two.

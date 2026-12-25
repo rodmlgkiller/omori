@@ -42,8 +42,21 @@ public final class ChaseLayout {
     /** SOMETHING this near (behind OMORI, blocks): caught. */
     public static final double CATCHES = 1.4;
 
-    /** An obstacle across the corridor: a low fallen wall (jumped), a hole (jumped), walls in two lanes, hands in two. */
-    public static final int BAR = 0, PIT = 1, WALLS = 2, HANDS = 3;
+    /**
+     * An obstacle across the corridor: a low fallen wall (jumped), a hole (jumped), walls in two lanes, hands in two, and
+     * an arm unseen till OMORI is all but on it, then bursting out of a wall, the floor or the ceiling.
+     */
+    public static final int BAR = 0, PIT = 1, WALLS = 2, HANDS = 3, ARM = 4;
+    /** Where an arm bursts from; SWEEP: low across the whole corridor from a wall, to be jumped. */
+    public static final int FROM_LEFT = 0, FROM_RIGHT = 1, FROM_FLOOR = 2, FROM_CEILING = 3, SWEEP = 4;
+    /** An arm bursts when OMORI is this near (blocks); it is warned of this long (ticks) before it is out. */
+    public static final double BURSTS_AT = 9;
+    public static final int WARNS = 7;
+    /**
+     * The little scares on the way: the lights out and its eye, its face, the corridor turning over, the colours turned
+     * inside out, the world stretching, arms that are not there. The first two alone with disorientingEffects off.
+     */
+    public static final int BLINK = 0, FACE = 1, FLIP = 2, INVERT = 3, WARP = 4, PHANTOM = 5, SCARES = 6;
     /** Its lanes: 3 of 2 blocks. */
     public static final int LANES = 3, LANE = 2;
     /** How deep along the corridor hands reach (blocks). */

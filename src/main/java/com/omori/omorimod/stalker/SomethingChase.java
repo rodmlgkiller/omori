@@ -85,6 +85,10 @@ public final class SomethingChase {
         int length, built = -1, placed;
         /** Ticks into it of its next surge, and of its last. */
         int lunges, lunged = -100;
+        /** Ticks into it of its next scare. */
+        int scares;
+        /** The arms out, by their z: where from, the lanes taken, since when. */
+        final Map<Integer, int[]> arms = new HashMap<>();
         final List<Obstacle> obstacles = new ArrayList<>();
     }
 
@@ -120,6 +124,17 @@ public final class SomethingChase {
     }
 
     // ---------------------------------------------------------------- tests
+
+    /** For tests: the next arms burst from there (-1: any). */
+    public static int armForTests = -1;
+
+    /** A scare now; {@code move}: what is ahead moved. */
+    public static void scareForTests(ServerPlayer player, int which, boolean move) {
+        Chase chase = CHASES.get(player.getUUID());
+        if (chase != null) {
+            scare(player, chase, player.getZ(), which, move);
+        }
+    }
 
     /** The obstacles of {@code player}'s chase. */
     public static List<Obstacle> obstacles(ServerPlayer player) {
@@ -204,7 +219,8 @@ public final class SomethingChase {
         chase.chaseTicks = StalkConfig.chaseTicks();
         chase.length = ChaseLayout.length(chase.chaseTicks);
         chase.lunges = ChaseLayout.RUNS + 160 + player.getRandom().nextInt(80);
-        obstacles(chase, player.getRandom());
+        chase.scares = ChaseLayout.RUNS + 100 + player.getRandom().nextInt(60);
+        obstacles(chase, player.getRandom(), 28);
         // (What it sees at first; the rest as the intro goes.)
         build(level, chase, 80);
         CHASES.put(player.getUUID(), chase);
@@ -213,14 +229,19 @@ public final class SomethingChase {
         player.teleportTo(level, ChaseLayout.middle(chase.originX), ChaseLayout.FLOOR, ChaseLayout.START_Z, 0, 0);
         player.setDeltaMovement(Vec3.ZERO);
         player.fallDistance = 0;
-        int[] all = new int[chase.obstacles.size() * 3];
+        PacketDistributor.sendToPlayer(player, message(ChasePayload.BEGIN, chase, all(chase, 0)));
+    }
+
+    /** All its obstacles, three ints each, after {@code before} ints of room. */
+    private static int[] all(Chase chase, int before) {
+        int[] all = new int[before + chase.obstacles.size() * 3];
         for (int i = 0; i < chase.obstacles.size(); i++) {
             Obstacle o = chase.obstacles.get(i);
-            all[i * 3] = o.kind();
-            all[i * 3 + 1] = o.z();
-            all[i * 3 + 2] = o.free();
+            all[before + i * 3] = o.kind();
+            all[before + i * 3 + 1] = o.z();
+            all[before + i * 3 + 2] = o.free();
         }
-        PacketDistributor.sendToPlayer(player, message(ChasePayload.BEGIN, chase, all));
+        return all;
     }
 
     private static boolean inUse(int index) {
@@ -234,14 +255,14 @@ public final class SomethingChase {
     /**
      * Fallen walls and holes to jump, walls and hands to go round, one after another with barely a breath between (the
      * user, 2026-12-25: nearly impossible): alone, two walls open at different sides, a wall with its way barred, a hole
-     * and then hands.
+     * and then hands; and arms bursting out, alone, before walls, or one after another. From {@code from} (z) on.
      */
-    private static void obstacles(Chase chase, RandomSource random) {
+    private static void obstacles(Chase chase, RandomSource random, int from) {
         int last = -1, free = 1;
-        for (int z = 28; z < chase.length - 50; ) {
-            int kind = random.nextInt(7);
-            if (kind == last) {
-                kind = (kind + 1 + random.nextInt(6)) % 7;
+        for (int z = from; z < chase.length - 50; ) {
+            int kind = random.nextInt(10);
+            if (kind == last && kind < 7) {
+                kind = (kind + 1 + random.nextInt(9)) % 10;
             }
             last = kind;
             int deep = 1;
@@ -269,14 +290,140 @@ public final class SomethingChase {
                     chase.obstacles.add(new Obstacle(ChaseLayout.BAR, z, -1));
                     chase.obstacles.add(new Obstacle(ChaseLayout.WALLS, z, free));
                 }
-                default -> {
+                case 6 -> {
                     chase.obstacles.add(new Obstacle(ChaseLayout.PIT, z, -1));
                     free = other(free, random);
                     chase.obstacles.add(new Obstacle(ChaseLayout.HANDS, z + 7, free));
                     deep = 7 + ChaseLayout.HANDS_DEEP;
                 }
+                case 7 -> chase.obstacles.add(new Obstacle(ChaseLayout.ARM, z, -1));
+                case 8 -> {
+                    chase.obstacles.add(new Obstacle(ChaseLayout.ARM, z, -1));
+                    free = other(free, random);
+                    chase.obstacles.add(new Obstacle(ChaseLayout.WALLS, z + 8, free));
+                    deep = 9;
+                }
+                default -> {
+                    chase.obstacles.add(new Obstacle(ChaseLayout.ARM, z, -1));
+                    chase.obstacles.add(new Obstacle(ChaseLayout.ARM, z + 8, -1));
+                    deep = 9;
+                }
             }
             z += deep + 6 + random.nextInt(4);
+        }
+    }
+
+    // ---------------------------------------------------------------- what bursts out, and the scares
+
+    /** The arms OMORI has come all but on burst out, aimed at the lane it is in; those out trip it. */
+    private static void arms(ServerPlayer player, Chase chase, double x, double z) {
+        ServerLevel level = player.serverLevel();
+        int lane = Mth.clamp(Mth.floor(x) / ChaseLayout.LANE, 0, ChaseLayout.LANES - 1);
+        for (Obstacle o : chase.obstacles) {
+            if (o.kind() != ChaseLayout.ARM || o.z() - z > ChaseLayout.BURSTS_AT || o.z() < z - 3) {
+                continue;
+            }
+            int[] arm = chase.arms.get(o.z());
+            if (arm == null) {
+                if (o.z() - z > 2) {
+                    // (A wall or the hands still to be passed on the way to it: it is that gap OMORI will come out of.)
+                    int through = -1;
+                    for (Obstacle wall : chase.obstacles) {
+                        if ((wall.kind() == ChaseLayout.WALLS || wall.kind() == ChaseLayout.HANDS) && wall.z() < o.z() && wall.z() + 1 > z) {
+                            through = wall.free();
+                        }
+                    }
+                    arm = burst(level, chase, o.z(), lane, through, player.getRandom());
+                    PacketDistributor.sendToPlayer(player, message(ChasePayload.BURST, chase, new int[]{o.z(), arm[0], arm[1]}));
+                }
+            } else if (chase.t - arm[2] >= ChaseLayout.WARNS && chase.t - chase.stumbled > 30 && (arm[1] & 1 << lane) != 0
+                    // (The low one is thin, to be jumped as a hole is.)
+                    && (arm[0] == ChaseLayout.SWEEP ? z >= o.z() - 0.1 && z < o.z() + 0.9 && player.getY() < ChaseLayout.FLOOR + 0.75
+                    : z >= o.z() - 0.4 && z < o.z() + 1.4)) {
+                chase.stumbled = chase.t;
+                PacketDistributor.sendToPlayer(player, message(ChasePayload.STUMBLE, chase, new int[0]));
+            }
+        }
+    }
+
+    /**
+     * An arm out at {@code z}, at OMORI in {@code lane}: from a wall over two lanes, up or down into its own, or low across.
+     * With a gap still to be come through ({@code through}, its lane), never two lanes of it: one step aside is left.
+     */
+    private static int[] burst(ServerLevel level, Chase chase, int z, int lane, int through, RandomSource random) {
+        int pick = armForTests >= 0 ? new int[]{0, 0, 4, 6, 8}[armForTests] : random.nextInt(10), source, mask;
+        if (armForTests < 0 && through >= 0) {
+            lane = through;
+            pick = 4 + pick % 6;
+        }
+        if (pick < 4) {
+            source = armForTests >= 0 && armForTests < 2 ? armForTests
+                    : lane == 0 ? ChaseLayout.FROM_LEFT : lane == 2 ? ChaseLayout.FROM_RIGHT : random.nextInt(2);
+            mask = source == ChaseLayout.FROM_LEFT ? 3 : 6;
+        } else if (pick < 8) {
+            source = pick < 6 ? ChaseLayout.FROM_FLOOR : ChaseLayout.FROM_CEILING;
+            mask = 1 << lane;
+        } else {
+            source = ChaseLayout.SWEEP;
+            mask = 7;
+        }
+        // (The wall or the ceiling broken open where it comes through.)
+        BlockState air = Blocks.AIR.defaultBlockState();
+        if (source == ChaseLayout.FROM_LEFT || source == ChaseLayout.FROM_RIGHT) {
+            for (int row = 0; row < 3; row++) {
+                set(level, chase, source == ChaseLayout.FROM_LEFT ? -1 : ChaseLayout.WIDTH, ChaseLayout.FLOOR + row, z, air);
+            }
+        } else if (source == ChaseLayout.SWEEP) {
+            set(level, chase, random.nextBoolean() ? -1 : ChaseLayout.WIDTH, ChaseLayout.FLOOR, z, air);
+        } else if (source == ChaseLayout.FROM_CEILING) {
+            for (int x = lane * ChaseLayout.LANE; x < (lane + 1) * ChaseLayout.LANE; x++) {
+                set(level, chase, x, ChaseLayout.FLOOR + ChaseLayout.HEIGHT, z, air);
+            }
+        }
+        int[] arm = {source, mask, chase.t};
+        chase.arms.put(z, arm);
+        return arm;
+    }
+
+    /** A little scare; now and then, under it, what is ahead is not where it was. */
+    private static void scare(ServerPlayer player, Chase chase, double z, int which, boolean move) {
+        boolean moved = move && chase.endZ == 0 && reshuffle(player, chase, z);
+        int[] data = moved ? all(chase, 2) : new int[2];
+        data[0] = which;
+        data[1] = moved ? 1 : 0;
+        PacketDistributor.sendToPlayer(player, message(ChasePayload.SCARE, chase, data));
+    }
+
+    /** Everything well ahead of OMORI taken away and laid again, otherwise. */
+    private static boolean reshuffle(ServerPlayer player, Chase chase, double z) {
+        ServerLevel level = player.serverLevel();
+        int cut = (int) z + 14, keep = 0;
+        while (keep < chase.obstacles.size() && chase.obstacles.get(keep).z() < cut) {
+            keep++;
+        }
+        if (keep == chase.obstacles.size()) {
+            return false;
+        }
+        for (int i = keep; i < chase.placed; i++) {
+            restore(level, chase, chase.obstacles.get(i));
+        }
+        // (Room after the last one left.)
+        int from = keep == 0 ? cut : Math.max(cut, chase.obstacles.get(keep - 1).z() + 10);
+        chase.obstacles.subList(keep, chase.obstacles.size()).clear();
+        chase.placed = Math.min(chase.placed, keep);
+        obstacles(chase, player.getRandom(), from + player.getRandom().nextInt(3));
+        build(level, chase, chase.built);
+        return true;
+    }
+
+    /** Where {@code o} stood, as if nothing had. */
+    private static void restore(ServerLevel level, Chase chase, Obstacle o) {
+        for (int x = 0; x < ChaseLayout.WIDTH; x++) {
+            for (int z = o.z(); z <= o.z() + 1; z++) {
+                for (int y = ChaseLayout.FLOOR - 1; y < ChaseLayout.FLOOR + 3; y++) {
+                    set(level, chase, x, y, z, shell(chase, x, y, z));
+                }
+            }
         }
     }
 
@@ -368,13 +515,7 @@ public final class SomethingChase {
         for (Iterator<Obstacle> it = chase.obstacles.iterator(); it.hasNext(); ) {
             Obstacle o = it.next();
             if (o.z() + 2 >= chase.endZ - 12) {
-                for (int x = 0; x < ChaseLayout.WIDTH; x++) {
-                    for (int z = o.z(); z <= o.z() + 1; z++) {
-                        for (int y = ChaseLayout.FLOOR - 1; y < ChaseLayout.FLOOR + 3; y++) {
-                            set(level, chase, x, y, z, shell(chase, x, y, z));
-                        }
-                    }
-                }
+                restore(level, chase, o);
                 it.remove();
             }
         }
@@ -466,6 +607,14 @@ public final class SomethingChase {
             blocksASecond = blocksASecond * StalkConfig.chaseSpeed() + (chase.t - chase.lunged < ChaseLayout.LUNGE_TICKS ? 2.2 : 0);
             chase.speed = (float) (blocksASecond / 20);
             chase.something += chase.speed;
+        }
+        if (run >= WAITS) {
+            arms(player, chase, x, z);
+        }
+        if (!holdForTests && chase.t >= chase.scares && (chase.endZ == 0 || z < chase.endZ - 20)) {
+            chase.scares = chase.t + 100 + player.getRandom().nextInt(80);
+            int which = player.getRandom().nextInt(StalkConfig.disorients() ? ChaseLayout.SCARES : 2);
+            scare(player, chase, z, which, player.getRandom().nextFloat() < StalkConfig.scareMoves());
         }
         if (z - chase.something < ChaseLayout.CATCHES) {
             finish(player, chase, ChasePayload.CAUGHT);

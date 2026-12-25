@@ -73,6 +73,9 @@ public final class SomethingStalker {
         /** OMORI has looked at it this time round: till then it makes no sound. */
         boolean met;
         float fear, told;
+        /** What being watched has added to it, over how many ticks: it is lost by that rate. */
+        float gained;
+        int watched;
         /** Where it watches from (its feet), or null: nowhere now. */
         @Nullable
         Vec3 spot;
@@ -273,12 +276,19 @@ public final class SomethingStalker {
         if (!holdForTests) {
             if (watched) {
                 float near = (float) Mth.clamp((FAR - far) / (FAR - NEAR), 0, 1);
-                stalk.fear += (1 + NEAR_FASTER * near) * (looked ? LOOKED_FASTER : 1) / (WATCHED_SECONDS * 20);
+                float gain = (1 + NEAR_FASTER * near) * (looked ? LOOKED_FASTER : 1) / (WATCHED_SECONDS * 20);
+                stalk.gained += gain;
+                stalk.watched++;
+                stalk.fear += gain;
             } else if (stalk.fear < 1) {
                 // (At its fullest it stays so until it can be taken: off a jump, onto the ground.)
-                stalk.fear -= calms();
+                stalk.fear -= calms(stalk);
             }
             stalk.fear = Mth.clamp(stalk.fear, 0, 1);
+            if (stalk.fear == 0) {
+                // (All gone: the next fright's rate is its own.)
+                stalk.gained = stalk.watched = 0;
+            }
         }
         tell(player, stalk, now);
         if (stalk.fear >= 1 && (player.onGround() || player.isInWater() || player.isPassenger())) {
@@ -299,7 +309,7 @@ public final class SomethingStalker {
             vanish(player, stalk, StalkerPayload.VANISH);
         }
         stalk.next = player.level().getGameTime() + AWAY + AWAY_MORE;
-        stalk.fear = Math.max(0, stalk.fear - calms());
+        stalk.fear = Math.max(0, stalk.fear - calms(stalk));
         // (Told to have none while it cannot be: in the mod's places nothing of it shows.)
         if (stalk.told > 0) {
             stalk.told = 0;
@@ -307,12 +317,9 @@ public final class SomethingStalker {
         }
     }
 
-    /**
-     * A tick's calming: so many times as fast as it grows watched from far, not looked at (not as fast as it grew last:
-     * looked at near it grows so fast it would be gone again whenever SOMETHING moved, and it would never be taken).
-     */
-    private static float calms() {
-        return com.omori.omorimod.fear.FearConfig.losesTimes() / (WATCHED_SECONDS * 20);
+    /** A tick's calming: so many times (0.75) as fast as it grew, on the whole; never watched, as if watched from far. */
+    private static float calms(Stalk stalk) {
+        return StalkConfig.fearLosesTimes() * (stalk.watched > 0 ? stalk.gained / stalk.watched : 1 / (WATCHED_SECONDS * 20));
     }
 
     // ---------------------------------------------------------------- where it watches from

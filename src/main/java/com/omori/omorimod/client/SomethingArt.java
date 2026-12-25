@@ -3,7 +3,6 @@ package com.omori.omorimod.client;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.math.Axis;
-import net.minecraft.util.Mth;
 import com.omori.omorimod.OmoriMod;
 import net.minecraft.client.renderer.LightTexture;
 import net.minecraft.client.renderer.texture.OverlayTexture;
@@ -67,43 +66,6 @@ final class SomethingArt {
         float half = tall / 4;
         quad(out, pose, -half, 0, half, tall, column / COLUMNS, row / ROWS, (column + 1) / COLUMNS, (row + 1) / ROWS,
                 Math.round(Math.max(0, Math.min(1, alpha)) * 255) << 24 | 0xFFFFFF);
-    }
-
-    /** How far to the side at {@code share} of the figure's height (0: its foot). */
-    interface Sway {
-        float at(float share);
-    }
-
-    /** {@link #figure}, strip by strip up it, each a little to the side. */
-    static void wavy(VertexConsumer out, PoseStack pose, int column, int row, float tall, int color, Sway sway) {
-        float half = tall / 4, u0 = column / COLUMNS, u1 = (column + 1) / COLUMNS;
-        int strips = 16;
-        for (int i = 0; i < strips; i++) {
-            float a = i / (float) strips, b = (i + 1) / (float) strips, xa = sway.at(a), xb = sway.at(b);
-            float va = (row + 1 - a) / ROWS, vb = (row + 1 - b) / ROWS;
-            vertex(out, pose, -half + xb, tall * b, u0, vb, color);
-            vertex(out, pose, -half + xa, tall * a, u0, va, color);
-            vertex(out, pose, half + xa, tall * a, u1, va, color);
-            vertex(out, pose, half + xb, tall * b, u1, vb, color);
-        }
-    }
-
-    /**
-     * A patch of one colour over the pixels ({@code px0}, {@code py0}) to ({@code px1}, {@code py1}) of a figure's frame (32 x
-     * 64, from its top left), bent as {@link #wavy} bends the figure.
-     */
-    static void patch(VertexConsumer out, PoseStack pose, float tall, int px0, int py0, int px1, int py1, int color, Sway sway) {
-        float pixel = tall / 64, left = (px0 - 16) * pixel, right = (px1 - 16) * pixel;
-        for (int y = 64 - py1; y < 64 - py0; y++) {
-            // (A row at a time, each within one of the figure's strips of 4 pixels.)
-            int strip = y / 4;
-            float a = strip / 16F, b = (strip + 1) / 16F, xa = sway.at(a), xb = sway.at(b);
-            float low = Mth.lerp((y - strip * 4) / 4F, xa, xb), high = Mth.lerp((y + 1 - strip * 4) / 4F, xa, xb);
-            vertex(out, pose, left + high, (y + 1) * pixel, 0, 0, color);
-            vertex(out, pose, left + low, y * pixel, 0, 1, color);
-            vertex(out, pose, right + low, y * pixel, 1, 1, color);
-            vertex(out, pose, right + high, (y + 1) * pixel, 1, 0, color);
-        }
     }
 
     /** The frame it walks with {@code ms} in. */

@@ -7,7 +7,8 @@ public final class StalkConfig {
 
     public static final ModConfigSpec SPEC;
     private static final ModConfigSpec.BooleanValue ENABLED, CREATIVE;
-    private static final ModConfigSpec.DoubleValue QUIET, GROWS, SPEED;
+    private static final ModConfigSpec.DoubleValue QUIET, GROWS, SPEED, LOSES, MOVES;
+    private static final ModConfigSpec.BooleanValue DISORIENTS;
     private static final ModConfigSpec.IntValue CHASE;
 
     static {
@@ -23,6 +24,12 @@ public final class StalkConfig {
         CHASE = builder.comment("Seconds the chase lasts.").defineInRange("runSeconds", 90, 10, 180);
         SPEED = builder.comment("How fast SOMETHING comes in the chase (1: nearly impossible to get away; 0.9: fair).")
                 .defineInRange("somethingSpeed", 1.0, 0.5, 1.5);
+        LOSES = builder.comment("The fear of SOMETHING is lost this many times as fast as it was last gained.")
+                .defineInRange("fearLostTimesGained", 0.75, 0.0, 5.0);
+        MOVES = builder.comment("Chance that a scare in the chase moves the obstacles ahead about.")
+                .defineInRange("scareMovesObstacles", 0.5, 0.0, 1.0);
+        DISORIENTS = builder.comment("The chase's disorienting effects (turning over, inverted colours, stretching).")
+                .define("disorientingEffects", true);
         builder.pop();
         SPEC = builder.build();
     }
@@ -56,5 +63,17 @@ public final class StalkConfig {
 
     public static float chaseSpeed() {
         return get(SPEED).floatValue();
+    }
+
+    public static float fearLosesTimes() {
+        return get(LOSES).floatValue();
+    }
+
+    public static float scareMoves() {
+        return get(MOVES).floatValue();
+    }
+
+    public static boolean disorients() {
+        return get(DISORIENTS);
     }
 }
