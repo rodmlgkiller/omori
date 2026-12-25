@@ -3599,6 +3599,30 @@ final class BlackSpaceFoesTests {
             step(3, () -> screenshot("omoritest_arena_" + id + "_entry.png"));
             boolean heights = arena == com.omori.omorimod.fear.FearArena.Arena.HEIGHTS;
             if (heights) {
+                // Its hanging cords, each ending in its black hand (stubs of the house built before hung bare).
+                serverCheck(5, "heights: every hanging cord ends in its hand", player -> {
+                    var level = player.serverLevel();
+                    var cord = com.omori.omorimod.fear.FearArenaBlocks.CORD.get();
+                    var end = com.omori.omorimod.fear.FearArenaBlocks.CORD_END.get();
+                    int cords = 0, bare = 0;
+                    for (int x = (int) Math.floor(arena.x) - 12; x <= arena.x + 12; x++) {
+                        for (int z = -7; z <= 62; z++) {
+                            net.minecraft.world.level.block.state.BlockState lowest = null;
+                            for (int y = 95; y <= 210 && lowest == null; y++) {
+                                var state = level.getBlockState(new net.minecraft.core.BlockPos(x, y, z));
+                                lowest = state.is(cord) || state.is(end) ? state : null;
+                            }
+                            if (lowest != null) {
+                                cords++;
+                                bare += lowest.is(end) ? 0 : 1;
+                            }
+                        }
+                    }
+                    LOGGER.info("[OMORITEST] ran cords: {}, {} without a hand", cords, bare);
+                    return cords > 20 && bare == 0;
+                });
+            }
+            if (heights) {
                 heightsReveal(arena);
             } else if (arena == com.omori.omorimod.fear.FearArena.Arena.SPIDERS) {
                 spidersReveal(arena);

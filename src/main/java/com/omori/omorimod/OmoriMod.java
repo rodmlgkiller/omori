@@ -61,5 +61,6 @@ public class OmoriMod {
         container.registerConfig(ModConfig.Type.SERVER, com.omori.omorimod.classes.OmoriNamesConfig.SPEC, "omori-names-server.toml");
         container.registerConfig(ModConfig.Type.SERVER, com.omori.omorimod.glitch.GlitchConfig.SPEC, "omori-glitch-server.toml");
         container.registerConfig(ModConfig.Type.SERVER, com.omori.omorimod.stalker.StalkConfig.SPEC, "omori-something-server.toml");
+        container.registerConfig(ModConfig.Type.SERVER, com.omori.omorimod.fear.FearConfig.SPEC, "omori-fears-server.toml");
     }
 }

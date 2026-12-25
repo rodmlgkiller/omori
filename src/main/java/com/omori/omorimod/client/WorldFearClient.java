@@ -168,7 +168,7 @@ public final class WorldFearClient {
 
     private static boolean there() {
         Minecraft mc = Minecraft.getInstance();
-        return mc.player != null && mc.level != null && mc.level.dimension() == Level.OVERWORLD;
+        return mc.player != null && mc.level != null && com.omori.omorimod.fear.WorldFears.out(mc.level.dimension());
     }
 
     @SubscribeEvent
@@ -401,6 +401,15 @@ public final class WorldFearClient {
                 spidersOnScreen(graphics, mine, now - mine.since);
             }
         }
+    }
+
+    /** The water's hand taking this player, as GrabView draws it (null: none). */
+    @javax.annotation.Nullable
+    static GrabView.Hand waterHand() {
+        Minecraft mc = Minecraft.getInstance();
+        Taken mine = mc.player == null || !there() ? null : TAKEN.get(mc.player.getId());
+        return mine == null || mine.kind != HsFear.Kind.DROWNING ? null
+                : GrabView.hand(mine.from, Util.getMillis() - mine.since, mine.reach, -1);
     }
 
     /** SOMETHING IN THE DARK's arm up from under its eyes, its hand open, closing on its face. */

@@ -67,6 +67,9 @@ public final class FearCommand {
         for (ServerPlayer player : players) {
             if (world) {
                 Headspace.setOvercomeElsewhere(player, kind, overcome);
+                if (!overcome) {
+                    com.omori.omorimod.fear.WorldFears.forgive(player);
+                }
             } else {
                 Headspace.setOvercome(player, kind, overcome);
             }

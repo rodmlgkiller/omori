@@ -934,7 +934,16 @@ public final class OmoriTestMod {
                     net.minecraft.core.BlockPos.containing(to[0]).relative(d)).getBlock().getName().getString()).distinct().toList());
             return to[0] != null && to[0].y >= bottom + 1 && to[0].y < top && Math.abs(to[0].x - (arena.x + 0.5)) <= 10 && Math.abs(to[0].z - 0.5) <= 10;
         });
-        step(1, () -> {
+        if (all) {
+            int[] frames = {0};
+            step(0, () -> frames[0] = com.omori.omorimod.client.GrabView.drawnForTests());
+            step(3, () -> {
+                check("drowning: the black hand rushes at OMORI's eyes before the keys", com.omori.omorimod.client.FearStruggleScreen.open() == null
+                        && com.omori.omorimod.client.GrabView.drawnForTests() > frames[0]);
+                screenshot("omoritest_arena_drowning_grab_reach.png");
+            });
+        }
+        step(11, () -> {
             var screen = com.omori.omorimod.client.FearStruggleScreen.open();
             String keys = screen == null ? "" : screen.keys();
             LOGGER.info("[OMORITEST] drowning, stage {}: keys to press \"{}\"", stage, keys);
@@ -945,6 +954,14 @@ public final class OmoriTestMod {
             check("drowning, stage " + stage + ": the keys to press in turn on the screen (a letter, SPACE; "
                     + com.omori.omorimod.fear.FearArena.GRAB_KEYS[stage - 1] + " times)", screen != null && pattern && com.omori.omorimod.client.FearHands.grabbed(mc.player));
         });
+        if (all) {
+            step(3, () -> screenshot("omoritest_arena_drowning_grab_held.png"));
+            serverCheck(1, "(drowning: it pulls now)", player -> {
+                from[0] = player.position();
+                at[0] = player.level().getGameTime();
+                return true;
+            });
+        }
         if (all) {
             serverCheck(20, "drowning: pulled 1.5 blocks a second", player -> {
                 double secs = (player.level().getGameTime() - at[0]) / 20.0;
@@ -968,6 +985,12 @@ public final class OmoriTestMod {
             serverCheck(60, "drowning: there, and still held", player -> {
                 LOGGER.info("[OMORITEST] drowning: at {} (pulled to {})", player.position(), to[0]);
                 return player.position().distanceTo(to[0]) < 0.8 && com.omori.omorimod.fear.FearArena.grabbedTo(player) != null;
+            });
+            step(8, () -> {
+                float dark = com.omori.omorimod.client.GrabView.darkness();
+                LOGGER.info("[OMORITEST] drowning: the screen {} dark at {} blocks up the water", dark, mc.player.getY() - com.omori.omorimod.fear.FearArena.wellBottom(stage));
+                check("drowning: dragged down, the screen darkens with the depth", dark > 0.1F);
+                screenshot("omoritest_arena_drowning_grab_dark.png");
             });
         }
         // A wrong key (none of them asks for an A): from the start again.
@@ -1004,6 +1027,10 @@ public final class OmoriTestMod {
             }
             check("drowning, stage " + stage + ": all the keys in turn and the screen goes", com.omori.omorimod.client.FearStruggleScreen.open() == null);
         });
+        if (all) {
+            step(3, () -> screenshot("omoritest_arena_drowning_grab_release.png"));
+            step(14, () -> check("drowning: let go, the hand gone and the water clearing", com.omori.omorimod.client.GrabView.darkness() < 0.5F));
+        }
         serverCheck(3, "drowning, stage " + stage + ": struggled free, the hand lets go", player ->
                 com.omori.omorimod.fear.FearArena.grabbedTo(player) == null);
         step(1, () -> check("drowning, stage " + stage + ": nothing holds OMORI any more", !com.omori.omorimod.client.FearHands.grabbed(mc.player)

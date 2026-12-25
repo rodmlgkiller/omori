@@ -45,8 +45,18 @@ public final class FearHands {
     }
 
     private static final Map<Integer, Holding> HELD = new HashMap<>();
-    /** Who a black hand holds now and then (FearGrabPayload): where its cord comes from. */
-    private static final Map<Integer, Vec3> GRABBED = new HashMap<>();
+    /** Who a black hand holds now and then (FearGrabPayload): where its cord comes from, since when. */
+    private record Grabbed(Vec3 from, long since) {
+    }
+
+    private static final Map<Integer, Grabbed> GRABBED = new HashMap<>();
+    /** Those it lets go of, drawing back: what it came out of, where it had them, since when. */
+    private record Released(Vec3 from, Vec3 had, long since) {
+    }
+
+    private static final Map<Integer, Released> RELEASED = new HashMap<>();
+    /** The hand's rush at them (ms); then, shut on them, the keys (ms from its coming). */
+    public static final long REACH_MS = 300, KEYS_MS = 450;
     /** The keys to get free of the hand holding this player now (for when it comes back to them: the pause menu...). */
     private static String myKeys = "";
 
@@ -62,13 +72,14 @@ public final class FearHands {
             Minecraft mc = Minecraft.getInstance();
             boolean mine = mc.player != null && mc.player.getId() == payload.entityId();
             if (payload.holding()) {
-                GRABBED.put(payload.entityId(), new Vec3(payload.x(), payload.y(), payload.z()));
+                GRABBED.put(payload.entityId(), new Grabbed(new Vec3(payload.x(), payload.y(), payload.z()), Util.getMillis()));
+                RELEASED.remove(payload.entityId());
                 if (mine) {
+                    // (The keys once it has hold: onClientTick.)
                     myKeys = payload.keys();
-                    mc.setScreen(new FearStruggleScreen(myKeys));
                 }
             } else {
-                GRABBED.remove(payload.entityId());
+                release(payload.entityId());
                 if (mine) {
                     myKeys = "";
                     if (mc.screen instanceof FearStruggleScreen) {
@@ -87,14 +98,42 @@ public final class FearHands {
 
     /** Free of it (FearStruggleScreen, before the server says so). */
     static void letGo(Entity entity) {
-        GRABBED.remove(entity.getId());
+        release(entity.getId());
+        myKeys = "";
+    }
+
+    private static void release(int id) {
+        Grabbed had = GRABBED.remove(id);
+        Minecraft mc = Minecraft.getInstance();
+        Entity entity = mc.level == null ? null : mc.level.getEntity(id);
+        if (had != null && entity != null) {
+            RELEASED.put(id, new Released(had.from, entity.position().add(0, 0.2, 0), Util.getMillis()));
+        }
+    }
+
+    /** The hand on this player, or drawing back from it (null: none). */
+    @javax.annotation.Nullable
+    static GrabView.Hand mine() {
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.player == null || mc.level == null || !com.omori.omorimod.fear.FearArena.isIn(mc.level)) {
+            return null;
+        }
+        long now = Util.getMillis();
+        Grabbed grabbed = GRABBED.get(mc.player.getId());
+        if (grabbed != null) {
+            return GrabView.hand(grabbed.from, now - grabbed.since, REACH_MS, -1);
+        }
+        Released released = RELEASED.get(mc.player.getId());
+        return released != null && now - released.since < GrabView.RELEASE_MS
+                ? GrabView.hand(released.from, REACH_MS, REACH_MS, now - released.since) : null;
     }
 
     /** Still held and no screen (back from the pause menu, the chat...): the keys again, from the start. */
     @SubscribeEvent
     public static void onClientTick(ClientTickEvent.Post event) {
         Minecraft mc = Minecraft.getInstance();
-        if (mc.player != null && mc.screen == null && !myKeys.isEmpty() && GRABBED.containsKey(mc.player.getId())) {
+        if (mc.player != null && mc.screen == null && !myKeys.isEmpty() && GRABBED.containsKey(mc.player.getId())
+                && Util.getMillis() - GRABBED.get(mc.player.getId()).since >= KEYS_MS) {
             mc.setScreen(new FearStruggleScreen(myKeys));
         }
     }
@@ -113,13 +152,14 @@ public final class FearHands {
 
     @SubscribeEvent
     public static void onRenderLevel(RenderLevelStageEvent event) {
-        if (event.getStage() != RenderLevelStageEvent.Stage.AFTER_ENTITIES || HELD.isEmpty() && GRABBED.isEmpty()) {
+        if (event.getStage() != RenderLevelStageEvent.Stage.AFTER_ENTITIES || HELD.isEmpty() && GRABBED.isEmpty() && RELEASED.isEmpty()) {
             return;
         }
         Minecraft mc = Minecraft.getInstance();
         if (mc.level == null || !com.omori.omorimod.fear.FearArena.isIn(mc.level)) {
             HELD.clear();
             GRABBED.clear();
+            RELEASED.clear();
             return;
         }
         drawGrabbed(event, mc);
@@ -160,7 +200,7 @@ public final class FearHands {
      * to its ankle, swaying as the weed does, the hand round it.
      */
     private static void drawGrabbed(RenderLevelStageEvent event, Minecraft mc) {
-        if (GRABBED.isEmpty()) {
+        if (GRABBED.isEmpty() && RELEASED.isEmpty()) {
             return;
         }
         float partial = event.getPartialTick().getGameTimeDeltaPartialTick(false);
@@ -169,12 +209,24 @@ public final class FearHands {
         MultiBufferSource.BufferSource buffers = mc.renderBuffers().bufferSource();
         int frame = (int) ((mc.level.getGameTime() + partial) / WAVE_TICKS) % WAVE;
         Matrix4f m = pose.last().pose();
-        for (Map.Entry<Integer, Vec3> each : GRABBED.entrySet()) {
+        long now = Util.getMillis();
+        for (Map.Entry<Integer, Grabbed> each : GRABBED.entrySet()) {
             Entity held = mc.level.getEntity(each.getKey());
             if (held == null) {
                 continue;
             }
-            one(buffers, pose, m, cam, each.getValue(), held.getPosition(partial).add(0, 0.2, 0), frame, 1, 0.15);
+            // Rushing out at them, faster and faster and larger than it holds; then about their ankle.
+            float k = Mth.clamp((now - each.getValue().since) / (float) REACH_MS, 0, 1), rush = k * k * k;
+            Vec3 from = each.getValue().from, ankle = held.getPosition(partial).add(0, 0.2, 0);
+            Vec3 to = from.add(ankle.subtract(from).scale(rush));
+            one(buffers, pose, m, cam, from, to, frame, k < 1 ? 1.7F : Mth.lerp(Mth.clamp((now - each.getValue().since - REACH_MS) / 150F, 0, 1), 1.7F, 1), 0.15);
+        }
+        RELEASED.values().removeIf(r -> now - r.since > GrabView.RELEASE_MS);
+        for (Released each : RELEASED.values()) {
+            // Let go: it springs open and back into what it came out of.
+            float r = (now - each.since) / GrabView.RELEASE_MS;
+            Vec3 to = each.had.add(each.from.subtract(each.had).scale(r * r));
+            one(buffers, pose, m, cam, each.from, to, frame, 1 + 0.5F * Mth.sin(Mth.PI * r), 0.15);
         }
         drawn(buffers);
     }

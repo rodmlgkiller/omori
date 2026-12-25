@@ -59,55 +59,42 @@ import java.util.Set;
 import java.util.UUID;
 
 /**
- * OMORI's three fears in the OVERWORLD (the user, 2026-12-24): an OMORI that has not overcome one out there
+ * OMORI's three fears out in Minecraft's world (the user, 2026-12-24; every dimension not this mod's own, and set in
+ * FearConfig, 2026-12-25): an OMORI that has not overcome one out there
  * (Headspace.overcomeElsewhere: not the same as in the Vast Forest) grows afraid while near what it fears, and slowly calms
  * down away from it. At its fullest it trembles, and something takes it to that fear's fight (FearArena); beaten, OMORI is
  * back where it was, never again afraid of it out there.
  * <ul>
- *     <li>DROWNING: by deep water it grows uneasy (no more than SHORE); in it, more and more, sooner with its head under. A
+ *     <li>DROWNING: by deep water it grows uneasy (no more than its shore's most); in it, more and more, sooner with its head under. A
  *     black hand comes up from the bottom and drags it down.</li>
- *     <li>HEIGHTS (SOMETHING IN THE DARK's): in the dark. Out at night under the sky only uneasy (NIGHT). A hand out of the
- *     dark takes it.</li>
+ *     <li>HEIGHTS (SOMETHING IN THE DARK's): in the dark, quickest in the pitch dark of a closed place, then in dim light
+ *     with no sky, then out at night. A hand out of the dark takes it.</li>
  *     <li>SPIDERS: near spiders, and with each hurt from whatever the BANE OF ARTHROPODS is for. Meanwhile small spiders
  *     (spider/SmallSpider) dig their way out of the ground about it, each adding to it: more and more of them unless
  *     beaten. They cover it.</li>
  * </ul>
- * Only in survival and adventure. Beaten by the fear instead, OMORI is left alone a while (RESPITE).
+ * In survival and adventure (creative if set). Beaten by the fear instead, OMORI is left alone a while.
  */
 @EventBusSubscriber(modid = OmoriMod.MOD_ID)
 public final class WorldFears {
 
     /** How often it is reckoned (ticks). */
     private static final int EVERY = 5;
-    /** How long from nothing to its fullest, by what it is near (seconds); from its fullest to nothing, away from it. */
-    public static final float SWIMMING = 28, UNDER = 15, BY_WATER = 40, DARKEST = 45, DARK = 70, SPIDER = 30, SMALL_SPIDER = 70, CALMS = 40;
-    /** The most it comes to by the water, and out at night: uneasy, never taken. */
-    public static final float SHORE = 0.4F, NIGHT = 0.3F;
-    /** What a hurt from a spider or its like adds; from one of the small ones about it, many at once. */
-    public static final float HURT = 0.1F, SMALL_HURT = 0.04F;
-    /** Deep water: this many blocks of it, one over the other; how far it is feared from. */
-    private static final int DEEP = 3, WATER_NEAR = 6;
-    /** How dark it must be (light, 0 to 15). */
-    private static final int DARK_LIGHT = 3, NIGHT_LIGHT = 5, UNDER_SKY = 8;
-    private static final double SPIDER_NEAR = 12;
-    /** The small spiders: from how afraid; how often (ticks), at that and at its fullest; how many at once; how far off. */
-    public static final float DIG_FROM = 0.15F;
-    private static final int DIG_SLOW = 110, DIG_FAST = 28, MOST_SMALL = 12;
     private static final double DIG_NEAR = 3.5, DIG_FAR = 8, LEFT = 26;
-    /** Beaten by a fear: none of them for this long once back in the overworld (ticks). */
-    public static final int RESPITE = 5 * 60 * 20;
 
     /** Being taken, in ticks from its fullest: when what takes it shows, when it has it, when the dark comes, the fight. */
     private record Times(int shows, int has, int darkens, int goes) {
     }
 
     private static final Map<HsFear.Kind, Times> TIMES = new EnumMap<>(Map.of(
-            HsFear.Kind.DROWNING, new Times(24, 76, 84, 136),
+            HsFear.Kind.DROWNING, new Times(24, 76, -1, -1),
             HsFear.Kind.HEIGHTS, new Times(30, 40, 46, 84),
             HsFear.Kind.SPIDERS, new Times(14, 40, 62, 104)));
     /** All black that long after getting there (the place loading); coming back. */
     private static final int HOLD = 24, LIGHTENS = 24;
     private static final double DRAG = 0.55, AHEAD = 5;
+    /** The water's: about so many ticks going down to the bottom; no longer than that; all black there so long. */
+    private static final int SINKS = 50, SINKS_MOST = 120, AT_BOTTOM = 10;
 
     /** How afraid one OMORI is, of each (HsFear.Kind). */
     private static final class Afraid {
@@ -125,6 +112,9 @@ public final class WorldFears {
         final ReturnPoint was;
         int ticks;
         Vec3 from = Vec3.ZERO;
+        /** The water's: how fast it is dragged down; since when it is at the bottom (ticks; -1: not yet). */
+        double drag = DRAG;
+        int bottom = -1;
 
         Taken(HsFear.Kind kind, ReturnPoint was) {
             this.kind = kind;
@@ -146,9 +136,15 @@ public final class WorldFears {
 
     // ---------------------------------------------------------------- who, and how afraid
 
-    /** Whether fears may come to {@code player} now: an OMORI in the overworld, playing, not being taken anywhere. */
+    /** Whether {@code dimension} is out in Minecraft's world (or another mod's): the mod's own have fears of their own. */
+    public static boolean out(net.minecraft.resources.ResourceKey<Level> dimension) {
+        return !dimension.location().getNamespace().equals(OmoriMod.MOD_ID);
+    }
+
+    /** Whether fears may come to {@code player} now: an OMORI out there, playing, not being taken anywhere. */
     private static boolean vulnerable(ServerPlayer player) {
-        return player.level().dimension() == Level.OVERWORLD && player.isAlive() && !player.isRemoved() && !player.isSpectator() && !player.isCreative()
+        return out(player.level().dimension()) && player.isAlive() && !player.isRemoved() && !player.isSpectator()
+                && (!player.isCreative() || FearConfig.inCreative())
                 && !(player instanceof com.omori.omorimod.twoside.MirrorOmori) && JuiceUtil.isOmori(player) && !OmoriDefeat.active(player)
                 && ALONE.getOrDefault(player.getUUID(), 0L) <= player.level().getGameTime();
     }
@@ -179,11 +175,6 @@ public final class WorldFears {
         AFRAID.computeIfAbsent(player.getUUID(), u -> new Afraid()).of[kind.ordinal()] = fear;
     }
 
-    /** For tests: not left alone any more. */
-    public static void noRespiteForTests(ServerPlayer player) {
-        ALONE.remove(player.getUUID());
-    }
-
     /** The small spiders about {@code player}. */
     public static List<SmallSpider> small(ServerPlayer player) {
         Afraid afraid = AFRAID.get(player.getUUID());
@@ -197,9 +188,9 @@ public final class WorldFears {
     @Nullable
     private static Near near(ServerPlayer player, HsFear.Kind kind, Afraid afraid) {
         return switch (kind) {
-            case DROWNING -> nearWater(player);
-            case HEIGHTS -> inTheDark(player);
-            case SPIDERS -> nearSpiders(player, afraid);
+            case DROWNING -> FearConfig.drowning() ? nearWater(player) : null;
+            case HEIGHTS -> FearConfig.dark() ? inTheDark(player) : null;
+            case SPIDERS -> FearConfig.spiders() ? nearSpiders(player, afraid) : null;
         };
     }
 
@@ -207,14 +198,15 @@ public final class WorldFears {
     private static Near nearWater(ServerPlayer player) {
         ServerLevel level = player.serverLevel();
         if (player.isInWater() && deep(level, player.blockPosition())) {
-            return new Near(1 / (player.isEyeInFluid(FluidTags.WATER) ? UNDER : SWIMMING), 1);
+            return new Near(1 / (player.isEyeInFluid(FluidTags.WATER) ? FearConfig.underSeconds() : FearConfig.swimmingSeconds()), 1);
         }
+        int reach = FearConfig.shoreDistance();
         double nearest = Double.MAX_VALUE;
         BlockPos.MutableBlockPos at = new BlockPos.MutableBlockPos();
-        for (int dx = -WATER_NEAR; dx <= WATER_NEAR; dx += 2) {
-            for (int dz = -WATER_NEAR; dz <= WATER_NEAR; dz += 2) {
+        for (int dx = -reach; dx <= reach; dx += 2) {
+            for (int dz = -reach; dz <= reach; dz += 2) {
                 double far = Math.sqrt(dx * dx + dz * dz);
-                if (far > WATER_NEAR || far >= nearest) {
+                if (far > reach || far >= nearest) {
                     continue;
                 }
                 for (int dy = 1; dy >= -4; dy--) {
@@ -228,23 +220,24 @@ public final class WorldFears {
                 }
             }
         }
-        return nearest > WATER_NEAR ? null : new Near(1 / BY_WATER, SHORE * (1 - 0.6F * (float) nearest / WATER_NEAR));
+        return nearest > reach ? null
+                : new Near(1 / FearConfig.shoreSeconds(), FearConfig.shoreMost() * (1 - 0.6F * (float) nearest / Math.max(1, reach)));
     }
 
     /** Whether the water at {@code at} is deep: so many blocks of it over and under. */
     private static boolean deep(ServerLevel level, BlockPos at) {
-        int blocks = 0;
+        int blocks = 0, enough = FearConfig.deepBlocks();
         BlockPos.MutableBlockPos p = at.mutable();
-        while (blocks < DEEP && level.getFluidState(p).is(FluidTags.WATER)) {
+        while (blocks < enough && level.getFluidState(p).is(FluidTags.WATER)) {
             blocks++;
             p.move(0, -1, 0);
         }
         p.set(at.getX(), at.getY() + 1, at.getZ());
-        while (blocks < DEEP && level.getFluidState(p).is(FluidTags.WATER)) {
+        while (blocks < enough && level.getFluidState(p).is(FluidTags.WATER)) {
             blocks++;
             p.move(0, 1, 0);
         }
-        return blocks >= DEEP;
+        return blocks >= enough;
     }
 
     @Nullable
@@ -254,36 +247,47 @@ public final class WorldFears {
         }
         ServerLevel level = player.serverLevel();
         BlockPos eyes = BlockPos.containing(player.getEyePosition());
-        int light = level.getMaxLocalRawBrightness(eyes);
-        if (level.getBrightness(LightLayer.SKY, eyes) >= UNDER_SKY) {
-            return light <= NIGHT_LIGHT ? new Near(1 / DARK, NIGHT) : null;
+        // (Its light: where it stands, as F3 shows it; on a slab or the like, at its eyes.)
+        int light = Math.max(level.getMaxLocalRawBrightness(player.blockPosition()), level.getMaxLocalRawBrightness(eyes));
+        if (light > FearConfig.darkLight()) {
+            return null;
         }
-        return light > DARK_LIGHT ? null : new Near(1 / (light == 0 ? DARKEST : DARK), 1);
+        if (level.getBrightness(LightLayer.SKY, eyes) >= FearConfig.skyLight()) {
+            return new Near(1 / FearConfig.openNightSeconds(), FearConfig.openNightMost());
+        }
+        return new Near(1 / (light == 0 ? FearConfig.pitchDarkSeconds() : FearConfig.noSkySeconds()), 1);
     }
 
     @Nullable
     private static Near nearSpiders(ServerPlayer player, Afraid afraid) {
-        float grows = 0;
-        for (Spider spider : player.level().getEntitiesOfClass(Spider.class, player.getBoundingBox().inflate(SPIDER_NEAR), Entity::isAlive)) {
+        float grows = 0, reach = FearConfig.spiderDistance();
+        for (Spider spider : player.level().getEntitiesOfClass(Spider.class, player.getBoundingBox().inflate(reach), Entity::isAlive)) {
             double far = spider.distanceTo(player);
-            if (far < SPIDER_NEAR && (far < 4 || player.hasLineOfSight(spider))) {
-                grows += (float) (1 - 0.6 * far / SPIDER_NEAR) / SPIDER;
+            if (far < reach && (far < 4 || player.hasLineOfSight(spider))) {
+                grows += (float) (1 - 0.6 * far / reach) / FearConfig.spiderSeconds();
             }
         }
         for (SmallSpider one : afraid.small) {
-            grows += one.isAlive() && one.distanceTo(player) < SPIDER_NEAR ? 1 / SMALL_SPIDER : 0;
+            grows += one.isAlive() && one.distanceTo(player) < reach ? 1 / FearConfig.smallSpiderSeconds() : 0;
         }
-        return grows <= 0 ? null : new Near(Math.min(grows, 0.12F), 1);
+        return grows <= 0 ? null : new Near(Math.min(grows, 1 / FearConfig.fewestSpiderSeconds()), 1);
     }
 
     // ---------------------------------------------------------------- every tick
 
     @SubscribeEvent
     public static void onServerTick(ServerTickEvent.Post event) {
-        ServerLevel level = event.getServer().overworld();
-        for (ServerPlayer player : List.copyOf(level.players())) {
+        List<ServerPlayer> players = new ArrayList<>();
+        event.getServer().getAllLevels().forEach(level -> players.addAll(level.players()));
+        Set<UUID> there = new HashSet<>();
+        for (ServerPlayer player : players) {
+            ServerLevel level = player.serverLevel();
+            there.add(player.getUUID());
             Taken taken = TAKEN.get(player.getUUID());
-            if (taken != null) {
+            if (taken != null && taken.was.dimension() != level.dimension()) {
+                // (Gone elsewhere meanwhile: not taken after all.)
+                over(player);
+            } else if (taken != null) {
                 take(level, player, taken);
             } else if (level.getDifficulty() != Difficulty.PEACEFUL && vulnerable(player)) {
                 grow(level, player);
@@ -291,13 +295,13 @@ public final class WorldFears {
                 calm(player);
             }
         }
-        // (Gone from there: nothing left of it.)
+        // (Gone: nothing left of it.)
         for (UUID id : List.copyOf(AFRAID.keySet())) {
-            if (level.getPlayerByUUID(id) == null) {
+            if (!there.contains(id)) {
                 AFRAID.remove(id).small.forEach(Entity::discard);
             }
         }
-        TAKEN.keySet().removeIf(id -> level.getPlayerByUUID(id) == null);
+        TAKEN.keySet().removeIf(id -> !there.contains(id));
     }
 
     /** No fear at all, at once (creative, being taken by the red hands...). */
@@ -313,7 +317,7 @@ public final class WorldFears {
         long now = level.getGameTime();
         Afraid afraid = AFRAID.computeIfAbsent(player.getUUID(), u -> new Afraid());
         afraid.small.removeIf(s -> {
-            if (s.isAlive() && s.state() != SmallSpider.State.ON && s.distanceTo(player) > LEFT) {
+            if (s.isAlive() && (s.level() != player.level() || s.state() != SmallSpider.State.ON && s.distanceTo(player) > LEFT)) {
                 s.discard();
             }
             return s.isRemoved();
@@ -333,10 +337,10 @@ public final class WorldFears {
             Near near = holdForTests ? null : near(player, kind, afraid);
             float most = near == null ? 0 : near.most, had = afraid.of[i], step = EVERY / 20F;
             if (!holdForTests) {
-                afraid.of[i] = had < most ? Math.min(most, had + near.grows * step) : Math.max(most, had - step / CALMS);
+                afraid.of[i] = had < most ? Math.min(most, had + near.grows * step) : Math.max(most, had - step / FearConfig.calmSeconds());
             }
             if (kind == HsFear.Kind.SPIDERS) {
-                if (near != null && had >= DIG_FROM) {
+                if (near != null && had >= FearConfig.smallSpidersFrom()) {
                     dig(level, player, afraid, now);
                 } else if (had <= 0) {
                     afraid.small.forEach(Entity::discard);
@@ -369,8 +373,8 @@ public final class WorldFears {
         if (now < afraid.nextSmall) {
             return;
         }
-        afraid.nextSmall = now + (long) Mth.lerp(fear(player, HsFear.Kind.SPIDERS), DIG_SLOW, DIG_FAST);
-        if (afraid.small.stream().filter(Entity::isAlive).count() >= MOST_SMALL) {
+        afraid.nextSmall = now + (long) Mth.lerp(fear(player, HsFear.Kind.SPIDERS), FearConfig.digTicksSlow(), FearConfig.digTicksFast());
+        if (afraid.small.stream().filter(Entity::isAlive).count() >= FearConfig.mostSmallSpiders()) {
             return;
         }
         Vec3 at = ground(level, player);
@@ -408,7 +412,7 @@ public final class WorldFears {
                 && player.level().getDifficulty() != Difficulty.PEACEFUL) {
             Afraid afraid = AFRAID.computeIfAbsent(player.getUUID(), u -> new Afraid());
             int i = HsFear.Kind.SPIDERS.ordinal();
-            afraid.of[i] = Math.min(1, afraid.of[i] + (event.getSource().getEntity() instanceof SmallSpider ? SMALL_HURT : HURT));
+            afraid.of[i] = Math.min(1, afraid.of[i] + (event.getSource().getEntity() instanceof SmallSpider ? FearConfig.smallHurtAdds() : FearConfig.hurtAdds()));
         }
     }
 
@@ -438,6 +442,16 @@ public final class WorldFears {
     /** The small spiders about each one being taken. */
     private static final Map<UUID, List<SmallSpider>> LEFT_ABOUT = new HashMap<>();
 
+    /** How fast the water's hand drags one down (blocks a tick): the deeper the faster. */
+    private static double dragFrom(Vec3 at, Vec3 bottom) {
+        return Mth.clamp((at.y - bottom.y) / SINKS, 0.06, DRAG);
+    }
+
+    /** About how many ticks that takes (never more than it does): the others see it covered in dark by then. */
+    private static int sinking(Vec3 at, Vec3 bottom) {
+        return (int) Math.min(SINKS_MOST, Math.max(0, at.distanceTo(bottom) - 0.7) / dragFrom(at, bottom));
+    }
+
     private static void take(ServerLevel level, ServerPlayer player, Taken taken) {
         if (!player.isAlive() || OmoriDefeat.active(player)) {
             // (Something else has it already.)
@@ -450,11 +464,13 @@ public final class WorldFears {
         if (t == times.shows) {
             taken.from = from(level, player, taken.kind);
             PacketDistributor.sendToPlayersTrackingEntityAndSelf(player, new FearTakesPayload(player.getId(), taken.kind.ordinal(),
-                    taken.from.x, taken.from.y, taken.from.z, times.has - times.shows, times.goes - times.has + HOLD));
+                    taken.from.x, taken.from.y, taken.from.z, times.has - times.shows,
+                    taken.kind == HsFear.Kind.DROWNING ? sinking(player.position(), taken.from) + AT_BOTTOM + HOLD : times.goes - times.has + HOLD));
             sound(level, player, se(taken.kind == HsFear.Kind.SPIDERS ? "se_bugs4" : "se_bs_creature"), 1, 0.7F);
         }
         if (t == times.has) {
             player.stopRiding();
+            taken.drag = dragFrom(player.position(), taken.from);
             switch (taken.kind) {
                 case DROWNING -> {
                     sound(level, player, se("ba_grab"), 1, 0.8F);
@@ -476,11 +492,15 @@ public final class WorldFears {
         // What it does to it: down to the bottom; into the dark; still, under them.
         if (t >= times.has && taken.kind != HsFear.Kind.SPIDERS) {
             Vec3 way = taken.from.subtract(player.position());
-            double far = way.length(), most = taken.kind == HsFear.Kind.DROWNING ? DRAG : 0.09;
+            double far = way.length(), most = taken.kind == HsFear.Kind.DROWNING ? taken.drag : 0.09;
+            if (taken.kind == HsFear.Kind.DROWNING && taken.bottom < 0 && (far < 0.7 || t >= times.has + SINKS_MOST)) {
+                taken.bottom = t;
+                PacketDistributor.sendToPlayer(player, new FearBlackoutPayload(AT_BOTTOM - 4, HOLD + 4, LIGHTENS));
+            }
             player.setDeltaMovement(far < 0.4 ? Vec3.ZERO : way.scale(Math.min(most, far) / far));
             player.hurtMarked = true;
         }
-        if (t >= times.goes) {
+        if (taken.kind == HsFear.Kind.DROWNING ? taken.bottom >= 0 && t >= taken.bottom + AT_BOTTOM : t >= times.goes) {
             HsFear.Kind kind = taken.kind;
             dark(level, player);
             over(player);
@@ -575,6 +595,11 @@ public final class WorldFears {
 
     // ---------------------------------------------------------------- after
 
+    /** No longer left alone (/fear ... afraid world: afraid of it again now). */
+    public static void forgive(ServerPlayer player) {
+        ALONE.remove(player.getUUID());
+    }
+
     /** The fear beaten (FearArena.win): nothing owed. */
     static void beaten(ServerPlayer player) {
         BROUGHT.remove(player.getUUID());
@@ -583,8 +608,8 @@ public final class WorldFears {
     /** Back in the overworld with the fear that took it not beaten: left alone a while. */
     @SubscribeEvent
     public static void onChangedDimension(PlayerEvent.PlayerChangedDimensionEvent event) {
-        if (event.getTo() == Level.OVERWORLD && event.getEntity() instanceof ServerPlayer player && BROUGHT.remove(player.getUUID())) {
-            ALONE.put(player.getUUID(), player.level().getGameTime() + RESPITE);
+        if (out(event.getTo()) && event.getEntity() instanceof ServerPlayer player && BROUGHT.remove(player.getUUID())) {
+            ALONE.put(player.getUUID(), player.level().getGameTime() + FearConfig.respiteTicks());
         }
     }
 

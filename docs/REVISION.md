@@ -1968,3 +1968,52 @@ Decided alone (for the user to review):
 - In the way (mine): fallen walls and holes to jump, walls to go round, hands that trip. The hands are SOMETHING IN THE DARK's arm in
   greys. A pale light at SOMETHING's back and pale torn edges on the holes (black on black they were not seen).
 - Taken from OMORI: as when a fear beats it, the way back to WHITE SPACE; "Mari?" goes back to her picnic.
+
+## The world's fears made quicker and configurable, the water's hand seen, /something (the user, 2026-12-25)
+
+"haz que el miedo a la oscuridad empieze a subir si la luz del jugador esta por debajo de 6, que tarde mucho menos el proceso a oscuras en
+abitaciones cerradas 10 segundos, sin cielo 15 segundos y a cielo abierto de noche 20 segundos, haz que todos estos criterios y los de los
+demas miedos sean configurables,  los miedos deben funcionar en todas las dimensiones que no sean de este propio mod ya que en estas ya hay
+otro sistema de miedo diferente, note que en la zona de la pelea de something in the dark ha desparecido algunas de las manos negras que
+deberia haber colgando,
+
+no parece que este funcionandome correctamente el miedo a las arañas revisalo
+
+las manos negras del minijuego en la batalla contra something in the water deberan salir muy rapidamente hacia el jugador con una animacion
+inesquivable de agarrar antes del minijuego y retroceder con otra animacion cuando suelten al jugador, y se debe poder ver la mano negra en
+primera persona, el la animacion en la que la mano negra agarra al jugador que se oscurezca mas la pantalla segun la distancia entre el
+jugador y el fondo del agua siendo el fondo 100% oscurecida para que se oscurezca a medida que la mano lo hunde en el agua
+
+añade comandos /something para testear a something su evento y minijuego, haz que las bombillas del minijuego no sean un spirite cruzado si
+no que sean un sprite axtraidosiguiendo la camara del jugador"
+
+Built:
+
+- `fear/FearConfig`, `serverconfig/omori-fears-server.toml`: every time, distance and limit of the three fears of the world (dark, water,
+  spiders), and for each whether it is on at all. The fears work in every dimension outside the mod's.
+- The dark: rises at light 5 or less. To its fullest: 10 s in light 0 with no sky, 15 s in light 1..5 with no sky, 20 s under the open sky at
+  night. Calming takes 40 s, the respite after a lost fight 5 minutes (`/fear ... afraid world` now clears it too: it did not, so a fear
+  made afraid again with the command stayed away).
+- The hanging hands of SOMETHING IN THE DARK's arena: the arena is rebuilt up to y 199 but its cords hang from y 204; the stubs left over
+  kept their top blocks and the hand under them had been cleared. Cleared up to 204 now.
+- The water's hand (`client/GrabView`, `tools/fear/GrabHands.java`): it holds OMORI where it is, rushes at them (0.3 s), folds its fingers
+  shut (0.45 s: the keys then), pulls; let go, it opens and draws back (0.55 s). In first person it is drawn over the screen, its black
+  with a dim glow about it. The screen darkens with the depth (over 2 s at least), black at the bottom; also when the fear takes
+  one out in the world.
+- `/something [players] event | minigame`, besides appear, chase, fear, reset, status (no players: whoever says it);
+  `/something [players] water|dark|spiders event` and `water minigame`.
+- The chase's hanging bulbs: cut out with thickness, turned to whoever looks.
+
+Decided alone (for the user to review):
+
+- "a oscuras en abitaciones cerradas 10 segundos, sin cielo 15 segundos y a cielo abierto de noche 20 segundos": read as light 0 with no
+  sky / light 1..5 with no sky / open sky at night. Under the open sky at night it now reaches the fullest and takes one (it stayed at 30 %
+  before): `openNightMost = 0.3` in the config gives back the uneasy-only.
+- The Nether and the End have no sky: dark there counts as a closed place.
+- The light is the one where OMORI stands (what F3 shows), or at its eyes if that is more (slabs and the like).
+- "el fondo del agua": the floor under OMORI then (in the fight, the one that has not given way yet). Taken right on it, the screen
+  goes black over those 2 s: the hand, its glow and the keys stay seen.
+- The black hand has a dim blue-grey glow (mine), or it was not seen once all is black.
+- "something" in the /something commands: SOMETHING (the watcher and its chase), and the three fears too, in case.
+- Spiders: nothing in the fear itself was found wrong with a real spider (from none to taken in 9 s). What can keep it away: already
+  overcome, the 5 minute respite (now cleared by the command), creative mode, being paused.

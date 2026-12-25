@@ -305,7 +305,7 @@ public final class FearArena {
             player.teleportTo(level, spawn.getX() + 0.5, spawn.getY(), spawn.getZ() + 0.5, level.getSharedSpawnAngle(), 0);
         } else {
             player.teleportTo(level, back.x(), back.y(), back.z(), back.yRot(), back.xRot());
-            if (level.dimension() == Level.OVERWORLD) {
+            if (WorldFears.out(level.dimension())) {
                 // (Out of the dark that took it: fear/WorldFears.)
                 WorldFears.dark(level, player);
             }
@@ -1045,18 +1045,34 @@ public final class FearArena {
     public static final int[] GRAB_EVERY = {13 * 20, 10 * 20, 7 * 20};
     public static final int[] GRAB_KEYS = {3, 4, 5};
     private static final double GRAB_PULL = 1.5 / 20;
+    /** Ticks its rush at them takes, and its shutting on them: they cannot move meanwhile, and it pulls only after. */
+    public static final int GRAB_REACH = 9;
+    private static final int GRAB_SHUTS = 6;
     /** The letters asked for (none of them confusable with another). */
     private static final String GRAB_LETTERS = "BCFGHJKLMNPRTVXYZ";
     /** For tests: no hands at their times (only when {@link #grabSoon} says). */
     private static boolean grabsOff;
 
     /** Someone a black hand holds: where it pulls it to, where the hand comes out of, the keys it must press to get free. */
-    private record Grab(Vec3 to, Vec3 hand, String keys) {
+    private record Grab(Vec3 to, Vec3 hand, String keys, long since) {
     }
 
     /** For tests: the black hands at their times on or off. */
     public static void grabsForTests(boolean on) {
         grabsOff = !on;
+    }
+
+    /** /something water minigame: under the water of the fear of drowning's fight, a black hand coming for someone. */
+    public static void grabNow(ServerPlayer player) {
+        if (!inWell(player)) {
+            // (The way into this one is its water.)
+            enter(player, Arena.DROWNING);
+        }
+        Fight fight = FIGHTS.get(Arena.DROWNING);
+        if (fight != null) {
+            // (A moment to see where one is.)
+            fight.nextGrab = player.level().getGameTime() + 40;
+        }
     }
 
     /** For tests: a black hand for someone in the fear of drowning's well now. */
@@ -1092,7 +1108,7 @@ public final class FearArena {
                     keys.append(GRAB_LETTERS.charAt(level.getRandom().nextInt(GRAB_LETTERS.length()))).append(' ');
                 }
                 Vec3 hand = spot.hand;
-                fight.grabbed.put(player.getUUID(), new Grab(spot.to, hand, keys.toString()));
+                fight.grabbed.put(player.getUUID(), new Grab(spot.to, hand, keys.toString(), now));
                 net.neoforged.neoforge.network.PacketDistributor.sendToPlayersTrackingEntityAndSelf(player,
                         new com.omori.omorimod.network.FearGrabPayload(player.getId(), true, hand.x, hand.y, hand.z, keys.toString()));
                 level.playSound(null, player.getX(), player.getY(), player.getZ(), se("se_bs_creature"), SoundSource.HOSTILE, 1, 0.7F);
@@ -1106,9 +1122,16 @@ public final class FearArena {
             if (grab == null) {
                 continue;
             }
+            if (now - grab.since == GRAB_SHUTS) {
+                level.playSound(null, player.getX(), player.getY(), player.getZ(), se("ba_grab"), SoundSource.HOSTILE, 1, 0.8F);
+            }
             Vec3 way = grab.to.subtract(player.position());
             double far = way.length();
             Vec3 pull = far > 0.3 ? way.scale(Math.min(GRAB_PULL, far) / far) : way.scale(0.5);
+            // (Seized where it is first: nothing gets it away from the hand coming.)
+            if (now - grab.since < GRAB_REACH) {
+                pull = Vec3.ZERO;
+            }
             player.setDeltaMovement(pull);
             player.hurtMarked = true;
             player.fallDistance = 0;
@@ -1139,7 +1162,7 @@ public final class FearArena {
                     boolean out = side.getStepX() * x + side.getStepZ() * z > 0;
                     if (out && level.getBlockState(at.relative(side)).is(FearArenaBlocks.DARK.get()) && water(level, at.relative(side.getOpposite()))) {
                         Vec3 to = new Vec3(at.getX() + 0.5, at.getY(), at.getZ() + 0.5);
-                        rocks.add(new Grab(to, to.add(side.getStepX() * 0.5, 0.3, side.getStepZ() * 0.5), ""));
+                        rocks.add(new Grab(to, to.add(side.getStepX() * 0.5, 0.3, side.getStepZ() * 0.5), "", 0));
                         break;
                     }
                 }
@@ -1157,7 +1180,7 @@ public final class FearArena {
                 break;
             }
         }
-        return new Grab(at, at, "");
+        return new Grab(at, at, "", 0);
     }
 
     /** Water at {@code at} and over it: room for someone. */
@@ -1351,7 +1374,8 @@ public final class FearArena {
     private static void buildHeights(ServerLevel level, Arena arena, RandomSource random) {
         int cx = arena.x;
         // The well of the dark: wallpaper walls round it, top to far below; nothing inside.
-        box(level, cx - 11, 100, -8, cx + 11, HEIGHTS_ROOM - 1, 62, Blocks.AIR.defaultBlockState());
+        // (Over the house too: a cord left there from before, its hand gone with what was cleared, hung bare.)
+        box(level, cx - 11, 100, -8, cx + 11, HEIGHTS_ROOM + 4, 62, Blocks.AIR.defaultBlockState());
         box(level, cx - 12, 100, -9, cx - 12, HEIGHTS_ROOM + 5, 63, wall());
         box(level, cx + 12, 100, -9, cx + 12, HEIGHTS_ROOM + 5, 63, wall());
         box(level, cx - 12, 100, 63, cx + 12, HEIGHTS_ROOM + 5, 63, wall());

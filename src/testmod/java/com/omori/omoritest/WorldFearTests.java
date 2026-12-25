@@ -109,6 +109,13 @@ final class WorldFearTests {
         step(1, () -> mc.options.setCameraType(CameraType.FIRST_PERSON));
         serverUntil(30, "...dragged down", player -> player.getY() < WATER.y - 4);
         step(1, () -> shot(mc, "omoritest_wf_water_down.png"));
+        serverUntil(140, "...to the bottom", player -> player.getY() < -56.8 || player.level().dimension() != Level.OVERWORLD);
+        step(4, () -> {
+            float dark = com.omori.omorimod.client.GrabView.darkness();
+            LOGGER.info("[OMORITEST] at the bottom, dark {}", dark);
+            check("...the screen gone dark with the depth, all but black down there", dark > 0.7F);
+            shot(mc, "omoritest_wf_water_bottom.png");
+        });
         fight(mc, FearArena.Arena.DROWNING);
         serverUntil(400, "beaten, back in the water where it was", player -> {
             boolean back = player.level().dimension() == Level.OVERWORLD;
@@ -172,7 +179,12 @@ final class WorldFearTests {
             return fear(player, HsFear.Kind.HEIGHTS) < 0.56F && fear(player, HsFear.Kind.HEIGHTS) > 0.4F;
         });
         step(1, () -> shot(mc, "omoritest_wf_dark.png"));
-        commands(1, "setblock 1046 -60 1006 minecraft:air");
+        commands(1, "setblock 1046 -60 1006 minecraft:air", "setblock 1050 -60 1006 minecraft:torch");
+        darkBy(mc, "light 6: calming", 0.6F, 60, 0.6F - 60F / 800);
+        commands(1, "setblock 1050 -60 1006 minecraft:air", "setblock 1050 -60 1007 minecraft:torch");
+        darkBy(mc, "light 5, no sky: 15 seconds from none to all", 0.3F, 40, 0.3F + 40F / 300);
+        commands(1, "setblock 1050 -60 1007 minecraft:air");
+        darkBy(mc, "pitch dark, no sky: 10 seconds", 0.3F, 40, 0.3F + 40F / 200);
         serverCheck(10, "(the light gone; all but at its fullest)", player -> {
             WorldFears.setForTests(player, HsFear.Kind.HEIGHTS, 0.98F);
             return true;
@@ -188,19 +200,37 @@ final class WorldFearTests {
         serverUntil(400, "beaten, back in the dark room", player -> player.level().dimension() == Level.OVERWORLD && player.position().distanceTo(ROOM) < 3);
         serverCheck(100, "the dark is nothing to it now", player -> fear(player, HsFear.Kind.HEIGHTS) == 0 && Headspace.overcomeElsewhere(player, HsFear.Kind.HEIGHTS)
                 && !Headspace.overcome(player, HsFear.Kind.HEIGHTS));
-        // Out at night: uneasy, never taken.
+        // Out at night under the open sky: 20 seconds from none to all.
         commands(1, "time set midnight", "execute in minecraft:overworld run tp @s 1000.5 -60 980.5 0 0");
         serverCheck(20, "(afraid of the dark again, out at night)", player -> {
             Headspace.setOvercomeElsewhere(player, HsFear.Kind.HEIGHTS, false);
-            WorldFears.setForTests(player, HsFear.Kind.HEIGHTS, 0.28F);
+            WorldFears.forgive(player);
             return true;
         });
-        serverCheck(80, "out at night under the sky, uneasy and no more", player -> {
-            LOGGER.info("[OMORITEST] at night {}", fear(player, HsFear.Kind.HEIGHTS));
-            return Math.abs(fear(player, HsFear.Kind.HEIGHTS) - WorldFears.NIGHT) < 0.01F;
-        });
+        darkBy(mc, "out at night under the sky: 20 seconds", 0.28F, 80, 0.28F + 80F / 400);
         step(1, () -> shot(mc, "omoritest_wf_night.png"));
-        commands(1, "time set noon", "fear @s heights overcome world");
+        // Another dimension, not one of the mod's: the Nether.
+        commands(1, "time set noon", "execute in minecraft:the_nether run forceload add 0 0",
+                "execute in minecraft:the_nether run fill -3 79 -3 3 84 3 minecraft:netherrack",
+                "execute in minecraft:the_nether run fill -2 80 -2 2 83 2 minecraft:air",
+                "execute in minecraft:the_nether run tp @s 0.5 80 0.5 0 0");
+        step(60, () -> {});
+        darkBy(mc, "in the Nether too", 0.3F, 40, 0.3F + 40F / 200);
+        step(1, () -> shot(mc, "omoritest_wf_nether.png"));
+        commands(1, "execute in minecraft:overworld run tp @s 1000.5 -60 980.5 0 0", "fear @s heights overcome world",
+                "execute in minecraft:the_nether run forceload remove 0 0");
+    }
+
+    /** That afraid of the dark, {@code ticks} later about {@code then}. */
+    private static void darkBy(Minecraft mc, String what, float from, int ticks, float then) {
+        serverCheck(10, "(" + what + ")", player -> {
+            WorldFears.setForTests(player, HsFear.Kind.HEIGHTS, from);
+            return true;
+        });
+        serverCheck(ticks, what, player -> {
+            LOGGER.info("[OMORITEST] {}: {} (about {})", what, fear(player, HsFear.Kind.HEIGHTS), then);
+            return Math.abs(fear(player, HsFear.Kind.HEIGHTS) - then) < 0.04F;
+        });
     }
 
     private static void spiders(Minecraft mc) {
@@ -217,13 +247,13 @@ final class WorldFearTests {
             player.invulnerableTime = 0;
             boolean hurt = player.hurt(player.damageSources().mobAttack(spider), 3);
             LOGGER.info("[OMORITEST] hurt {}: {} -> {}", hurt, was[0], fear(player, HsFear.Kind.SPIDERS));
-            return hurt && fear(player, HsFear.Kind.SPIDERS) >= was[0] + WorldFears.HURT - 0.01F;
+            return hurt && fear(player, HsFear.Kind.SPIDERS) >= was[0] + com.omori.omorimod.fear.FearConfig.hurtAdds() - 0.01F;
         });
         serverCheck(1, "(as much by a silverfish)", player -> {
             was[0] = fear(player, HsFear.Kind.SPIDERS);
             Mob fish = EntityType.SILVERFISH.create(player.serverLevel());
             player.invulnerableTime = 0;
-            return player.hurt(player.damageSources().mobAttack(fish), 3) && fear(player, HsFear.Kind.SPIDERS) >= was[0] + WorldFears.HURT - 0.01F;
+            return player.hurt(player.damageSources().mobAttack(fish), 3) && fear(player, HsFear.Kind.SPIDERS) >= was[0] + com.omori.omorimod.fear.FearConfig.hurtAdds() - 0.01F;
         });
         serverUntil(300, "...small ones dig out about it", player -> {
             player.setHealth(player.getMaxHealth());
@@ -292,7 +322,7 @@ final class WorldFearTests {
                     && !Headspace.overcomeElsewhere(player, HsFear.Kind.SPIDERS) && fear(player, HsFear.Kind.SPIDERS) == 0;
         });
         serverCheck(1, "(that while over)", player -> {
-            WorldFears.noRespiteForTests(player);
+            WorldFears.forgive(player);
             return SpiderNest.allOn(player).isEmpty();
         });
         commands(1, "execute at @s run summon minecraft:spider ~ ~ ~5 {NoAI:1b}");

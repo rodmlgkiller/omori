@@ -503,20 +503,12 @@ public final class SomethingChaseClient {
         flat(pose, buffers, camera, PORTRAIT, new Vec3(middle, floor + 1.4, 0.03), 0, -1.8F, 0, 1.8F, 3.42F, 0, 0, 1, 1);
         flat(pose, buffers, camera, STAND, new Vec3(middle, floor, 0.75), 0, -1, 0, 1, 2, 0, 0, 1, 1);
         // OMORI's hanging cords: over the portrait, and here and there down the corridor, swaying.
-        flat(pose, buffers, camera, CORD, new Vec3(middle, floor + 4.75, 0.06), 0, -1, 0, 1, (float) (ChaseLayout.HEIGHT - 4.75),
-                0, 1 - (ChaseLayout.HEIGHT - 4.75F) / 8, 1, 1);
+        bulb(pose, buffers, camera, new Vec3(middle, top, 0.6), Math.round((float) (ChaseLayout.HEIGHT - 4.75) * 16), 0);
         for (int z = 22; z < ChaseLayout.LENGTH; z += 26) {
             if (Math.abs(z - camera.z) < 60) {
                 double x = middle + ((z / 26) % 3 - 1) * 1.7;
                 float sway = 4 * Mth.sin(now / 700F + z);
-                for (int turn = 0; turn < 2; turn++) {
-                    pose.pushPose();
-                    pose.translate(x - camera.x, top - camera.y, z + 0.5 - camera.z);
-                    pose.mulPose(Axis.ZP.rotationDegrees(sway));
-                    pose.mulPose(Axis.YP.rotationDegrees(turn * 90));
-                    SomethingArt.quad(buffers.getBuffer(RenderType.entityCutoutNoCull(CORD)), pose, -1, -3, 1, 0, 0, 1 - 3 / 8F, 1, 1, -1);
-                    pose.popPose();
-                }
+                bulb(pose, buffers, camera, new Vec3(x, top, z + 0.5), 48, sway);
             }
         }
         buffers.endBatch(RenderType.entityTranslucent(PORTRAIT));
@@ -541,6 +533,21 @@ public final class SomethingChaseClient {
      * A flat picture in the world at {@code at}, facing +z turned {@code yaw}: from ({@code x0}, {@code y0}) to
      * ({@code x1}, {@code y1}) round there.
      */
+    /**
+     * The lower {@code long_} pixels of OMORI's hanging cord and its bulb, hung from {@code top}: cut out with its
+     * thickness, swaying ({@code sway} degrees), turned to whoever looks.
+     */
+    private static void bulb(PoseStack pose, MultiBufferSource.BufferSource buffers, Vec3 camera, Vec3 top, int long_, float sway) {
+        pose.pushPose();
+        pose.translate(top.x - camera.x, top.y - camera.y, top.z - camera.z);
+        pose.mulPose(Axis.ZP.rotationDegrees(sway));
+        pose.translate(0, -long_ / 16F, 0);
+        pose.mulPose(Axis.YP.rotation((float) Mth.atan2(camera.x - top.x, camera.z - top.z)));
+        pose.scale(1 / 16F, 1 / 16F, 1 / 16F);
+        CutOutSprites.draw(buffers.getBuffer(RenderType.entityCutoutNoCull(CORD)), pose, CORD, 32, 128, 0, 128 - long_, 32, long_, 2, -1);
+        pose.popPose();
+    }
+
     private static void flat(PoseStack pose, MultiBufferSource.BufferSource buffers, Vec3 camera, ResourceLocation texture, Vec3 at, float yaw,
                              float x0, float y0, float x1, float y1, float u0, float v0, float u1, float v1) {
         pose.pushPose();

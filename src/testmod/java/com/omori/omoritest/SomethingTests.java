@@ -42,6 +42,7 @@ final class SomethingTests {
         stalk(mc);
         chase(mc);
         caught(mc);
+        command(mc);
         section("something.end");
         serverCheck(1, "(as before)", player -> {
             SomethingStalker.holdForTests = true;
@@ -65,6 +66,38 @@ final class SomethingTests {
         Vec3 to = at.subtract(mc.player.getEyePosition());
         mc.player.setYRot((float) Math.toDegrees(Math.atan2(-to.x, to.z)));
         mc.player.setXRot((float) -Math.toDegrees(Math.atan2(to.y, to.horizontalDistance())));
+    }
+
+    /** /something to try it and its water's minigame by hand. */
+    private static void command(Minecraft mc) {
+        section("something.command");
+        commands(1, "execute in minecraft:overworld run tp @s 1000.5 -60 990.5 0 0", "gamemode survival", "something reset");
+        serverCheck(20, "(quiet)", player -> {
+            SomethingStalker.holdForTests = true;
+            return player.level().dimension() == net.minecraft.world.level.Level.OVERWORLD;
+        });
+        commands(1, "something event");
+        serverCheck(10, "/something event: it watches, the fear almost at its limit", player -> {
+            LOGGER.info("[OMORITEST] ran event: stalking {} fear {}", SomethingStalker.stalking(player), SomethingStalker.fear(player));
+            return SomethingStalker.stalking(player) && SomethingStalker.fear(player) > 0.84F && SomethingStalker.spot(player) != null;
+        });
+        commands(1, "something reset", "something water minigame");
+        serverUntil(120, "/something water minigame: in the water, a black hand holds OMORI", player ->
+                com.omori.omorimod.fear.FearArena.grabbedTo(player) != null);
+        until(40, "...and its keys", () -> com.omori.omorimod.client.FearStruggleScreen.open() != null);
+        step(2, () -> {
+            var screen = com.omori.omorimod.client.FearStruggleScreen.open();
+            if (screen != null) {
+                for (int i = screen.done(); i < screen.keys().length(); i++) {
+                    screen.charTyped(screen.keys().charAt(i), 0);
+                }
+            }
+        });
+        serverCheck(20, "(out of its water)", player -> {
+            com.omori.omorimod.fear.FearArena.sendBack(player);
+            return true;
+        });
+        step(40, () -> {});
     }
 
     private static void stalk(Minecraft mc) {
@@ -177,6 +210,19 @@ final class SomethingTests {
         });
         step(8, () -> mc.options.keyDown.setDown(false));
         serverCheck(2, "any way it moves it runs: back too", player -> player.getZ() < fromZ - 1.8);
+        // A hanging cord and its bulb: cut out with its thickness, turned to whoever looks (from two sides).
+        for (int side = 0; side < 2; side++) {
+            int which = side;
+            serverCheck(2, "(by a hanging bulb)", player -> {
+                double x = ChaseLayout.middle(SomethingChase.originX(player));
+                player.teleportTo(x + (which == 0 ? 1.5 : -2.6), ChaseLayout.FLOOR, which == 0 ? 18 : 22.4);
+                SomethingChase.setSomethingForTests(player, -20);
+                return true;
+            });
+            step(3, () -> look(mc, new Vec3(mc.player.getX() + (which == 0 ? -3.2 : 0.9),
+                    ChaseLayout.FLOOR + 4.4, 22.5)));
+            step(8, () -> shot(mc, "omoritest_something_bulb" + which + ".png"));
+        }
         // Each kind of thing in its way.
         for (int kind = 0; kind < 4; kind++) {
             int which = kind;
