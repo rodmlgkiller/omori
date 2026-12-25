@@ -2979,6 +2979,37 @@ final class CoreTests {
         commands(1, "recycle request 1");
         serverCheck(1, "/recycle request 1: the first again", player -> com.omori.omorimod.recycle.RecycleMachine.request(player.server) == 0);
 
+        section("station_fence");
+        // The TRAIN STATION's fences (the user, 2026-12-25: "haz como hicieste en los cultivos de basil y cambialas"): the
+        // four corners of its square, from above and each one close.
+        commands(1, "class @s omori", "gamemode spectator", "vastforest unlock all", "time set noon");
+        {
+            HsWorld.Placement at = HsWorld.placement(105);
+            commands(1, forestTp(105, 17F, 36F, at.y() + 1, 180, 30));
+            step(OmoriTestMod.seenAfter(105, 17, 36) + 60, () -> mc.options.hideGui = true);
+            step(1, () -> check("26 pieces, their picket and rail at 0,480", Headspace.map(105).things.stream()
+                    .filter(t -> t.picket() && t.u() == 0 && t.v() == 480).count() == 26));
+            double y = at.y() + 1;
+            step(1, () -> cameraAt(new Vec3(at.blockX(0) + 34, y + 24, at.blockZ(0) + 92), new Vec3(at.blockX(0) + 34, y, at.blockZ(0) + 72)));
+            step(20, () -> screenshot("omoritest_station_fence_above.png"));
+            int[][] corners = {{11, 30}, {22, 30}, {22, 41}, {11, 41}};
+            for (int i = 0; i < corners.length; i++) {
+                double x = at.blockX(0) + corners[i][0] * 2 + 1, z = at.blockZ(0) + corners[i][1] * 2 + 1;
+                double inX = i == 0 || i == 3 ? 1 : -1, inZ = i < 2 ? 1 : -1;
+                String name = "omoritest_station_fence_" + i + ".png";
+                step(1, () -> cameraAt(new Vec3(x + 3.4 * inX, y + 2.4, z + 4 * inZ), new Vec3(x + inX, y + 0.6, z + inZ)));
+                step(10, () -> screenshot(name));
+                // At eye height, a side faced to where it meets the back (or front), that run coming toward the eyes.
+                String face = "omoritest_station_fence_" + i + "_face.png";
+                step(1, () -> cameraAt(new Vec3(x + 3.5 * inX, y + 1.62, z + 0.9 * inZ), new Vec3(x, y + 0.8, z + 0.9 * inZ)));
+                step(10, () -> screenshot(face));
+            }
+            step(1, () -> {
+                cameraAt(null, null);
+                mc.options.hideGui = false;
+            });
+        }
+
         section("fence_corners");
         // BASIL's crops' fences (the user, 2026-12-25: "las vallas de madera estan separadas dejando huecos entre si"):
         // each corner of a plot with its gate at the bottom and of one turned, seen from inside and close.

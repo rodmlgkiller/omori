@@ -281,3 +281,9 @@ after it against as they are. For trying its numbers before a run of the game:
 drawn, on its walls' foot), set its door's step apart, before it, and opened the tiles under them. Run once; the map says `"housed": true` and it does nothing to one that does.
 
     java -cp gson.jar tools/headspace/Houses.java <omori/src/main/resources/assets/omori>
+
+## The TRAIN STATION's fences (`PicketCut.java`)
+
+Map 105's picket fences are drawn as BASIL's crops' (the user, 2026-12-25). After `Hs.java` has made map 105 again:
+
+    java tools/headspace/PicketCut.java src/main/resources/assets/omori

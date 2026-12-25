@@ -1084,7 +1084,7 @@ public class HeadspaceAnchorRenderer implements BlockEntityRenderer<HsAnchorBloc
             // (Not a tree buried under another map's raised ground: Headspace.buried.)
             if (inChunk(cx, cy, tileX, tileY)
                     && tiles.own(tileX, tileY) && !tiles.buried(index) && !map.gone(index)) {
-                int pmask = thing.picket() ? picketMask(map, thing) : 0;
+                int pmask = thing.picket() ? picketMask(map, thing) | (crosses(map, thing) ? 16 : 0) : 0;
                 // (Each of its drawings, if it moves.)
                 VertexBuffer[] meshes = new VertexBuffer[thing.frameCount()];
                 for (int k = 0; k < meshes.length; k++) {
@@ -1093,7 +1093,7 @@ public class HeadspaceAnchorRenderer implements BlockEntityRenderer<HsAnchorBloc
                         Quads quads = new Quads();
                         quads.tint = map.tint;
                         if (drawing.picket()) {
-                            addPicket(quads, map, drawing, pmask);
+                            addPicket(quads, mask, map, drawing, pmask);
                         } else if (drawing.sign()) {
                             addSign(quads, mask, map, drawing);
                         } else if (drawing.stand()) {
@@ -1459,20 +1459,58 @@ public class HeadspaceAnchorRenderer implements BlockEntityRenderer<HsAnchorBloc
         return mask;
     }
 
-    /** A picket fence piece: a picket in its middle, and toward each fence piece round it a rail with its pickets. */
-    private static void addPicket(Quads q, HsMap map, HsMap.Thing t, int mask) {
-        float p = 0.14F, high = 1.0F;
-        box(q, map, t, 0, 0, -p / 2, 0, -p / 2, p / 2, high, p / 2);
-        int[][] dirs = {{0, -1, 1}, {1, 0, 2}, {0, 1, 4}, {-1, 0, 8}};
-        for (int[] d : dirs) {
-            if ((mask & d[2]) == 0) continue;
-            float ex = d[0], ez = d[1];
-            for (float y : new float[]{0.3F, 0.7F}) {
-                box(q, map, t, 0, 0, Math.min(0, ex) - (ex == 0 ? 0.04F : 0), y, Math.min(0, ez) - (ez == 0 ? 0.04F : 0),
-                        Math.max(0, ex) + (ex == 0 ? 0.04F : 0), y + 0.08F, Math.max(0, ez) + (ez == 0 ? 0.04F : 0));
+    /**
+     * A picket fence piece (the TRAIN STATION's), built as the fences of BASIL's crops (the user, 2026-12-25; its picket
+     * and rail put by tools/headspace/PicketCut where the piece's picture is): a picket in its middle and, toward the
+     * piece east and the one south of it, a rail, a picket a block on, a rail to the next piece's.
+     */
+    private static void addPicket(Quads q, boolean[] mask, HsMap map, HsMap.Thing t, int around) {
+        Pic picket = new Pic(t.u(), t.v(), 9, 20, map.atlasWidth, map.atlasHeight);
+        Pic rail = new Pic(t.u() + 9, t.v() + 7, 7, 8, map.atlasWidth, map.atlasHeight);
+        Pic join = new Pic(t.u() + 9, t.v() + 7, 3, 8, map.atlasWidth, map.atlasHeight);
+        boolean across = (around & (2 | 8)) != 0;
+        // Its own picket: turned a quarter where the fence only goes north and south.
+        int from = q.size;
+        addPicture(q, mask, picket, -4.5F / PX, 0, 0);
+        if (!across && around != 0) {
+            turn(q, from);
+        }
+        for (boolean south : new boolean[]{false, true}) {
+            if ((around & (south ? 4 : 2)) == 0) {
+                continue;
             }
-            float px = ex * 0.5F, pz = ez * 0.5F;
-            box(q, map, t, 0, 0, px - p / 2, 0, pz - p / 2, px + p / 2, high, pz + p / 2);
+            from = q.size;
+            float next = 1;
+            addPicture(q, mask, rail, 4.5F / PX, 0, 5 / PX, THING_DEPTH - 0.5F / PX);
+            addPicture(q, mask, picket, next - 4.5F / PX, 0, 0);
+            addPicture(q, mask, rail, next + 4.5F / PX, 0, 5 / PX, THING_DEPTH - 0.5F / PX);
+            if (south) {
+                // (As at a crop plot's corners: a corner's picket, facing south, only goes half its depth this way; a short
+                // length of rail from inside it to the side's rails.)
+                if (across) {
+                    addPicture(q, mask, join, 1.5F / PX, 0, 5 / PX, THING_DEPTH - 0.5F / PX);
+                }
+                if ((around & 16) != 0) {
+                    addPicture(q, mask, join, 2 * next - 4.5F / PX, 0, 5 / PX, THING_DEPTH - 0.5F / PX);
+                }
+                turn(q, from);
+            }
+        }
+    }
+
+    /** Whether there is a fence piece south of {@code t} going east or west too (its picket faces south). */
+    private static boolean crosses(HsMap map, HsMap.Thing t) {
+        int tx = (t.left() + 1) / T, ty = t.top() / T;
+        return map.things.stream().filter(o -> o.picket() && (o.left() + 1) / T == tx && o.top() / T == ty + 1)
+                .anyMatch(o -> (picketMask(map, o) & (2 | 8)) != 0);
+    }
+
+    /** The quads from {@code from} on, turned a quarter round their piece's middle: what went east goes south. */
+    private static void turn(Quads q, int from) {
+        for (int k = from; k < q.size; k += 5) {
+            float x = q.data[k], z = q.data[k + 2];
+            q.data[k] = z;
+            q.data[k + 2] = x;
         }
     }
 

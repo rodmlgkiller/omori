@@ -2169,3 +2169,10 @@ Decisions taken alone (for review):
   (a red "!") and lunges where they are going, or comes apart and takes shape ahead. Its own sheet, untouched, on a mist.
 - Looking = its middle inside the four corners. A second or so of it fills the bar (it empties slowly); full, lost.
 - Still 15 seconds and still OMORI's pixel art. Offline: reaction of 0.25 s wins 92%, 0.35 s 60%; no key, lost in 4 s.
+
+## The TRAIN STATION's old fences (the user, 2026-12-25)
+
+"ah y en la estacion hay vallas de madera antiguas haz como hicieste en los cultivos de basil y cambialas". The 26
+pickets of map 105 (left as boxes when BASIL's were changed) are now OMORI's picket and rail, the same as the crops':
+tools/headspace/PicketCut copies them into the map's things; HeadspaceAnchorRenderer.addPicket. Same places, same
+collision; corners joined as the crops'. Test section station_fence; sheet docs/station/3_vallas.png.
