@@ -65,7 +65,8 @@ import java.util.UUID;
  * at the end of PYREFLY FOREST, by the way on to SWEETHEART's castle (its TORTURE ROOM has it).
  * <p>
  * Each is a block (WhiteSpaceObject.NR_TENTACLE, drawn by client/PoolTentacle: its pool flat on the ground, the
- * TENTACLE of blocks standing in it), NEIGHBOR'S ROOM's set by its room, the forest's by their maps (Headspace.ensureMap).
+ * TENTACLE standing in it, turned to whoever looks), NEIGHBOR'S ROOM's set by its room, the forest's by their maps
+ * (Headspace.ensureMap).
  */
 @EventBusSubscriber(modid = OmoriMod.MOD_ID)
 public final class AbbiPools {

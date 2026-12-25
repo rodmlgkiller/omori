@@ -58,7 +58,7 @@ public enum WhiteSpaceObject {
     /**
      * Character 6: the TENTACLE, one of ABBI's (event 20; abyss/AbbiPools: this one and those in the Vast Forest, what
      * they say and bring): its pool flat on the floor, 2 x 2 blocks, stepping through its drawings as OMORI's does (step
-     * animation at move speed 1: 400 ms), and the TENTACLE standing in it, of blocks (client/PoolTentacle).
+     * animation at move speed 1: 400 ms), and the TENTACLE standing in it, turned to the camera (client/PoolTentacle).
      */
     NR_TENTACLE("nr_tentacle", Sheet.NR_DECOR, Pose.TENTACLE, row(8, 3), true, 400, 0, 0, 0, 2, 0, 4, 14, 21, 12, true),
     NR_HEAD("nr_head", Sheet.NR_OBJECTS, Pose.STANDING, cell(6, 0), false, 0, 0, 0, 0, 0, 0, 6, 16, 10, 10, true),
@@ -128,6 +128,8 @@ public enum WhiteSpaceObject {
          * proportions (16 px a block).
          */
         NR_DECOR("textures/neighbors/objects.png", 320, 320, 32, 32, 16, 2),
+        /** The TENTACLE of ABBI's pools alone (client/PoolTentacle: tools/abyss/PoolTentacleArt), six drawings in a row. */
+        POOL_TENTACLE("textures/entity/abyss/pool_tentacle.png", 192, 32, 32, 32, 16, 2),
         NR_TREE("textures/neighbors/tree.png", 128, 128, 128, 128, 16, 2),
         NR_LEAVES("textures/neighbors/leaves.png", 480, 96, 480, 96, 16, 1),
         NR_TOP_DOOR("textures/neighbors/top_door.png", 66, 54, 66, 54, 16, 2),

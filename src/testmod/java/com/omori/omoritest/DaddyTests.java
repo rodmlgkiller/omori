@@ -218,6 +218,53 @@ final class DaddyTests {
         step(1, () -> mc.options.keyUp.setDown(false));
         until(20, "...its sparkle gone", () -> !com.omori.omorimod.client.HiddenCharmsClient.shownForTests(clover));
 
+        section("basil_book");
+        // The BOOK on BASIL's bookshelf (the user, 2026-12-25): a sparkle before it, the shelves used, the BOOK taken; DADDY
+        // LONGLEGS has it only once the house is eaten (all of the word found), and has the SEASHELL NECKLACE, not the COUGH MASK.
+        commands(1, "class @s omori", "gamemode survival", "difficulty peaceful", "time set noon", "vastforest unlock all");
+        serverCheck(1, "(no CHARMS, no letters)", player -> {
+            com.omori.omorimod.charm.CharmUtil.setAndSync(player, com.omori.omorimod.charm.CharmData.EMPTY);
+            Hangman.set(player, new com.omori.omorimod.hangman.KeyData(List.of(), false));
+            return true;
+        });
+        until(40, "...the house as ever", () -> com.omori.omorimod.headspace.BasilStage.seen() == 0);
+        commands(20, forestTp(98, 7.5F, 7.4F, 1, 180, 12));
+        step(OmoriTestMod.seenAfter(98, 7, 7) + 80, () -> mc.options.hideGui = true);
+        until(20, "a sparkle before the bookshelf", () -> com.omori.omorimod.client.HiddenCharmsClient.bookShownForTests());
+        step(30, () -> screenshot("omoritest_book_sparkle.png"));
+        step(24, () -> screenshot("omoritest_book_sparkle_later.png"));
+        step(1, () -> mc.options.hideGui = false);
+        step(2, () -> check("its shelves are what is pointed at", mc.hitResult instanceof BlockHitResult hit
+                && com.omori.omorimod.headspace.HiddenCharms.bookshelf(mc.level, hit.getBlockPos())));
+        step(3, () -> net.minecraft.client.KeyMapping.click(mc.options.keyUse.getKey()));
+        serverUntil(20, "the shelves used (right-click): the BOOK", player -> com.omori.omorimod.charm.CharmUtil.get(player).has("book"));
+        until(20, "...its sparkle gone", () -> !com.omori.omorimod.client.HiddenCharmsClient.bookShownForTests());
+        step(10, () -> screenshot("omoritest_book_taken.png"));
+        serverCheck(1, "DADDY LONGLEGS: no BOOK (the shelves are there), no COUGH MASK; the SEASHELL NECKLACE; 40 CHARMS", player -> {
+            com.omori.omorimod.charm.CharmUtil.setAndSync(player, com.omori.omorimod.charm.CharmData.EMPTY);
+            var ids = com.omori.omorimod.headspace.DaddyLongLegs.menu(player).stream()
+                    .filter(e -> e.kind() == com.omori.omorimod.headspace.DaddyLongLegs.CHARM).map(e -> e.charm()).toList();
+            return ids.size() == 40 && !ids.contains("book") && !ids.contains("cough_mask") && ids.contains("seashell_necklace")
+                    && !com.omori.omorimod.headspace.DaddyLongLegs.finds("book");
+        });
+        serverCheck(1, "all twelve letters of the word", player -> {
+            Hangman.set(player, new com.omori.omorimod.hangman.KeyData(List.of("W", "E", "L", "C", "O", "M", "T", "B", "A", "K", "S", "P"), false));
+            return true;
+        });
+        until(60, "...the house eaten: no sparkle", () -> com.omori.omorimod.headspace.BasilStage.seen() == 2
+                && !com.omori.omorimod.client.HiddenCharmsClient.bookShownForTests());
+        serverCheck(5, "...the BOOK is DADDY LONGLEGS's to find now; the shelves give nothing", player -> {
+            var ids = com.omori.omorimod.headspace.DaddyLongLegs.menu(player).stream()
+                    .filter(e -> e.kind() == com.omori.omorimod.headspace.DaddyLongLegs.CHARM).map(e -> e.charm()).toList();
+            var at = com.omori.omorimod.headspace.HiddenCharms.bookAt();
+            return ids.size() == 41 && ids.contains("book") && !com.omori.omorimod.headspace.HiddenCharms.bookshelf(player.level(),
+                    BlockPos.containing(at.x - 0.5, at.y + 1, at.z - 1.3));
+        });
+        serverCheck(1, "(the letters as before)", player -> {
+            Hangman.set(player, new com.omori.omorimod.hangman.KeyData(List.of(), false));
+            return true;
+        });
+
         section("daddy_bridge_talk");
         // Up to the glitched bridge's break: what DADDY LONGLEGS says; he glitches away, and is at the playground.
         commands(1, "class @s omori", "gamemode survival", "difficulty peaceful", "effect give @s minecraft:resistance 900 4 true", "time set noon",

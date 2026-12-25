@@ -127,8 +127,9 @@ public class WhiteSpaceObjectRenderer implements BlockEntityRenderer<WhiteSpaceO
         // Moved off the block's middle (right, up, forward as it faces), in blocks.
         pose.translate(object.offsetX(), object.offsetY(), object.offsetZ());
         if (object.pose() == WhiteSpaceObject.Pose.TENTACLE) {
-            // (One of ABBI's pools: its puddle and her TENTACLE of blocks in it.)
-            PoolTentacle.draw(entity, buffers, pose, drawn(texture), sheet, frame);
+            // (One of ABBI's pools: its puddle and her TENTACLE in it.)
+            PoolTentacle.draw(entity, buffers, pose, drawn(texture), sheet, frame,
+                    drawn(OmoriSprites.rl(WhiteSpaceObject.Sheet.POOL_TENTACLE.texture)), facing.toYRot());
             pose.popPose();
             return;
         }
@@ -534,8 +535,8 @@ public class WhiteSpaceObjectRenderer implements BlockEntityRenderer<WhiteSpaceO
         quad(consumer, pose, matrix, x0, y0, z0, x1, y1, z1, uv[0], uv[1], uv[2], uv[3]);
     }
 
-    private static void drawCutOut(VertexConsumer consumer, PoseStack pose, ResourceLocation texture, WhiteSpaceObject.Sheet sheet,
-                                   int u, int v, int w, int h) {
+    static void drawCutOut(VertexConsumer consumer, PoseStack pose, ResourceLocation texture, WhiteSpaceObject.Sheet sheet,
+                           int u, int v, int w, int h) {
         drawCutOut(consumer, pose, texture, sheet, u, v, w, h, null);
     }
 

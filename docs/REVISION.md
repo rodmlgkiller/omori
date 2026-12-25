@@ -2099,3 +2099,22 @@ desorientar al jugador"
   The pale cracks and the square holes in the corridor's blocks are gone.
 - Mine: black and white as the corridor (OMORI's are pink, the wood's side dark purple: here light and widened, to be seen on
   black); the board snapped in two along teeth; the floor's PIT obstacles as before. Sheet: docs/something/5_madera.png.
+
+## The BOOK on BASIL's shelf, the CHARMS of DADDY LONGLEGS, ABBI's pool TENTACLES (the user, 2026-12-25)
+
+The user: "podrias hacer que el book ya no este en la lista de daddy long legs si no que aparezca un brillo en la libreria
+de la casa de basil y al interactuar de el el libro, si para ese jugador la casa de basil ya esta tan deteriorada que no
+puede hacer esto ahi si aparecera el libro en daddy long legs, podrias hacer los tentaculos que tienen los regalos,
+dejando los charcoscomo estan pasar los tentaculos a sprites extruidos no como estan en modelo de cubos ahora y que sigan
+la camara del jugador y esten animados como en el juego, que seashell necklace lo de tambien daddy long legs, que daddy
+long legs no de cough mask".
+
+- BOOK: a sparkle before the bookshelf (headspace/HiddenCharms), the shelves right-clicked give it (an OMORI). "So
+  deteriorated" = the third look of the house (all twelve letters: the bookshelf is eaten with the house); at the first
+  change the shelves are still there. DADDY LONGLEGS lists it only then. The stage is the world's, as the house itself.
+- DADDY LONGLEGS: SEASHELL NECKLACE added; COUGH MASK and BOOK out. The COUGH MASK is now only NEIGHBOR'S ROOM's
+  TENTACLE's (ABBI forgiven): not forgiven, nobody in that world can get it.
+- TENTACLE: OMORI's own drawings (DW_NEIGHBOURSROOM.png, 87,540 B, downloaded with the user's yes; tools/abyss/
+  PoolTentacleArt), 2 px deep, turned to the camera round the pool's middle; three standing drawings (0 1 2 1, 400 ms,
+  with the pool) and the three of its going under (7 frames each, then the empty puddle). The puddle as it was. Its
+  interaction box as it was.

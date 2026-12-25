@@ -65,7 +65,7 @@ public class HsBlock extends Block {
             case PLAIN -> this == HeadspaceBlocks.TRUNK.get() && Headspace.thingEvent(pos) != null ? getCollisionShape(state, level, pos, context) : Shapes.empty();
             case PIER -> Shapes.empty();
             // (A model's blocks are looked through, but a built door's, aimed at to be used: the OLD SHOE's.)
-            case BUILT -> Headspace.doorAt(pos) ? Headspace.builtShape(pos, BasilStage.of(level)) : Shapes.empty();
+            case BUILT -> Headspace.doorAt(pos) || HiddenCharms.bookshelf(level, pos) ? Headspace.builtShape(pos, BasilStage.of(level)) : Shapes.empty();
             // (One of TWOSIDE's mirrors, broken: not there any more.)
             case TALK_WALL -> com.omori.omorimod.twoside.MirrorFight.gone(context, pos) ? Shapes.empty() : Shapes.block();
             case MIRROR, MAILBOX, RECYCLE -> Shapes.block();
@@ -138,7 +138,14 @@ public class HsBlock extends Block {
         }
         if (kind == Kind.BUILT) {
             // A built map's door, in its model's blocks (the OLD SHOE's: headspace/97.json "doors"): used, its way is gone
-            // through, as the church's doors are. Any other block of a model: nothing.
+            // through, as the church's doors are. BASIL's bookshelf: its BOOK taken (HiddenCharms). Any other block of a
+            // model: nothing.
+            if (HiddenCharms.bookshelf(level, pos)) {
+                if (player instanceof ServerPlayer serverPlayer) {
+                    HiddenCharms.useBookshelf(serverPlayer);
+                }
+                return InteractionResult.sidedSuccess(level.isClientSide());
+            }
             if (!Headspace.doorAt(pos)) {
                 return InteractionResult.PASS;
             }

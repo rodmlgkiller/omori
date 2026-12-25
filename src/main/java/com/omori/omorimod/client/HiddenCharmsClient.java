@@ -7,6 +7,7 @@ import com.omori.omorimod.OmoriMod;
 import com.omori.omorimod.charm.CharmUtil;
 import com.omori.omorimod.headspace.ForestSegments;
 import com.omori.omorimod.headspace.Headspace;
+import com.omori.omorimod.headspace.BasilStage;
 import com.omori.omorimod.headspace.HiddenCharms;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.LightTexture;
@@ -39,6 +40,12 @@ public final class HiddenCharmsClient {
         return mc.player != null && ForestSegments.clientOpen(spot.map()) && !CharmUtil.get(mc.player).has(spot.charm());
     }
 
+    /** For tests: whether the BOOK's sparkle shows for this player (the bookshelf there, the BOOK not had). */
+    public static boolean bookShownForTests() {
+        Minecraft mc = Minecraft.getInstance();
+        return mc.player != null && HiddenCharms.shelfAt(BasilStage.seen()) && !CharmUtil.get(mc.player).has(HiddenCharms.BOOK);
+    }
+
     @SubscribeEvent
     public static void onRenderLevel(RenderLevelStageEvent event) {
         Minecraft mc = Minecraft.getInstance();
@@ -52,27 +59,34 @@ public final class HiddenCharmsClient {
         long millis = net.minecraft.Util.getMillis();
         for (HiddenCharms.Spot spot : HiddenCharms.SPOTS) {
             Vec3 at = HiddenCharms.at(spot);
-            if (!shownForTests(spot) || at.distanceToSqr(camera) > 48 * 48) {
-                continue;
+            if (shownForTests(spot) && at.distanceToSqr(camera) <= 48 * 48) {
+                sparkle(pose, buffers, camera, at, millis);
             }
-            // (Coming and going: brightest a moment every 2.4 s.)
-            float glow = 0.35F + 0.45F * (float) Math.pow(Math.max(0, Math.sin(millis / 2400.0 * Math.PI * 2)), 3);
-            int frame = new int[]{0, 1, 2, 1}[(int) (millis / 180 % 4)];
-            pose.pushPose();
-            pose.translate(at.x - camera.x, at.y - camera.y, at.z - camera.z);
-            pose.mulPose(Axis.YP.rotation((float) Math.atan2(camera.x - at.x, camera.z - at.z)));
-            pose.scale(0.55F, 0.55F, 0.55F);
-            VertexConsumer c = buffers.getBuffer(RenderType.entityTranslucent(SPARKLE));
-            Matrix4f m = pose.last().pose();
-            int colour = (int) (glow * 255) << 24 | 0xFFFFFF;
-            float u0 = frame / 3F, u1 = (frame + 1) / 3F;
-            vertex(c, pose, m, -1, 2.3F, u0, 0, colour);
-            vertex(c, pose, m, -1, 0.3F, u0, 1, colour);
-            vertex(c, pose, m, 1, 0.3F, u1, 1, colour);
-            vertex(c, pose, m, 1, 2.3F, u1, 0, colour);
-            pose.popPose();
-            buffers.endBatch(RenderType.entityTranslucent(SPARKLE));
         }
+        Vec3 book = HiddenCharms.bookAt();
+        if (bookShownForTests() && book.distanceToSqr(camera) <= 48 * 48) {
+            sparkle(pose, buffers, camera, book, millis);
+        }
+    }
+
+    private static void sparkle(PoseStack pose, MultiBufferSource.BufferSource buffers, Vec3 camera, Vec3 at, long millis) {
+        // (Coming and going: brightest a moment every 2.4 s.)
+        float glow = 0.35F + 0.45F * (float) Math.pow(Math.max(0, Math.sin(millis / 2400.0 * Math.PI * 2)), 3);
+        int frame = new int[]{0, 1, 2, 1}[(int) (millis / 180 % 4)];
+        pose.pushPose();
+        pose.translate(at.x - camera.x, at.y - camera.y, at.z - camera.z);
+        pose.mulPose(Axis.YP.rotation((float) Math.atan2(camera.x - at.x, camera.z - at.z)));
+        pose.scale(0.55F, 0.55F, 0.55F);
+        VertexConsumer c = buffers.getBuffer(RenderType.entityTranslucent(SPARKLE));
+        Matrix4f m = pose.last().pose();
+        int colour = (int) (glow * 255) << 24 | 0xFFFFFF;
+        float u0 = frame / 3F, u1 = (frame + 1) / 3F;
+        vertex(c, pose, m, -1, 2.3F, u0, 0, colour);
+        vertex(c, pose, m, -1, 0.3F, u0, 1, colour);
+        vertex(c, pose, m, 1, 0.3F, u1, 1, colour);
+        vertex(c, pose, m, 1, 2.3F, u1, 0, colour);
+        pose.popPose();
+        buffers.endBatch(RenderType.entityTranslucent(SPARKLE));
     }
 
     private static void vertex(VertexConsumer c, PoseStack pose, Matrix4f m, float x, float y, float u, float v, int colour) {

@@ -75,14 +75,21 @@ public final class DaddyLongLegs {
     /**
      * The CHARMS he can find: those with no way of their own to be had here (not a blue WATERMELON's, not hidden where the
      * forest is, not the RECYCLING MACHINE's, not ABBI's nor the TENTACLES' quest's, the user's): OMORI's quests' (but those),
-     * its story's, its bosses' and shops', those hidden in places not here, and those OMORI never gives.
+     * its story's, its bosses' and shops', those hidden in places not here, and those OMORI never gives. The BOOK only
+     * once BASIL's bookshelf is gone ({@link #finds}).
      */
     public static final List<String> CHARMS = List.of(
             "bunny_ears", "rabbit_foot", "cotton_ball", "watering_pail", "sunscreen", "rake", "scarf", "daisy", "hard_hat", "finger",
             "high_heels", "deep_poetry_book", "rubber_duck", "veggie_kid", "hector_jr", "top_hat", "wedding_ring",
             "hector", "flower_crown", "eye_patch", "contract", "sales_tag",
-            "friendship_bracelet", "nerdy_glasses", "cool_glasses", "five_leaf_clover", "binoculars", "bubble_wrap", "tv_remote", "book", "bow_tie",
-            "three_d_glasses", "baby_chicken", "cactus", "bottle_cap", "cough_mask", "flower_clip", "lucky_token", "monocle", "mustache", "oven_mitts");
+            "friendship_bracelet", "nerdy_glasses", "cool_glasses", "five_leaf_clover", "binoculars", "bubble_wrap", "tv_remote", "bow_tie",
+            "three_d_glasses", "baby_chicken", "cactus", "bottle_cap", "flower_clip", "lucky_token", "monocle", "mustache", "oven_mitts",
+            "seashell_necklace");
+
+    /** Whether he can find that CHARM now: one of {@link #CHARMS}, or the BOOK, BASIL's house eaten with its bookshelf (HiddenCharms). */
+    public static boolean finds(String id) {
+        return CHARMS.contains(id) || id.equals(HiddenCharms.BOOK) && !HiddenCharms.shelfAt(BasilStage.kept());
+    }
 
     /** What can be asked of him: a CHARM, or a lost thing. */
     public static final int CHARM = 0, ITEM = 1;
@@ -371,7 +378,7 @@ public final class DaddyLongLegs {
         List<DaddyMenuPayload.Entry> out = new ArrayList<>();
         boolean fast = fast(player);
         CharmData has = CharmUtil.get(player);
-        CHARMS.stream().map(Charms::get).filter(c -> c != null && !has.has(c.id())).sorted(Comparator.comparingLong(DaddyLongLegs::charmTicks))
+        Charms.all().stream().filter(c -> finds(c.id()) && !has.has(c.id())).sorted(Comparator.comparingLong(DaddyLongLegs::charmTicks))
                 .forEach(c -> out.add(new DaddyMenuPayload.Entry(CHARM, c.id(), ItemStack.EMPTY, 1, quick(charmTicks(c), fast), false)));
         Data data = data(player.server);
         for (int i = 0; i < data.lost.size() && i < SHOWN_MOST; i++) {
@@ -397,7 +404,7 @@ public final class DaddyLongLegs {
         }
         if (kind == CHARM) {
             Charm charm = Charms.get(charmId);
-            if (charm == null || !CHARMS.contains(charmId) || CharmUtil.get(player).has(charmId)) {
+            if (charm == null || !finds(charmId) || CharmUtil.get(player).has(charmId)) {
                 return;
             }
             data.charm = charmId;
