@@ -30,6 +30,7 @@ import net.neoforged.neoforge.client.event.MovementInputUpdateEvent;
 import net.neoforged.neoforge.client.event.RegisterGuiLayersEvent;
 import net.neoforged.neoforge.client.event.RenderFrameEvent;
 import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
+import net.neoforged.neoforge.client.event.ViewportEvent;
 import net.neoforged.neoforge.client.gui.VanillaGuiLayers;
 
 import javax.annotation.Nullable;
@@ -45,9 +46,12 @@ import java.util.Set;
 @EventBusSubscriber(modid = OmoriMod.MOD_ID, value = Dist.CLIENT)
 public final class SomethingStalkerClient {
 
-    public static final ResourceLocation LAYER = OmoriSprites.rl("something_fear");
+    public static final ResourceLocation LAYER = OmoriSprites.rl("something_fear"), SCARE_LAYER = OmoriSprites.rl("something_first_look");
     private static final ResourceLocation EYES = OmoriSprites.rl("textures/chase/border_eyes.png"),
-            EYE = OmoriSprites.rl("textures/chase/eye.png");
+            EYE = OmoriSprites.rl("textures/chase/eye.png"), FACE = OmoriSprites.rl("textures/chase/face.png");
+    /** The first time it is looked at: its face over the screen (ms), then OMORI's eyes held on it (ms). */
+    private static final long SCARE_MS = 420, FOCUS_MS = 1500;
+    private static final int FACE_W = 472, FACE_H = 1490, FACE_EYE_X = 235, FACE_EYE_Y = 370;
     private static final int EYES_W = 640, EYES_H = 526, EYE_W = 640, EYE_H = 480;
     /** Taking shape, coming apart (ms); how long a figure not told of again stays. */
     private static final long FORM_MS = 520, VANISH_MS = 420, FORGOTTEN_MS = 6000;
@@ -73,6 +77,13 @@ public final class SomethingStalkerClient {
     private static long flash = -1;
     @Nullable
     private static SomethingArt.Loop heart, hum;
+    /** Whether OMORI has looked at it this time round (till then, not a sound of it). */
+    private static boolean met;
+    /** Since when it screams at OMORI for that first look (-1: not). */
+    private static long scare = -1;
+    private static boolean voiced;
+    private static float zoom = 1;
+    private static int screamedFrames;
 
     private SomethingStalkerClient() {
     }
@@ -95,7 +106,21 @@ public final class SomethingStalkerClient {
         long now = Util.getMillis();
         Vec3 at = new Vec3(payload.x(), payload.y(), payload.z());
         Figure figure = FIGURES.get(payload.owner());
+        Minecraft mc = Minecraft.getInstance();
+        boolean own = mc.player != null && payload.owner() == mc.player.getId();
+        if (own) {
+            met = payload.met();
+        }
         switch (payload.mode()) {
+            case StalkerPayload.SEEN -> {
+                if (own) {
+                    scare = now;
+                    voiced = false;
+                    mc.getSoundManager().play(SimpleSoundInstance.forUI(ModSounds.WHITE_SPACE_CHASE_CUT.get(), 1.25F, 1));
+                    mc.getSoundManager().play(SimpleSoundInstance.forUI(SomethingArt.event("something.se.ba_something_bite"), 1.5F, 1));
+                    CameraShake.shake(600, 70, 2.4F, true);
+                }
+            }
             case StalkerPayload.APPEAR, StalkerPayload.LUNGE -> {
                 Figure f = new Figure();
                 f.at = at;
@@ -104,7 +129,9 @@ public final class SomethingStalkerClient {
                 f.since = f.told = now;
                 FIGURES.put(payload.owner(), f);
                 if (payload.mode() == StalkerPayload.APPEAR) {
-                    heard(ModSounds.DEFEAT_SOMETHING.get(), at, 3.5F, 1);
+                    if (payload.met()) {
+                        heard(ModSounds.DEFEAT_SOMETHING.get(), at, 3.5F, 1);
+                    }
                 } else {
                     heard(SomethingArt.event("something.se.ba_something_engulf"), at, 1.2F, 0.8F);
                 }
@@ -124,7 +151,9 @@ public final class SomethingStalkerClient {
                 if (figure != null && figure.mode != StalkerPayload.VANISH) {
                     figure.mode = StalkerPayload.VANISH;
                     figure.since = figure.told = now;
-                    heard(ModSounds.NEIGHBORS_SOMETHING_DISAPPEARS.get(), figure.at, 3, 1);
+                    if (payload.met()) {
+                        heard(ModSounds.NEIGHBORS_SOMETHING_DISAPPEARS.get(), figure.at, 3, 1);
+                    }
                 }
             }
             default -> FIGURES.remove(payload.owner());
@@ -157,11 +186,32 @@ public final class SomethingStalkerClient {
         return full >= 0;
     }
 
+    /** Whether it has been looked at, and so is heard. */
+    public static boolean metForTests() {
+        return met;
+    }
+
+    /** Whether OMORI's eyes are held on it after that first look. */
+    public static boolean focusing() {
+        return scare >= 0 && Util.getMillis() - scare < SCARE_MS + FOCUS_MS;
+    }
+
+    /** Frames of its face over the screen at a first look. */
+    public static int screamedForTests() {
+        return screamedFrames;
+    }
+
+    /** For tests: whether its heart or hum sound now. */
+    public static boolean soundingForTests() {
+        var sounds = Minecraft.getInstance().getSoundManager();
+        return heart != null && sounds.isActive(heart) || hum != null && sounds.isActive(hum);
+    }
+
     // ---------------------------------------------------------------- heard
 
     /** SoundMuffle: how much of {@code sound} is heard. */
     static float heard(SoundInstance sound) {
-        if (fear <= 0 || sound.getSource() == SoundSource.MASTER
+        if (fear <= 0 || !met || sound.getSource() == SoundSource.MASTER
                 || sound.getLocation().getNamespace().equals(OmoriMod.MOD_ID) && OWN.contains(sound.getLocation().getPath())) {
             return 1;
         }
@@ -176,15 +226,24 @@ public final class SomethingStalkerClient {
         if (mc.level == null || mc.player == null) {
             FIGURES.clear();
             told = fear = 0;
-            full = -1;
+            full = scare = -1;
+            met = false;
             return;
         }
         if (SomethingChaseClient.active()) {
             // (In its corridor: what it saw of it out there is over.)
             FIGURES.clear();
             told = fear = 0;
-            full = -1;
+            full = scare = -1;
+            met = false;
             return;
+        }
+        if (scare >= 0 && !voiced && now - scare >= SCARE_MS) {
+            voiced = true;
+            mc.getSoundManager().play(SimpleSoundInstance.forUI(SomethingArt.event("abyss.se_evil9"), 0.8F, 1));
+        }
+        if (scare >= 0 && now - scare > SCARE_MS + FOCUS_MS) {
+            scare = -1;
         }
         FIGURES.values().removeIf(f -> f.mode == StalkerPayload.VANISH ? now - f.since > VANISH_MS : now - f.told > FORGOTTEN_MS);
         if (full >= 0 && now - full > 6000) {
@@ -194,20 +253,22 @@ public final class SomethingStalkerClient {
         if (Math.abs(told - fear) < 0.003F) {
             fear = told;
         }
-        if (fear > 0.03F && (heart == null || heart.isStopped() || !mc.getSoundManager().isActive(heart))) {
-            heart = new SomethingArt.Loop(ModSounds.LOW_HEALTH_HEARTBEAT.get(), () -> fear > 0.03F ? Math.min(1, 0.15F + fear) : 0,
+        if (met && fear > 0.03F && (heart == null || heart.isStopped() || !mc.getSoundManager().isActive(heart))) {
+            heart = new SomethingArt.Loop(ModSounds.LOW_HEALTH_HEARTBEAT.get(), () -> met && fear > 0.03F ? Math.min(1, 0.15F + fear) : 0,
                     () -> 0.85F + 0.45F * fear);
             mc.getSoundManager().play(heart);
         }
-        if (fear > 0.25F && (hum == null || hum.isStopped() || !mc.getSoundManager().isActive(hum))) {
-            hum = new SomethingArt.Loop(SomethingArt.event("something.amb_kettle"), () -> fear > 0.25F ? (fear - 0.25F) * 1.1F : 0,
+        if (met && fear > 0.25F && (hum == null || hum.isStopped() || !mc.getSoundManager().isActive(hum))) {
+            hum = new SomethingArt.Loop(SomethingArt.event("something.amb_kettle"), () -> met && fear > 0.25F ? (fear - 0.25F) * 1.1F : 0,
                     () -> 0.8F + 0.3F * fear);
             mc.getSoundManager().play(hum);
         }
         // Past most of the way, now and then an eye, all of the screen, gone at once.
         if (fear > 0.7F && full < 0 && flash < 0 && mc.level.random.nextFloat() < (fear - 0.7F) * 0.06F) {
             flash = now;
-            mc.getSoundManager().play(SimpleSoundInstance.forUI(SomethingArt.event("something.se.ba_something_engulf"), 1.8F, 0.25F));
+            if (met) {
+                mc.getSoundManager().play(SimpleSoundInstance.forUI(SomethingArt.event("something.se.ba_something_engulf"), 1.8F, 0.25F));
+            }
         }
         if (flash >= 0 && now - flash > 140) {
             flash = -1;
@@ -218,7 +279,7 @@ public final class SomethingStalkerClient {
 
     @SubscribeEvent
     public static void onMovementInput(MovementInputUpdateEvent event) {
-        if (full >= 0) {
+        if (full >= 0 || focusing()) {
             var input = event.getInput();
             input.forwardImpulse = input.leftImpulse = 0;
             input.up = input.down = input.left = input.right = input.jumping = input.shiftKeyDown = false;
@@ -227,17 +288,26 @@ public final class SomethingStalkerClient {
 
     @SubscribeEvent
     public static void onInteraction(InputEvent.InteractionKeyMappingTriggered event) {
-        if (full >= 0) {
+        if (full >= 0 || focusing()) {
             event.setSwingHand(false);
             event.setCanceled(true);
         }
     }
 
-    /** Taken, its eyes go to SOMETHING's. */
+    /** Its eyes held on it, they are also drawn closer. */
+    @SubscribeEvent
+    public static void onFov(ViewportEvent.ComputeFov event) {
+        zoom += ((focusing() ? 0.32F : 1) - zoom) * 0.1F;
+        if (Math.abs(zoom - 1) > 0.002F) {
+            event.setFOV(event.getFOV() * zoom);
+        }
+    }
+
+    /** Taken, or looking at it for the first time, its eyes go to SOMETHING's. */
     @SubscribeEvent
     public static void onFrame(RenderFrameEvent.Pre event) {
         Minecraft mc = Minecraft.getInstance();
-        Figure figure = full < 0 || mc.player == null ? null : FIGURES.get(mc.player.getId());
+        Figure figure = full < 0 && !focusing() || mc.player == null ? null : FIGURES.get(mc.player.getId());
         if (figure == null) {
             return;
         }
@@ -308,6 +378,29 @@ public final class SomethingStalkerClient {
     @SubscribeEvent
     public static void registerLayers(RegisterGuiLayersEvent event) {
         event.registerBelow(VanillaGuiLayers.CHAT, LAYER, SomethingStalkerClient::render);
+        event.registerAboveAll(SCARE_LAYER, SomethingStalkerClient::renderScare);
+    }
+
+    /** The scream of the first look: a flash, its face rushing at OMORI, gone. */
+    private static void renderScare(GuiGraphics graphics, DeltaTracker delta) {
+        long since = scare < 0 ? -1 : Util.getMillis() - scare;
+        if (since < 0 || since >= SCARE_MS) {
+            return;
+        }
+        int w = graphics.guiWidth(), h = graphics.guiHeight();
+        screamedFrames++;
+        if (since < 50) {
+            graphics.fill(0, 0, w, h, 0xFFFFFFFF);
+            return;
+        }
+        graphics.fill(0, 0, w, h, 0xFF000000);
+        float k = since / (float) SCARE_MS, scale = h / (float) FACE_H * Mth.lerp(k * k, 3.0F, 6.5F), shake = h * 0.03F;
+        graphics.pose().pushPose();
+        graphics.pose().translate(w / 2F + shake * Mth.sin(since / 9F), h / 2F + shake * Mth.cos(since / 7F), 0);
+        graphics.pose().scale(scale, scale, 1);
+        RenderSystem.enableBlend();
+        graphics.blit(FACE, -FACE_EYE_X, -FACE_EYE_Y, 0, 0, FACE_W, FACE_H, FACE_W, FACE_H);
+        graphics.pose().popPose();
     }
 
     private static void render(GuiGraphics graphics, DeltaTracker delta) {
@@ -350,6 +443,8 @@ public final class SomethingStalkerClient {
     public static void onLogout(ClientPlayerNetworkEvent.LoggingOut event) {
         FIGURES.clear();
         told = fear = 0;
-        full = flash = -1;
+        full = flash = scare = -1;
+        met = false;
+        zoom = 1;
     }
 }

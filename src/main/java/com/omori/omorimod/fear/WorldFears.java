@@ -99,6 +99,8 @@ public final class WorldFears {
     /** How afraid one OMORI is, of each (HsFear.Kind). */
     private static final class Afraid {
         final float[] of = new float[HsFear.Kind.values().length];
+        /** How fast each was last gained (a second). */
+        final float[] gained = new float[HsFear.Kind.values().length];
         /** What its client was last told. */
         int toldKind = -1;
         float told;
@@ -172,7 +174,9 @@ public final class WorldFears {
 
     /** For tests: as afraid as that, now. */
     public static void setForTests(ServerPlayer player, HsFear.Kind kind, float fear) {
-        AFRAID.computeIfAbsent(player.getUUID(), u -> new Afraid()).of[kind.ordinal()] = fear;
+        Afraid afraid = AFRAID.computeIfAbsent(player.getUUID(), u -> new Afraid());
+        afraid.of[kind.ordinal()] = fear;
+        afraid.gained[kind.ordinal()] = 0;
     }
 
     /** The small spiders about {@code player}. */
@@ -264,13 +268,29 @@ public final class WorldFears {
         for (Spider spider : player.level().getEntitiesOfClass(Spider.class, player.getBoundingBox().inflate(reach), Entity::isAlive)) {
             double far = spider.distanceTo(player);
             if (far < reach && (far < 4 || player.hasLineOfSight(spider))) {
-                grows += (float) (1 - 0.6 * far / reach) / FearConfig.spiderSeconds();
+                grows += spiderGrows(far, reach);
             }
         }
         for (SmallSpider one : afraid.small) {
             grows += one.isAlive() && one.distanceTo(player) < reach ? 1 / FearConfig.smallSpiderSeconds() : 0;
         }
         return grows <= 0 ? null : new Near(Math.min(grows, 1 / FearConfig.fewestSpiderSeconds()), 1);
+    }
+
+    /** A second's fear of one spider {@code far} blocks off: from right by, through halfway, to {@code reach}. */
+    private static float spiderGrows(double far, float reach) {
+        float half = reach / 2, halfway = 1 / FearConfig.spiderHalfwaySeconds();
+        return far <= half ? Mth.lerp((float) (far / half), 1 / FearConfig.spiderSeconds(), halfway)
+                : Mth.lerp((float) Math.min(1, (far - half) / half), halfway, 1 / FearConfig.spiderFarSeconds());
+    }
+
+    /** What a fear gained by nothing near (a hurt, a command) is lost by. */
+    private static float usualGrows(HsFear.Kind kind) {
+        return 1 / switch (kind) {
+            case DROWNING -> FearConfig.swimmingSeconds();
+            case HEIGHTS -> FearConfig.noSkySeconds();
+            case SPIDERS -> FearConfig.spiderSeconds();
+        };
     }
 
     // ---------------------------------------------------------------- every tick
@@ -337,7 +357,14 @@ public final class WorldFears {
             Near near = holdForTests ? null : near(player, kind, afraid);
             float most = near == null ? 0 : near.most, had = afraid.of[i], step = EVERY / 20F;
             if (!holdForTests) {
-                afraid.of[i] = had < most ? Math.min(most, had + near.grows * step) : Math.max(most, had - step / FearConfig.calmSeconds());
+                if (had < most) {
+                    afraid.gained[i] = near.grows;
+                    afraid.of[i] = Math.min(most, had + near.grows * step);
+                } else {
+                    // (Lost so many times as fast as it was last gained.)
+                    float lost = (afraid.gained[i] > 0 ? afraid.gained[i] : usualGrows(kind)) * FearConfig.losesTimes();
+                    afraid.of[i] = Math.max(most, had - step * lost);
+                }
             }
             if (kind == HsFear.Kind.SPIDERS) {
                 if (near != null && had >= FearConfig.smallSpidersFrom()) {

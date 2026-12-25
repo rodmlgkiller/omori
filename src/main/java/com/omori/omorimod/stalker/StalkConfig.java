@@ -7,7 +7,7 @@ public final class StalkConfig {
 
     public static final ModConfigSpec SPEC;
     private static final ModConfigSpec.BooleanValue ENABLED, CREATIVE;
-    private static final ModConfigSpec.DoubleValue QUIET, GROWS;
+    private static final ModConfigSpec.DoubleValue QUIET, GROWS, SPEED;
     private static final ModConfigSpec.IntValue CHASE;
 
     static {
@@ -20,7 +20,9 @@ public final class StalkConfig {
                 .defineInRange("quietMinutes", 8.0, 0, 600);
         GROWS = builder.comment("Minutes after that over which its coming grows likelier: at their end, about once a minute.")
                 .defineInRange("growMinutes", 15.0, 0.1, 600);
-        CHASE = builder.comment("Seconds the chase lasts.").defineInRange("chaseSeconds", 45, 10, 180);
+        CHASE = builder.comment("Seconds the chase lasts.").defineInRange("runSeconds", 90, 10, 180);
+        SPEED = builder.comment("How fast SOMETHING comes in the chase (1: nearly impossible to get away; 0.9: fair).")
+                .defineInRange("somethingSpeed", 1.0, 0.5, 1.5);
         builder.pop();
         SPEC = builder.build();
     }
@@ -50,5 +52,9 @@ public final class StalkConfig {
 
     public static int chaseTicks() {
         return get(CHASE) * 20;
+    }
+
+    public static float chaseSpeed() {
+        return get(SPEED).floatValue();
     }
 }

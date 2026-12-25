@@ -2033,3 +2033,34 @@ miedo en el world, dime como funcionan la duracion de acumular/ perder miedo seg
   (5 to 12, hands up by the house) and half 8 to 49 (hands down the stairs to the landing), not 20 to 89.
 - Out in the world the water's hand is no longer drawn over the screen (the dark with depth stays, and the hand in the world itself). The
   dark's blue arm over the screen stays: taken as not meant by "mano negra".
+
+## New fear times, SOMETHING silent till seen, its chase redone (the user, 2026-12-25)
+
+"por defecto que pasen a estos tiempos, los pongo por orden segun salen en la tabla no por nombre: 4 segundos, 8 segundos, como esta,
+5 segundos, 8 segundos, 12 segundos, 20 segundos, 30 segundos, 50 segundos, como esta, que todos los miedos por defecto se pierdan m a un
+x1.5 la velocidad a la que se suman, configurable. que something no haga sonidos hasta que el jugador lo mire por primera vez en ese
+evento, eso hara que haya un screamer rapido y se le enfoque la camara a something con un sonido durante un momento. revisa la animacion
+de correr de omori en el minijuego de something busca como hacerla mejor mira ejemplo si quieres en internet, y elimina la pantalla que se
+pone detras de something mientras persigue al jugador en laescenta, anima a something para que se zarandee y mueva su ojo para mirar al
+jugador en todo momento añade mas efectos y detalles que creas, haz el minijuego mas largo unos 45 segundos y hazlo mucho mas dificil que
+sea casi impossible"
+
+- Times: head under 4 s, swimming 8 s, shore as before; dark 5 / 8 / 12 s; one spider 20 / 30 / 50 s at 0 / 6 / 12 blocks (the rate in
+  straight lines between the three), small spiders as before. The settings have new names so that a config already written does not keep
+  the old times.
+- Losing a fear: 1.5 times as fast as it was last gained (`losesTimesFaster`). SOMETHING's: 1.5 times its slowest gaining (watched from
+  far): 160 s. At its last rate (looked at near: 15 s) it would be gone every time SOMETHING moved and no chase would ever come.
+- Read as: "from then on" = SOMETHING's coming until its chase (or reset). Till the first look no sound of it at all (nor the muffling of
+  the world's); what is seen on the screen stays. The first look: its face 0.4 s, then eyes held on it 1.5 s, OMORI still.
+- "Mas largo unos 45 segundos": 45 s MORE, 90 s in all (`runSeconds`).
+- Harder: obstacles every 6 to 9 blocks (before 14 to 22), in twos (zigzag walls, a barred way, a hole then hands), SOMETHING a hair
+  under OMORI's pace a few blocks behind, surging now and then; falling down a hole stumbles. `somethingSpeed` 0.9 makes it fair.
+- The "screen" behind it: its flat halo, tendrils and dark sheets. Gone. A pale edge, an enlarged eye, block limbs and after-images were
+  tried instead; the user: "mejor sigue utilizando el diseño de something de antes". Its figure is as it always was, shaking, its own
+  pupil moving a pixel or two after OMORI (tools/something/SomethingFx.java).
+- The run: a stride in seven keys (strike, give, push, off, heel up, knee up, reach) as a sprint cycle goes, arms bent pumping against
+  the legs, shoulders turning, off the ground between steps, a look back now and then, a leap, a stumble.
+- Without the screen it is its black figure and its eye in a dark corridor: harder to make out than before (flagged). The pupil moves
+  by where OMORI is across the corridor (not by the line to the eyes that look, which holds it in the middle) and by how near.
+- Checked (docs/something/3_cambios.png): a bot that dodges everything gets to the door after the 90 s, never nearer to it than 3.8
+  blocks; one that only runs ahead is caught. A stumble costs about 4 blocks of the 7 it keeps: two close together are the end.

@@ -7,6 +7,13 @@ import com.mojang.math.Axis;
 import com.omori.omorimod.OmoriMod;
 import com.omori.omorimod.network.ChasePayload;
 import com.omori.omorimod.sound.ModSounds;
+import com.omori.omorimod.stalker.ChaseBlocks;
+import net.minecraft.core.particles.BlockParticleOption;
+import net.minecraft.core.particles.ParticleTypes;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.world.level.block.Blocks;
+import java.util.HashSet;
+import java.util.Set;
 import com.omori.omorimod.stalker.ChaseLayout;
 import com.omori.omorimod.stalker.SomethingChase;
 import net.minecraft.Util;
@@ -57,8 +64,8 @@ import java.util.List;
 
 /**
  * SOMETHING's chase as its OMORI lives it (stalker/SomethingChase): it turns back to the portrait, SOMETHING takes shape,
- * RUN!; any way it moves it runs, wildly; SOMETHING at its back with the dark and its tendrils and eyes, black hands on
- * the floor, the music racing; at the end a black door; caught, SOMETHING in its face, and black.
+ * RUN!; any way it moves it runs, wildly; SOMETHING at its back, eyes on the walls, black hands on the floor and out of
+ * the walls, the bulbs bursting, the music racing; at the end a black door; caught, SOMETHING in its face, and black.
  */
 @EventBusSubscriber(modid = OmoriMod.MOD_ID, value = Dist.CLIENT)
 public final class SomethingChaseClient {
@@ -67,14 +74,26 @@ public final class SomethingChaseClient {
     public static final Music MUSIC = new Music(ModSounds.SOMETHING_CHASE_MUSIC, 0, 0, true);
     private static final ResourceLocation PORTRAIT = OmoriSprites.rl("textures/chase/portrait.png"),
             STAND = OmoriSprites.rl("textures/chase/stand.png"), CORD = OmoriSprites.rl("textures/chase/cord.png"),
-            TENDRILS = OmoriSprites.rl("textures/chase/tendrils.png"), WALL_EYES = OmoriSprites.rl("textures/chase/wall_eyes.png"),
+            WALL_EYES = OmoriSprites.rl("textures/chase/wall_eyes.png"), EYE = OmoriSprites.rl("textures/chase/eye.png"),
             EYES = OmoriSprites.rl("textures/chase/eyes.png"), BORDER = OmoriSprites.rl("textures/chase/border_eyes.png"),
             FACE = OmoriSprites.rl("textures/chase/face.png"), ARM = OmoriSprites.rl("textures/chase/arm.png"),
-            HALO = OmoriSprites.rl("textures/chase/halo.png"), MIST = OmoriSprites.rl("textures/chase/mist.png"),
+            MIST = OmoriSprites.rl("textures/chase/mist.png"),
             WHITE = ResourceLocation.withDefaultNamespace("textures/misc/white.png"),
             DARK = OmoriSprites.rl("textures/block/chase_dark.png");
     private static final int ARM_W = 96, ARM_H = 345, FACE_W = 472, FACE_H = 1490, FACE_EYE_X = 235, FACE_EYE_Y = 370;
     private static final float SOMETHING_TALL = 4.6F;
+    /** A leg's stride at shares of it: hip (forward: negative), knee bent. Strike, give, push, off, heel up, knee up, reach. */
+    private static final float[][] LEG = {{0, -0.75F, 0.35F}, {0.17F, -0.3F, 0.8F}, {0.38F, 0.5F, 0.35F}, {0.52F, 0.85F, 0.9F},
+            {0.69F, 0.1F, 2.2F}, {0.84F, -1.15F, 1.75F}, {0.95F, -1.05F, 0.6F}};
+
+    /** A black hand shooting out of a wall beside OMORI: which side, where, since when. */
+    private record WallHand(int side, double y, double z, int since) {
+    }
+
+    private static final List<WallHand> WALL_HANDS = new ArrayList<>();
+    /** The bulbs already burst (their z); SOMETHING's last surge, the lights' next and last blink. */
+    private static final Set<Integer> BURST = new HashSet<>();
+    private static int lunged = -100, blinks, blinked = -100;
 
     private static boolean active;
     /** Ticks since it began; when it was caught or escaped (-1: not), which. */
@@ -120,7 +139,10 @@ public final class SomethingChaseClient {
                 something = somethingWas = payload.something();
                 speed = 0;
                 obstacles = payload.obstacles();
-                stumbled = -100;
+                stumbled = lunged = blinked = -100;
+                blinks = ChaseLayout.RUNS + 90;
+                WALL_HANDS.clear();
+                BURST.clear();
                 stride = strideWas = going = 0;
                 after = 0;
                 doorSince = -1;
@@ -141,6 +163,12 @@ public final class SomethingChaseClient {
                 stumbled = t;
                 play("something.se.ba_grab", 1, 1);
                 CameraShake.shake(700, 70, 2.6F, true);
+            }
+            case ChasePayload.LUNGE -> {
+                lunged = t;
+                play("abyss.se_evil9", 1.5F, 1);
+                play("something.se.ba_something_engulf", 0.6F, 1);
+                CameraShake.shake(800, 85, 2.2F, true);
             }
             case ChasePayload.CAUGHT, ChasePayload.ESCAPED -> {
                 outcome = payload.phase();
@@ -235,7 +263,7 @@ public final class SomethingChaseClient {
         something += speed;
         strideWas = stride;
         going = (float) Math.hypot(me.getX() - me.xo, me.getZ() - me.zo);
-        stride += Math.min(going, 0.5F) * 1.7F;
+        stride += Math.min(going, 0.5F) * 1.75F;
         if (t == ChaseLayout.FORMS) {
             play("abyss.se_evil9", 1, 1);
             CameraShake.shake(1300, 90, 1.2F, true);
@@ -254,6 +282,7 @@ public final class SomethingChaseClient {
                 heardAt = (int) me.getZ() + 44;
                 play("something.se.ba_attack_something_omori", 0.9F + mc.level.random.nextFloat() * 0.2F, 0.55F);
             }
+            havoc(mc, me, gap);
             if (gap < 10 && t % 11 == 0) {
                 CameraShake.shake(450, 80, (float) (0.25 + (10 - gap) * 0.13), true);
             }
@@ -273,6 +302,40 @@ public final class SomethingChaseClient {
                 doorSince = t;
                 play("something.se.ba_stat_up2", 0.6F, 0.7F);
             }
+        }
+    }
+
+    /** What it wrecks and wakes as it comes: the bulbs burst, the floor torn up, hands out of the walls, the lights blinking. */
+    private static void havoc(Minecraft mc, LocalPlayer me, double gap) {
+        var random = mc.level.random;
+        double middle = ChaseLayout.middle(originX), floor = ChaseLayout.FLOOR;
+        for (int z = 22; z < something + 1; z += 26) {
+            if (z > something - 8 && BURST.add(z)) {
+                double x = middle + ((z / 26) % 3 - 1) * 1.7;
+                mc.level.playLocalSound(x, floor + 4, z, SoundEvents.GLASS_BREAK, SoundSource.HOSTILE, 1.6F, 0.6F, false);
+                for (int i = 0; i < 24; i++) {
+                    mc.level.addParticle(new BlockParticleOption(ParticleTypes.BLOCK, Blocks.WHITE_STAINED_GLASS.defaultBlockState()),
+                            x, floor + 4.2, z + 0.5, random.nextGaussian() * 0.2, random.nextGaussian() * 0.2, random.nextGaussian() * 0.2);
+                }
+            }
+        }
+        for (int i = 0; i < 5; i++) {
+            mc.level.addParticle(new BlockParticleOption(ParticleTypes.BLOCK, ChaseBlocks.FLOOR.get().defaultBlockState()),
+                    middle + (random.nextDouble() - 0.5) * 5.6, floor + 0.1, something + random.nextDouble() * 1.5,
+                    (random.nextDouble() - 0.5) * 0.3, 0.3 + random.nextDouble() * 0.5, 0.2 + random.nextDouble() * 0.5);
+        }
+        WALL_HANDS.removeIf(hand -> t - hand.since > 14);
+        if (gap < 11 && random.nextFloat() < 0.14F) {
+            WALL_HANDS.add(new WallHand(random.nextBoolean() ? 1 : -1, floor + 0.7 + random.nextDouble() * 2.6,
+                    me.getZ() + 1 + random.nextDouble() * 7, t));
+            if (random.nextFloat() < 0.4F) {
+                play("something.se.ba_grab", 0.7F + random.nextFloat() * 0.5F, 0.35F);
+            }
+        }
+        if (t >= blinks) {
+            blinked = t;
+            blinks = t + 120 + random.nextInt(140);
+            play("something.se.ba_something_engulf", 1.7F, 0.35F);
         }
     }
 
@@ -415,35 +478,111 @@ public final class SomethingChaseClient {
         return entity == Minecraft.getInstance().player && running() && going > 0.05F;
     }
 
+    /** A leg at {@code u} of its stride: hip and knee, smoothly through {@link #LEG}. */
+    static float[] leg(float u) {
+        u = u - Mth.floor(u);
+        int n = LEG.length, i = n - 1;
+        while (i > 0 && LEG[i][0] > u) {
+            i--;
+        }
+        float[] out = new float[2];
+        float t0 = LEG[i][0], t1 = i + 1 < n ? LEG[i + 1][0] : 1;
+        float span = t1 - t0, k = (u - t0) / span;
+        for (int c = 0; c < 2; c++) {
+            float p0 = LEG[i][c + 1], p1 = LEG[(i + 1) % n][c + 1];
+            // (Each key's slope: from the one before it to the one after, around the cycle.)
+            float m0 = (p1 - LEG[(i + n - 1) % n][c + 1]) / (t1 - (LEG[(i + n - 1) % n][0] - (i == 0 ? 1 : 0)));
+            float m1 = (LEG[(i + 2) % n][c + 1] - p0) / ((i + 2 < n ? LEG[i + 2][0] : LEG[(i + 2) % n][0] + 1) - t0);
+            float k2 = k * k, k3 = k2 * k;
+            out[c] = (2 * k3 - 3 * k2 + 1) * p0 + (k3 - 2 * k2 + k) * span * m0 + (-2 * k3 + 3 * k2) * p1 + (k3 - k2) * span * m1;
+        }
+        return out;
+    }
+
     /**
-     * Running for its life: leant right forward, long strides with the knees right up behind, its arms flung out behind it,
-     * flailing. Drawn bending (BentLimbs): right knee, left knee, right elbow, left elbow, arms drawn.
+     * Running for its life: leant into it, each leg striking, giving, pushing off and coming through with its heel up to
+     * its seat, its arms pumping bent against them, its shoulders turning with them, off the ground between steps; now and
+     * then a look back over its shoulder. Stumbling, pitched forward with its arms out; jumping, a leap. Drawn bending
+     * (BentLimbs): right knee, left knee, right elbow, left elbow, arms drawn.
      */
     static float[] pose(HumanoidModel<?> model, LivingEntity entity, float ageInTicks) {
-        float partial = ageInTicks - entity.tickCount, phase = Mth.lerp(partial, strideWas, stride);
-        float s = Mth.sin(phase), c = Mth.cos(phase);
-        model.body.xRot = 0.46F;
-        model.body.y = 1.8F;
-        model.head.y = 2.1F;
-        model.head.zRot = 0.06F * s;
-        model.rightArm.y = model.leftArm.y = 3.6F;
-        model.rightLeg.z = model.leftLeg.z = 3.0F;
-        model.rightLeg.y = model.leftLeg.y = 11.6F;
-        model.rightLeg.xRot = -0.3F + 1.15F * s;
-        model.leftLeg.xRot = -0.3F - 1.15F * s;
-        model.rightArm.xRot = 0.95F - 0.6F * s;
-        model.leftArm.xRot = 0.95F + 0.6F * s;
+        float partial = ageInTicks - entity.tickCount, u = Mth.lerp(partial, strideWas, stride) / Mth.TWO_PI;
+        float[] right = leg(u), left = leg(u + 0.5F);
+        float rHip = right[0], lHip = left[0], rKnee = right[1], lKnee = left[1];
+        // (Its arms against its legs: the right with the left leg.)
+        float rArm = 0.1F + 1.15F * lHip, lArm = 0.1F + 1.15F * rHip;
+        float rElbow = -1.5F - 0.5F * Math.max(0, -rArm), lElbow = -1.5F - 0.5F * Math.max(0, -lArm);
+        float lean = 0.5F, twist = 0.22F * Mth.sin(u * Mth.TWO_PI), out = 0.14F;
+        float lift = -1.4F * Mth.cos(2 * Mth.TWO_PI * (u - 0.45F));
+        if (!entity.onGround()) {
+            rHip = -1.3F;
+            rKnee = 1.6F;
+            lHip = 0.8F;
+            lKnee = 1.4F;
+            rArm = 0.8F;
+            lArm = -1.7F;
+            rElbow = -1.2F;
+            lElbow = -0.7F;
+            twist = 0;
+            lift = 0;
+            out = 0.4F;
+        }
+        float stumble = Mth.clamp(1 - (t + partial - stumbled) / ChaseLayout.STUMBLE_TICKS, 0, 1);
+        if (stumble > 0) {
+            float k = Math.min(1, stumble * 1.6F);
+            lean = Mth.lerp(k, lean, 1.05F);
+            rArm = Mth.lerp(k, rArm, -2.1F + 0.3F * Mth.sin(ageInTicks * 1.3F));
+            lArm = Mth.lerp(k, lArm, -1.7F - 0.3F * Mth.sin(ageInTicks * 1.3F));
+            rElbow = Mth.lerp(k, rElbow, -0.35F);
+            lElbow = Mth.lerp(k, lElbow, -0.6F);
+            rKnee = Mth.lerp(k, rKnee, 1.5F);
+            out = Mth.lerp(k, out, 0.45F);
+        }
+        float tilt = lean / 0.46F;
+        model.body.xRot = lean;
+        model.body.yRot = twist;
+        model.body.y = 1.8F * tilt + lift;
+        model.head.y = 2.1F * tilt + lift;
+        model.head.zRot = 0.07F * Mth.sin(u * Mth.TWO_PI);
+        // (A look back at it, one shoulder then the other.)
+        float since = ageInTicks % 64;
+        if (since < 14 && stumble <= 0) {
+            float look = Mth.sin(Mth.PI * since / 14);
+            model.head.yRot = Mth.lerp(look, model.head.yRot, (int) (ageInTicks / 64) % 2 == 0 ? 2.25F : -2.25F);
+            model.head.zRot += 0.2F * look * ((int) (ageInTicks / 64) % 2 == 0 ? 1 : -1);
+        }
+        model.rightArm.y = model.leftArm.y = 2 + 1.6F * tilt + lift;
+        model.rightArm.x = -Mth.cos(twist) * 5;
+        model.rightArm.z = Mth.sin(twist) * 5;
+        model.leftArm.x = Mth.cos(twist) * 5;
+        model.leftArm.z = -Mth.sin(twist) * 5;
+        model.rightLeg.z = model.leftLeg.z = 3.0F * tilt;
+        model.rightLeg.y = model.leftLeg.y = 12 - 0.4F * tilt + lift;
+        model.rightLeg.xRot = rHip;
+        model.leftLeg.xRot = lHip;
+        model.rightArm.xRot = rArm;
+        model.leftArm.xRot = lArm;
         model.rightArm.yRot = model.leftArm.yRot = 0;
-        model.rightArm.zRot = 0.34F + 0.16F * Mth.sin(phase * 2);
-        model.leftArm.zRot = -0.34F + 0.16F * Mth.sin(phase * 2 + 1.3F);
+        model.rightArm.zRot = out;
+        model.leftArm.zRot = -out;
         model.hat.copyFrom(model.head);
         model.rightLeg.visible = model.leftLeg.visible = model.rightArm.visible = model.leftArm.visible = false;
         if (model instanceof PlayerModel<?> player) {
             player.rightPants.visible = player.leftPants.visible = player.rightSleeve.visible = player.leftSleeve.visible = false;
             player.jacket.copyFrom(player.body);
         }
-        return new float[]{0.3F + 1.6F * Math.max(0, -c), 0.3F + 1.6F * Math.max(0, c),
-                -0.35F - 0.5F * Math.max(0, s), -0.35F - 0.5F * Math.max(0, -s), 1};
+        return new float[]{rKnee, lKnee, rElbow, lElbow, 1};
+    }
+
+    /** Before its own eyes, the world jolts with its strides. */
+    @SubscribeEvent
+    public static void onAngles(ViewportEvent.ComputeCameraAngles event) {
+        if (!running()) {
+            return;
+        }
+        float phase = Mth.lerp((float) event.getPartialTick(), strideWas, stride), much = Mth.clamp(going / 0.3F, 0, 1);
+        event.setRoll(event.getRoll() + 2.0F * Mth.sin(phase) * much);
+        event.setPitch(event.getPitch() + 1.4F * Mth.abs(Mth.sin(phase)) * much);
     }
 
     /** Before its own eyes: its two arms pumping wildly; stumbling, thrown out before it. */
@@ -464,12 +603,12 @@ public final class SomethingChaseClient {
             float s = Mth.sin(phase) * side * much;
             float[] v = new float[AngryOwnEyes.CHANNELS];
             // (Its fist: out to its side, pumping up and ahead, down and back; stumbling, thrown out before it.)
-            v[AngryOwnEyes.RIGHT] = stumbling ? 0.34F : 0.56F - 0.08F * s;
-            v[AngryOwnEyes.UP] = stumbling ? -0.24F : -0.55F + 0.2F * s + 0.03F * Mth.abs(Mth.cos(phase)) * much;
-            v[AngryOwnEyes.AHEAD] = stumbling ? 0.95F : 0.8F + 0.14F * s;
-            v[AngryOwnEyes.YAW] = (float) Math.toRadians(stumbling ? -4 : -18);
-            v[AngryOwnEyes.PITCH] = (float) Math.toRadians(stumbling ? 8 : 38 + 24 * s);
-            v[AngryOwnEyes.ELBOW] = stumbling ? 0.2F : 1.0F + 0.45F * s;
+            v[AngryOwnEyes.RIGHT] = stumbling ? 0.34F : 0.52F - 0.12F * s;
+            v[AngryOwnEyes.UP] = stumbling ? -0.24F : -0.46F + 0.3F * s + 0.04F * Mth.abs(Mth.cos(phase)) * much;
+            v[AngryOwnEyes.AHEAD] = stumbling ? 0.95F : 0.76F + 0.3F * s;
+            v[AngryOwnEyes.YAW] = (float) Math.toRadians(stumbling ? -4 : -20);
+            v[AngryOwnEyes.PITCH] = (float) Math.toRadians(stumbling ? 8 : 40 + 36 * s);
+            v[AngryOwnEyes.ELBOW] = stumbling ? 0.2F : 1.1F - 0.55F * s;
             Matrix4f at = AngryOwnEyes.arm(v);
             pose.pushPose();
             if (side > 0) {
@@ -504,8 +643,8 @@ public final class SomethingChaseClient {
         flat(pose, buffers, camera, STAND, new Vec3(middle, floor, 0.75), 0, -1, 0, 1, 2, 0, 0, 1, 1);
         // OMORI's hanging cords: over the portrait, and here and there down the corridor, swaying.
         bulb(pose, buffers, camera, new Vec3(middle, top, 0.6), Math.round((float) (ChaseLayout.HEIGHT - 4.75) * 16), 0);
-        for (int z = 22; z < ChaseLayout.LENGTH; z += 26) {
-            if (Math.abs(z - camera.z) < 60) {
+        for (int z = 22; z < camera.z + 60; z += 26) {
+            if (z > camera.z - 60 && !BURST.contains(z)) {
                 double x = middle + ((z / 26) % 3 - 1) * 1.7;
                 float sway = 4 * Mth.sin(now / 700F + z);
                 bulb(pose, buffers, camera, new Vec3(x, top, z + 0.5), 48, sway);
@@ -514,6 +653,7 @@ public final class SomethingChaseClient {
         buffers.endBatch(RenderType.entityTranslucent(PORTRAIT));
         holes(pose, buffers, camera, now);
         hands(pose, buffers, camera, now);
+        wallHands(pose, buffers, camera, partial);
         if (endZ > 0) {
             pose.pushPose();
             pose.translate(middle - camera.x, floor - camera.y, endZ - 0.04 - camera.z);
@@ -600,6 +740,28 @@ public final class SomethingChaseClient {
         buffers.endBatch(breath);
     }
 
+    /** Hands shooting out of the walls beside OMORI and back. */
+    private static void wallHands(PoseStack pose, MultiBufferSource.BufferSource buffers, Vec3 camera, float partial) {
+        if (WALL_HANDS.isEmpty()) {
+            return;
+        }
+        RenderType type = RenderType.entityTranslucent(ARM);
+        for (WallHand hand : WALL_HANDS) {
+            float k = Mth.clamp((t + partial - hand.since) / 14, 0, 1);
+            float long_ = 2.3F * Mth.sin(Mth.PI * Math.min(1, k * 1.15F));
+            if (long_ < 0.05F) {
+                continue;
+            }
+            pose.pushPose();
+            pose.translate((hand.side < 0 ? originX : originX + ChaseLayout.WIDTH) - camera.x, hand.y - camera.y, hand.z - camera.z);
+            pose.mulPose(Axis.ZP.rotationDegrees(hand.side < 0 ? -90 + 12 * Mth.sin(hand.since) : 90 + 12 * Mth.sin(hand.since)));
+            float half = 0.5F;
+            SomethingArt.quad(buffers.getBuffer(type), pose, -half, 0, half, long_, 0, 0, 1, 1, -1);
+            pose.popPose();
+        }
+        buffers.endBatch(type);
+    }
+
     /** The black hands that reach up out of the floor in two of its lanes, over their dark. */
     private static void hands(PoseStack pose, MultiBufferSource.BufferSource buffers, Vec3 camera, long now) {
         for (int i = 0; i + 2 < obstacles.length; i += 3) {
@@ -644,14 +806,7 @@ public final class SomethingChaseClient {
         // (Behind it, in third person: it does not stand in the way.)
         boolean behind = camera.z < s + 0.2;
         if (runs && !behind) {
-            // The corridor behind it eaten by the dark: thicker and thicker into it.
-            RenderType thin = RenderType.entityTranslucent(DARK);
-            for (int i = 0; i < 3; i++) {
-                flat(pose, buffers, camera, DARK, new Vec3(middle, floor, s - 1.4 + i * 0.45), 0, -3, -0.02F, 3,
-                        ChaseLayout.HEIGHT + 0.02F, 0, 0, 1, 1);
-            }
-            buffers.endBatch(thin);
-            // And eyes opening on the walls about it.
+            // Eyes opening on the walls about it.
             RenderType eyes = RenderType.entityTranslucent(WALL_EYES);
             for (int part = 0; part < 3; part++) {
                 int alpha = (int) (255 * (0.95F - part * 0.3F) * (0.8F + 0.2F * Mth.sin(now / 170F + part * 2)));
@@ -667,25 +822,6 @@ public final class SomethingChaseClient {
             }
             buffers.endBatch(eyes);
         }
-        if (!behind) {
-            // A pale light at its back, coming as it takes shape: what its black is seen against.
-            float lit = Mth.clamp(since / (ChaseLayout.FORMED - ChaseLayout.FORMS), 0, 1);
-            int alpha = (int) (255 * lit * (0.44F + 0.05F * Mth.sin(now / 90F) + 0.03F * Mth.sin(now / 37F)));
-            RenderType light = RenderType.entityTranslucent(HALO);
-            pose.pushPose();
-            pose.translate(middle - camera.x, floor - camera.y, s - 0.4 - camera.z);
-            SomethingArt.quad(buffers.getBuffer(light), pose, -3, 0, 3, ChaseLayout.HEIGHT, 0, 0, 1, 1, alpha << 24 | 0xD8D8D8);
-            pose.popPose();
-            buffers.endBatch(light);
-        }
-        if (runs && !behind) {
-            // Its tendrils reaching along the walls with it (over the light).
-            for (int layer = 0; layer < 2; layer++) {
-                int frame = (int) ((now / 95 + layer) % 3);
-                flat(pose, buffers, camera, TENDRILS, new Vec3(middle, floor, s + 0.25 + layer * 0.9), 0, -3, 0, 3, ChaseLayout.HEIGHT,
-                        frame / 5F, 0, (frame + 1) / 5F, 0.5F);
-            }
-        }
         int column, row;
         if (forming) {
             int i = Mth.clamp((int) (since * SomethingArt.FORMING.length / (ChaseLayout.FORMED - ChaseLayout.FORMS)), 0, SomethingArt.FORMING.length - 1);
@@ -695,13 +831,17 @@ public final class SomethingChaseClient {
             column = runs ? SomethingArt.walking(now) : 1;
             row = 0;
         }
-        RenderType type = RenderType.entityTranslucent(SomethingArt.SHEET);
-        pose.pushPose();
-        double bob = runs ? 0.14 * Math.abs(Math.sin(now / 130.0)) : 0.04 * Math.sin(now / 400.0);
-        SomethingArt.facing(pose, camera, new Vec3(middle + (runs ? 0.25 * Math.sin(now / 310.0) : 0), floor + 0.05 + bob, s));
-        SomethingArt.figure(buffers.getBuffer(type), pose, column, row, SOMETHING_TALL, behind && runs ? 0.45F : 1);
-        buffers.endBatch(type);
-        pose.popPose();
+        LocalPlayer me = Minecraft.getInstance().player;
+        Vec3 prey = me.getEyePosition(partial);
+        float surge = Mth.clamp(1 - (t + partial - lunged) / ChaseLayout.LUNGE_TICKS, 0, 1);
+        double x = middle, bob = 0.04 * Math.sin(now / 400.0);
+        if (runs) {
+            // (Lurching from wall to wall, always toward its prey.)
+            x = Mth.lerp(0.45, middle + 0.9 * Math.sin(now / 420.0) + 0.3 * Math.sin(now / 160.0), prey.x);
+            bob = 0.3 * Math.abs(Math.sin(now / 140.0)) + 0.1 * Math.sin(now / 67.0);
+        }
+        SomethingChaseFigure.draw(pose, buffers, camera, new Vec3(x, floor + 0.05 + bob, s), column, row,
+                SOMETHING_TALL * (1 + 0.22F * surge), behind && runs ? 0.45F : 1, forming || behind ? 0 : 1 + surge, prey, now);
     }
 
     // ---------------------------------------------------------------- on the screen
@@ -738,6 +878,9 @@ public final class SomethingChaseClient {
                 graphics.setColor(1, 1, 1, 1);
             }
         }
+        if (t >= ChaseLayout.RUNS) {
+            frenzy(graphics, w, h, now, ms);
+        }
         // The intro's black bands, gone as it runs.
         float bands = smooth(now / 8F) * (1 - smooth((now - ChaseLayout.RUNS + 4) / 8F));
         if (bands > 0) {
@@ -747,6 +890,42 @@ public final class SomethingChaseClient {
         }
         if (t >= ChaseLayout.SAYS_RUN && now < ChaseLayout.RUNS + 24) {
             run(graphics, mc.font, w, h, now - ChaseLayout.SAYS_RUN, ms);
+        }
+    }
+
+    /** The rush of running, its surges, and the lights blinking out (its eye in the dark). */
+    private static void frenzy(GuiGraphics graphics, int w, int h, float now, long ms) {
+        if (going > 0.15F) {
+            // Streaks rushing past the edges.
+            java.util.Random random = new java.util.Random(ms / 70);
+            float far = (float) Math.hypot(w, h) / 2;
+            for (int i = 0; i < 34; i++) {
+                float turn = random.nextFloat() * Mth.TWO_PI, from = far * (0.6F + 0.3F * random.nextFloat());
+                graphics.pose().pushPose();
+                graphics.pose().translate(w / 2F, h / 2F, 0);
+                graphics.pose().mulPose(Axis.ZP.rotation(turn));
+                graphics.fill(Math.round(from), 0, Math.round(far * 1.1F), 1 + random.nextInt(2), (30 + random.nextInt(45)) << 24 | 0xFFFFFF);
+                graphics.pose().popPose();
+            }
+        }
+        float surge = now - lunged;
+        if (surge >= 0 && surge < 2) {
+            graphics.fill(0, 0, w, h, 0x70FFFFFF);
+        }
+        float blink = now - blinked;
+        if (blink >= 0 && blink < 1.6F || blink >= 3 && blink < 5) {
+            graphics.fill(0, 0, w, h, 0xE6000000);
+            if (blink >= 3) {
+                float cover = Math.max(w / 640F, h / 480F);
+                RenderSystem.enableBlend();
+                graphics.setColor(1, 1, 1, 0.45F);
+                graphics.pose().pushPose();
+                graphics.pose().translate(w / 2F, h / 2F, 0);
+                graphics.pose().scale(cover, cover, 1);
+                graphics.blit(EYE, -320, -240, 0, 0, 640, 480, 640, 480);
+                graphics.pose().popPose();
+                graphics.setColor(1, 1, 1, 1);
+            }
         }
     }
 
@@ -824,6 +1003,27 @@ public final class SomethingChaseClient {
         end();
         after = 0;
         fov = 1;
+    }
+
+    /** For tests: how its eye looks (right, up), the bulbs burst so far, its surges' last tick. */
+    public static float[] eyeForTests() {
+        return SomethingChaseFigure.lookingForTests();
+    }
+
+    public static double originForTests() {
+        return originX;
+    }
+
+    public static int stumbledForTests() {
+        return stumbled;
+    }
+
+    public static int burstForTests() {
+        return BURST.size();
+    }
+
+    public static int lungedForTests() {
+        return lunged;
     }
 
     /** For tests: the obstacles it was told of, as kind, z, free lane. */

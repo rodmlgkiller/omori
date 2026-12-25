@@ -21,6 +21,8 @@ public record ChasePayload(int phase, int originX, float something, float speed,
 
     /** The intro begins; the chase goes on (told every so often); it stumbled; caught; escaped; nothing of it left. */
     public static final int BEGIN = 0, RUN = 1, STUMBLE = 2, CAUGHT = 3, ESCAPED = 4, OVER = 5;
+    /** SOMETHING surges at it. */
+    public static final int LUNGE = 6;
 
     public static final Type<ChasePayload> TYPE = new Type<>(ResourceLocation.fromNamespaceAndPath(OmoriMod.MOD_ID, "chase"));
     public static final StreamCodec<FriendlyByteBuf, ChasePayload> STREAM_CODEC = StreamCodec.of((buf, p) -> {

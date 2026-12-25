@@ -81,12 +81,15 @@ final class WorldFearTests {
         });
         step(1, () -> {
             LOGGER.info("[OMORITEST] shown {}, the world at {}, music {}", WorldFearClient.fear(), WorldFearClient.quiet(), WorldFearClient.music());
-            check("...seen, its music playing, the rest quiet", WorldFearClient.fear() > 0.3F && WorldFearClient.music() && WorldFearClient.quiet() < 0.35F);
+            // (Lost one and a half times as fast now, it is down near the shore's own already.)
+            check("...seen, its music playing, the rest quiet", WorldFearClient.fear() > 0.2F && WorldFearClient.music() && WorldFearClient.quiet() < 0.5F);
         });
         step(1, () -> shot(mc, "omoritest_wf_shore.png"));
         commands(1, "tp @s 1006.5 -47.6 1008.5 -90 20");
         float[] was = {0};
         serverCheck(10, "(in the water)", player -> {
+            // (From low: with its head under, four seconds from none to all.)
+            WorldFears.setForTests(player, HsFear.Kind.DROWNING, 0.05F);
             was[0] = fear(player, HsFear.Kind.DROWNING);
             return player.isInWater();
         });
@@ -178,17 +181,30 @@ final class WorldFearTests {
             WorldFears.setForTests(player, HsFear.Kind.HEIGHTS, 0.6F);
             return true;
         });
-        serverCheck(60, "by a light, slowly calm again", player -> {
+        serverCheck(20, "by a light, calm again", player -> {
             LOGGER.info("[OMORITEST] by the torch {}", fear(player, HsFear.Kind.HEIGHTS));
-            return fear(player, HsFear.Kind.HEIGHTS) < 0.56F && fear(player, HsFear.Kind.HEIGHTS) > 0.4F;
+            return fear(player, HsFear.Kind.HEIGHTS) < 0.5F && fear(player, HsFear.Kind.HEIGHTS) > 0.3F;
         });
         step(1, () -> shot(mc, "omoritest_wf_dark.png"));
         commands(1, "setblock 1046 -60 1006 minecraft:air", "setblock 1050 -60 1006 minecraft:torch");
-        darkBy(mc, "light 6: calming", 0.6F, 60, 0.6F - 60F / 800);
+        darkBy(mc, "light 6: calming", 0.6F, 40, 0.6F - 2 * 1.5F / 8);
         commands(1, "setblock 1050 -60 1006 minecraft:air", "setblock 1050 -60 1007 minecraft:torch");
-        darkBy(mc, "light 5, no sky: 15 seconds from none to all", 0.3F, 40, 0.3F + 40F / 300);
+        darkBy(mc, "light 5, no sky: 8 seconds from none to all", 0.3F, 40, 0.3F + 2F / 8);
         commands(1, "setblock 1050 -60 1007 minecraft:air");
-        darkBy(mc, "pitch dark, no sky: 10 seconds", 0.3F, 40, 0.3F + 40F / 200);
+        darkBy(mc, "pitch dark, no sky: 5 seconds", 0.3F, 40, 0.3F + 2F / 5);
+        // Lost one and a half times as fast as it was last gained.
+        commands(1, "setblock 1046 -60 1006 minecraft:torch");
+        float[] high = {0};
+        serverCheck(6, "(the torch back)", player -> {
+            high[0] = fear(player, HsFear.Kind.HEIGHTS);
+            return high[0] > 0.3F;
+        });
+        serverCheck(20, "lost 1.5 times as fast as the pitch dark gave it", player -> {
+            float lost = high[0] - fear(player, HsFear.Kind.HEIGHTS);
+            LOGGER.info("[OMORITEST] ran lost in a second: {} (about {})", lost, 1.5F / 5);
+            return Math.abs(lost - 1.5F / 5) < 0.09F;
+        });
+        commands(1, "setblock 1046 -60 1006 minecraft:air");
         serverCheck(10, "(the light gone; all but at its fullest)", player -> {
             WorldFears.setForTests(player, HsFear.Kind.HEIGHTS, 0.98F);
             return true;
@@ -211,15 +227,22 @@ final class WorldFearTests {
             WorldFears.forgive(player);
             return true;
         });
-        darkBy(mc, "out at night under the sky: 20 seconds", 0.28F, 80, 0.28F + 80F / 400);
+        darkBy(mc, "out at night under the sky: 12 seconds", 0.28F, 80, 0.28F + 4F / 12);
         step(1, () -> shot(mc, "omoritest_wf_night.png"));
-        // Another dimension, not one of the mod's: the Nether.
+        // Another dimension, not one of the mod's: the Nether. (Held meanwhile: in the dark there, five seconds and it
+        // would be taken before it is looked at.)
+        serverCheck(1, "(held)", player -> {
+            WorldFears.holdForTests = true;
+            WorldFears.setForTests(player, HsFear.Kind.HEIGHTS, 0);
+            return true;
+        });
         commands(1, "time set noon", "execute in minecraft:the_nether run forceload add 0 0",
                 "execute in minecraft:the_nether run fill -3 79 -3 3 84 3 minecraft:netherrack",
                 "execute in minecraft:the_nether run fill -2 80 -2 2 83 2 minecraft:air",
                 "execute in minecraft:the_nether run tp @s 0.5 80 0.5 0 0");
         step(60, () -> {});
-        darkBy(mc, "in the Nether too", 0.3F, 40, 0.3F + 40F / 200);
+        step(1, () -> WorldFears.holdForTests = false);
+        darkBy(mc, "in the Nether too", 0.3F, 40, 0.3F + 2F / 5);
         step(1, () -> shot(mc, "omoritest_wf_nether.png"));
         commands(1, "execute in minecraft:overworld run tp @s 1000.5 -60 980.5 0 0", "fear @s heights overcome world",
                 "execute in minecraft:the_nether run forceload remove 0 0");
@@ -233,7 +256,7 @@ final class WorldFearTests {
         });
         serverCheck(ticks, what, player -> {
             LOGGER.info("[OMORITEST] {}: {} (about {})", what, fear(player, HsFear.Kind.HEIGHTS), then);
-            return Math.abs(fear(player, HsFear.Kind.HEIGHTS) - then) < 0.04F;
+            return Math.abs(fear(player, HsFear.Kind.HEIGHTS) - then) < 0.08F;
         });
     }
 

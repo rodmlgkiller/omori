@@ -46,8 +46,8 @@ public final class SomethingStalker {
 
     /** In the player's saved data: ticks spent out there since the last time. */
     private static final String OUT_THERE = OmoriMod.MOD_ID + "_something_out";
-    /** Full fear after this long watched from as far as it comes, not looked at (seconds); its whole calming. */
-    public static final float WATCHED_SECONDS = 240, CALM_SECONDS = 200;
+    /** Full fear after this long watched from as far as it comes, not looked at (seconds). */
+    public static final float WATCHED_SECONDS = 240;
     /** How much faster near (at NEAR or nearer, against FAR or farther), and looked at. */
     private static final float NEAR_FASTER = 3, LOOKED_FASTER = 4;
     private static final double NEAR = 8, FAR = 44;
@@ -56,6 +56,8 @@ public final class SomethingStalker {
     /** Nearer than this, stared at this long (ticks), hidden from it this long, or farther than this: elsewhere. */
     private static final double TOO_NEAR = 7, TOO_FAR = 72;
     private static final int STARED = 90, HIDDEN = 70;
+    /** Ticks it surely stays after OMORI first looks at it. */
+    private static final int FIRST_LOOK = 60;
     /** How long it stays, how long it is gone (ticks). */
     private static final int STAYS = 200, STAYS_MORE = 200, AWAY = 60, AWAY_MORE = 120;
     /** Its height, and the one it takes where there is no room for that. */
@@ -68,6 +70,8 @@ public final class SomethingStalker {
     /** What SOMETHING is to one OMORI now. */
     private static final class Stalk {
         boolean stalking;
+        /** OMORI has looked at it this time round: till then it makes no sound. */
+        boolean met;
         float fear, told;
         /** Where it watches from (its feet), or null: nowhere now. */
         @Nullable
@@ -122,6 +126,12 @@ public final class SomethingStalker {
     public static boolean stalking(ServerPlayer player) {
         Stalk stalk = STALKS.get(player.getUUID());
         return stalk != null && stalk.stalking;
+    }
+
+    /** Whether {@code player} has looked at it since it came. */
+    public static boolean met(ServerPlayer player) {
+        Stalk stalk = STALKS.get(player.getUUID());
+        return stalk != null && stalk.met;
     }
 
     /** Ticks {@code player} has been out there since the last time. */
@@ -244,6 +254,13 @@ public final class SomethingStalker {
             looked = watched && player.getViewVector(1).dot(to.normalize()) > LOOKED;
             stalk.stared = looked ? stalk.stared + 1 : 0;
             stalk.hidden = watched ? 0 : stalk.hidden + 1;
+            if (looked && !stalk.met) {
+                // (The first time: it screams into OMORI's eyes, which are drawn to it a while; it stays for that.)
+                stalk.met = true;
+                stalk.stared = -FIRST_LOOK;
+                stalk.until = Math.max(stalk.until, now + FIRST_LOOK);
+                send(player, stalk, StalkerPayload.SEEN, stalk.spot);
+            }
             if (!holdForTests && (now >= stalk.until || far < TOO_NEAR || far > TOO_FAR || stalk.stared > STARED || stalk.hidden > HIDDEN)) {
                 vanish(player, stalk, StalkerPayload.VANISH);
                 int gone = AWAY + player.getRandom().nextInt(AWAY_MORE);
@@ -259,7 +276,7 @@ public final class SomethingStalker {
                 stalk.fear += (1 + NEAR_FASTER * near) * (looked ? LOOKED_FASTER : 1) / (WATCHED_SECONDS * 20);
             } else if (stalk.fear < 1) {
                 // (At its fullest it stays so until it can be taken: off a jump, onto the ground.)
-                stalk.fear -= 1 / (CALM_SECONDS * 20);
+                stalk.fear -= calms();
             }
             stalk.fear = Mth.clamp(stalk.fear, 0, 1);
         }
@@ -282,12 +299,20 @@ public final class SomethingStalker {
             vanish(player, stalk, StalkerPayload.VANISH);
         }
         stalk.next = player.level().getGameTime() + AWAY + AWAY_MORE;
-        stalk.fear = Math.max(0, stalk.fear - 1 / (CALM_SECONDS * 20));
+        stalk.fear = Math.max(0, stalk.fear - calms());
         // (Told to have none while it cannot be: in the mod's places nothing of it shows.)
         if (stalk.told > 0) {
             stalk.told = 0;
             PacketDistributor.sendToPlayer(player, new StalkFearPayload(0, false));
         }
+    }
+
+    /**
+     * A tick's calming: so many times as fast as it grows watched from far, not looked at (not as fast as it grew last:
+     * looked at near it grows so fast it would be gone again whenever SOMETHING moved, and it would never be taken).
+     */
+    private static float calms() {
+        return com.omori.omorimod.fear.FearConfig.losesTimes() / (WATCHED_SECONDS * 20);
     }
 
     // ---------------------------------------------------------------- where it watches from
@@ -365,7 +390,7 @@ public final class SomethingStalker {
 
     /** Told to every OMORI about (nobody else: nobody else sees it). */
     private static void send(ServerPlayer owner, Stalk stalk, int mode, Vec3 at) {
-        StalkerPayload payload = new StalkerPayload(owner.getId(), mode, at.x, at.y, at.z, stalk.height);
+        StalkerPayload payload = new StalkerPayload(owner.getId(), mode, at.x, at.y, at.z, stalk.height, stalk.met);
         for (ServerPlayer other : owner.serverLevel().players()) {
             if (other == owner || JuiceUtil.isOmori(other) && other.position().distanceTo(at) < SEEN_WITHIN) {
                 PacketDistributor.sendToPlayer(other, payload);

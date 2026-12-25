@@ -7,8 +7,13 @@ package com.omori.omorimod.stalker;
  */
 public final class ChaseLayout {
 
-    /** Blocks across, high (floor to ceiling); how long the corridor is built. */
-    public static final int WIDTH = 6, HEIGHT = 7, LENGTH = 400;
+    /** Blocks across, high (floor to ceiling). */
+    public static final int WIDTH = 6, HEIGHT = 7;
+
+    /** How long the corridor of a chase of so many ticks is built. */
+    public static int length(int chaseTicks) {
+        return chaseTicks * 2 / 5 + 80;
+    }
     /** The top of its floor (the floor's blocks are under it). */
     public static final int FLOOR = 64;
     /** Each chase's corridor this far from the next. */
@@ -32,6 +37,8 @@ public final class ChaseLayout {
     /** Blocks a tick OMORI runs; how much of it is left while it stumbles, and for how long. */
     public static final double RUN = 0.375, STUMBLING = 0.45;
     public static final int STUMBLE_TICKS = 18;
+    /** How long SOMETHING's surges last (ticks). */
+    public static final int LUNGE_TICKS = 16;
     /** SOMETHING this near (behind OMORI, blocks): caught. */
     public static final double CATCHES = 1.4;
 

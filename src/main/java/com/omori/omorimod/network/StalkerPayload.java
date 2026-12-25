@@ -16,10 +16,12 @@ import java.util.function.Consumer;
  * {@code height} (stalker/SomethingStalker). Only OMORI are told, so only OMORI see it.
  */
 @EventBusSubscriber(modid = OmoriMod.MOD_ID)
-public record StalkerPayload(int owner, int mode, double x, double y, double z, float height) implements CustomPacketPayload {
+public record StalkerPayload(int owner, int mode, double x, double y, double z, float height, boolean met) implements CustomPacketPayload {
 
     /** It comes apart and is gone; it takes shape there (heard); still there (told again); it goes at its OMORI; gone at once. */
     public static final int VANISH = 0, APPEAR = 1, THERE = 2, LUNGE = 3, GONE = 4;
+    /** Its OMORI has looked at it for the first time this time round. {@code met}: it has, so it is heard. */
+    public static final int SEEN = 5;
 
     public static final Type<StalkerPayload> TYPE = new Type<>(ResourceLocation.fromNamespaceAndPath(OmoriMod.MOD_ID, "stalker"));
     public static final StreamCodec<FriendlyByteBuf, StalkerPayload> STREAM_CODEC = StreamCodec.of((buf, p) -> {
@@ -29,7 +31,9 @@ public record StalkerPayload(int owner, int mode, double x, double y, double z, 
         buf.writeDouble(p.y);
         buf.writeDouble(p.z);
         buf.writeFloat(p.height);
-    }, buf -> new StalkerPayload(buf.readVarInt(), buf.readByte(), buf.readDouble(), buf.readDouble(), buf.readDouble(), buf.readFloat()));
+        buf.writeBoolean(p.met);
+    }, buf -> new StalkerPayload(buf.readVarInt(), buf.readByte(), buf.readDouble(), buf.readDouble(), buf.readDouble(), buf.readFloat(),
+            buf.readBoolean()));
 
     /** Set by the client code. */
     public static Consumer<StalkerPayload> clientHandler = payload -> {
