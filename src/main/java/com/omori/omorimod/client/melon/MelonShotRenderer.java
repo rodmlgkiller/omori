@@ -16,7 +16,7 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
 import net.minecraft.world.phys.Vec3;
 
-/** What the mimic spits (MelonShot): a melon turning over as it flies; broken, OMORI's own drawing of one broken; a wedge; a seed. */
+/** What the mimic spits (MelonShot): one of its melons turning over as it flies; broken, OMORI's own drawing of one broken; a wedge; a seed. */
 class MelonShotRenderer extends EntityRenderer<MelonShot> {
 
     private static final ResourceLocation SHEET = FriendRenderer.sheet("dw_puzzleobjects6");
@@ -48,9 +48,15 @@ class MelonShotRenderer extends EntityRenderer<MelonShot> {
                     pose.mulPose(Axis.YP.rotationDegrees(shot.getId() * 57));
                     pose.mulPose(Axis.XP.rotationDegrees(ticks * 17));
                     pose.scale(0.95F, 0.95F, 0.95F);
-                    MelonMesh.begin();
-                    MelonMesh.draw(pose, 1, 1, 1);
-                    MelonMesh.end();
+                    // (Of its melons: of either kind, either way.)
+                    boolean charm = (shot.getId() & 1) != 0;
+                    if ((shot.getId() & 2) != 0) {
+                        MelonSprite.draw(pose, buffers, charm, false, 1, ticks * 17, 0xFF9999A3);
+                    } else {
+                        MelonMesh.begin();
+                        MelonMesh.draw(pose, charm, 0.6F, 0.6F, 0.64F);
+                        MelonMesh.end();
+                    }
                 }
             }
             case PIECE -> {

@@ -30,9 +30,11 @@ import net.neoforged.neoforge.client.event.ClientTickEvent;
 import net.neoforged.neoforge.client.event.RegisterGuiLayersEvent;
 import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
 import net.neoforged.neoforge.client.event.RenderPlayerEvent;
+import net.neoforged.neoforge.client.event.ScreenEvent;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Random;
 
 /**
  * WATERMELON's mimic on the screen of whoever is there: how it comes together, watched (the camera to the one melon, back as they
@@ -114,6 +116,8 @@ public final class MelonClient {
                 float now = mimic.actAge(0);
                 if (mimic.act() == MelonMimic.Act.FORM && now == MelonMimic.ROARS + 4) {
                     CameraShake.shake(1900, 45, 1.6F, true);
+                } else if (mimic.act() == MelonMimic.Act.FORM && now == MelonMimic.FUSES - 4) {
+                    CameraShake.shake(750, 60, 2.2F, true);
                 } else if (mimic.act() == MelonMimic.Act.SLAM && now == MelonMimic.DOWN || mimic.act() == MelonMimic.Act.BOTH && now == MelonMimic.BOTH_DOWN) {
                     float far = (float) mimic.mark().distanceTo(mc.player.position());
                     CameraShake.shake(300, 45, Mth.clamp(1.6F - far * 0.08F, 0.2F, 1.6F), true);
@@ -151,8 +155,11 @@ public final class MelonClient {
         } else if (age == MelonMimic.DOUBLES) {
             // Back and up, more of them all the while.
             move(shot(9.5, 3.2, 4.4), at.add(0, 1.4, 0), MelonMimic.FUSES - MelonMimic.DOUBLES);
-        } else if (age == MelonMimic.FUSES) {
-            move(shot(8.6, -2.4, 1.5), at.add(0, 2, 0), MelonMimic.ROARS - MelonMimic.FUSES - 4);
+        } else if (age == MelonMimic.FUSES - 4) {
+            // (The cut: the camera too, at once before it, low; then creeping in.)
+            move(shot(8.2, -2.2, 1.2), at.add(0, 2, 0), 1);
+        } else if (age == MelonMimic.FUSES + 12) {
+            move(shot(7.2, -1.4, 1.5), at.add(0, 2.2, 0), MelonMimic.ROARS - MelonMimic.FUSES - 16);
         } else if (age == MelonMimic.ROARS - 4) {
             move(shot(6.4, -0.6, 1.8), at.add(0, 2.3, 0), 26);
         } else if (age == MelonMimic.FORMED - 16) {
@@ -191,6 +198,48 @@ public final class MelonClient {
         }
         taken = null;
         splats.clear();
+    }
+
+    /** How torn the screen is that far into it (0 to 2, as ForestStoryClient's errors). */
+    private static float torn(int age) {
+        if (age < 0 || age > MelonMimic.FORMED) {
+            return 0;
+        }
+        if (age < MelonMimic.FUSES - 4) {
+            return 0.15F + 0.75F * age / MelonMimic.FUSES;
+        }
+        if (age < MelonMimic.FUSES + 10) {
+            return 2;
+        }
+        if (age < MelonMimic.ROARS) {
+            return 0.45F - 0.35F * (age - MelonMimic.FUSES - 10) / (MelonMimic.ROARS - MelonMimic.FUSES - 10);
+        }
+        return age < MelonMimic.ROARS + 20 ? 0.35F : 0.08F;
+    }
+
+    /** Over what is watched: the screen itself torn, black for a moment as it cuts. */
+    @SubscribeEvent
+    public static void onScreenRender(ScreenEvent.Render.Post event) {
+        float strength = torn(age);
+        if (watched < 0 || strength <= 0 || !(event.getScreen() instanceof CinematicScreen)) {
+            return;
+        }
+        GuiGraphics g = event.getGuiGraphics();
+        int w = g.guiWidth(), h = g.guiHeight();
+        Random random = new Random(Util.getMillis() / 50);
+        g.pose().pushPose();
+        g.pose().translate(0, 0, 400);
+        if (age == MelonMimic.FUSES - 4 || age == MelonMimic.FUSES - 1 || age == MelonMimic.FUSES + 4) {
+            g.fill(0, 0, w, h, 0xFF000000);
+        }
+        // (In fits before the cut: not all the while.)
+        if (strength >= 1 || random.nextFloat() < 0.25F + strength) {
+            ForestStoryClient.drawErrors(g, random, Math.min(1, strength));
+            if (strength > 1) {
+                ForestStoryClient.drawErrors(g, new Random(random.nextLong()), 1);
+            }
+        }
+        g.pose().popPose();
     }
 
     // ---------------------------------------------------------------- on the ground

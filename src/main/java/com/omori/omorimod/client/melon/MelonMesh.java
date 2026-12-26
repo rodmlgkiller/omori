@@ -21,50 +21,63 @@ import net.minecraft.world.level.block.state.BlockState;
 import org.joml.Matrix4f;
 
 /**
- * The mod's WATERMELON (models/block/watermelon.json) kept on the graphics card, its middle at the origin, to be drawn very many
- * times over: the mimic is made of them, and its beginning is more than a hundred.
+ * The mod's WATERMELONS (models/block/watermelon.json, green; charm_watermelon.json, blue) kept on the graphics card, their
+ * middle at the origin, to be drawn very many times over: the mimic is made of them, and its beginning is more than a hundred.
  */
 final class MelonMesh {
 
     private static final RenderType TYPE = RenderType.entityCutoutNoCull(TextureAtlas.LOCATION_BLOCKS);
-    private static VertexBuffer mesh;
-    private static BakedModel of;
+    private static final VertexBuffer[] MESH = new VertexBuffer[2];
+    private static final BakedModel[] OF = new BakedModel[2];
+    private static int bound = -1;
 
     private MelonMesh() {
     }
 
     /** From here on melons are drawn; {@link #end} after them. */
     static void begin() {
-        BlockState state = WatermelonBlocks.WATERMELON.get().defaultBlockState();
-        BakedModel model = Minecraft.getInstance().getBlockRenderer().getBlockModel(state);
-        if (mesh == null || of != model) {
-            if (mesh != null) {
-                mesh.close();
-            }
-            of = model;
-            try (ByteBufferBuilder bytes = new ByteBufferBuilder(1 << 18)) {
-                BufferBuilder builder = new BufferBuilder(bytes, VertexFormat.Mode.QUADS, DefaultVertexFormat.NEW_ENTITY);
-                PoseStack pose = new PoseStack();
-                pose.translate(-0.5, -9 / 16.0, -0.5);
-                RandomSource random = RandomSource.create(0);
-                for (int i = -1; i < 6; i++) {
-                    for (BakedQuad quad : model.getQuads(state, i < 0 ? null : Direction.values()[i], random)) {
-                        builder.putBulkData(pose.last(), quad, 1, 1, 1, 1, LightTexture.FULL_BRIGHT, OverlayTexture.NO_OVERLAY);
-                    }
-                }
-                mesh = new VertexBuffer(VertexBuffer.Usage.STATIC);
-                mesh.bind();
-                mesh.upload(builder.buildOrThrow());
-            }
+        for (int kind = 0; kind < 2; kind++) {
+            make(kind);
         }
         TYPE.setupRenderState();
-        mesh.bind();
+        bound = -1;
+    }
+
+    private static void make(int kind) {
+        BlockState state = (kind == 0 ? WatermelonBlocks.WATERMELON : WatermelonBlocks.CHARM_WATERMELON).get().defaultBlockState();
+        BakedModel model = Minecraft.getInstance().getBlockRenderer().getBlockModel(state);
+        if (MESH[kind] != null && OF[kind] == model) {
+            return;
+        }
+        if (MESH[kind] != null) {
+            MESH[kind].close();
+        }
+        OF[kind] = model;
+        try (ByteBufferBuilder bytes = new ByteBufferBuilder(1 << 18)) {
+            BufferBuilder builder = new BufferBuilder(bytes, VertexFormat.Mode.QUADS, DefaultVertexFormat.NEW_ENTITY);
+            PoseStack pose = new PoseStack();
+            pose.translate(-0.5, -9 / 16.0, -0.5);
+            RandomSource random = RandomSource.create(0);
+            for (int i = -1; i < 6; i++) {
+                for (BakedQuad quad : model.getQuads(state, i < 0 ? null : Direction.values()[i], random)) {
+                    builder.putBulkData(pose.last(), quad, 1, 1, 1, 1, LightTexture.FULL_BRIGHT, OverlayTexture.NO_OVERLAY);
+                }
+            }
+            MESH[kind] = new VertexBuffer(VertexBuffer.Usage.STATIC);
+            MESH[kind].bind();
+            MESH[kind].upload(builder.buildOrThrow());
+        }
     }
 
     /** One of them, where the pose is, so coloured. */
-    static void draw(PoseStack pose, float r, float g, float b) {
+    static void draw(PoseStack pose, boolean charm, float r, float g, float b) {
+        int kind = charm ? 1 : 0;
+        if (bound != kind) {
+            MESH[kind].bind();
+            bound = kind;
+        }
         RenderSystem.setShaderColor(r, g, b, 1);
-        mesh.drawWithShader(new Matrix4f(RenderSystem.getModelViewMatrix()).mul(pose.last().pose()), RenderSystem.getProjectionMatrix(), RenderSystem.getShader());
+        MESH[kind].drawWithShader(new Matrix4f(RenderSystem.getModelViewMatrix()).mul(pose.last().pose()), RenderSystem.getProjectionMatrix(), RenderSystem.getShader());
     }
 
     static void end() {

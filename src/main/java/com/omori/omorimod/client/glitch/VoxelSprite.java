@@ -18,15 +18,15 @@ import java.util.Arrays;
  * deep (its own picture in {@link #atlas}: the drawing, then one picture a step, under each other); the steps' sides
  * are runs of pixels.
  */
-final class VoxelSprite {
+public final class VoxelSprite {
 
     /** Floats a quad: 4 corners (x, y, z, u, v), then its normal. */
     private static final int QUAD = 23;
-    final int width, height;
+    public final int width, height;
     /** How far it reaches in front of (and behind) its middle, in pixels. */
     final float halfDepth;
     /** Its picture: the drawing, then each step's (its pixels at least that deep), under each other. */
-    final NativeImage atlas;
+    public final NativeImage atlas;
     private final float[] quads;
     private final int count;
 
@@ -43,7 +43,7 @@ final class VoxelSprite {
      * From a picture (its pixels with alpha 128 and up are solid): {@code halfDepth} pixels deep each way at its
      * thickest, rounded over {@code radius} pixels from its outline, in {@code levels} steps.
      */
-    static VoxelSprite of(NativeImage image, float halfDepth, float radius, int levels) {
+    public static VoxelSprite of(NativeImage image, float halfDepth, float radius, int levels) {
         int w = image.getWidth(), h = image.getHeight();
         int[] level = levels(image, radius, levels);
         float[] depths = new float[levels + 1];
@@ -151,7 +151,7 @@ final class VoxelSprite {
     }
 
     /** Drawn with the pose as it is (its pixels as they are: scale it before), its colour, light and overlay. */
-    void render(PoseStack pose, VertexConsumer out, int light, int overlay, int colour) {
+    public void render(PoseStack pose, VertexConsumer out, int light, int overlay, int colour) {
         Matrix4f m = pose.last().pose();
         Vector3f p = new Vector3f(), n = new Vector3f();
         for (int q = 0; q < count; q++) {

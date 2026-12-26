@@ -62,8 +62,8 @@ public class MelonMimic extends GlitchingFoe {
     private static final EntityDataAccessor<Integer> LEFT_GROWS = SynchedEntityData.defineId(MelonMimic.class, EntityDataSerializers.INT);
     private static final EntityDataAccessor<Integer> RIGHT_GROWS = SynchedEntityData.defineId(MelonMimic.class, EntityDataSerializers.INT);
 
-    /** Coming together (ticks): the one melon glitching till then; more and more of them; all going into one; its roar; done. */
-    public static final int DOUBLES = 34, FUSES = 104, ROARS = 144, FORMED = 196;
+    /** Coming together (ticks): the one melon glitching till then; more and more of them; cut, it is there; its roar; done. */
+    public static final int DOUBLES = 34, FUSES = 104, ROARS = 134, FORMED = 186;
     /** An arm grown again (the user's: "durante 7 segundos"). */
     public static final int GROWS = 7 * 20;
     /**
@@ -295,12 +295,17 @@ public class MelonMimic extends GlitchingFoe {
         }
     }
 
-    /** Coming together: heard as it goes on, its arms out at the end, its roar. */
+    /** Coming together: heard as it goes on, all of it there at once (its arms too), its roar. */
     private void form() {
         int age = actTicks + entityData.get(FROM);
         if (age < DOUBLES && age % 6 == 1) {
             playSe("mari.static", 0.8F, 0.7F + age * 0.02F);
             glitchBurst(10);
+        }
+        // (Glitching all the while, the more the further on.)
+        if (age < FUSES && age % 3 == 0 && random.nextFloat() < 0.35F + 0.6F * age / FUSES) {
+            playSe(random.nextBoolean() ? "mari.glitch" : "blackspace.se.se_bs_glitchyoop", 0.35F + random.nextFloat() * 0.4F, 0.5F + random.nextFloat() * 1.3F);
+            glitchBurst(4);
         }
         if (age >= DOUBLES && age < FUSES && (age - DOUBLES) % 10 == 0) {
             int k = (age - DOUBLES) / 10;
@@ -309,18 +314,25 @@ public class MelonMimic extends GlitchingFoe {
         }
         if (age == FUSES - 4) {
             clears();
-        }
-        if (age == FUSES) {
+            // The cut: its arms there with it.
+            playSe("mari.static", 2, 1.4F);
             playSe("mari.distort", 1.6F, 0.6F);
-            level().playSound(null, getX(), getY(), getZ(), ModSounds.WATERMELON_SMASH.get(), SoundSource.HOSTILE, 2, 0.5F);
-        }
-        if (age > FUSES && age < ROARS && age % 4 == 0) {
-            level().playSound(null, getX(), getY(), getZ(), ModSounds.WATERMELON_SMASH.get(), SoundSource.HOSTILE, 0.8F, 0.6F + random.nextFloat() * 0.5F);
-            juice(this, 10, 1.4);
-        }
-        if (age == ROARS - 10) {
             arm(0);
             arm(1);
+        }
+        if (age > FUSES - 4 && age < FUSES + 10 && age % 2 == 0) {
+            playSe("mari.glitch", 1.2F, 0.5F + random.nextFloat() * 1.4F);
+            glitchBurst(18);
+        }
+        if (age == FUSES) {
+            playSe("blackspace.se.se_impact_double", 1.8F, 0.5F);
+            level().playSound(null, getX(), getY(), getZ(), ModSounds.WATERMELON_SMASH.get(), SoundSource.HOSTILE, 2, 0.5F);
+            juice(this, 60, 1.8);
+        }
+        if (age > FUSES + 10 && age < ROARS && age % 9 == 0) {
+            // (What holds it together, creaking and leaking.)
+            level().playSound(null, getX(), getY(), getZ(), ModSounds.WATERMELON_SMASH.get(), SoundSource.HOSTILE, 0.5F, 0.4F + random.nextFloat() * 0.3F);
+            juice(this, 6, 1.4);
         }
         for (int i = 0; i < 2; i++) {
             if (arms[i] != null) {
@@ -359,7 +371,7 @@ public class MelonMimic extends GlitchingFoe {
     }
 
     public Vec3 mouth() {
-        return by(0, 0, 1.7, 2.1);
+        return by(0, 0, 1.7, 2.5);
     }
 
     private void arm(int side) {

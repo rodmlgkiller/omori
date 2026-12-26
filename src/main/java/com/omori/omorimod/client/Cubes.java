@@ -59,6 +59,26 @@ public final class Cubes {
         return out;
     }
 
+    /** A flat piece looking that way (lit as a mob's skin is, not all as if from over it). */
+    public static void face(VertexConsumer out, PoseStack pose, int argb, float nx, float ny, float nz, float[] xyz) {
+        Matrix4f m = pose.last().pose();
+        for (int i = 0; i < 4; i++) {
+            out.addVertex(m, xyz[3 * i], xyz[3 * i + 1], xyz[3 * i + 2]).setColor(argb).setUv(i == 0 || i == 3 ? U0 : U1, i < 2 ? 0 : 1)
+                    .setOverlay(OverlayTexture.NO_OVERLAY).setLight(LightTexture.FULL_BRIGHT).setNormal(pose.last(), nx, ny, nz);
+        }
+    }
+
+    /** A box lit as a mob's skin is: each side by the way it looks. */
+    public static void lit(VertexConsumer out, PoseStack pose, float x0, float y0, float z0, float x1, float y1, float z1, int rgb) {
+        int argb = 0xFF000000 | rgb;
+        face(out, pose, argb, 0, -1, 0, new float[]{x0, y0, z0, x1, y0, z0, x1, y0, z1, x0, y0, z1});
+        face(out, pose, argb, 0, 1, 0, new float[]{x0, y1, z1, x1, y1, z1, x1, y1, z0, x0, y1, z0});
+        face(out, pose, argb, 0, 0, -1, new float[]{x1, y0, z0, x0, y0, z0, x0, y1, z0, x1, y1, z0});
+        face(out, pose, argb, 0, 0, 1, new float[]{x0, y0, z1, x1, y0, z1, x1, y1, z1, x0, y1, z1});
+        face(out, pose, argb, -1, 0, 0, new float[]{x0, y0, z0, x0, y0, z1, x0, y1, z1, x0, y1, z0});
+        face(out, pose, argb, 1, 0, 0, new float[]{x1, y0, z1, x1, y0, z0, x1, y1, z0, x1, y1, z1});
+    }
+
     /** A flat piece of anything: its four corners in turn. */
     public static void face(VertexConsumer out, PoseStack pose, int argb, float... xyz) {
         Matrix4f m = pose.last().pose();

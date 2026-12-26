@@ -2408,3 +2408,26 @@ en la television como paso despues del abyss tambien", with the lines (TV GIRL f
   without the call.
 - Not done: finding the vulnerability (not asked yet).
   Sheet: docs/stranger_call/1_llamada_y_charla.png. Test sections stranger, tv_vulnerability.
+
+## The MELON MIMIC made again: horror, both melons, the cut (2026-12-26)
+
+The user: "el modelo del monstruo de sandia la cabeza tiene una paleta de colores muy diferente, y en la animacion de su
+creacion, haz muchisimos gliches y elimina el momento en el que las sandias se ponen a girar y a juntarse cambiandolo por
+un corte de glitch a su forma final, haz que el modelo contenga sandias de ambos tipos sprites extruidos y modelos de
+cubos, y ambos tipos sandias de charms y normales, re haz el modelo para que sea mas horrory menos cartoon".
+
+- The head has the mod's own watermelons' colours, stripes and light; all of it darkened alike (rotting).
+- Body and arms: the blocks' melons (cubes) and OMORI's own drawings made solid (`client/melon/MelonSprite`; cut by
+  `tools/melon/MelonSprites` out of DW_IMPORTANTOBJ and DW_IMPORTANTOBJ_2), green and the CHARMS' blue, whole and burst.
+  The melons it spits are of the four kinds too.
+- Horror: the head gapes, long fangs, one eye down its throat on whoever looks, strings and drips of juice, a dry stalk,
+  jerks of its head, a neck of sinew; small mouths among the melons; vines crawling out; arms of melons strung on sinew,
+  their hands mouths with claws; a pool under it. No more curled stalk nor flying seeds.
+- Coming to be: glitching from the first tick (the melons change kind, slide in slices, copies in red and cyan, the air
+  and the screen torn), and at 104 ticks a cut: by turns scattered, whole and black for 14 ticks, then it is there, its
+  arms with it. Roar at 134 (was 144), over at 186 (was 196).
+- Decisions taken alone, to review: the darkening; the eye in the throat; small mouths on the body and as hands; the
+  claws; the flat ones turn to whoever looks, as the pool's tentacles; the head held higher (its seeds come from 2.5
+  blocks up, was 2.1); the splats on the eyes and the red particles are as before.
+- Its HEARTs, its arms' places and hitboxes and its attacks are as before.
+  Sheets: docs/blackspace/mimic_horror_1_modelo.png, mimic_horror_2_creacion.png. Test sections bs_07_mimic, bs_07_views.

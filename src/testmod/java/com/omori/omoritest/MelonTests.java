@@ -95,10 +95,16 @@ final class MelonTests {
                 && MelonFight.boss() != null && MelonFight.boss().act() == MelonMimic.Act.FORM && DroppedKeys.at(player, MAP) == null);
         until(20, "...watched", () -> MelonClient.playing() && mc.screen instanceof CinematicScreen);
         serverCheck(1, "...nothing hurts it yet", player -> !MelonFight.boss().hurt(player.damageSources().playerAttack(player), 50));
-        for (int i = 0; i < 12; i++) {
+        // (Torn as it comes, most of all as it cuts to what it is: no gathering of them.)
+        float[] worst = {0};
+        for (int i = 0; i < 24; i++) {
             int n = i;
-            step(15, () -> screenshot("omoritest_melon_form" + (n < 10 ? "0" : "") + n + ".png"));
+            step(8, () -> {
+                worst[0] = Math.max(worst[0], com.omori.omorimod.client.melon.MelonRenderer.forceForTests);
+                screenshot("omoritest_melon_form" + (n < 10 ? "0" : "") + n + ".png");
+            });
         }
+        step(1, () -> check("...torn hardest as it cuts", worst[0] > 1.5F));
         until(60, "...and over: OMORI's own eyes again", () -> !MelonClient.playing() && mc.screen == null);
         serverCheck(2, "...it fights: two arms", player -> {
             MelonMimic boss = MelonFight.boss();
@@ -107,6 +113,28 @@ final class MelonTests {
             return boss.fights() && boss.arm(true) != null && boss.arm(false) != null;
         });
         step(4, () -> screenshot("omoritest_melon_eyes.png"));
+        step(1, () -> {
+            int[] drawn = com.omori.omorimod.client.melon.MelonRenderer.drawnForTests;
+            LOGGER.info("[OMORITEST] mimic drawn (cube, cube charm, sprite, sprite charm, broken, broken charm, maw, maw charm): {}",
+                    java.util.Arrays.toString(drawn));
+            check("...of cubes and of OMORI's drawing, green and blue, with mouths of their own", java.util.Arrays.stream(drawn).allMatch(n -> n > 0));
+        });
+        for (int i = 0; i < 8; i++) {
+            int n = i;
+            double turn = i * Math.PI / 4;
+            look(8.5 * Math.cos(turn), 8.5 * Math.sin(turn), 2.6, 1.8);
+            step(4, () -> screenshot("omoritest_melon_round" + n + ".png"));
+        }
+        // (OMORI out of the way of the closer ones.)
+        onServer(player -> {
+            MelonMimic boss = MelonFight.boss();
+            Vec3 way = Vec3.directionFromRotation(0, boss.getYRot()), to = boss.position().add(new Vec3(way.z, 0, -way.x).scale(-11));
+            player.connection.teleport(to.x, to.y, to.z, boss.getYRot() + 180, 0);
+        });
+        look(6.2, 0.8, 1.7, 2.4);
+        step(4, () -> screenshot("omoritest_melon_close1.png"));
+        step(13, () -> screenshot("omoritest_melon_close2.png"));
+        step(21, () -> screenshot("omoritest_melon_close3.png"));
         look(9, 5, 3, 1.8);
         step(3, () -> screenshot("omoritest_melon_side.png"));
         look(-9, 4, 4, 1.8);

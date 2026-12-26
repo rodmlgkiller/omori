@@ -4,11 +4,12 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * The melon mimic's head: one watermelon like any other, that opens across its middle, the cut to and fro all round it: pointed
- * teeth, up and down, that close into one another (the user, 2026-12-24: "debe ser una sandia normal que se abre por la mitad
- * dejando dientes puntiagudos"; the picture of OMORI's WATERMELON MIMIC they had sent is drawn from where it does not look like
- * one). In that mimic's colours: bright green and mint, violet lines between, its red inside. In little cubes ({@link #CELL}), their
- * faces made once: 16ths of a block, its front towards +z; its halves are hinged about (0, 0, 0), at its back.
+ * The melon mimic's head: one watermelon like any other, that opens across its middle, the cut jagged all round it: teeth, up
+ * and down (the user, 2026-12-24: "debe ser una sandia normal que se abre por la mitad dejando dientes puntiagudos"). In the
+ * mod's own watermelons' colours (tools/Watermelon: the green, the CHARMS' blue), its stripes as theirs, so it is one of them
+ * and not another thing (the user, 2026-12-26: "la cabeza tiene una paleta de colores muy diferente"); split here and there,
+ * its red dark inside and its throat nearly black. In little cubes ({@link #CELL}), their faces made once: 16ths of a block,
+ * its front towards +z; its halves are hinged about (0, 0, 0), at its back.
  */
 final class MelonHeadShape {
 
@@ -17,31 +18,57 @@ final class MelonHeadShape {
     }
 
     static final float CELL = 1.5F;
-    private static final int GREEN = 0x6CEB50, GREEN_DARK = 0x55C840, MINT = 0x84F0B8, MINT_DARK = 0x74CBA6, LINE = 0x33208A, FLESH = 0xF7324A, FLESH_DARK = 0xDC2850,
-            FLESH_LIGHT = 0xFF5A50, SEED = 0x7A1250, PITH = 0xDCFFD0, DEEP = 0x9A1238, DEEPEST = 0x64082C;
+    /** Outline, rind, stripes, flesh: green, and the CHARMS' blue (tools/Watermelon's KINDS). */
+    private static final int[][] KINDS = {{0x35541B, 0xABFF8E, 0x92D457, 0xFF5E55}, {0x00256F, 0x6CFDFF, 0x09B2FF, 0xFF55DD}};
     /** Its middle's depth, its radii (across and along; up). */
-    private static final float MIDDLE = 18, WIDE = 21.75F, HIGH = 20.25F;
+    static final float MIDDLE = 18, WIDE = 21.75F, HIGH = 20.25F;
     /** What is hollow in it, of that. */
     private static final float HOLLOW = 0.77F, HOLLOW_HIGH = 0.66F;
-    /** Its teeth: how many round it, how high each is, half (none at its hinge). */
-    private static final int TEETH = 9;
+    /** Its teeth: how many round it, how high they are, half (none at its hinge). */
+    private static final int TEETH = 11;
     private static final float TOOTH = 7;
+    /** Where it is split: each a jagged line, round it (radians, 0 its front) and up (of HIGH). */
+    private static final float[][][] SPLITS = {
+            {{-0.55F, 0.92F}, {-0.38F, 0.66F}, {-0.6F, 0.5F}, {-0.45F, 0.34F}},
+            {{1.7F, 0.6F}, {1.45F, 0.4F}, {1.75F, 0.18F}},
+            {{-1.9F, -0.3F}, {-1.6F, -0.55F}, {-1.75F, -0.8F}}};
 
-    static final List<Face> UP = half(true), DOWN = half(false);
+    private static final List<Face>[] HALVES = halves();
 
     private MelonHeadShape() {
     }
 
-    /** To and fro, -1 to 1. */
-    private static float tri(float t) {
-        float k = t - (float) Math.floor(t);
-        return 4 * Math.abs(k - 0.5F) - 1;
+    static List<Face> half(boolean upper, boolean charm) {
+        return HALVES[(charm ? 2 : 0) + (upper ? 0 : 1)];
     }
 
-    /** Where one ends and the other begins there: its teeth, one right in front. */
+    @SuppressWarnings("unchecked")
+    private static List<Face>[] halves() {
+        List<Face>[] all = new List[4];
+        for (int i = 0; i < 4; i++) {
+            all[i] = make(i % 2 == 0, KINDS[i / 2]);
+        }
+        return all;
+    }
+
+    private static float chance(int n) {
+        return ((n * 0x9E3779B1) >>> 20 & 1023) / 1023F;
+    }
+
+    /** Where one half ends and the other begins, {@code round} it: its teeth, uneven, one right in front. */
+    static float jag(float round) {
+        float most = Math.min(1, Math.max(0, (2.8F - Math.abs(round)) / 0.8F)), t = (float) (round / (2 * Math.PI) * TEETH);
+        float k = t - (float) Math.floor(t);
+        return -TOOTH * most * (4 * Math.abs(k - 0.5F) - 1) * (0.65F + 0.7F * chance((int) Math.floor(t) + 31));
+    }
+
+    /** A place on its rim, {@code round} it, so far out of its middle (1: its skin). */
+    static float[] rim(float round, float out) {
+        return new float[]{(float) Math.sin(round) * WIDE * out, jag(round), MIDDLE + (float) Math.cos(round) * WIDE * out};
+    }
+
     private static float jag(float x, float z) {
-        float round = (float) Math.atan2(x, z - MIDDLE), most = Math.min(1, Math.max(0, (2.8F - Math.abs(round)) / 0.8F));
-        return -TOOTH * most * tri((float) (round / (2 * Math.PI) * TEETH));
+        return jag((float) Math.atan2(x, z - MIDDLE));
     }
 
     private static boolean in(boolean upper, float x, float y, float z) {
@@ -57,45 +84,64 @@ final class MelonHeadShape {
         return (float) Math.sqrt((x * x + (z - MIDDLE) * (z - MIDDLE)) / (WIDE * WIDE * HOLLOW * HOLLOW) + y * y / (HIGH * HIGH * HOLLOW_HIGH * HOLLOW_HIGH));
     }
 
-    /** Which of its stripes: from its stalk down, waving a little but by its teeth, each in the middle of one. */
-    private static int stripe(float round, float y) {
-        return Math.floorMod((int) Math.floor((round + 0.08F * (float) Math.sin(y * 0.6F) * Math.min(1, Math.abs(y) / HIGH * 1.6F) + Math.PI / (2 * TEETH)) / (Math.PI / TEETH)), 2 * TEETH);
-    }
-
     private static int hash(int i, int j, int k) {
         return (i * 73856093 ^ j * 19349663 ^ k * 83492791) * 0x9E3779B1 >>> 16;
     }
 
-    private static int colour(boolean upper, int i, int j, int k, int[] d) {
-        float x = (i + 0.5F) * CELL, y = (j + 0.5F) * CELL, z = (k + 0.5F) * CELL;
-        int hash = hash(i, j, k);
-        // (Drawn over with a pencil, slanting.)
-        boolean hatched = Math.floorMod(i - j + (hash & 1), 5) == 0;
-        float skin = out(x, y, z);
-        if (out(x + d[0] * CELL, y + d[1] * CELL, z + d[2] * CELL) <= 1) {
-            // Inside: its rind, the pale of it, its red, darker down its throat.
-            if (skin > 0.95F) {
-                return hatched ? GREEN_DARK : GREEN;
+    /** How far (16ths) that place on its skin is from the nearest split. */
+    private static float split(float round, float y) {
+        float best = Float.MAX_VALUE, px = round * WIDE, py = y;
+        for (float[][] line : SPLITS) {
+            for (int i = 0; i + 1 < line.length; i++) {
+                float ax = line[i][0] * WIDE, ay = line[i][1] * HIGH, bx = line[i + 1][0] * WIDE, by = line[i + 1][1] * HIGH;
+                float dx = bx - ax, dy = by - ay, t = Math.max(0, Math.min(1, ((px - ax) * dx + (py - ay) * dy) / (dx * dx + dy * dy)));
+                best = Math.min(best, (float) Math.hypot(px - ax - dx * t, py - ay - dy * t));
             }
-            if (skin > 0.86F) {
-                return PITH;
-            }
-            float deep = (float) Math.hypot(x, z - MIDDLE) / WIDE;
-            return hash % 13 == 0 && deep > 0.3F ? SEED : deep < 0.34F ? hatched ? DEEPEST : DEEP : hatched ? FLESH_DARK : hash % 7 == 0 ? FLESH_LIGHT : FLESH;
         }
-        float round = (float) Math.atan2(x, z - MIDDLE), wide = Math.max(4, (float) Math.hypot(x, z - MIDDLE)), step = CELL * 0.5F / wide;
-        // (The line of its mouth, along each half's teeth.)
-        if (Math.abs(y - jag(x, z)) < CELL * 1.6F) {
-            return LINE;
-        }
-        int is = stripe(round, y);
-        if (wide > 9 && is != stripe(round + 2 * step, y)) {
-            return LINE;
-        }
-        return is % 2 == 0 ? hatched ? GREEN_DARK : GREEN : hatched ? MINT_DARK : MINT;
+        return best;
     }
 
-    private static List<Face> half(boolean upper) {
+    private static int shade(int rgb, float k) {
+        return (int) ((rgb >> 16 & 255) * k) << 16 | (int) ((rgb >> 8 & 255) * k) << 8 | (int) ((rgb & 255) * k);
+    }
+
+    private static int colour(int[] kind, int i, int j, int k, int[] d) {
+        float x = (i + 0.5F) * CELL, y = (j + 0.5F) * CELL, z = (k + 0.5F) * CELL;
+        int hash = hash(i, j, k), outline = kind[0], rind = kind[1], stripe = kind[2], flesh = kind[3];
+        float skin = out(x, y, z);
+        if (out(x + d[0] * CELL, y + d[1] * CELL, z + d[2] * CELL) <= 1) {
+            // Inside: its rind, the pale of it, its gums by the teeth, its red, black down its throat.
+            if (skin > 0.95F) {
+                return rind;
+            }
+            if (skin > 0.88F) {
+                return 0xD6E8C4;
+            }
+            float deep = (float) Math.hypot(x, z - MIDDLE) / WIDE;
+            if (Math.abs(y - jag(x, z)) < CELL * 1.8F) {
+                return shade(flesh, 0.42F + 0.08F * (hash % 3));
+            }
+            if (hash % 11 == 0 && deep > 0.3F) {
+                return 0x140A0C;
+            }
+            return shade(flesh, deep < 0.34F ? 0.12F + 0.04F * (hash % 2) : deep < 0.56F ? 0.38F + 0.05F * (hash % 3) : 0.72F + 0.07F * (hash % 3));
+        }
+        float round = (float) Math.atan2(x, z - MIDDLE);
+        float split = split(round, y);
+        if (split < CELL * 0.55F) {
+            return shade(flesh, 0.34F + 0.12F * (hash % 3));
+        }
+        if (split < CELL * 1.1F || Math.abs(y - jag(x, z)) < CELL * 1.3F || (float) Math.hypot(x, z - MIDDLE) < 4 && y > 0) {
+            return outline;
+        }
+        // (As the block's: 8 stripes from top to bottom, their edges wavy.)
+        double turn = Math.atan2(z - MIDDLE, x) / (2 * Math.PI) * 8;
+        double wave = 0.09 * Math.sin((y + HIGH) / (2 * HIGH) * Math.PI * 2.4 + Math.floor(turn) * 1.7);
+        double f = turn + wave - Math.floor(turn + wave);
+        return f < 0.42 ? stripe : rind;
+    }
+
+    private static List<Face> make(boolean upper, int[] kind) {
         int n = 32;
         boolean[][][] solid = new boolean[n][2 * n][n + 10];
         // (x: -n/2 .. n/2; y: -n .. n; z: -10 .. n.)
@@ -116,7 +162,7 @@ final class MelonHeadShape {
                     if (a < along) {
                         int i = alongZ ? r : a, k = alongZ ? a : r, ni = i + d[0], nj = j + d[1], nk = k + d[2];
                         if (solid[i][j][k] && (ni < 0 || nj < 0 || nk < 0 || ni >= n || nj >= 2 * n || nk >= n + 10 || !solid[ni][nj][nk])) {
-                            is = colour(upper, i - n / 2, j - n, k - 10, d);
+                            is = colour(kind, i - n / 2, j - n, k - 10, d);
                         }
                     }
                     if (from >= 0 && is != rgb) {
