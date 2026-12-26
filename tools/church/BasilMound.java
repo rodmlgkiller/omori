@@ -172,8 +172,36 @@ final class BasilMound {
         hill();
         steps();
         wayIn();
+        path();
         if (figures) {
             around();
+        }
+    }
+
+    /**
+     * The path before the mound. OMORI's drawing of it (its "GROUND - II") stops straight at the row south of the model,
+     * the mound's front covering what is beyond; this hill's front being round, that left it cut short on the grass at
+     * either side of the steps. Its own row goes on north, again and again, till it is under the hill (the user,
+     * 2026-12-26: "loopearlos hasta que se meta debajo del modelo de la cueva").
+     */
+    private void path() {
+        Img drawn = m.layer(L2).sub(X0 * 32, (Y1 + 1) * 32, (X1 - X0 + 1) * 32, 32);
+        double foot = 2 * (Y1 + 1);
+        for (int c = 0; c < COLS; c++) {
+            int bx = BX0 + c, tx = Math.floorDiv(bx, 4);
+            if (tx >= WX0 && tx <= WX1) {
+                continue;
+            }
+            int bz = BZ0 + ROWS - 1;
+            while (bz >= BZ0 && hill(bx, bz) <= 0) {
+                bz--;
+            }
+            double z = (bz + 1) / 2.0 - 0.5;
+            int n = Mesh.px(foot - z);
+            Img strip = drawn.sub(c * 8, 0, 8, 32).tile(8, n + 32).sub(0, Math.floorMod(-n, 32), 8, n).loose();
+            if (!strip.blank()) {
+                mesh.floor(strip, bx / 2.0, z, 1 / 256.0);
+            }
         }
     }
 

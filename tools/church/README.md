@@ -60,6 +60,7 @@ two blocks a tile, 16 px a block.
   `headspace/96.json`, `HsMap.builtAt`; the engine draws nothing there and the model's solids, the hill, the roof and
   walls of the way in, are `hs_built` blocks over the tiles' own ground). It rewrites the tiles' cells, levels and
   kinds inside the area (and the row south of it back at the ground), keeps everything else.
+  The path before it goes on under the hill (`path()`): OMORI's row of it, repeated north (2026-12-26).
 - `BasilCave.java` (97, the OLD SHOE's clearing, the whole map; 2026-12-12): the map's tiles, trees and flowers stay
   the engine's, dimmed (`"tint": 0.7`: OMORI's shade of black at alpha 0x4D over the whole map, its "ABOVE ALL - II"
   layer); the model adds the cave round them, the user's "se debe entender como una cueva": a dome of the mod's earth

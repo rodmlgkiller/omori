@@ -2306,3 +2306,10 @@ queda atras"
 The fall (the user, 2026-12-26): "la caida debe ser boca abajo sin mucha animacion por parte del personaje", "solo
 rotar sobre si mismo como en el juego original y un ligero movimiento en los brazos y piernas relajados": OMORI face
 down as seen from above, turning slowly about itself, its limbs loose, its head turned a little so it can be made out.
+
+## The path before BASIL's mound (2026-12-26)
+
+The user, with a screenshot: "en la entrada de la cueva hay este patron en el suelo que se rompe podrias loopearlos
+hasta que se meta debajo del modelo de la cueva?". OMORI's path stops at the row before the model; its own row is
+repeated north, column by column, to half a block inside the hill (`tools/church/BasilMound.path()`); the three looks
+of the path (`96_built`, `96_s1_built`, `96_s2_built`). Sheet: `casa_de_basil/4_el_camino.png`.

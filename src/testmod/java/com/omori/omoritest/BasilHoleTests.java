@@ -184,6 +184,27 @@ final class BasilHoleTests {
         });
         commands(1, "gamemode creative", "gamerule sendCommandFeedback true");
 
+        // The path before the mound going on under its hill, at each of the path's looks (screenshots only).
+        section("basil_path");
+        commands(1, "gamerule sendCommandFeedback false", "class @s omori", "gamemode spectator", "vastforest unlock all",
+                "execute in omori:neighbors_room run tp @s 10.0 8 -7.5 0 0");
+        useNeighbors(WhiteSpaceObject.NR_TOP_DOOR);
+        for (int count : new int[]{0, 5, 12}) {
+            int stage = count == 0 ? 0 : count == 5 ? 1 : 2;
+            serverCheck(1, count + " KEYS", player -> {
+                Hangman.set(player, new KeyData(new ArrayList<>(ALL.subList(0, count)), false));
+                return true;
+            });
+            until(40, "...stage " + stage, () -> BasilStage.seen() == stage);
+            commands(1, forestTp(96, 15.6F, 67.4F, 2, 90, 38));
+            step(OmoriTestMod.seenAfter(96, 15, 67) + 30, () -> screenshot("omoritest_path_east_" + stage + ".png"));
+            commands(1, forestTp(96, 6.4F, 67.4F, 2, -90, 38));
+            step(30, () -> screenshot("omoritest_path_west_" + stage + ".png"));
+            commands(1, forestTp(96, 11, 71, 4, 180, 32));
+            step(30, () -> screenshot("omoritest_path_south_" + stage + ".png"));
+        }
+        commands(1, "gamemode creative", "gamerule sendCommandFeedback true");
+
         section("white_door_skip");
         commands(1, "gamerule sendCommandFeedback false", "class @s omori", "gamemode creative");
         commands(20, "execute in omori:white_space run tp @s -3.5 1 -3.5 180 15");
