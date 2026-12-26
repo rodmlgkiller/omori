@@ -201,6 +201,11 @@ public final class ModSounds {
     /** SOMETHING in WHITE SPACE's way back, for the OMORI it was not made for (OmoriSource SE_something_ALT). */
     public static final DeferredHolder<SoundEvent, SoundEvent> DEFEAT_SOMETHING = register("defeat.something");
 
+    /** The fall into the hole in BASIL's house, as OMORI's map 148 plays its falls: a hum dying away, the fall's tune, the splash. */
+    public static final DeferredHolder<SoundEvent, SoundEvent> BASIL_FALL_HUM = register("blackspace.se.xx_ambient_loop");
+    public static final DeferredHolder<SoundEvent, SoundEvent> BASIL_FALL_TUNE = register("blackspace.se.perfect_descent");
+    public static final DeferredHolder<SoundEvent, SoundEvent> BASIL_FALL_SPLASH = register("blackspace.se.basil_splash");
+
     private ModSounds() {
     }
 

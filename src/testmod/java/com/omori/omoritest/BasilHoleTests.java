@@ -15,6 +15,7 @@ import com.omori.omorimod.client.OmoriMessageBox;
 import com.omori.omorimod.headspace.HsWorld;
 import com.omori.omorimod.headspace.MariEntity;
 import com.omori.omorimod.headspace.MariStory;
+import com.omori.omorimod.hangman.ModEntities;
 import com.omori.omorimod.headspace.Stranger;
 import com.omori.omorimod.neighbors.NeighborsRoom;
 import com.omori.omorimod.whitespace.WhiteSpace;
@@ -121,12 +122,16 @@ final class BasilHoleTests {
         });
         step(20, () -> screenshot("omoritest_hole_going_dark.png"));
         until(200, "YES: falling", () -> hole() != null && hole().fallingForTests() >= 0);
-        for (int i = 0; i < 9; i++) {
-            int n = i;
-            step(i == 0 ? 20 : 18, () -> screenshot("omoritest_hole_falling_" + n + ".png"));
+        // The fall at OMORI's own times: the dark, OMORI showing, its four sides, going down, the splash.
+        for (int at : new int[]{200, 388, 414, 438, 462, 486, 900, 1150}) {
+            until(700, "frame " + at + " of the fall", () -> hole() != null && hole().fallingForTests() >= at);
+            step(1, () -> screenshot("omoritest_hole_falling_" + at + ".png"));
         }
+        step(1, () -> check("the hum and the tune, no splash yet: " + hole().heardForTests(), hole().heardForTests().equals(java.util.List.of("hum", "tune"))));
+        step(1, () -> check("no music under the fall", ((com.omori.omorimod.mixin.client.MusicManagerAccessor) mc.getMusicManager()).omori$currentMusic() == null));
+        until(200, "the splash", () -> hole() != null && hole().heardForTests().contains("splash"));
         serverCheck(1, "still in the house as it falls", player -> Headspace.isIn(player.level()));
-        until(400, "fallen: BLACK SPACE", () -> mc.level != null && BlackSpace.isIn(mc.level));
+        until(700, "fallen: BLACK SPACE", () -> mc.level != null && BlackSpace.isIn(mc.level));
         step(5, () -> com.omori.omorimod.client.SceneScreen.speed = 10);
         step(100, () -> {
             check("...and nothing left of the scene", mc.screen == null && !ForestStoryClient.cinematicForTests());
@@ -182,6 +187,29 @@ final class BasilHoleTests {
             MariStory.reset(player);
             return true;
         });
+        commands(1, "gamemode creative", "gamerule sendCommandFeedback true");
+
+        // "Mari?" left behind where nothing is loaded, then OMORI to BLACK SPACE: she is not there (the user saw her).
+        section("mari_black_space");
+        commands(1, "gamerule sendCommandFeedback false", "class @s omori", "gamemode spectator", "vastforest unlock all",
+                "execute in omori:neighbors_room run tp @s 10.0 8 -7.5 0 0");
+        useNeighbors(WhiteSpaceObject.NR_TOP_DOOR);
+        commands(20, forestTp(96, 11, 71, 4, 180, 32));
+        serverCheck(20, "\"Mari?\" following it on the path", player -> MariStory.summonFor(player) != null);
+        commands(1, "tp @s ~20000 ~ ~20000");
+        step(200, () -> {
+        });
+        serverCheck(1, "(left behind: not to be found)", player -> MariStory.find(player.server) == null);
+        serverCheck(1, "(to BLACK SPACE, a player again)", player -> {
+            player.setGameMode(net.minecraft.world.level.GameType.SURVIVAL);
+            BlackSpace.send(player);
+            return true;
+        });
+        until(400, "in BLACK SPACE", () -> mc.level != null && BlackSpace.isIn(mc.level));
+        step(100, () -> screenshot("omoritest_mari_not_in_black_space.png"));
+        serverCheck(1, "no \"Mari?\" in BLACK SPACE", player -> player.serverLevel().getEntities(ModEntities.MARI.get(), m -> true).isEmpty());
+        serverCheck(1, "...not even summoned there", player -> MariStory.summonFor(player) == null
+                && player.serverLevel().getEntities(ModEntities.MARI.get(), m -> true).isEmpty());
         commands(1, "gamemode creative", "gamerule sendCommandFeedback true");
 
         // The path before the mound going on under its hill, at each of the path's looks (screenshots only).

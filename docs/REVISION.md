@@ -2313,3 +2313,29 @@ The user, with a screenshot: "en la entrada de la cueva hay este patron en el su
 hasta que se meta debajo del modelo de la cueva?". OMORI's path stops at the row before the model; its own row is
 repeated north, column by column, to half a block inside the hill (`tools/church/BasilMound.path()`); the three looks
 of the path (`96_built`, `96_s1_built`, `96_s2_built`). Sheet: `casa_de_basil/4_el_camino.png`.
+
+## The fall into the hole, as OMORI's video of it (2026-12-26)
+
+The user sent a video ("Omori - Black Space All Rooms", its first 35 s): "los detalles de trozos de madera cayendo estan
+bien pero adapta todo lo demas a lo que puedes ver en el video y asegurate usar la misma musica". OMORI's map 148 (its
+page BLACKSPACE) gives the sounds: `xx_ambient_loop` at half speed dying away over 5 s, `SE_perfect_descent` at half
+speed, `se_basil_splash` at the end; the sprite `DW_PARTY_FALL` spinning clockwise, head first. Downloaded from
+OmoriSource with the user's permission ("descarga todo lo que necesites del repositorio"): `data/Map148.json` (109,882 B),
+`bgm/xx_ambient_loop.ogg` (130,142), `se/SE_perfect_descent.ogg` (462,148), `se/se_basil_splash.ogg` (88,961),
+`img/characters/DW_PARTY_FALL.png` (86,274, looked at only).
+
+From the dark (60 frames a second): 6.3 s of black with the hum; OMORI shows, small, in the middle, head first, a quarter
+turn every 0.4 s (front, left, back, right); 6 s later it goes down the picture (0.042 of it a second); at 20.7 s black
+and the splash; 4 s; BLACK SPACE. No speed lines (the video has none); the bits of boards stay (the user's). The tune is
+not on OMORI's soundtrack list, so no name box for it. Before this the fall was seen from above, face down and turning
+in the picture's plane: "boca abajo" meant head first.
+
+## "Mari?" never in BLACK SPACE (2026-12-26)
+
+The user: "en la prueva mari llego a aparecer en el blackspace pero se supone que eso no debe ocurrir nunca". Left behind
+where nothing is loaded (flown away as a spectator), she was not found as OMORI changed dimension, so "catching up" made a
+new one of her beside it, wherever it was. Now: nothing spawns her where she never goes (`MariStory.noMari`), no copy of
+her comes in there, `/mari summon` there does nothing, and left behind she is at the picnic, waiting.
+
+Then (the user, the same day): "que este cayendo bocabajo pero sin animacion como si estubiera de pie": its body as it
+stands, upside down, no limbs moving; the quarter turns stay (OMORI's spinning).

@@ -5,11 +5,9 @@ import com.omori.omorimod.headspace.BasilHole;
 import com.omori.omorimod.headspace.BasilStage;
 import com.omori.omorimod.headspace.Headspace;
 import com.omori.omorimod.headspace.Stranger;
-import com.omori.omorimod.sound.ModSounds;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.model.HumanoidModel;
 import net.minecraft.client.player.LocalPlayer;
-import net.minecraft.sounds.Music;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.MoverType;
@@ -28,7 +26,7 @@ import net.neoforged.neoforge.client.event.SelectMusicEvent;
 /**
  * The hole in BASIL's house on the client (headspace/BasilHole): SOMETHING's fear rising on an OMORI as it nears it
  * (SomethingStalkerClient draws it), its step back from the edge, and, jumping (BasilHoleScenes), its fall: its limbs,
- * its music.
+ * no music under it.
  */
 @EventBusSubscriber(modid = OmoriMod.MOD_ID, value = Dist.CLIENT)
 public final class BasilHoleClient {
@@ -71,13 +69,9 @@ public final class BasilHoleClient {
         return falling && entity == Minecraft.getInstance().player;
     }
 
-    /** Its limbs as it falls face down: loose, its arms out, its knees a little bent, swaying slowly (the user, 2026-12-26). */
-    static float[] pose(HumanoidModel<?> model, float ageInTicks) {
-        float a = Mth.sin(ageInTicks * 0.09F), b = Mth.sin(ageInTicks * 0.09F + 1.9F);
-        float[] v = FollowUpMotion.pose().torso(0, 0, 0).head(-0.35F, 0.85F, 0)
-                .rArm(0.35F + 0.1F * a, 0, 1.25F + 0.12F * b, 0.45F + 0.1F * a).lArm(0.3F + 0.1F * b, 0, -1.15F + 0.12F * a, 0.55F + 0.1F * b)
-                .rLeg(0.1F + 0.1F * b, 0.05F, 0.2F + 0.05F * a, 0.55F + 0.15F * a)
-                .lLeg(0.2F + 0.1F * a, -0.05F, -0.18F - 0.05F * b, 0.8F + 0.15F * b).v;
+    /** Its limbs as it falls head first: as it stands, still (the user: "sin animacion como si estubiera de pie"). */
+    static float[] pose(HumanoidModel<?> model) {
+        float[] v = FollowUpMotion.pose().torso(0, 0, 0).head(0, 0, 0).rArm(0, 0, 0, 0).lArm(0, 0, 0, 0).rLeg(0, 0, 0, 0).lLeg(0, 0, 0, 0).v;
         model.head.xRot = model.head.yRot = 0;
         return FollowUpClient.posed(model, v, 1, 1);
     }
@@ -107,14 +101,11 @@ public final class BasilHoleClient {
         }
     }
 
-    /**
-     * Its fall's song. OMORI plays it on its DESCENT map (148); that file is not in the mod yet, so THE ABYSS's
-     * "Undertow" stands in for it.
-     */
+    /** Nothing playing under its fall: only the fall's own sounds (BasilHoleScenes), as OMORI stops its map's song. */
     @SubscribeEvent(priority = EventPriority.LOWEST)
     public static void onSelectMusic(SelectMusicEvent event) {
         if (falling) {
-            event.setMusic(new Music(ModSounds.ABYSS_MUSIC.get(0), 0, 0, true));
+            event.setMusic(null);
         }
     }
 

@@ -3,11 +3,13 @@ package com.omori.omorimod.client;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.omori.omorimod.headspace.BasilHole;
 import com.omori.omorimod.network.SceneActionPayload;
+import com.omori.omorimod.sound.ModSounds;
 import com.omori.omorimod.whitespace.Scene;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.inventory.InventoryScreen;
 import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.client.resources.sounds.SimpleSoundInstance;
 import net.minecraft.network.chat.Component;
 import net.minecraft.util.Mth;
 import net.minecraft.world.phys.Vec3;
@@ -15,24 +17,36 @@ import org.jetbrains.annotations.Nullable;
 import org.joml.Quaternionf;
 import org.joml.Vector3f;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Random;
 
 /**
  * At the edge of the hole in BASIL's house (headspace/BasilHole, beat "basil_hole"): OMORI's eyes over it, looking down;
  * "It's a long way down... Do you want to jump?" (OMORI's words, map 434's event HOLE). NO: a step back. YES: the dark,
- * and OMORI falling in it (its own figure, face down and turning slowly, the dark rushing up past it), then BLACK SPACE.
+ * and OMORI falling in it as OMORI's own fall into BLACK SPACE goes (map 148, the user's video of it): the dark and a
+ * hum; then OMORI, small in the middle, head first and turning a quarter at a time, its tune; after a while it goes
+ * down out of the picture; the splash. Bits of the floor's boards fall with it (the user's). Then BLACK SPACE.
  */
 public final class BasilHoleScenes extends SceneScreen {
 
-    /** Frames (60 a second): the eyes going over the edge; the question's pause; the dark coming; the fall. */
-    private static final int LOOKING = 80, PAUSE = 30, DARK = 90, FALL = 540;
+    /** Frames (60 a second): the eyes going over the edge; the question's pause; the dark coming. */
+    private static final int LOOKING = 80, PAUSE = 30, DARK = 60;
+    /** The fall's, from the dark: OMORI shows; it starts down the picture; the splash; BLACK SPACE. */
+    private static final int APPEAR = 378, DRIFT = APPEAR + 360, SPLASH = 1242, FALL = SPLASH + 240;
+    /** Frames each of its four sides is shown (OMORI's spinning step), and how long its hum takes to die. */
+    private static final int TURN = 24, HUM_DIES = 300;
     /** How long ago the fall's figure began (frames; -1: not falling). */
     private float fallen = -1;
     private static boolean drawing;
+    /** The fall's sounds, in the order they were started. */
+    private final List<String> heard = new ArrayList<>();
+    private SomethingArt.Loop hum;
+    private SimpleSoundInstance tune;
+    private float hums;
 
     /** Whether its falling figure is being drawn now: nothing of the world's with it (its name, its emotion's aura). */
-    static boolean drawing() {
+    public static boolean drawing() {
         return drawing;
     }
 
@@ -94,6 +108,21 @@ public final class BasilHoleScenes extends SceneScreen {
 
     private boolean fall(float frames) {
         fallen = frames;
+        hums = frames >= SPLASH ? 0 : Mth.clamp(1 - (frames - APPEAR) / HUM_DIES, 0, 1);
+        if (hum == null && !heard.contains("hum")) {
+            heard.add("hum");
+            hum = new SomethingArt.Loop(ModSounds.BASIL_FALL_HUM.get(), () -> hums, () -> 1F);
+            Minecraft.getInstance().getSoundManager().play(hum);
+        }
+        if (frames >= APPEAR && !heard.contains("tune")) {
+            heard.add("tune");
+            tune = SimpleSoundInstance.forUI(ModSounds.BASIL_FALL_TUNE.get(), 1, 1);
+            Minecraft.getInstance().getSoundManager().play(tune);
+        }
+        if (frames >= SPLASH && !heard.contains("splash")) {
+            heard.add("splash");
+            Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(ModSounds.BASIL_FALL_SPLASH.get(), 1, 1));
+        }
         if (frames >= FALL) {
             fallen = -1;
             BasilHoleClient.fall(false);
@@ -104,12 +133,22 @@ public final class BasilHoleScenes extends SceneScreen {
 
     @Override
     void putBack() {
+        hums = 0;
+        // (Its tune cut off only if the fall was broken off: at its end it dies away by itself in BLACK SPACE.)
+        if (fallen >= 0 && tune != null) {
+            Minecraft.getInstance().getSoundManager().stop(tune);
+        }
         BasilHoleClient.fall(false);
     }
 
     /** For tests: how far into its fall (frames), -1 not falling. */
     public float fallingForTests() {
         return fallen;
+    }
+
+    /** For tests: which of the fall's sounds have been started. */
+    public List<String> heardForTests() {
+        return heard;
     }
 
     @Override
@@ -128,36 +167,20 @@ public final class BasilHoleScenes extends SceneScreen {
         graphics.pose().pushPose();
         graphics.pose().translate(0, 0, 200);
         graphics.fill(0, 0, width, height, 0xFF000000);
-        // How much of it shows: out of the dark, and into it again at its end.
-        float show = Math.min(Mth.clamp(f / 60, 0, 1), Mth.clamp((FALL - f) / 80, 0, 1));
-        streaks(graphics, f, show, false);
-        figure(graphics, f, show);
-        graphics.pose().translate(0, 0, 300);
-        streaks(graphics, f, show, true);
-        // (Over all of it, the dark: the figure has no see-through of its own.)
-        if (show < 1) {
-            graphics.fill(0, 0, width, height, Math.round((1 - show) * 255) << 24);
+        if (f < SPLASH) {
+            boards(graphics, f, Mth.clamp(f / 60, 0, 1));
+            if (f >= APPEAR) {
+                figure(graphics, f - APPEAR);
+            }
         }
         graphics.pose().popPose();
     }
 
-    /** The dark going up past it: thin pale lines and bits of the floor's boards; a few before it, quicker and longer. */
-    private void streaks(GuiGraphics graphics, float f, float show, boolean before) {
-        Random r = new Random(before ? 91 : 7);
+    /** Bits of the floor's boards falling with it, going up past it. */
+    private void boards(GuiGraphics graphics, float f, float show) {
+        Random r = new Random(7);
         RenderSystem.enableBlend();
-        int lines = before ? 10 : 70;
         float quicker = 1 + Mth.clamp(f / FALL, 0, 1);
-        for (int i = 0; i < lines; i++) {
-            float x = r.nextFloat() * width, speed = (before ? 9 : 2 + r.nextFloat() * 4) * height / 480F;
-            int length = Math.round((before ? 60 : 10 + r.nextInt(30)) * height / 480F * quicker), alpha = Math.round(show * (before ? 70 : 30 + r.nextInt(90)));
-            float span = height + length, y = span - (r.nextFloat() * span + f * speed * quicker) % span - length;
-            if (alpha > 3) {
-                graphics.fill((int) x, (int) y, (int) x + (before ? 2 : 1), (int) y + length, alpha << 24 | 0xD8CCD4);
-            }
-        }
-        if (before) {
-            return;
-        }
         for (int i = 0; i < 16; i++) {
             float x = r.nextFloat() * width, speed = (0.8F + r.nextFloat()) * height / 480F, turn = r.nextFloat() * 6.28F + f * (r.nextFloat() - 0.5F) * 0.06F;
             float w = (10 + r.nextInt(26)) * height / 480F, h = w * 0.3F, span = height + 80, y = span - (r.nextFloat() * span + f * speed * quicker) % span - 40;
@@ -170,20 +193,19 @@ public final class BasilHoleScenes extends SceneScreen {
     }
 
     /**
-     * OMORI, its own figure, falling face down as one looking down after it sees it: its back, turning slowly about itself,
-     * smaller and smaller into the dark.
+     * OMORI, its own figure, as small as in OMORI's picture, head first: its front, its left, its back, its right, one
+     * after another; still in the middle, then down the picture till it is gone. {@code f}: frames since it showed.
      */
-    private void figure(GuiGraphics graphics, float f, float show) {
+    private void figure(GuiGraphics graphics, float f) {
         LocalPlayer player = Minecraft.getInstance().player;
-        if (player == null || show <= 0) {
+        if (player == null) {
             return;
         }
-        float t = Mth.clamp(f / FALL, 0, 1);
-        float scale = height * Mth.lerp(t, 0.27F, 0.09F);
-        float x = width / 2F, y = height * 0.5F;
-        // (Upside down is the right way up here; the order is the last turn first: its back to us, leaning a little so its
-        // bent knees and arms show, and the whole of it turning.)
-        Quaternionf turn = new Quaternionf().rotateZ(Mth.PI + 2.4F + f / 55).rotateX(-0.45F).rotateY(Mth.PI);
+        float scale = height * 0.052F;
+        // (0.04 of the picture a second, as in the video.)
+        float x = width / 2F, y = height * (0.42F + 0.0007F * Math.max(0, f - (DRIFT - APPEAR)));
+        // (No turn upright: so it is upside down here.)
+        Quaternionf turn = new Quaternionf().rotateY(-Mth.HALF_PI * ((int) (f / TURN) % 4));
         Vector3f middle = new Vector3f(0, player.getBbHeight() / 2, 0);
         Vector3f offset = turn.transform(new Vector3f(middle)).negate();
         float body = player.yBodyRot, bodyWas = player.yBodyRotO, yaw = player.getYRot(), pitch = player.getXRot(), head = player.yHeadRot, headWas = player.yHeadRotO;
@@ -195,6 +217,14 @@ public final class BasilHoleScenes extends SceneScreen {
         InventoryScreen.renderEntityInInventory(graphics, x, y, scale, offset, turn, null, player);
         graphics.flush();
         drawing = false;
+        if (f < TURN) {
+            // (Out of the dark: the figure has no see-through of its own.)
+            graphics.pose().pushPose();
+            graphics.pose().translate(0, 0, 300);
+            int half = Math.round(scale * 2);
+            graphics.fill((int) x - half, (int) y - half, (int) x + half, (int) y + half, Math.round((1 - f / TURN) * 255) << 24);
+            graphics.pose().popPose();
+        }
         player.yBodyRot = body;
         player.yBodyRotO = bodyWas;
         player.setYRot(yaw);

@@ -552,7 +552,7 @@ public final class DefeatClient {
             float[] bends = !(entity instanceof Player) ? MariPoses.pose(model, entity, ageInTicks)
                     : SomethingPoseClient.acting(entity) ? SomethingPoseClient.pose(model, entity, ageInTicks)
                     : FearExitClient.acting(entity) ? FearExitClient.pose(model, entity, ageInTicks)
-                    : BasilHoleClient.falling(entity) ? BasilHoleClient.pose(model, ageInTicks)
+                    : BasilHoleClient.falling(entity) ? BasilHoleClient.pose(model)
                     : FollowUpClient.acting(entity) ? FollowUpClient.pose(model, entity, ageInTicks)
                     : AngryClient.acting(entity) ? AngryClient.pose(model, entity, ageInTicks)
                     : MementoClient.acting(entity) ? MementoClient.pose(model, entity, ageInTicks)

@@ -34,6 +34,10 @@ public abstract class ItemInHandLayerMixin {
     @WrapOperation(method = "render(Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/MultiBufferSource;ILnet/minecraft/world/entity/LivingEntity;FFFFFF)V",
             at = @At(value = "INVOKE", target = "Lnet/minecraft/world/entity/LivingEntity;getMainHandItem()Lnet/minecraft/world/item/ItemStack;"))
     private ItemStack omori$mainHand(LivingEntity entity, Operation<ItemStack> original) {
+        // (Falling into the hole in BASIL's house: nothing in its hands, as in OMORI's picture of it.)
+        if (com.omori.omorimod.client.BasilHoleScenes.drawing()) {
+            return ItemStack.EMPTY;
+        }
         // (WHITE SPACE's chase: OMORI's knife out, whether it has found it yet or not. Sitting on the ground: its hands
         // resting, empty.)
         if (entity instanceof net.minecraft.world.entity.player.Player player && com.omori.omorimod.client.WhiteSpaceChaseClient.knifeOut(player)) {
@@ -57,6 +61,10 @@ public abstract class ItemInHandLayerMixin {
     @WrapOperation(method = "render(Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/MultiBufferSource;ILnet/minecraft/world/entity/LivingEntity;FFFFFF)V",
             at = @At(value = "INVOKE", target = "Lnet/minecraft/world/entity/LivingEntity;getOffhandItem()Lnet/minecraft/world/item/ItemStack;"))
     private ItemStack omori$offHand(LivingEntity entity, Operation<ItemStack> original) {
+        // (Falling into the hole in BASIL's house: nothing in its hands, as in OMORI's picture of it.)
+        if (com.omori.omorimod.client.BasilHoleScenes.drawing()) {
+            return ItemStack.EMPTY;
+        }
         return SitClient.handsInLap(entity) ? ItemStack.EMPTY : KnifeDisplay.shown(entity, InteractionHand.OFF_HAND, original.call(entity));
     }
 }

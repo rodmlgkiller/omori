@@ -215,6 +215,10 @@ public final class MariStory {
 
     /** A new "Mari?" at (at), the world's one from now on. */
     private static MariEntity spawn(ServerLevel level, Vec3 at, float yaw) {
+        // (Never where she never goes, whatever asks: the user, 2026-12-26.)
+        if (noMari(level.dimension())) {
+            return null;
+        }
         MariEntity mari = ModEntities.MARI.get().create(level);
         if (mari == null) {
             return null;
@@ -489,7 +493,10 @@ public final class MariStory {
             return;
         }
         Data data = data(level.getServer());
-        if (data.mariId == null && !data.away && data.appeared) {
+        if (noMari(level.dimension())) {
+            // (A copy of her kept there from before: she never comes in there.)
+            event.setCanceled(true);
+        } else if (data.mariId == null && !data.away && data.appeared) {
             data.mariId = mari.getUUID();
             data.tiedTo = mari.tiedTo();
             data.setDirty();
@@ -607,6 +614,9 @@ public final class MariStory {
 
     /** "Mari?" there (as after her cinematic), following the player, next to it (/mari summon, tests). */
     public static MariEntity summonFor(ServerPlayer player) {
+        if (noMari(player.level().dimension())) {
+            return null;
+        }
         reset(player);
         Data data = data(player.server);
         data.appeared = true;
@@ -832,6 +842,14 @@ public final class MariStory {
             return;
         }
         MariEntity old = loaded(server);
+        if (noMari(omori.level().dimension())) {
+            // Left behind (not to be found as it went there, onChangedDimension): she does not catch up into it, she is
+            // back at the picnic, waiting for it.
+            if (old == null || old.deleting() < 0) {
+                leftForThePicnic(omori, old);
+            }
+            return;
+        }
         if (old != null) {
             if (old.deleting() >= 0) {
                 // (Being deleted: she goes herself.)
@@ -1131,6 +1149,28 @@ public final class MariStory {
                 // Beside OMORI (a little behind it), not where it stands: its camera would be in her head.
                 Vec3 look = player.getLookAngle();
                 send(mari, player.serverLevel(), safeSpot(player.serverLevel(), player.position().add(-look.x * 1.5, 0, -look.z * 1.5)));
+            }
+        }
+    }
+
+    /** Her OMORI where she never goes, and she left behind (perhaps where nothing is loaded): a new one of her at the picnic. */
+    private static void leftForThePicnic(ServerPlayer player, @Nullable MariEntity old) {
+        ServerLevel forest = player.server.getLevel(Headspace.LEVEL);
+        if (forest == null) {
+            return;
+        }
+        if (old != null) {
+            old.letGo();
+            waitAtThePicnic(player, old);
+            return;
+        }
+        boolean toast = data(player.server).toast;
+        MariEntity mari = spawn(forest, picnic(), 0);
+        if (mari != null) {
+            mari.setWaitingFor(player.getUUID());
+            if (toast) {
+                mari.setToast(true);
+                mari.setHealth(1);
             }
         }
     }
