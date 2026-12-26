@@ -128,6 +128,10 @@ two blocks a tile, 16 px a block.
   The fifth round (2026-12-14): the seat square, 11 x 11 px on four legs, its middle on the desk's (DESK_Z); the back
   over its east 4 px, 14 px tall, each face the seat's picture with its rim in the chair's darkest purple (`rim`,
   `darkest`); the desk's candle a thing of style 14 like the floor's.
+  Stage 2 (the house overgrown): OMORI draws brambles only on the floor's sides and bottom of its flat map; its own
+  strips of them go on along the side walls and the south wall (`overgrown`, 2026-12-26), and the json's `"hole"` lists
+  where the floor is gone, in blocks (headspace/BasilHole asks there whether to jump); down from its edge the floor's
+  boards on end, darker and darker (`pitSides`).
 - `Kit.java`: what all use (pictures, the Tiled map with its tilesets, the mesh of textured quads and its atlas, the
   offline camera). `Data.java`: the map as the mod's tile engine reads it (455, 456).
 - To read a map before building: `MapRender.java` (the map as OMORI draws it, each layer alone, a grid with the tiles'

@@ -675,6 +675,7 @@ public final class MariStory {
     public static void onServerTick(ServerTickEvent.Post event) {
         if (event.getServer().getTickCount() % 10 == 0) {
             tellLists(event.getServer());
+            event.getServer().getPlayerList().getPlayers().forEach(MariStory::leftOutsideTheHouse);
             catchUpUnloaded(event.getServer());
         }
         if (event.getServer().getTickCount() % 20 == 5) {
@@ -749,6 +750,9 @@ public final class MariStory {
      * glitch: she was never left behind). Whether she does.
      */
     public static boolean comeAlong(ServerPlayer player, ServerLevel fromLevel, Vec3 from) {
+        if (leftOutsideTheHouse(player)) {
+            return false;
+        }
         MariEntity mari = loaded(player.server);
         if (mari == null || mari.level() != fromLevel || !player.getUUID().equals(mari.owner()) || mari.vanished() || mari.isPassenger()
                 || mari.deleting() >= 0 || mari.held()
@@ -824,7 +828,7 @@ public final class MariStory {
             return;
         }
         ServerPlayer omori = server.getPlayerList().getPlayer(data.tiedTo);
-        if (omori == null || omori.isSpectator() || lost(omori.serverLevel(), omori.position())) {
+        if (omori == null || omori.isSpectator() || Stranger.inHouse(omori) || lost(omori.serverLevel(), omori.position())) {
             return;
         }
         MariEntity old = loaded(server);
@@ -1122,18 +1126,39 @@ public final class MariStory {
                 if (!mari.isToast() && event.getTo() == com.omori.omorimod.whitespace.WhiteSpace.LEVEL) {
                     OmoriMessages.show(player, Component.literal("MARI?"), Component.translatable(KEY + "waits"));
                 }
-                mari.setOwner(null);
-                mari.setWaitingFor(player.getUUID());
-                ServerLevel forest = player.server.getLevel(Headspace.LEVEL);
-                if (forest != null) {
-                    send(mari, forest, picnic());
-                }
+                waitAtThePicnic(player, mari);
             } else {
                 // Beside OMORI (a little behind it), not where it stands: its camera would be in her head.
                 Vec3 look = player.getLookAngle();
                 send(mari, player.serverLevel(), safeSpot(player.serverLevel(), player.position().add(-look.x * 1.5, 0, -look.z * 1.5)));
             }
         }
+    }
+
+    /** Left where she never goes: back to the picnic, waiting for that OMORI. */
+    private static void waitAtThePicnic(ServerPlayer player, MariEntity mari) {
+        mari.setOwner(null);
+        mari.setWaitingFor(player.getUUID());
+        ServerLevel forest = player.server.getLevel(Headspace.LEVEL);
+        if (forest != null) {
+            send(mari, forest, picnic());
+        }
+    }
+
+    /**
+     * BASIL's house: she does not go in after OMORI. As it goes into WHITE SPACE, back to the picnic to wait for it, but
+     * without a word (the user, 2026-12-26). Whether it is in there.
+     */
+    private static boolean leftOutsideTheHouse(ServerPlayer player) {
+        if (player.isSpectator() || !Stranger.inHouse(player)) {
+            return false;
+        }
+        MariEntity mari = loaded(player.server);
+        if (mari != null && player.getUUID().equals(mari.owner()) && mari.deleting() < 0) {
+            mari.letGo();
+            waitAtThePicnic(player, mari);
+        }
+        return true;
     }
 
     /**

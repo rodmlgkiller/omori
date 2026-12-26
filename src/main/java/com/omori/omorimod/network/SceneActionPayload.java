@@ -49,6 +49,8 @@ public record SceneActionPayload(Action action) implements CustomPacketPayload {
         PICNIC_EAT,
         /** BASIL's house: STRANGER says OMORI can't start again: OMORI is FURIOUS (headspace/Stranger). */
         STRANGER_FURIOUS,
+        /** BASIL's house: jumped down its hole and fallen all the way (headspace/BasilHole): BLACK SPACE. */
+        BASIL_FALLEN,
         /** WHITE SPACE: OMORI's arrival is over (played or skipped): its way back may come (battle/OmoriDefeat). */
         INTRO_DONE,
         /** WHITE SPACE's LAPTOP showed the way to BLACK SPACE (client/BlackSpaceEntryScreen): in. */

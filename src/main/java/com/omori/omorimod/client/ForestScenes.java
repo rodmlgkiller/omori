@@ -293,7 +293,7 @@ final class ForestScenes extends SceneScreen {
      */
     private void stranger() {
         Vec3Box near = new Vec3Box();
-        then(call(StrangerClient::begin), f -> HeadspaceClient.settledIn() || f > 360, wait(20), call(() -> {
+        then(call(BasilKeyCounter::hold), call(StrangerClient::begin), f -> HeadspaceClient.settledIn() || f > 360, wait(20), call(() -> {
             var player = Minecraft.getInstance().player;
             if (player == null) return;
             // (From a hair before OMORI's eyes: from its eyes themselves, its own head is seen from inside.)
@@ -320,13 +320,18 @@ final class ForestScenes extends SceneScreen {
                     : message(name, said));
         }
         // (The user: "stranger se transparenta y desaparece": where he stands, facing OMORI.)
-        then(wait(30), call(StrangerClient::fade),
-                wait(StrangerClient.FADE_FRAMES + 30), call(() -> {
+        // Gone: the dark, the first KEY's sound, and where he stood, the count of the KEYS found (the user, 2026-12-26).
+        then(wait(30), call(StrangerClient::fade), wait(StrangerClient.FADE_FRAMES + 30), fade(1, 50), wait(20),
+                sound(ModSounds.HANGMAN_KEY_1, 1), wait(100), call(() -> {
+                    net.minecraft.world.phys.Vec3 count = BasilKeyCounter.place();
+                    ForestStoryClient.cinematic(near.nearer, null, near.at, count, count, 4000);
+                    BasilKeyCounter.reveal();
+                }), fade(0, 40), sound(ModSounds.HANGMAN_KEY_2, 1), wait(200), call(() -> {
                     net.minecraft.world.phys.Vec3 from = ForestStoryClient.cameraNow();
                     var player = Minecraft.getInstance().player;
                     if (from != null && player != null) {
                         net.minecraft.world.phys.Vec3 eyes = player.getEyePosition().add(player.getLookAngle().scale(STRANGER_OFF_EYES));
-                        ForestStoryClient.cinematic(from, null, eyes, near.look, eyes.add(player.getLookAngle()), 1000);
+                        ForestStoryClient.cinematic(from, null, eyes, BasilKeyCounter.place(), eyes.add(player.getLookAngle()), 1000);
                     }
                 }), wait(60), call(ForestStoryClient::endCinematic), call(StrangerClient::end));
     }
@@ -341,6 +346,7 @@ final class ForestScenes extends SceneScreen {
     void putBack() {
         if (com.omori.omorimod.headspace.Stranger.BEAT.equals(beat)) {
             StrangerClient.end();
+            BasilKeyCounter.release();
         }
     }
 

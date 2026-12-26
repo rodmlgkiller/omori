@@ -122,13 +122,13 @@ public final class WhiteSpaceStory {
     /** Plays a scene on the player's screen; what comes of it is only taken for that scene (see {@link #act}). */
     public static void play(ServerPlayer player, Scene scene) {
         IN_SCENE.put(player.getUUID(), scene);
-        PacketDistributor.sendToPlayer(player, new ScenePayload(scene, !withoutKnife(player)));
+        PacketDistributor.sendToPlayer(player, new ScenePayload(scene, !withoutKnife(player), skippable(player, scene)));
     }
 
     /** A scene with its own "can open" (NEIGHBOR'S ROOM's door: not while its keyhole is locked). */
     public static void play(ServerPlayer player, Scene scene, boolean canOpen) {
         IN_SCENE.put(player.getUUID(), scene);
-        PacketDistributor.sendToPlayer(player, new ScenePayload(scene, canOpen));
+        PacketDistributor.sendToPlayer(player, new ScenePayload(scene, canOpen, skippable(player, scene)));
     }
 
     /** Whether the player is in that scene; it is over for it then. */
@@ -181,6 +181,10 @@ public final class WhiteSpaceStory {
             com.omori.omorimod.headspace.Stranger.furious(player);
             return;
         }
+        if (action == SceneActionPayload.Action.BASIL_FALLEN) {
+            com.omori.omorimod.headspace.BasilHole.fallen(player);
+            return;
+        }
         if (action == SceneActionPayload.Action.PICNIC_EAT) {
             com.omori.omorimod.headspace.Headspace.picnicEaten(player);
             return;
@@ -214,6 +218,7 @@ public final class WhiteSpaceStory {
                     // Through it: NEIGHBOR'S ROOM, as in OMORI (map 88).
                     ServerLevel level = player.serverLevel();
                     NeighborsRoom.arrive(player);
+                    player.setData(ModAttachments.WHITE_SPACE_PROGRESS, progress(player).withLeftByDoor());
                     door(level, WhiteSpaceObjectBlockEntity.CLOSE);
                 }
             }
@@ -224,6 +229,16 @@ public final class WhiteSpaceStory {
                 }
             }
         }
+    }
+
+    /**
+     * The WHITE DOOR's scene can be skipped once this player has gone out by it (the user, 2026-12-26). A world from before
+     * that was noted: anything only met beyond the door says it has (its keyhole, a KEY, STRANGER).
+     */
+    private static boolean skippable(ServerPlayer player, Scene scene) {
+        return scene == Scene.WHITE_DOOR && (progress(player).leftByDoor() || player.getData(ModAttachments.KEYHOLE_SEEN)
+                || !com.omori.omorimod.hangman.Hangman.get(player).letters().isEmpty()
+                || com.omori.omorimod.headspace.Stranger.state(player) != com.omori.omorimod.headspace.Stranger.UNMET);
     }
 
     /** One more thing looked at; after the fourth, the knife's scene starts (it lands when its sound is heard). */

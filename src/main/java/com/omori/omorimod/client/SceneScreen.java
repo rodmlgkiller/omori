@@ -137,6 +137,9 @@ public class SceneScreen extends Screen {
         Phase phase = Phase.OPENING;
         float phaseStart = frame();
         int selected, sounded;
+        /** After how many letters the typing stops a moment (-1: never), and for how many frames. */
+        int pauseAt = -1;
+        float pauseFrames;
         /** Frames a letter takes to be typed (OMORI's 1; more: said slowly, each letter heard). */
         float pace = 1;
         /** Said slower and slower from this share of its letters on (-1: never), each letter at last {@code slowTo} frames. */
@@ -160,9 +163,15 @@ public class SceneScreen extends Screen {
         int typed() {
             return switch (phase) {
                 case OPENING -> -1;
-                case TYPING -> slowFrom < 0 ? (int) ((frame() - phaseStart) / pace) : slowing(frame() - phaseStart);
+                case TYPING -> slowFrom < 0 ? (int) (spent() / pace) : slowing(spent());
                 default -> Integer.MAX_VALUE;
             };
+        }
+
+        /** Frames of typing so far, its pause not counted. */
+        private float spent() {
+            float spent = frame() - phaseStart, at = pauseAt * pace;
+            return pauseAt < 0 || spent < at ? spent : spent < at + pauseFrames ? at : spent - pauseFrames;
         }
 
         /** Frames letter {@code i} takes (at its pace, or slowing towards the end). */
@@ -210,6 +219,11 @@ public class SceneScreen extends Screen {
     /** The SKETCHBOOK's page shown, or -1. */
     int page = -1;
     private boolean keyPressed;
+    /** A skip button (bottom right, as WHITE SPACE's intro has), and what it does: null, none. */
+    @Nullable
+    private SkipButton skipButton;
+    @Nullable
+    private Runnable skipped;
     /** A line holding everything still (held), and whether a key or button has let it go. */
     private boolean holding, released;
     /** Over the screen while a line holds everything: red, a fifth of it; how long before a key lets it go (ms). */
@@ -224,6 +238,15 @@ public class SceneScreen extends Screen {
     }
 
     /** One of OMORI's scenes (the server's word: ScenePayload), played by its place's own. */
+    public static SceneScreen of(Scene scene, boolean canOpen, boolean skippable) {
+        SceneScreen screen = of(scene, canOpen);
+        if (skippable && canOpen && screen instanceof WhiteSpaceScenes white) {
+            white.skippable();
+        }
+        return screen;
+    }
+
+    /** The same with no skip button. */
     public static SceneScreen of(Scene scene, boolean canOpen) {
         return switch (scene) {
             case WHITE_DOOR, LAPTOP, SKETCHBOOK, LIGHTBULB -> WhiteSpaceScenes.forScene(scene, canOpen);
@@ -289,6 +312,9 @@ public class SceneScreen extends Screen {
         }
         if (screen == null) {
             screen = AbyssScenes.forBeat(beat);
+        }
+        if (screen == null) {
+            screen = BasilHoleScenes.forBeat(beat);
         }
         if (screen == null) {
             // (Nobody's: nothing to play, over at once; the server is told so all the same.)
@@ -602,6 +628,19 @@ public class SceneScreen extends Screen {
         };
     }
 
+    /** A line with a choice, its typing stopping {@code frames} after its first {@code at} letters. */
+    Step pausing(Component text, int at, int frames, List<Component> choices, int cancel, IntConsumer chosen) {
+        Step step = message(text, choices, cancel, chosen);
+        return f -> {
+            boolean done = step.update(f);
+            if (message != null && message.text == text) {
+                message.pauseAt = at;
+                message.pauseFrames = frames;
+            }
+            return done;
+        };
+    }
+
     /** A line someone says slower and slower: at OMORI's speed until {@code from} of its letters, then up to {@code to} frames a letter. */
     Step slowing(@Nullable Component speaker, Component text, float from, float to) {
         Step step = message(speaker, text);
@@ -713,6 +752,10 @@ public class SceneScreen extends Screen {
         if (release()) {
             return true;
         }
+        if (skipButton != null && button == GLFW.GLFW_MOUSE_BUTTON_LEFT && skipButton.clicked(mouseX, mouseY, width, height)) {
+            skip();
+            return true;
+        }
         if (button == GLFW.GLFW_MOUSE_BUTTON_RIGHT) {
             cancel();
         } else if (page >= 0) {
@@ -721,6 +764,26 @@ public class SceneScreen extends Screen {
             confirm();
         }
         return true;
+    }
+
+    /** A skip button from now on, doing that; null: no more. */
+    void skipWith(@Nullable Runnable action) {
+        skipped = action;
+        skipButton = action == null ? null : new SkipButton();
+    }
+
+    /** Its skip button clicked (for tests too): nothing, without one. */
+    public void skip() {
+        Runnable action = skipped;
+        if (action != null) {
+            skipWith(null);
+            action.run();
+        }
+    }
+
+    /** Whether it has a skip button. */
+    public boolean skippableNow() {
+        return skipped != null;
     }
 
     /** Z: a line typed out at once, or over (with the choice the hand is on). */
@@ -903,6 +966,12 @@ public class SceneScreen extends Screen {
             if (message.phase == Phase.WAITING && !message.choices.isEmpty()) {
                 OmoriMessageBox.drawChoices(graphics, shownChoices(message), message.selected, message.text);
             }
+            graphics.pose().popPose();
+        }
+        if (skipButton != null) {
+            graphics.pose().pushPose();
+            graphics.pose().translate(0, 0, 400);
+            skipButton.render(graphics, mouseX, mouseY, width, height);
             graphics.pose().popPose();
         }
         if (holding) {

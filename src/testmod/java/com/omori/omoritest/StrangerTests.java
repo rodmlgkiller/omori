@@ -157,6 +157,16 @@ final class StrangerTests {
             int n = i;
             step(10, () -> screenshot("omoritest_stranger_goes_" + n + ".png"));
         }
+        until(400, "the dark, then the count of KEYS", () -> com.omori.omorimod.client.BasilKeyCounter.shownForTests() != null);
+        for (int i = 0; i < 4; i++) {
+            int n = i;
+            step(i == 0 ? 1 : 3, () -> screenshot("omoritest_stranger_count_" + n + ".png"));
+        }
+        step(20, () -> {
+            check("the count of KEYS: " + com.omori.omorimod.client.BasilKeyCounter.shownForTests(),
+                    "0/12".equals(com.omori.omorimod.client.BasilKeyCounter.shownForTests()));
+            screenshot("omoritest_stranger_count.png");
+        });
         until(300, "his scene over", () -> scene() == null && !StrangerClient.inSceneForTests());
         step(5, () -> {
             check("gone, the camera OMORI's again", StrangerClient.rowForTests() == -1 && !ForestStoryClient.cinematicForTests());

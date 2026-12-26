@@ -190,6 +190,10 @@ public final class SomethingStalkerClient {
     }
 
     /** Whether it has been looked at, and so is heard. */
+    public static float fearForTests() {
+        return fear;
+    }
+
     public static boolean metForTests() {
         return met;
     }
@@ -252,17 +256,20 @@ public final class SomethingStalkerClient {
         if (full >= 0 && now - full > 6000) {
             full = -1;
         }
-        fear += (told - fear) * 0.1F;
-        if (Math.abs(told - fear) < 0.003F) {
-            fear = told;
+        // (And at the edge of the hole in BASIL's house: BasilHoleClient.)
+        float lure = BasilHoleClient.fear(), toward = Math.max(told, lure);
+        fear += (toward - fear) * 0.1F;
+        if (Math.abs(toward - fear) < 0.003F) {
+            fear = toward;
         }
-        if (met && fear > 0.03F && (heart == null || heart.isStopped() || !mc.getSoundManager().isActive(heart))) {
-            heart = new SomethingArt.Loop(ModSounds.LOW_HEALTH_HEARTBEAT.get(), () -> met && fear > 0.03F ? Math.min(1, 0.15F + fear) : 0,
+        boolean heard = met || lure > 0;
+        if (heard && fear > 0.03F && (heart == null || heart.isStopped() || !mc.getSoundManager().isActive(heart))) {
+            heart = new SomethingArt.Loop(ModSounds.LOW_HEALTH_HEARTBEAT.get(), () -> (met || BasilHoleClient.fear() > 0) && fear > 0.03F ? Math.min(1, 0.15F + fear) : 0,
                     () -> 0.85F + 0.45F * fear);
             mc.getSoundManager().play(heart);
         }
-        if (met && fear > 0.25F && (hum == null || hum.isStopped() || !mc.getSoundManager().isActive(hum))) {
-            hum = new SomethingArt.Loop(SomethingArt.event("something.amb_kettle"), () -> met && fear > 0.25F ? (fear - 0.25F) * 1.1F : 0,
+        if (heard && fear > 0.25F && (hum == null || hum.isStopped() || !mc.getSoundManager().isActive(hum))) {
+            hum = new SomethingArt.Loop(SomethingArt.event("something.amb_kettle"), () -> (met || BasilHoleClient.fear() > 0) && fear > 0.25F ? (fear - 0.25F) * 1.1F : 0,
                     () -> 0.8F + 0.3F * fear);
             mc.getSoundManager().play(hum);
         }
@@ -406,7 +413,7 @@ public final class SomethingStalkerClient {
         graphics.pose().popPose();
     }
 
-    private static void render(GuiGraphics graphics, DeltaTracker delta) {
+    static void render(GuiGraphics graphics, DeltaTracker delta) {
         if (fear <= 0.005F) {
             return;
         }

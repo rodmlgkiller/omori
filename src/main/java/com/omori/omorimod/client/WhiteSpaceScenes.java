@@ -4,6 +4,7 @@ import com.omori.omorimod.network.SceneActionPayload;
 import com.omori.omorimod.sound.ModSounds;
 import com.omori.omorimod.whitespace.Scene;
 import net.minecraft.network.chat.Component;
+import net.neoforged.neoforge.network.PacketDistributor;
 
 import java.util.List;
 
@@ -38,6 +39,15 @@ final class WhiteSpaceScenes extends SceneScreen {
         return screen;
     }
 
+    /** The WHITE DOOR's scene skipped (gone out by it before): through at once, the door opened and closed behind. */
+    void skippable() {
+        skipWith(() -> {
+            PacketDistributor.sendToServer(new SceneActionPayload(SceneActionPayload.Action.OPEN_DOOR));
+            PacketDistributor.sendToServer(new SceneActionPayload(SceneActionPayload.Action.WALK_IN));
+            onClose();
+        });
+    }
+
     /** Event 2. */
     private void door() {
         // Tint white 30; the picture, wait 60, it shows over 60; tint back over 30; wait 20.
@@ -57,6 +67,7 @@ final class WhiteSpaceScenes extends SceneScreen {
                 now(join(erasePicture(2), wait(50), send(SceneActionPayload.Action.OPEN_DOOR), wait(120), tint(1, 120),
                         wait(100), send(SceneActionPayload.Action.WALK_IN), wait(40)));
             } else {
+                skipWith(null);
                 now(join(new Step[]{wait(20), message(line("white_door.stared"))}, erasePicture(2)));
             }
         }));

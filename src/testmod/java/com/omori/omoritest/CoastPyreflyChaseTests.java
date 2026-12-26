@@ -1010,6 +1010,7 @@ final class CoastPyreflyChaseTests {
         BasilStageTests.sectionsDrySky(mc);
         BasilStageTests.sectionsPathFirst(mc);
         StrangerTests.sectionsStranger(mc);
+        BasilHoleTests.sectionsBasilHole(mc);
         StrangerTests.sectionsDrySkySmooth(mc);
         ShoeChurchTests.sectionsShoeWalls(mc);
         ShoeChurchTests.sectionsChurchDoors(mc);

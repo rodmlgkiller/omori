@@ -49,7 +49,7 @@ public final class WhiteSpaceClient {
         event.register(NeighborsRoom.LEVEL.location(), new NeighborsRoomEffects());
         WhiteSpaceIntroPayload.clientHandler = payload -> introPending = payload.first();
         ScenePayload.clientHandler = payload -> Minecraft.getInstance().setScreen(
-                SceneScreen.of(payload.scene(), payload.canOpen()));
+                SceneScreen.of(payload.scene(), payload.canOpen(), payload.skippable()));
     }
 
     @SubscribeEvent

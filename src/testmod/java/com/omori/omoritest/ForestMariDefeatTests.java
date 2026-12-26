@@ -2259,7 +2259,7 @@ final class ForestMariDefeatTests {
         serverCheck(20, "(first arrival again)", player -> {
             var p = player.getData(com.omori.omorimod.ModAttachments.WHITE_SPACE_PROGRESS);
             player.setData(com.omori.omorimod.ModAttachments.WHITE_SPACE_PROGRESS,
-                    new com.omori.omorimod.whitespace.WhiteSpaceProgress(false, p.looked(), p.knifeFallen(), p.knifeFound(), p.meows()));
+                    new com.omori.omorimod.whitespace.WhiteSpaceProgress(false, p.looked(), p.knifeFallen(), p.knifeFound(), p.meows(), p.leftByDoor()));
             com.omori.omorimod.whitespace.WhiteSpace.leave(player);
             return true;
         });

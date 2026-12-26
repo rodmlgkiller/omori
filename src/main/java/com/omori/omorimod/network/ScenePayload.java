@@ -15,10 +15,11 @@ import java.util.function.Consumer;
 
 /**
  * Server -> client: play one of OMORI's scenes (see Scene; client/SceneScreen). {@code canOpen}: the WHITE
- * DOOR can be opened (OMORI only offers OPEN THE DOOR with its knife).
+ * DOOR can be opened (OMORI only offers OPEN THE DOOR with its knife). {@code skippable}: its scene has a skip button (the
+ * WHITE DOOR, once this player has gone out by it).
  */
 @EventBusSubscriber(modid = OmoriMod.MOD_ID)
-public record ScenePayload(Scene scene, boolean canOpen) implements CustomPacketPayload {
+public record ScenePayload(Scene scene, boolean canOpen, boolean skippable) implements CustomPacketPayload {
 
     public static final Type<ScenePayload> TYPE =
             new Type<>(ResourceLocation.fromNamespaceAndPath(OmoriMod.MOD_ID, "scene"));
@@ -26,6 +27,7 @@ public record ScenePayload(Scene scene, boolean canOpen) implements CustomPacket
     public static final StreamCodec<FriendlyByteBuf, ScenePayload> STREAM_CODEC = StreamCodec.composite(
             ByteBufCodecs.VAR_INT.map(i -> Scene.values()[i], Scene::ordinal), ScenePayload::scene,
             ByteBufCodecs.BOOL, ScenePayload::canOpen,
+            ByteBufCodecs.BOOL, ScenePayload::skippable,
             ScenePayload::new);
 
     /** Set by the client code. */

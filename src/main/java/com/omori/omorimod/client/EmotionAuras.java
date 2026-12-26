@@ -85,7 +85,8 @@ public final class EmotionAuras {
         // (A SAD OMORI's gloom, in its MEMENTO MORI: its aura bigger with each of its words typed, at its biggest once it is up;
         // client/MementoClient.)
         float gloom = MementoClient.aura(entity, event.getPartialTick());
-        if (emotion == Emotion.NEUTRAL && fury <= 0.01F || !visible(entity) || !ensureTextures()) {
+        // (Nor drawn with its figure on a screen, turned to the level's camera as it is: BasilHoleScenes.)
+        if (emotion == Emotion.NEUTRAL && fury <= 0.01F || BasilHoleScenes.drawing() || !visible(entity) || !ensureTextures()) {
             return;
         }
         if (emotion == Emotion.NEUTRAL) {

@@ -128,6 +128,8 @@ final class BasilHouse {
     final int planFloor;
     /** 434's: its floor as drawn (see-through where it is gone), its black growths, its shade. */
     Img eaten, growths, shade;
+    /** 434's: where the floor is gone, {x0, z0, x1, z1} in blocks (the json's "hole": headspace/BasilHole). */
+    final List<double[]> hole = new ArrayList<>();
     /** Plants walked through (no pot: 431's grass between the boards). */
     final java.util.Set<Object[]> soft = java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<>());
 
@@ -475,6 +477,7 @@ final class BasilHouse {
      */
     void pit() {
         int cellsGone = 0;
+        hole.clear();
         double x0 = 2 * X0, x1 = 2 * X1 + 2, z0 = 2 * Y0, z1 = 2 * DOOR_Y;
         Img black = Img.flat(32, 32, 0xFF000000);
         mesh.shade = 1;
@@ -500,9 +503,53 @@ final class BasilHouse {
                 }
                 cellsGone += hx - a;
                 mesh.solid(bx(a), 0, bz(hz), bx(hx), WALL, bz(hz + 1));
+                hole.add(new double[]{bx(a), bz(hz), bx(hx), bz(hz + 1)});
             }
         }
+        pitSides();
         notes.add(cellsGone + " half-block cells of the floor gone");
+    }
+
+    /** Down from the edge of what is gone, the floor's own boards on end, darker and darker into the dark: the hole's depth. */
+    void pitSides() {
+        mesh.shade = 1;
+        for (int hz = 0; hz < HZ; hz++) {
+            for (int hx = 0; hx < HX; hx++) {
+                if (!gone(hz, hx)) {
+                    continue;
+                }
+                if (!gone(hz - 1, hx)) {
+                    mesh.south(down(px(hx)), bx(hx), bz(hz), -BOARD * PX);
+                }
+                if (!gone(hz + 1, hx)) {
+                    mesh.north(down(px(hx) + 4), bx(hx + 1), bz(hz + 1), -BOARD * PX);
+                }
+                if (!gone(hz, hx - 1)) {
+                    mesh.east(down(pz(hz) + 2), bx(hx), bz(hz + 1), -BOARD * PX);
+                }
+                if (!gone(hz, hx + 1)) {
+                    mesh.west(down(pz(hz) + 6), bx(hx + 1), bz(hz), -BOARD * PX);
+                }
+            }
+        }
+    }
+
+    /** Half a block's width of the pit's side: boards on end, a dark gap between them, gone into black by its foot. */
+    Img down(int phase) {
+        int h = (int) (PIT * 16) - BOARD;
+        Img side = Img.flat(8, h, 0xFF000000);
+        for (int x = 0; x < 8; x++) {
+            int board = Math.floorDiv(phase + x, 8), at = Math.floorMod(phase + x, 8);
+            // (Each board broken off at its own length.)
+            int end = h - Math.floorMod(board * 37 + 11, 19);
+            for (int y = 0; y < end; y++) {
+                int c = floorTile.get(Math.floorMod(y, 32), Math.floorMod(phase + x, 32));
+                double deep = Math.max(0, 1 - y / (double) end);
+                double k = (at == 0 ? 0.2 : 0.5) * Math.pow(deep, 1.7);
+                side.set(x, y, 0xFF000000 | (int) ((c >> 16 & 255) * k) << 16 | (int) ((c >> 8 & 255) * k) << 8 | (int) ((c & 255) * k));
+            }
+        }
+        return side;
     }
 
     /** The walls wherever the floor ends, following its outline at half blocks; the doorway at the tongue's end. */
@@ -557,6 +604,41 @@ final class BasilHouse {
         }
     }
 
+    /** 434's brambles down its sides and along its foot, as OMORI draws them from above: the west's, the east's, the south's. */
+    static final int WEST_SIDE = 0, EAST_SIDE = 1, SOUTH_SIDE = 2;
+    /** How often a piece of them comes again (px): a little under its own length, so that one runs into the next. */
+    static final int EVERY = 92;
+
+    /**
+     * A wall OMORI does not draw from the front, overgrown (the user, 2026-12-26: "completa el patron de las zarzas en
+     * las paredes que se corta en el plano 3d"): OMORI's own strip for that side of the room, seen there from above,
+     * turned so that its outer edge is up (they hang from the ceiling as on the north wall), one piece after another
+     * with no break. {@code along}: the map's px (south for the sides, east for the south) under the picture's first
+     * column; {@code step}: +1 or -1 a column.
+     */
+    Img overgrown(Img wall, int side, int along, int step) {
+        if (stage != 2) {
+            return wall;
+        }
+        Img out = new Img(wall.w, wall.h);
+        out.blit(wall, 0, 0);
+        // The piece: where it begins along its side, and its own length there.
+        int from = side == WEST_SIDE ? 160 : side == EAST_SIDE ? 256 : 384;
+        for (int u = 0; u < wall.w; u++) {
+            int at = Math.floorMod(along + step * u - from, EVERY);
+            for (int depth = 0; depth < 32; depth++) {
+                for (int k = at; k < 96; k += EVERY) {
+                    int c = side == WEST_SIDE ? growths.get(192 + depth, from + k) : side == EAST_SIDE ? growths.get(479 - depth, from + k)
+                            : growths.get(from + k, 383 - depth);
+                    if ((c >>> 24) >= 128) {
+                        out.set(u, depth, c);
+                    }
+                }
+            }
+        }
+        return out;
+    }
+
     /** A wall with the floor south of it (the north wall, the upper corners' faces, the bottom corners' steps): at z, x from a to b. */
     void southFace(int a, int b, int hz) {
         int x0 = px(a), wpx = (b - a) * 8, zpx = pz(hz);
@@ -585,7 +667,7 @@ final class BasilHouse {
             mesh.solid(bx(a), DOOR_TALL, z, bx(b), WALL, z + 1);
             return;
         }
-        mesh.north(paperAt(px(a), wpx), bx(b), z, WALL);
+        mesh.north(overgrown(paperAt(px(a), wpx), SOUTH_SIDE, px(a) + wpx - 1, -1), bx(b), z, WALL);
         mesh.solid(bx(a), 0, z, bx(b), WALL, z + 1);
     }
 
@@ -593,7 +675,7 @@ final class BasilHouse {
     void eastFace(int hx, int a, int b) {
         double x = bx(hx);
         mesh.shade = SIDE;
-        mesh.east(paperAt(pz(a), (b - a) * 8), x, bz(b), WALL);
+        mesh.east(overgrown(paperAt(pz(a), (b - a) * 8), WEST_SIDE, pz(a) + (b - a) * 8 - 1, -1), x, bz(b), WALL);
         mesh.solid(x - 1, 0, bz(a), x, WALL, bz(b));
     }
 
@@ -601,7 +683,7 @@ final class BasilHouse {
     void westFace(int hx, int a, int b) {
         double x = bx(hx);
         mesh.shade = SIDE;
-        mesh.west(paperAt(pz(a), (b - a) * 8), x, bz(a), WALL);
+        mesh.west(overgrown(paperAt(pz(a), (b - a) * 8), EAST_SIDE, pz(a), 1), x, bz(a), WALL);
         mesh.solid(x, 0, bz(a), x + 1, WALL, bz(b));
     }
 
@@ -1301,6 +1383,18 @@ final class BasilHouse {
         }
         json.remove("builtArea");
         json.add("builtArea", area);
+        json.remove("hole");
+        if (!hole.isEmpty()) {
+            JsonArray gone = new JsonArray();
+            for (double[] e : hole) {
+                JsonArray a = new JsonArray();
+                for (double v : e) {
+                    a.add(v);
+                }
+                gone.add(a);
+            }
+            json.add("hole", gone);
+        }
         json.remove("raised");
         if (!raised.isEmpty()) {
             JsonArray r = new JsonArray();

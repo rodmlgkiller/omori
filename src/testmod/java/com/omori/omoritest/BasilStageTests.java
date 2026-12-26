@@ -114,6 +114,10 @@ final class BasilStageTests {
             check("walking north: stopped where the floor ends, on it", mc.player.getZ() > at.blockZ(0) + 18 && Math.abs(mc.player.getY() - at.y() - 1) < 0.01);
             screenshot("omoritest_basil_s2_at_the_edge.png");
         });
+        // At the edge it asks whether to jump (headspace/BasilHole; its own section: BasilHoleTests): no.
+        until(300, "...and asked whether to jump", () -> sceneLineIs("headspace.omori.story.basil_hole.ask") && scene().choices().size() == 2);
+        step(1, () -> scene().choose(1));
+        until(200, "NO: back from the edge", () -> mc.screen == null);
         views(2, false);
         serverCheck(1, "the path's picnic gone, nothing where its basket and its food stood", player -> !player.level().getBlockState(picnic()).is(HeadspaceBlocks.PICNIC.get())
                 && player.level().getBlockState(picnic()).isAir() && player.level().getBlockState(picnic().offset(-5, 0, -4)).isAir());

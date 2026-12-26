@@ -2271,3 +2271,38 @@ freezeado en el aire fuera de la puerta durante unos segundos hasta que cae"
   0.4 blocks more on top). Now only ground(1); legs, chest and arm set so the foot, the knee and the right hand meet the
   floor. The tests look at it level with the ground, from both sides and before it.
 - Sheet docs/miedos/4_el_aterrizaje_sin_hundirse.png.
+
+## The white door's skip, STRANGER's line, the count of KEYS and the hole (the user, 2026-12-26)
+
+"podrias poner un boton de skipear animacion [...] en la puerta de salida del whitespace una vez el jugador ya haya
+salido almenos una vez [...] que basil diga \"You are no longer capable of restarting on your own, right?\" [...] despues
+de que basil desaparezca se oscurizara la pantalla [...] un contador [...] 0/(...) y un sprite de una key [...] acercarse
+al agujero [...] Do you want to jump? [...] al avatar del jugador cayendo en la oscuridad [...] el miedo de something
+aumentando en su pantalla [...] completa el patron de las zarzas en las paredes"
+
+- The WHITE DOOR: a skip button (as the intro's) from the second time out on; through at once.
+- STRANGER's line 14 changed (and in Spanish).
+- After STRANGER goes: the dark, a KEY's first sound, the count "0/12" with a KEY floating in the room's middle
+  (client/BasilKeyCounter); it stays in the house from then on, counting the right KEYS found.
+- The hole (all KEYS, headspace/BasilHole, client/BasilHoleScenes): SOMETHING's fear rises as one nears it; at its edge
+  OMORI's eyes go over it, "It's a long way down... Do you want to jump?" (half a second after "..."). NO: a step back.
+  YES: the dark, OMORI's own figure falling in it, then BLACK SPACE.
+- The house's brambles go on along its side walls and its south wall (tools/church/BasilHouse, OMORI's own strips).
+- Taken alone: after the fall, BLACK SPACE; the fall's song is THE ABYSS's "Undertow" for now (the original's is not in
+  the mod); the KEY drawn is W; STRANGER says the line (the user calls them BASIL); a world from before this counts as
+  gone out by the door if anything beyond it was met (the keyhole, a KEY, STRANGER).
+
+## "Mari?" and BASIL's house (the user, 2026-12-26)
+
+"como si fuera el whitespace que mari no siga a omori dentro de la casa de basil, pero que lo haga sin avisar que se
+queda atras"
+
+- She does not go in: as with WHITE SPACE, back to the picnic to wait for that OMORI, without a word; walking in by the
+  door or taken there at once (headspace/MariStory). One talks to her there for her to follow again.
+- Taken alone: back to the picnic, as WHITE SPACE does, not waiting at the door.
+- The hole got depth: the floor's boards going down into the dark (tools/church/BasilHouse, `pitSides`). Sheets
+  docs/casa_de_basil/.
+
+The fall (the user, 2026-12-26): "la caida debe ser boca abajo sin mucha animacion por parte del personaje", "solo
+rotar sobre si mismo como en el juego original y un ligero movimiento en los brazos y piernas relajados": OMORI face
+down as seen from above, turning slowly about itself, its limbs loose, its head turned a little so it can be made out.
