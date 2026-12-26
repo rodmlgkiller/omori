@@ -115,6 +115,9 @@ public final class ForestStoryClient {
                 } else if (payload.beat().startsWith("fx:stranger:")) {
                     // STRANGER in BASIL's house, met or not (headspace/Stranger).
                     StrangerClient.told(Integer.parseInt(payload.beat().substring("fx:stranger:".length())));
+                } else if (payload.beat().startsWith("fx:tv_vulnerability:")) {
+                    // TV GIRL's word after STRANGER still to be heard or not (headspace/Stranger): her sign.
+                    TvGirlQuest.vulnerability(payload.beat().endsWith("1"));
                 } else if (payload.beat().startsWith("fx:dive:")) {
                     // Someone going into the sea off NORTH COAST (deepwell/DeepWell.startDive).
                     DeepWellDive.start(payload.beat());

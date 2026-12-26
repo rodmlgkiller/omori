@@ -2390,3 +2390,21 @@ ya que eso da demasiado lag".
 - Test section forest_entry: 0 failures. "all unlocked: no glitches" (forest_segments) fails the same without these
   changes. "a LOST SPROUT MOLE ... Mari stays" failed once in a long run and passed alone and with forest_segments.
   Sheet: docs/forest_entry/1_puerta_bosque_carga.png.
+
+## TV GIRL's call after STRANGER (2026-12-26)
+
+The user's words: "despues de hablar con stranger en la casa de basil sonara el movil como ocurrio en el abyss al
+recoger la esfera, y hablara tv girl diciendo [...] aparecera una bombilla marcando que se necesita interactuar con ella
+en la television como paso despues del abyss tambien", with the lines (TV GIRL five, "Mari?", TV GIRL, "Mari?" angry).
+
+- STRANGER's scene over, the count of KEYS shown: the phone rings and TV GIRL says her line (client/ForestScenes).
+- Her sign stays over her house until that player has heard her there (Stranger.tvGirlWaits; beat
+  "tv_girl_vulnerability", with "Mari?" near "tv_girl_vulnerability_mari").
+- The lines are the user's, spelling and punctuation fixed only ("its" to "it's", "you job" to "your job", "provably"
+  to "probably", "i" to "I"). The Spanish is mine.
+- Decisions taken alone: her moves and bubbles on the screen; "Mari?"'s faces (laugh, then stern for "Rude...": the one
+  the mod already has for her angry); without "Mari?" near, only TV GIRL's five lines are said; the red sphere's talk,
+  if still unheard, comes first, then this one on the next touch; a player who met STRANGER before this has the sign
+  without the call.
+- Not done: finding the vulnerability (not asked yet).
+  Sheet: docs/stranger_call/1_llamada_y_charla.png. Test sections stranger, tv_vulnerability.

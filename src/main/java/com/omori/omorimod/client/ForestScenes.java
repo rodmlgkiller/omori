@@ -334,6 +334,10 @@ final class ForestScenes extends SceneScreen {
                         ForestStoryClient.cinematic(from, null, eyes, BasilKeyCounter.place(), eyes.add(player.getLookAngle()), 1000);
                     }
                 }), wait(60), call(ForestStoryClient::endCinematic), call(StrangerClient::end));
+        // Then her phone, as after THE ABYSS's red sphere: TV GIRL calls (the user, 2026-12-26).
+        then(wait(35), call(() -> Minecraft.getInstance().getSoundManager().play(net.minecraft.client.resources.sounds.SimpleSoundInstance
+                        .forUI(com.omori.omorimod.abyss.TheAbyss.sound("headspace.tv_girl_call"), 1, 1))), wait(45),
+                message(Component.literal("TV GIRL"), storyLine("tv_girl.vuln_call.0")));
     }
 
     /** Places worked out as the scene plays. */

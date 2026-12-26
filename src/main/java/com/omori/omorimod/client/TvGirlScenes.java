@@ -55,6 +55,8 @@ final class TvGirlScenes extends SceneScreen {
             case "tv_girl_cool" -> screen.tvGirlCool();
             case "tv_girl_gameplay" -> screen.tvGirlGameplay();
             case "tv_girl_followups" -> screen.tvGirlFollowUps();
+            case "tv_girl_vulnerability" -> screen.tvGirlVulnerability(false);
+            case "tv_girl_vulnerability_mari" -> screen.tvGirlVulnerability(true);
             default -> {
                 return null;
             }
@@ -431,6 +433,36 @@ final class TvGirlScenes extends SceneScreen {
             }
         }
         return nearest;
+    }
+
+    /** Her lines at her TV about the vulnerability (LadderStory, "tv_girl_vulnerability"). */
+    private static final int VULNERABILITY_LINES = 5;
+    /** With "Mari?" there, what is said after (who says each: hers, or TV GIRL's). */
+    private static final boolean[] VULNERABILITY_MARI_SAYS = {true, false, true};
+
+    /**
+     * TV GIRL's house touched after STRANGER (her call: ForestScenes.stranger; the user's, 2026-12-26): a vulnerability in
+     * the code, hidden down below, connected to the house OMORI just got into; OMORI's job to find it and bring it back, for
+     * her to get full access and replace the anomaly colliding with their world. With "Mari?" there ({@code mari}): so close
+     * to seeing everyone again; "you are just repeating what I said"; "Rude..." (her face stern). Over: her sign gone.
+     */
+    private void tvGirlVulnerability(boolean mari) {
+        boxLow = true;
+        com.omori.omorimod.headspace.TvHouseEntity tv = nearestTv();
+        if (tv != null) {
+            then(call(() -> ForestStoryClient.focus(TvHouseRenderer.world(tv, TV_SCREEN), 30)));
+        }
+        girlComes();
+        for (int i = 0; i < VULNERABILITY_LINES; i++) {
+            then(message(Component.literal("TV GIRL"), storyLine("tv_girl.vulnerability." + i)));
+        }
+        if (mari) {
+            for (int i = 0; i < VULNERABILITY_MARI_SAYS.length; i++) {
+                then(message(VULNERABILITY_MARI_SAYS[i] ? null : Component.literal("TV GIRL"),
+                        storyLine("tv_girl.vulnerability." + (VULNERABILITY_LINES + i))));
+            }
+        }
+        then(call(ForestStoryClient::unfocus));
     }
 
     /** Her lines at her TV about what she made of the red sphere (LadderStory, "tv_girl_followups"). */

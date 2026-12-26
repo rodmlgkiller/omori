@@ -69,6 +69,9 @@ public final class MariFaces {
         line("story.tv_girl.with_mari.0", "surprised");
         line("story.tv_girl.with_mari.2", "talk");
         line("story.tv_girl.with_mari.5", "laugh");
+        // After STRANGER, TV GIRL's word on the vulnerability: glad, then cross with her.
+        line("story.tv_girl.vulnerability.5", "laugh");
+        line("story.tv_girl.vulnerability.7", "stern");
         // Her lemonade stand and her shop (headspace/MariShop).
         String[][] shop = {{"story.lemonade.0", "laugh"}, {"story.lemonade.1", "content"}, {"story.lemonade.2", "laugh"}, {"story.lemonade_back.0", "smug"},
                 {"story.lemonade_after.0", "gentle"}, {"story.lemonade_after.1", "laugh"}, {"mari.shop.lemonade.open", "content"},

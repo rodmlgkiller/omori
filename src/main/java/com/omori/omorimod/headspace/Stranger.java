@@ -21,6 +21,10 @@ import net.neoforged.neoforge.event.tick.PlayerTickEvent;
  * <p>
  * Each player's own (ModAttachments.STRANGER: {@link #UNMET}, {@link #MET}, {@link #AFTER}), told to its client as
  * "fx:stranger:<state>". A scene cut short (the game left) leaves him unmet: he is there the next time.
+ * <p>
+ * His scene over, TV GIRL calls (ForestScenes; the user, 2026-12-26) and has something to say at her TV (LadderStory,
+ * beat "tv_girl_vulnerability"): until that player has heard it, her sign is over her house ({@link #tvGirlWaits},
+ * told to its client as "fx:tv_vulnerability:<0|1>").
  */
 @EventBusSubscriber(modid = OmoriMod.MOD_ID)
 public final class Stranger {
@@ -40,7 +44,24 @@ public final class Stranger {
 
     private static void set(ServerPlayer player, int state) {
         player.setData(ModAttachments.STRANGER, state);
-        ForestStory.fx(player, "stranger:" + state);
+        tell(player);
+    }
+
+    /** His state and whether TV GIRL waits, to its client. */
+    private static void tell(ServerPlayer player) {
+        ForestStory.fx(player, "stranger:" + state(player));
+        ForestStory.fx(player, "tv_vulnerability:" + (tvGirlWaits(player) ? 1 : 0));
+    }
+
+    /** Whether TV GIRL has her word on the vulnerability still to say to that player: he has been met, it isn't heard. */
+    public static boolean tvGirlWaits(ServerPlayer player) {
+        return state(player) != UNMET && !player.getData(ModAttachments.VULNERABILITY_HEARD);
+    }
+
+    /** Said (or, for tests, to be said again): her sign goes, or comes back. */
+    public static void vulnerabilityHeard(ServerPlayer player, boolean heard) {
+        player.setData(ModAttachments.VULNERABILITY_HEARD, heard);
+        tell(player);
     }
 
     /** Where his feet are (the middle of his tile, on its floor as the house has it now). */
@@ -80,8 +101,9 @@ public final class Stranger {
         return true;
     }
 
-    /** For tests: the state set (and told to the client). */
+    /** For tests: the state set (and told to the client); met: TV GIRL's word after it counted as heard too. */
     public static void setForTests(ServerPlayer player, int state) {
+        player.setData(ModAttachments.VULNERABILITY_HEARD, state != UNMET);
         set(player, state);
     }
 
@@ -97,20 +119,21 @@ public final class Stranger {
     }
 
     public static void reset(ServerPlayer player) {
+        player.setData(ModAttachments.VULNERABILITY_HEARD, false);
         set(player, UNMET);
     }
 
     @SubscribeEvent
     public static void onLogin(PlayerEvent.PlayerLoggedInEvent event) {
         if (event.getEntity() instanceof ServerPlayer player) {
-            ForestStory.fx(player, "stranger:" + state(player));
+            tell(player);
         }
     }
 
     @SubscribeEvent
     public static void onRespawn(PlayerEvent.PlayerRespawnEvent event) {
         if (event.getEntity() instanceof ServerPlayer player) {
-            ForestStory.fx(player, "stranger:" + state(player));
+            tell(player);
         }
     }
 }

@@ -167,7 +167,14 @@ final class StrangerTests {
                     "0/12".equals(com.omori.omorimod.client.BasilKeyCounter.shownForTests()));
             screenshot("omoritest_stranger_count.png");
         });
+        // Then her phone: TV GIRL calls; her sign over her TV from then on.
+        String call = "headspace.omori.story.tv_girl.vuln_call.0";
+        until(300, "the phone, and TV GIRL: \"Hey, come back here...\"", () -> sceneLineIs(call) && TvGirlTests.tvGirlSays());
+        step(60, () -> screenshot("omoritest_stranger_call.png"));
+        advance(call);
         until(300, "his scene over", () -> scene() == null && !StrangerClient.inSceneForTests());
+        serverCheck(1, "TV GIRL waits for that player", Stranger::tvGirlWaits);
+        until(20, "...her sign up", com.omori.omorimod.client.TvGirlQuest::shown);
         step(5, () -> {
             check("gone, the camera OMORI's again", StrangerClient.rowForTests() == -1 && !ForestStoryClient.cinematicForTests());
             check("still no music, still the first time in", StrangerClient.silent());
@@ -253,6 +260,97 @@ final class StrangerTests {
         }
         letters(0, 0);
         commands(1, "gamemode creative", "gamerule sendCommandFeedback true");
+    }
+
+    /** TV GIRL's talk after it at her TV, with "Mari?" and without her (LadderStory, beats "tv_girl_vulnerability(_mari)"). */
+    static void sectionsTvVulnerability(Minecraft mc) {
+        section("tv_vulnerability");
+        String story = "headspace.omori.story.tv_girl.";
+        net.minecraft.world.phys.Vec3[] tvAt = {null};
+        step(1, () -> com.omori.omorimod.client.SceneScreen.speed = 1);
+        commands(1, "gamerule sendCommandFeedback false", "class @s omori", "gamemode survival", "difficulty peaceful", "effect clear @s",
+                "emotion @s neutral", "vastforest unlock all", "mari reset", "followup stage unlocked");
+        serverCheck(5, "(her house there, its cord plugged in, her monitors' scene been; STRANGER met, her word not heard)", player -> {
+            com.omori.omorimod.headspace.LadderStory.readyForExecutorForTests(player);
+            tvAt[0] = com.omori.omorimod.headspace.LadderStory.tvSpot();
+            Stranger.setForTests(player, Stranger.AFTER);
+            Stranger.vulnerabilityHeard(player, false);
+            return Stranger.tvGirlWaits(player);
+        });
+        step(1, () -> command(String.format(java.util.Locale.ROOT, "execute in omori:vast_forest run tp @s %.2f %.2f %.2f 0 -20", tvAt[0].x, tvAt[0].y, tvAt[0].z - 9)));
+        step(1, () -> {
+            mc.options.hideGui = true;
+            mc.gui.getChat().clearMessages(false);
+            mc.player.getInventory().selected = 1;
+        });
+        until(200, "her sign over her house (drawn)", () -> com.omori.omorimod.client.TvGirlQuest.shown()
+                && com.omori.omorimod.client.TvGirlQuest.drawnForTests());
+        step(10, () -> screenshot("omoritest_vuln_sign.png"));
+        for (boolean mari : new boolean[]{true, false}) {
+            if (!mari) {
+                serverCheck(5, "(to be heard again)", player -> {
+                    Stranger.vulnerabilityHeard(player, false);
+                    return true;
+                });
+            }
+            step(1, () -> command(String.format(java.util.Locale.ROOT, "execute in omori:vast_forest run tp @s %.2f %.2f %.2f 0 -8", tvAt[0].x, tvAt[0].y, tvAt[0].z - 2.6)));
+            if (mari) {
+                commands(20, "mari summon");
+            }
+            serverUntil(100, mari ? "(\"Mari?\" following OMORI, by it)" : "(\"Mari?\" not with it)", player -> {
+                var her = com.omori.omorimod.headspace.MariStory.find(player.server);
+                if (her == null || her.level() != player.level()) {
+                    return !mari;
+                }
+                her.setOwner(mari ? player.getUUID() : null);
+                her.setWaitingFor(null);
+                her.getNavigation().stop();
+                if (mari) {
+                    her.moveTo(player.getX() + 1.2, player.getY(), player.getZ() - 1.2, 0, 0);
+                } else {
+                    var picnic = com.omori.omorimod.headspace.MariStory.picnic();
+                    her.moveTo(picnic.x, picnic.y, picnic.z, 0, 0);
+                }
+                return true;
+            });
+            step(20, () -> net.minecraft.client.KeyMapping.click(mc.options.keyUse.getKey()));
+            String beat = mari ? "tv_girl_vulnerability_mari" : "tv_girl_vulnerability";
+            serverUntil(20, "her house touched: beat " + beat, player -> beat.equals(com.omori.omorimod.headspace.ForestStory.playing(player)));
+            until(200, "(her own word first, if any: on from it)", () -> {
+                if (sceneLineIs(story + "daddy")) {
+                    scene().confirm();
+                    return false;
+                }
+                return sceneLineIs(story + "vulnerability.0");
+            });
+            String[] bubbles = {"exclamation", "question", "pleased", "exclamation", "sweat"};
+            int lines = mari ? 8 : 5;
+            for (int i = 0; i < lines; i++) {
+                int n = i;
+                boolean hers = i == 5 || i == 7;
+                until(300, "line " + i + (hers ? " (\"Mari?\")" : " (TV GIRL)"), () -> sceneLineIs(story + "vulnerability." + n)
+                        && TvGirlTests.tvGirlSays() != hers);
+                if (i < 5) {
+                    until(160, "...her moves for it (" + bubbles[i] + ")", () -> TvGirlTests.girlDoes("tv_girl.vulnerability." + n, bubbles[n]));
+                }
+                if (hers) {
+                    String face = i == 5 ? "laugh" : "stern";
+                    step(1, () -> check("...\"Mari?\"'s face: " + face, String.valueOf(com.omori.omorimod.client.MariFaces.of(scene().line()))
+                            .endsWith(face + ".png")));
+                }
+                if (mari) {
+                    step(20, () -> screenshot("omoritest_vuln_line_" + n + ".png"));
+                }
+                advance(story + "vulnerability." + n);
+            }
+            until(100, "...over", () -> scene() == null);
+            serverCheck(5, "heard: she waits no more", player -> !Stranger.tvGirlWaits(player));
+            step(10, () -> check("...her sign gone", !com.omori.omorimod.client.TvGirlQuest.shown()));
+            serverUntil(60, "(its colour bars again)", player -> player.serverLevel().getEntitiesOfClass(com.omori.omorimod.headspace.TvHouseEntity.class,
+                    player.getBoundingBox().inflate(8)).stream().allMatch(tv -> tv.screen() == com.omori.omorimod.headspace.TvHouseEntity.BARS));
+        }
+        step(1, () -> mc.options.hideGui = false);
+        commands(1, "gamemode creative", "followup stage none", "gamerule sendCommandFeedback true");
     }
 
     /** The mean colour of the screen's upper middle (the sky, looked up at): red, green, blue of 255. */

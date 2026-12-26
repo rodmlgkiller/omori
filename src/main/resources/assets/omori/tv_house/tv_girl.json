@@ -151,6 +151,46 @@
       {"face": "left", "for": 26},
       {"face": "down", "for": 30, "bubble": "sweat", "bubbleAt": 4, "shake": 1}
     ],
+    "tv_girl.vulnerability.0": [
+      {"for": 6},
+      {"face": "down", "for": 16, "bubble": "exclamation", "hops": 1, "hop": 10},
+      {"to": [64, 63], "scale": 1.18, "for": 18},
+      {"for": 34, "bubble": "idea", "hold": 12}
+    ],
+    "tv_girl.vulnerability.1": [
+      {"to": [64, 60], "scale": 1, "face": "down", "for": 14, "bubble": "question"},
+      {"to": [36, 60], "for": 22},
+      {"face": "up", "for": 30, "bubble": "silence", "hold": 8},
+      {"to": [64, 60], "for": 22},
+      {"face": "down", "for": 10}
+    ],
+    "tv_girl.vulnerability.2": [
+      {"face": "down", "for": 24, "bubble": "pleased", "hold": 10, "hops": 2, "hop": 6},
+      {"for": 10}
+    ],
+    "tv_girl.vulnerability.3": [
+      {"to": [98, 60], "for": 24},
+      {"face": "up", "for": 24},
+      {"to": [64, 60], "for": 24},
+      {"face": "down", "for": 26, "bubble": "exclamation", "hold": 8, "hops": 1, "hop": 8}
+    ],
+    "tv_girl.vulnerability.4": [
+      {"face": "down", "for": 20, "bubble": "sweat", "hold": 8},
+      {"for": 34, "shake": 1},
+      {"for": 30, "bubble": "sparkle", "hold": 12, "hops": 2, "hop": 5}
+    ],
+    "tv_girl.vulnerability.5": [
+      {"face": "left", "for": 30},
+      {"for": 20, "bubble": "music"}
+    ],
+    "tv_girl.vulnerability.6": [
+      {"face": "down", "for": 12},
+      {"for": 34, "bubble": "silence", "hold": 14}
+    ],
+    "tv_girl.vulnerability.7": [
+      {"face": "down", "for": 10},
+      {"for": 26, "bubble": "sweat", "hold": 8}
+    ],
     "tv_girl.followups.0": [
       {"for": 6},
       {"face": "down", "for": 16, "bubble": "exclamation", "hops": 1, "hop": 10},

@@ -170,7 +170,15 @@ public final class ModAttachments {
                     .copyOnDeath()
                     .build());
 
-    /** omori:fears_overcome, players only: the Vast Forest's fears the player is no longer afraid of (bits of HsFear.Kind). */
+    /** TV GIRL's talk about the vulnerability, after STRANGER (headspace/Stranger): whether that player has heard it. */
+    public static final Supplier<AttachmentType<Boolean>> VULNERABILITY_HEARD = ATTACHMENTS.register("vulnerability_heard",
+            () -> AttachmentType.builder(() -> false)
+                    .serialize(Codec.BOOL, heard -> heard)
+                    .copyOnDeath()
+                    .build());
+
+    /** omori:fears_overcome, players only: the Vast Forest's fears
+ the player is no longer afraid of (bits of HsFear.Kind). */
     /** STRANGER in BASIL's house (headspace/Stranger): 0 not met yet, 1 met and still in the house that first time, 2 after. */
     public static final Supplier<AttachmentType<Integer>> STRANGER = ATTACHMENTS.register("stranger",
             () -> AttachmentType.builder(() -> 0)
