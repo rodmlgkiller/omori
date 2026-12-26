@@ -12,13 +12,14 @@ import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
 
 import java.util.function.Consumer;
 
-/** That player comes out of the black door over it (fear/FearExit), held in it {@code hold} ticks before falling. */
+/** That player comes out of the black door over it (fear/FearExit), lying at {@code door} (its y): in it {@code hold} ticks first. */
 @EventBusSubscriber(modid = OmoriMod.MOD_ID, bus = EventBusSubscriber.Bus.MOD)
-public record FearExitPayload(int entityId, int hold) implements CustomPacketPayload {
+public record FearExitPayload(int entityId, int hold, double door) implements CustomPacketPayload {
 
     public static final Type<FearExitPayload> TYPE = new Type<>(ResourceLocation.fromNamespaceAndPath(OmoriMod.MOD_ID, "fear_exit"));
     public static final StreamCodec<FriendlyByteBuf, FearExitPayload> STREAM_CODEC = StreamCodec.composite(
-            ByteBufCodecs.VAR_INT, FearExitPayload::entityId, ByteBufCodecs.VAR_INT, FearExitPayload::hold, FearExitPayload::new);
+            ByteBufCodecs.VAR_INT, FearExitPayload::entityId, ByteBufCodecs.VAR_INT, FearExitPayload::hold,
+            ByteBufCodecs.DOUBLE, FearExitPayload::door, FearExitPayload::new);
 
     /** Set by the client code. */
     public static Consumer<FearExitPayload> clientHandler = payload -> {

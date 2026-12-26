@@ -25,15 +25,16 @@ import java.util.UUID;
 
 /**
  * An OMORI back from a fear it beat (drowning, the dark, spiders: the user, 2026-12-26): out of BLACK SPACE's black door,
- * lying over the spot it was taken from, falling and breaking its fall on its hands (client/FearExitClient plays it).
- * Held a moment in the doorway first, while the dark that brought it back lifts. Meanwhile nothing hurts it nor goes
- * after it, and the fall does it no harm.
+ * lying over the spot it was taken from, as out of a portal, falling and breaking its fall on its hands
+ * (client/FearExitClient plays it). The door is there empty a moment first, while the dark that brought it back lifts;
+ * nothing of OMORI is seen till it comes out through it. Meanwhile nothing hurts it nor goes after it, and the fall does
+ * it no harm.
  */
 @EventBusSubscriber(modid = OmoriMod.MOD_ID)
 public final class FearExit {
 
-    /** Held in the doorway (ticks), then let fall; safe from everything this long in all. */
-    public static final int HOLD = 40, SAFE = 100;
+    /** Still inside the door (ticks), then out of it; safe from everything this long in all. */
+    public static final int HOLD = 34, SAFE = 100;
     /** Out of the door, its feet this far under it: its eyes well clear of it. */
     private static final double UNDER = 2.25;
     /** The door stays open this long after it came (ticks). */
@@ -69,11 +70,11 @@ public final class FearExit {
         Kite.foldNow(player);
         player.stopRiding();
         player.closeContainer();
-        player.teleportTo(level, floor.x, floor.y + Math.max(0.1, high - UNDER), floor.z, yaw, -40);
+        player.teleportTo(level, floor.x, floor.y + Math.max(0.1, high - UNDER), floor.z, yaw, 60);
         player.setDeltaMovement(Vec3.ZERO);
         player.fallDistance = 0;
         SAFE_UNTIL.put(player.getUUID(), now + SAFE);
-        PacketDistributor.sendToPlayersTrackingEntityAndSelf(player, new FearExitPayload(player.getId(), HOLD));
+        PacketDistributor.sendToPlayersTrackingEntityAndSelf(player, new FearExitPayload(player.getId(), HOLD, floor.y + high));
     }
 
     /** Whether that OMORI is coming out of its door (nothing holds it up, hurts it nor goes after it). */

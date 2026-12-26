@@ -62,7 +62,8 @@ public final class FearBlackout {
     }
 
     private static void render(GuiGraphics graphics, DeltaTracker deltaTracker) {
-        float dark = darkness();
+        // (And inside the door OMORI comes out of after a fear.)
+        float dark = Math.max(darkness(), FearExitClient.black(deltaTracker.getGameTimeDeltaPartialTick(false)));
         if (dark > 0) {
             graphics.fill(0, 0, graphics.guiWidth(), graphics.guiHeight(), Math.round(dark * 255) << 24);
         }

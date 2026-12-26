@@ -385,6 +385,8 @@ final class WorldFearTests {
                 Headspace.setOvercomeElsewhere(player, kind, false);
                 player.setHealth(player.getMaxHealth());
                 player.server.overworld().getEntitiesOfClass(ItemEntity.class, new AABB(1000.5, -60, 980.5, 1000.5, -60, 980.5).inflate(8)).forEach(Entity::discard);
+                // (Kept loaded: looked into after its items came, maybe long after nobody is near it.)
+                player.server.overworld().setChunkForced(1000 >> 4, 980 >> 4, true);
                 player.getInventory().add(new ItemStack(Items.DIRT, 40));
                 WorldFears.takeForTests(player, kind);
                 return true;
@@ -420,12 +422,13 @@ final class WorldFearTests {
             });
             serverUntil(400, id + ": lost, in WHITE SPACE", player -> com.omori.omorimod.whitespace.WhiteSpace.isIn(player.level())
                     && !com.omori.omorimod.battle.OmoriDefeat.active(player));
-            serverCheck(1, id + ": what it lost fell out of a door where it was taken from, never to be cleaned up", player -> {
+            serverCheck(100, id + ": what it lost fell out of a door where it was taken from, never to be cleaned up", player -> {
                 var lost = player.server.overworld().getEntitiesOfClass(ItemEntity.class, new AABB(1000.5, -60, 980.5, 1000.5, -60, 980.5).inflate(8, 8, 8));
                 LOGGER.info("[OMORITEST] ran {}: lying there {}", id, lost.stream().map(e -> e.getItem() + " kept " + PassiveCleanup.kept(e)).toList());
                 boolean all = !lost.isEmpty() && lost.stream().allMatch(PassiveCleanup::kept)
                         && player.serverLevel().getEntitiesOfClass(ItemEntity.class, player.getBoundingBox().inflate(32)).isEmpty();
                 lost.forEach(Entity::discard);
+                player.server.overworld().setChunkForced(1000 >> 4, 980 >> 4, false);
                 return all;
             });
             serverCheck(20, id + ": (out of it)", player -> {
@@ -471,17 +474,17 @@ final class WorldFearTests {
             health[0] = player.getHealth();
             return true;
         });
-        // (The dark: as it sees it itself. The others: from beside it.)
-        boolean own = id.equals("dark");
-        step(34, () -> {
-            shot(mc, "omoritest_exit_" + id + "_own.png");
+        // (Drowning: as it sees it itself. The others: from beside it.)
+        boolean own = water;
+        step(20, () -> {
             if (!own) {
                 cameraAt(sideOf(mc.player, 3.4, -0.6, 1.2), mc.player.position());
             }
         });
-        step(2, () -> shot(mc, "omoritest_exit_" + id + "_door.png"));
-        until(60, id + ": ...falling out of it", () -> FearExitClient.outForTests(mc.player) != 0);
-        step(4, () -> shot(mc, "omoritest_exit_" + id + "_falling.png"));
+        step(8, () -> shot(mc, "omoritest_exit_" + id + "_door.png"));
+        until(60, id + ": ...coming out of it", () -> FearExitClient.outForTests(mc.player) != 0);
+        step(8, () -> shot(mc, "omoritest_exit_" + id + "_half.png"));
+        step(3, () -> shot(mc, "omoritest_exit_" + id + "_falling.png"));
         if (!water) {
             until(60, id + ": ...breaking its fall", () -> FearExitClient.outForTests(mc.player) == 2);
             step(1, () -> {

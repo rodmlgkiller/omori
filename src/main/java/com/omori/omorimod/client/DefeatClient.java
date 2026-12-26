@@ -443,6 +443,9 @@ public final class DefeatClient {
 
     /** Whether it has no shadow on the ground now (EntityRenderDispatcherMixin): gone into its door, or the middle of it in at its doorway already. */
     public static boolean shadowless(Entity entity, float partialTick) {
+        if (FearExitClient.inside(entity)) {
+            return true;
+        }
         Sequence s = of(entity);
         return s != null && (alpha(entity, partialTick) <= 0 || s.halfIn(s.time(partialTick)));
     }
@@ -467,6 +470,11 @@ public final class DefeatClient {
      * drawn (all of it was seen until all of it was under its door, and what was under it showed beside its door's edge).
      */
     public static MultiBufferSource throughDoor(Entity entity, float partialTick, MultiBufferSource buffers) {
+        // (Out of the door over it after a fear: nothing of it above the doorway.)
+        Vec3 portal = FearExitClient.portal(entity);
+        if (portal != null && !(buffers instanceof CutBuffers)) {
+            return new CutBuffers(buffers, portal.subtract(Minecraft.getInstance().gameRenderer.getMainCamera().getPosition()), new Vec3(0, -1, 0));
+        }
         Sequence s = of(entity);
         if (s == null || buffers instanceof CutBuffers) {
             return buffers;

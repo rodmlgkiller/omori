@@ -2249,3 +2249,16 @@ Decisions taken alone (for review):
 - Under a low ceiling the door is lower (2 to 4.8 blocks over the spot).
 - Lost, the things fall out at once (while OMORI is in WHITE SPACE), and last as any dropped thing.
 - Also from a fight entered by /fear (back to where the command was given).
+
+## The door a portal (the user, 2026-12-26)
+
+"tiene que parecer que omori cae de la puerta como si esta fuera un portal pero desde fuera se ve como omori aparece
+freezeado en el aire fuera de la puerta durante unos segundos hasta que cae"
+
+- No more hanging in the air: the door is there empty (1.7 s, the dark lifting), then OMORI comes out through its
+  doorway, feet first and faster and faster (0.6 s), on into the fall without a stop. What is still past the doorway is
+  not drawn (client/CutBuffers, as going in at the WHITE DOOR); no name nor shadow meanwhile; a whoosh and a little
+  smoke at the doorway.
+- Its own eyes: black inside the door, then the ground from it, falling.
+- Sheet docs/miedos/3_la_puerta_como_portal.png.
+- Taken alone: feet first (it lands on them); looking down as it comes out.
