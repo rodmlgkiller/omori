@@ -487,12 +487,17 @@ final class WorldFearTests {
         step(3, () -> shot(mc, "omoritest_exit_" + id + "_falling.png"));
         if (!water) {
             until(60, id + ": ...breaking its fall", () -> FearExitClient.outForTests(mc.player) == 2);
-            step(1, () -> {
-                if (!own) {
-                    cameraAt(sideOf(mc.player, 2.6, 1.1, 1.4), mc.player.position().add(0, 0.7, 0));
-                }
+            // (Level with the ground, from its two sides and before it: nothing of it under the floor.)
+            step(1, () -> cameraAt(sideOf(mc.player, 2.4, 0.3, 0.6), mc.player.position().add(0, 0.6, 0)));
+            step(5, () -> {
+                shot(mc, "omoritest_exit_" + id + "_landed.png");
+                cameraAt(sideOf(mc.player, -2.4, 0.3, 0.6), mc.player.position().add(0, 0.6, 0));
             });
-            step(6, () -> shot(mc, "omoritest_exit_" + id + "_landed.png"));
+            step(3, () -> {
+                shot(mc, "omoritest_exit_" + id + "_landed_left.png");
+                cameraAt(sideOf(mc.player, 0.6, 2.4, 0.9), mc.player.position().add(0, 0.6, 0));
+            });
+            step(3, () -> shot(mc, "omoritest_exit_" + id + "_landed_front.png"));
             step(14, () -> shot(mc, "omoritest_exit_" + id + "_rising.png"));
         }
         until(100, id + ": ...and it is its own again", () -> FearExitClient.outForTests(mc.player) == -1);

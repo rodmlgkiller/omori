@@ -78,10 +78,10 @@ public final class FearExitMotion {
     private static Clip landing() {
         Pose touch = pose().ground(1).torso(0.25F, 0, 0).head(0.1F, 0, 0).rArm(-1.2F, 0, 0.6F, 0.4F).lArm(-1.1F, 0, -0.7F, 0.4F)
                 .rLeg(-0.6F, 0.08F, 0, 1.0F).lLeg(-0.5F, -0.08F, 0, 0.9F);
-        Pose down = pose().ground(1).torso(0.85F, 0.12F, 0).head(-0.2F, 0, 0).rArm(-0.95F, 0, 0.05F, 0.1F).lArm(-0.25F, 0, -1.15F, 0.25F)
-                .rLeg(-1.65F, 0.12F, 0, 2.3F).lLeg(0.15F, -0.08F, 0, 1.75F).root(0, -0.36F, -0.12F);
-        Pose sunk = down.copy().torso(0.98F, 0.1F, 0).head(0.15F, 0, 0).lArm(-0.15F, 0, -0.85F, 0.35F).root(0, -0.4F, -0.12F);
-        Pose breath = down.copy().torso(0.72F, 0.08F, 0).head(-0.3F, 0, 0).lArm(-0.3F, 0, -0.45F, 0.5F).root(0, -0.34F, -0.12F);
+        Pose down = pose().ground(1).torso(0.9F, 0.12F, 0).head(-0.2F, 0, 0).rArm(-0.55F, 0, 0.05F, 0.05F).lArm(-0.25F, 0, -1.15F, 0.25F)
+                .rLeg(-1.5F, 0.12F, 0, 2.0F).lLeg(0.2F, -0.08F, 0, 1.45F).root(0, 0, -0.12F);
+        Pose sunk = down.copy().torso(1.0F, 0.1F, 0).head(0.15F, 0, 0).lArm(-0.15F, 0, -0.85F, 0.35F);
+        Pose breath = down.copy().torso(0.72F, 0.08F, 0).head(-0.3F, 0, 0).lArm(-0.3F, 0, -0.45F, 0.5F);
         Pose rising = pose().ground(1).torso(0.35F, 0, 0).head(0, 0, 0).rArm(-0.2F, 0, 0.12F, 0.3F).lArm(-0.2F, 0, -0.12F, 0.3F)
                 .rLeg(-0.75F, 0.05F, 0, 1.25F).lLeg(-0.5F, -0.05F, 0, 0.95F).root(0, 0, -0.04F);
         return new Maker().rest(0, FALLING).pass(1.5F, touch).pass(5, down).rest(9, sunk).rest(17, breath).pass(23, rising).rest(LAND, pose())

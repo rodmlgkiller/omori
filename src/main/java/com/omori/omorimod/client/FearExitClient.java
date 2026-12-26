@@ -52,7 +52,7 @@ public final class FearExitClient {
     /** Coming out through the doorway (ticks), and how long its own eyes take to clear of the black there. */
     private static final int EMERGE = 12, CLEARS = 7;
     /** How far its eyes dip landing (blocks). */
-    private static final float DIP = 0.75F;
+    private static final float DIP = 0.6F;
 
     private static final class Out {
         final int hold;

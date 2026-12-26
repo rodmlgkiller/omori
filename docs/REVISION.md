@@ -2262,3 +2262,12 @@ freezeado en el aire fuera de la puerta durante unos segundos hasta que cae"
 - Its own eyes: black inside the door, then the ground from it, falling.
 - Sheet docs/miedos/3_la_puerta_como_portal.png.
 - Taken alone: feet first (it lands on them); looking down as it comes out.
+
+## The landing half sunk into the floor (the user, 2026-12-26)
+
+"en una de las imagenes que muestras el personaje se medio entierra en el suelo"
+
+- client/FearExitMotion: the crouch was let down twice (ground(1) already lets the hips down for the folded legs, and
+  0.4 blocks more on top). Now only ground(1); legs, chest and arm set so the foot, the knee and the right hand meet the
+  floor. The tests look at it level with the ground, from both sides and before it.
+- Sheet docs/miedos/4_el_aterrizaje_sin_hundirse.png.
