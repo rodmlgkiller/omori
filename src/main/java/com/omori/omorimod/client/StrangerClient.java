@@ -27,8 +27,8 @@ public final class StrangerClient {
 
     /** The same drawings as the figure on the pier (FoggyPierClient): 3 x 4 of 30.67 x 32, the middle column. */
     /** OMORI's $basil_shadow at 70 % (the user: "stranger estara a un 70% de opacidad"; tools/stranger/StrangerArt.java). */
-    private static final ResourceLocation FIGURE = OmoriSprites.rl("textures/blackspace/characters/stranger.png");
-    private static final int FIGURE_W = 92, FIGURE_H = 128, FRAME_U = 31, FRAME_W = 30, FRAME_H = 32;
+    static final ResourceLocation FIGURE = OmoriSprites.rl("textures/blackspace/characters/stranger.png");
+    static final int FIGURE_W = 92, FIGURE_H = 128, FRAME_U = 31, FRAME_W = 30, FRAME_H = 32;
     /** As the server has it (-1: not told yet: nobody there). */
     private static int state = -1;
     /** Being played: drawn whatever the state. */

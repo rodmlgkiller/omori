@@ -52,8 +52,13 @@ public final class Headspace {
             java.util.Arrays.stream(com.omori.omorimod.blackspace.BlackSpaceSequence.maps()).filter(m -> m != HsWorld.TREE_HOUSE)),
             // The pier past the EAST FOREST BRIDGE, in the fog (HsWorld.APART). Last: each map's anchors are a level under the
             // one before it (anchorY), the others' where they were.
-            // (And the tree house's inside, later still.)
-            java.util.stream.IntStream.of(326, HsWorld.TREE_HOUSE)).toArray();
+            // (And the tree house's inside, later still; and the RECITAL STAGE, later than it.)
+            java.util.stream.IntStream.of(326, HsWorld.TREE_HOUSE, 381)).toArray();
+    /**
+     * The RECITAL STAGE (OMORI's map 381; tools/church/Recital): where STRANGER brings OMORI from the CHURCH OF SOMETHING
+     * (headspace/ChurchStranger). In BLACK SPACE's sequences' dimension, black all round.
+     */
+    public static final int RECITAL_STAGE = 381;
     public static final int SLOT = 512, CHUNK = 16;
     /** The forest's (and walls') height in blocks. */
     public static final int WALL_HEIGHT = 3;

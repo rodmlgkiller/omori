@@ -317,6 +317,9 @@ public class SceneScreen extends Screen {
             screen = BasilHoleScenes.forBeat(beat);
         }
         if (screen == null) {
+            screen = ChurchScenes.forBeat(beat);
+        }
+        if (screen == null) {
             // (Nobody's: nothing to play, over at once; the server is told so all the same.)
             screen = new SceneScreen(Scene.STORY, false);
             screen.beat = beat;
@@ -460,6 +463,11 @@ public class SceneScreen extends Screen {
 
     /** What its place has to put back as a beat of the story is over or closed (TV GIRL's: TvGirlScenes). */
     void putBack() {
+    }
+
+    /** Whether OMORI's portrait stays on the screen while it plays (a scene hides the rest: see OmoriKeys). */
+    boolean keepsPortrait() {
+        return false;
     }
 
     private float frame() {

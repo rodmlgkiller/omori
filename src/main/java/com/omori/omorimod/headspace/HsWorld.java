@@ -117,7 +117,7 @@ public final class HsWorld {
         // (Those that lay elsewhere once, last: LAID_BEFORE.)
         List<Integer> order = new ArrayList<>();
         for (int id : Headspace.MAPS) {
-            if (id != TREE_HOUSE && java.util.Arrays.stream(LAID_BEFORE).noneMatch(was -> was[0] == id)) {
+            if (id != TREE_HOUSE && id != Headspace.RECITAL_STAGE && java.util.Arrays.stream(LAID_BEFORE).noneMatch(was -> was[0] == id)) {
                 order.add(id);
             }
         }
@@ -126,6 +126,7 @@ public final class HsWorld {
         }
         // (Come after all of them were laid in worlds already made: the last, theirs where they were.)
         order.add(TREE_HOUSE);
+        order.add(Headspace.RECITAL_STAGE);
         for (int start : order) {
             if (PLACED.containsKey(start)) {
                 continue;

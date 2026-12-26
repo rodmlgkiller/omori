@@ -2450,3 +2450,43 @@ animados dentro de la church" (asked how: "solo se mueven").
   data/Map456.json not downloaded again).
   Sheets: docs/church/9_campanario_piramide.png, 10_basil_animado.png. Test sections bs19_views, bs_church.
   Downloads: OmoriSource maps/map455.json (154,600 B), data/Map455.json (61,558 B).
+
+## STRANGER in the CHURCH OF SOMETHING; the RECITAL STAGE (2026-12-27)
+
+The user, with a screenshot of the church from above (the landing at the head of the stairs, before the carpet) and a
+64x64 skin: "mejor descarga todas las partes de la animacion de basil y que basil este hundido del todo dentro de
+something / ahora al entrar en la church of something cuando el jugador omori este en esta zona, iniciara una animacion
+[...]" (the door heard, the camera to it, STRANGER in it at 70 %, "You are finally here", to the stairs, "It is time to
+put a end to this...", up almost all of them, OMORI FURIOUS and the knife's cut missing on him, "What? did you forget
+that i don't have a phisical body?", BASIL coming up out of his SOMETHING (its sinking backwards) and standing out of the
+wall as an extruded sprite, "This won't end as you had expected", STRANGER through OMORI up into BASIL, BASIL shaking and
+falling, a glitch: the skin (saturation 10 %, 40 % darker), another glitch: face to face on the RECITAL STAGE (a new
+zone, its chairs BASIL's darker), named STRANGER, its face in the tab list). Then: "las sillas del escenario deben estar
+en blanco y negro", and "oscurece la skin de basil muchisimo mas, y haz que al caer basil tenge el sprite normal de
+basil con ese diseño no en t-pose".
+
+- `headspace/ChurchStranger` (server: the landing is tiles x 8..13, y 17..20 of map 456 at level 5; once for each OMORI,
+  `/vastforest church reset`); `client/ChurchScenes` + `ChurchStrangerClient` (what is seen). OMORI's portrait stays at
+  the bottom left during it (`SceneScreen.keepsPortrait`), what is said at the screen's bottom.
+- The door opening lets the snow's light in (STRANGER is black on a black doorway without it); OMORI's eyes are drawn in
+  on him there and on BASIL as he comes out and falls.
+- BASIL sunk (`client/BasilSomethingWall`, OMORI's cells of him going under, shown backwards); out, `bs_basil_body.png`
+  (`tools/stranger/BasilBody`, cut from the same sheet) extruded; come off the wall, BASIL as OMORI draws him standing
+  ($BS BASIL, the same black and white, `bs_basil.png`, already in the mod).
+- STRANGER on the stage and in the church's end is a server fake player (`headspace/StrangerPlayer`), so its name over it
+  and its face in the tab list are the game's own; its skin `textures/entity/stranger_skin.png` (`tools/stranger/SkinArt`:
+  saturation 10 %, brightness a fifth of the skin's; slim arms as the skin's).
+- The RECITAL STAGE (map 381): `tools/church/Recital.java`, as the church's 3D zones; its chairs BASIL's own, greys.
+  STAB leaves it (to WHITE SPACE). Seen from the boards, the chairs are there; a camera put in the hall itself (a
+  spectator's: nobody walks there) does not draw them.
+- Decisions taken alone, to review: the brightness of the skin (a fifth; one number in SkinArt); the light in the door;
+  the zoom at the door and on BASIL; BASIL lands on his feet; once for each OMORI, BASIL staying sunk on the wall after.
+- Test section church_stranger (and bs_church's check of the wall: BASIL sunk).
+  Sheets: docs/stranger/church_1_scene.png, church_2_basil.png, church_3_stage.png.
+  Downloads: OmoriSource maps/map381.json (111,091 B), data/Map381.json (51,201 B), audio/se/ft_big_reverb.ogg (50,168 B),
+  audio/se/ft_sand.ogg (14,255 B), audio/bgm/xx_ambient_loop.ogg (130,142 B), audio/bgs/amb_white_noise.ogg (330,081 B),
+  maps/BS_Stage.json (959 B), maps/BS_BasilDeathTrap.json (6,486 B), maps/BS_Blackspace3.json (2,329 B),
+  maps/TerrainTiles.json (58,474 B), maps/Tile_Collisions_32x32.json (2,372 B), img/tilesets/BS_Stage.png (106,620 B),
+  BS_Blackspace.png (208,236 B), BS_Blackspace_3.png (388,676 B), Terrain.png (157,227 B); BASIL's animation files
+  data/Map456.json (126,832 B), img $BS_BASIL_SOMETHING_GROW.png (808,347 B), $BS_shadow_basil_something.png (329,126 B),
+  $DW_BASIL_SOMETHING.png (37,384 B), basilsomethinggrab.png (912,450 B), $BS_BASIL_GRAB.png (49,863 B).

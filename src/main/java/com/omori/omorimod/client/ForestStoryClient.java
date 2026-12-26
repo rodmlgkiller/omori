@@ -292,6 +292,7 @@ public final class ForestStoryClient {
             return;
         }
         about = false;
+        following = null;
         focus = at;
         yaw0 = player.getYRot();
         pitch0 = player.getXRot();
@@ -301,7 +302,16 @@ public final class ForestStoryClient {
 
     public static void unfocus() {
         focus = null;
+        following = null;
         about = false;
+    }
+
+    /** What the camera is turned to, moving: followed, having turned to it over {@code frames}. */
+    private static java.util.function.Supplier<Vec3> following;
+
+    static void follow(java.util.function.Supplier<Vec3> at, int frames) {
+        focus(at.get(), frames);
+        following = at;
     }
 
     /** OMORI looking about: turned to {@code yaw}, its head swinging {@code swing} degrees each way, until focused or unfocused. */
@@ -315,6 +325,7 @@ public final class ForestStoryClient {
             return;
         }
         focus = null;
+        following = null;
         about = true;
         aboutYaw = yaw;
         aboutSwing = swing;
@@ -361,6 +372,9 @@ public final class ForestStoryClient {
         LocalPlayer player = Minecraft.getInstance().player;
         if (focus == null || player == null) {
             return;
+        }
+        if (following != null) {
+            focus = following.get();
         }
         Vec3 to = focus.subtract(player.getEyePosition());
         float yaw = (float) Math.toDegrees(Math.atan2(-to.x, to.z)), pitch = (float) -Math.toDegrees(Math.atan2(to.y, Math.hypot(to.x, to.z)));

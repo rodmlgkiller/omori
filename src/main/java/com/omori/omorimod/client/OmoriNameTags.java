@@ -25,6 +25,9 @@ public final class OmoriNameTags {
     public static net.minecraft.client.resources.PlayerSkin tabSkin(net.minecraft.client.multiplayer.PlayerInfo info,
                                                                   net.minecraft.client.resources.PlayerSkin skin) {
         java.util.UUID id = info.getProfile().getId();
+        if (com.omori.omorimod.headspace.StrangerPlayer.is(id)) {
+            return AvatarSkins.stranger();
+        }
         if (com.omori.omorimod.twoside.MirrorOmori.is(id)) {
             // (OMORI?: as it is seen, grey and cracked.)
             var level = net.minecraft.client.Minecraft.getInstance().level;

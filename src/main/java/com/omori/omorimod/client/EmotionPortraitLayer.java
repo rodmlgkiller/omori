@@ -31,7 +31,7 @@ import net.neoforged.neoforge.client.gui.VanillaGuiLayers;
 @EventBusSubscriber(modid = OmoriMod.MOD_ID, value = Dist.CLIENT)
 public final class EmotionPortraitLayer {
 
-    private static final ResourceLocation LAYER_ID = OmoriSprites.rl("emotion_portrait");
+    static final ResourceLocation LAYER_ID = OmoriSprites.rl("emotion_portrait");
 
     // combat.png: the party portrait frame. Its portrait window is transparent.
     private static final int FRAME_U = 22, FRAME_V = 753, FRAME_W = 114, FRAME_H = 164;

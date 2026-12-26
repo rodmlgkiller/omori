@@ -158,8 +158,9 @@ public final class BlackSpace {
 
     /** Whether a map of the Vast Forest's dimension is one of BLACK SPACE's sequences. */
     public static boolean isSequence(int map) {
-        // (Or one a sequence's ride goes along: RAFT STUMP.)
-        return BlackSpaceSequence.onMap(map) != null || BlackSpaceSequence.riddenOn(map) != null;
+        // (Or one a sequence's ride goes along: RAFT STUMP. Or the RECITAL STAGE, black all round as they are.)
+        return BlackSpaceSequence.onMap(map) != null || BlackSpaceSequence.riddenOn(map) != null
+                || map == com.omori.omorimod.headspace.Headspace.RECITAL_STAGE;
     }
 
     // ---------------------------------------------------------------- what each player has
@@ -588,7 +589,7 @@ public final class BlackSpace {
      * RED HANDS touched take OMORI back to the room (CE 219). Whether the player was taken away.
      */
     public static boolean sequenceTick(ServerPlayer player, int map, float x, float y) {
-        if (player instanceof com.omori.omorimod.twoside.MirrorOmori) {
+        if (player instanceof com.omori.omorimod.twoside.MirrorOmori || player instanceof com.omori.omorimod.headspace.StrangerPlayer) {
             // (Nothing there is for that one.)
             return true;
         }

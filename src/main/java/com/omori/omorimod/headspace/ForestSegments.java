@@ -225,6 +225,12 @@ public final class ForestSegments {
                     c.getSource().sendSuccess(() -> Component.translatable("command.omori.vastforest.stranger_reset"), true);
                     return 1;
                 })))
+                // STRANGER's scene in the CHURCH OF SOMETHING (ChurchStranger): to happen again.
+                .then(Commands.literal("church").then(Commands.literal("reset").executes(c -> {
+                    ChurchStranger.reset(c.getSource().getPlayerOrException());
+                    c.getSource().sendSuccess(() -> Component.translatable("command.omori.vastforest.church_reset"), true);
+                    return 1;
+                })))
                 // The story so far (ForestStory): set back to a stage, or shown.
                 .then(Commands.literal("story").executes(c -> {
                     ForestStory.Stage now = ForestStory.stage(c.getSource().getServer());

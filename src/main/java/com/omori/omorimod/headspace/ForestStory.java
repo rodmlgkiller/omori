@@ -196,7 +196,7 @@ public final class ForestStory {
                 if (!LadderStory.finished(player, beat) && !FoggyPier.finished(player, beat) && !MariPyrefly.finished(player, beat)
                         && !DaddyLongLegs.finished(player, beat) && !com.omori.omorimod.deepwell.DeepWellDaddy.finished(player, beat)
                         && !com.omori.omorimod.abyss.RedOrb.finished(player, beat) && !Stranger.finished(player, beat)
-                        && !BasilHole.finished(player, beat)) {
+                        && !BasilHole.finished(player, beat) && !ChurchStranger.finished(player, beat)) {
                     MariShop.finished(player, beat);
                 }
             }

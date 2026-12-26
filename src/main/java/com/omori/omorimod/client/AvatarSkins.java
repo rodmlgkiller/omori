@@ -41,7 +41,17 @@ public final class AvatarSkins {
     /** Brightness (0-255) from which a pixel is white in black and white. */
     private static final float THRESHOLD = 128;
 
+    private static final ResourceLocation STRANGER = OmoriSprites.rl("textures/entity/stranger_skin.png");
+
     private AvatarSkins() {
+    }
+
+    /**
+     * STRANGER's skin (headspace/StrangerPlayer): the user's, its colours a tenth of what they were, a fifth as bright
+     * (tools/stranger/SkinArt), with their arms 3 pixels wide.
+     */
+    public static PlayerSkin stranger() {
+        return new PlayerSkin(STRANGER, null, null, null, PlayerSkin.Model.SLIM, true);
     }
 
     public static PlayerSkin of(Player player, PlayerSkin skin) {

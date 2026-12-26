@@ -177,6 +177,13 @@ public final class ModAttachments {
                     .copyOnDeath()
                     .build());
 
+    /** STRANGER's scene in the CHURCH OF SOMETHING (headspace/ChurchStranger): whether that player has been through it. */
+    public static final Supplier<AttachmentType<Boolean>> CHURCH_STRANGER = ATTACHMENTS.register("church_stranger",
+            () -> AttachmentType.builder(() -> false)
+                    .serialize(Codec.BOOL, done -> done)
+                    .copyOnDeath()
+                    .build());
+
     /** omori:fears_overcome, players only: the Vast Forest's fears
  the player is no longer afraid of (bits of HsFear.Kind). */
     /** STRANGER in BASIL's house (headspace/Stranger): 0 not met yet, 1 met and still in the house that first time, 2 after. */

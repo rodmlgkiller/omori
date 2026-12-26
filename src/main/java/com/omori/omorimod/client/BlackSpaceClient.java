@@ -688,9 +688,10 @@ public final class BlackSpaceClient {
             HsMap.Thing table = tableUnder(map, event);
             boolean lies = flat;
             float torn = map == com.omori.omorimod.twoside.MirrorFight.MAP ? com.omori.omorimod.client.twoside.BrokenMirrors.torn(event) : 0;
-            // (BASIL and his SOMETHING on the church's wall: moving, not one still frame.)
+            // (BASIL's SOMETHING on the church's wall: moving, not one still frame.)
+            Vec3 foot = at;
             Runnable draw = hung && drawn.sheet().equals(BasilSomethingWall.SHEET)
-                    ? () -> BasilSomethingWall.draw(consumer, pose, drawn.sw(), drawn.sh(), color, now)
+                    ? () -> BasilSomethingWall.draw(consumer, pose, foot, drawn.sw(), drawn.sh(), color, now)
                     : torn > 0 ? () -> com.omori.omorimod.client.twoside.BrokenMirrors.tear(consumer, pose, texture, drawn, uv, torn)
                     : () -> CutOutSprites.draw(consumer, pose, texture, drawn.sw(), drawn.sh(), uv[0], uv[1],
                     drawn.fw(), drawn.fh(), lies || table != null || hung ? 1 : 2, color);

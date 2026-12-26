@@ -5,15 +5,19 @@ import com.mojang.blaze3d.vertex.VertexConsumer;
 import net.minecraft.client.renderer.LightTexture;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.util.Mth;
+import net.minecraft.world.phys.Vec3;
 import org.joml.Matrix4f;
 
+import javax.annotation.Nullable;
+
 /**
- * BASIL and his SOMETHING on the far wall of the CHURCH OF SOMETHING, moving (the user, 2026-12-26: "que basil y su
- * something esten animados dentro de la church"; asked how, "solo se mueven": nothing of him is swallowed). All of it is
- * OMORI's own drawing (bs_basil_something): its two poses of the tendrils take turns, the picture is bent on a grid so
- * that each tendril writhes on its own, more the farther from the body, and BASIL (cut out with the black round him,
- * laid over the empty body) rocks and breathes. Drawn in the sheet's pixels: x from the frame's middle, y up from its
- * foot, as CutOutSprites draws the still one.
+ * BASIL's SOMETHING on the far wall of the CHURCH OF SOMETHING, moving (the user, 2026-12-26: "que basil y su something
+ * esten animados dentro de la church"; asked how, "solo se mueven"), BASIL sunk in it out of sight (the user,
+ * 2026-12-27: "que basil este hundido del todo dentro de something"). All of it is OMORI's own drawing
+ * (bs_basil_something): the two poses of the tendrils take turns and the picture is bent on a grid so that each tendril
+ * writhes on its own, more the farther from the body. As BASIL comes back up (ChurchScenes), OMORI's own drawings of him
+ * going under are shown backwards. Drawn in the sheet's pixels: x from the frame's middle, y up from its foot, as
+ * CutOutSprites draws the still one.
  */
 public final class BasilSomethingWall {
 
@@ -25,13 +29,27 @@ public final class BasilSomethingWall {
     private static final int CELL = 8;
     /** Each pose of the tendrils. */
     private static final long POSE_MS = 460;
-    /** BASIL's rectangle in the frame he is in (the second), with some of the black round him. */
-    private static final int BX = 66, BY = 91, BW = 27, BH = 31;
 
+    /** The sheet's cell shown: its column and the first of its two rows (0, 0: BASIL sunk out of sight). */
+    private static int column, first;
     private static int drawn, pose;
-    private static float bob;
+    /** Where its frame's foot was drawn last (the world; its middle across). */
+    @Nullable
+    private static Vec3 at;
 
     private BasilSomethingWall() {
+    }
+
+    /** OMORI's cell of the sheet with its two poses: {@code column}, rows {@code first} and the one under it. */
+    static void show(int column, int first) {
+        BasilSomethingWall.column = column;
+        BasilSomethingWall.first = first;
+    }
+
+    /** Where its frame's foot's middle is (the world), or null: not drawn yet. */
+    @Nullable
+    static Vec3 at() {
+        return at;
     }
 
     /** How often it has been drawn, for tests. */
@@ -39,37 +57,26 @@ public final class BasilSomethingWall {
         return drawn;
     }
 
-    /** The tendrils' pose (the sheet's row) and BASIL's bob (px) as last drawn, for tests. */
-    public static float[] movingForTests() {
-        return new float[]{pose, bob};
+    /** As last drawn, for tests: the tendrils' pose (the sheet's row of its two), the cell's column and first row. */
+    public static int[] movingForTests() {
+        return new int[]{pose, column, first};
     }
 
-    static void draw(VertexConsumer consumer, PoseStack stack, int sheetW, int sheetH, int color, long now) {
+    static void draw(VertexConsumer consumer, PoseStack stack, Vec3 foot, int sheetW, int sheetH, int color, long now) {
         Matrix4f m = stack.last().pose();
         double t = (now % 3_600_000L) / 1000.0;
+        at = foot;
         pose = (int) (now / POSE_MS % 2);
-        int v = pose * FRAME_H;
-        // SOMETHING: the frame with nothing in it, bent.
+        int u = column * FRAME_W, v = (first + pose) * FRAME_H;
         for (int y = 0; y < FRAME_H; y += CELL) {
             for (int x = 0; x < FRAME_W; x += CELL) {
                 int x1 = Math.min(FRAME_W, x + CELL), y1 = Math.min(FRAME_H, y + CELL);
-                corner(consumer, stack, m, x, y, t, 0, v, sheetW, sheetH, color);
-                corner(consumer, stack, m, x, y1, t, 0, v, sheetW, sheetH, color);
-                corner(consumer, stack, m, x1, y1, t, 0, v, sheetW, sheetH, color);
-                corner(consumer, stack, m, x1, y, t, 0, v, sheetW, sheetH, color);
+                corner(consumer, stack, m, x, y, t, u, v, sheetW, sheetH, color);
+                corner(consumer, stack, m, x, y1, t, u, v, sheetW, sheetH, color);
+                corner(consumer, stack, m, x1, y1, t, u, v, sheetW, sheetH, color);
+                corner(consumer, stack, m, x1, y, t, u, v, sheetW, sheetH, color);
             }
         }
-        // BASIL over it: rocking to its sides, rising and sinking a little, breathing (his foot where it is).
-        float side = (float) (1.2 * Math.sin(t * 1.15));
-        bob = (float) (2.2 * Math.sin(t * 1.9));
-        float tall = BH * (1 + 0.05F * (float) Math.sin(t * 2.7));
-        float left = BX - FRAME_W / 2F + side, foot = FRAME_H - (BY + BH) + bob, tilt = (float) (1.1 * Math.sin(t * 1.15 + 1.4));
-        float u0 = (FRAME_W + BX) / (float) sheetW, u1 = (FRAME_W + BX + BW) / (float) sheetW;
-        float v0 = BY / (float) sheetH, v1 = (BY + BH) / (float) sheetH;
-        vertex(consumer, stack, m, left + tilt, foot + tall, 1.1F, u0, v0, color);
-        vertex(consumer, stack, m, left, foot, 1.1F, u0, v1, color);
-        vertex(consumer, stack, m, left + BW, foot, 1.1F, u1, v1, color);
-        vertex(consumer, stack, m, left + BW + tilt, foot + tall, 1.1F, u1, v0, color);
         drawn++;
     }
 

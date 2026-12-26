@@ -19,6 +19,11 @@ public abstract class AbstractClientPlayerMixin {
     @Inject(method = "getSkin", at = @At("RETURN"), cancellable = true)
     private void omori$avatarSkin(CallbackInfoReturnable<PlayerSkin> cir) {
         AbstractClientPlayer player = (AbstractClientPlayer) (Object) this;
+        if (com.omori.omorimod.headspace.StrangerPlayer.is(player.getUUID())) {
+            // (STRANGER: the user's skin, greyed and darkened.)
+            cir.setReturnValue(com.omori.omorimod.client.AvatarSkins.stranger());
+            return;
+        }
         if (KnifeRules.isOmori(player)) {
             PlayerSkin skin = AvatarSkins.of(player, cir.getReturnValue());
             if (com.omori.omorimod.twoside.MirrorOmori.is(player)) {

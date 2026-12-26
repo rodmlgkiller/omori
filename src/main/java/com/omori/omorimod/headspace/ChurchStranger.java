@@ -1,0 +1,193 @@
+package com.omori.omorimod.headspace;
+
+import com.omori.omorimod.ModAttachments;
+import com.omori.omorimod.OmoriMod;
+import com.omori.omorimod.battle.OmoriDefeat;
+import com.omori.omorimod.blackspace.BlackSpace;
+import com.omori.omorimod.emotion.Emotion;
+import com.omori.omorimod.emotion.EmotionUtil;
+import com.omori.omorimod.juice.JuiceUtil;
+import com.omori.omorimod.testplayer.TestPlayers;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.util.Mth;
+import net.minecraft.world.phys.Vec3;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.event.server.ServerStoppingEvent;
+import net.neoforged.neoforge.event.tick.PlayerTickEvent;
+import net.neoforged.neoforge.event.tick.ServerTickEvent;
+
+import javax.annotation.Nullable;
+import java.util.UUID;
+
+/**
+ * STRANGER in the CHURCH OF SOMETHING (the user, 2026-12-27): an OMORI come to the landing at the head of the stairs, he is
+ * there (the client's scene: ChurchScenes); OMORI's knife goes through him (FURIOUS), BASIL comes up out of his SOMETHING
+ * and falls as a body with the user's skin, and OMORI is on the RECITAL STAGE face to face with it (StrangerPlayer, named
+ * STRANGER). Once for each OMORI (/vastforest church reset: again).
+ */
+@EventBusSubscriber(modid = OmoriMod.MOD_ID)
+public final class ChurchStranger {
+
+    public static final String BEAT = "church_stranger";
+    /** The church's inside (OMORI's map 456), and its landing before the carpet (the user's screenshot), in tiles. */
+    public static final int MAP = 456, X0 = 8, X1 = 13, Y0 = 17, Y1 = 20, LANDING = 5;
+    /** On the stage, face to face, in tiles: OMORI (looking east), and STRANGER (looking west). */
+    public static final double OMORI_X = 11.5, STRANGER_X = 17.5, FACE_Y = 11.9;
+    public static final float OMORI_YAW = -90, STRANGER_YAW = 90;
+
+    @Nullable
+    private static StrangerPlayer standing;
+    /** Whom his body in the church is for (its scene playing), or null. */
+    @Nullable
+    private static UUID bodyFor;
+
+    private ChurchStranger() {
+    }
+
+    public static boolean done(ServerPlayer player) {
+        return player.getData(ModAttachments.CHURCH_STRANGER);
+    }
+
+    /** To happen again (/vastforest church reset; tests). */
+    public static void reset(ServerPlayer player) {
+        player.setData(ModAttachments.CHURCH_STRANGER, false);
+    }
+
+    /** On the stage at that tile (feet on its boards). */
+    public static Vec3 onStage(double tx, double ty) {
+        HsWorld.Placement at = HsWorld.placement(Headspace.RECITAL_STAGE);
+        int level = Headspace.map(Headspace.RECITAL_STAGE).level(Mth.floor(tx), Mth.floor(ty));
+        return new Vec3(at.blockX(0) + 2 * tx, at.y() + 1 + 2 * level, at.blockZ(0) + 2 * ty);
+    }
+
+    /** Whether the player stands on the church's landing (on its floor). */
+    public static boolean onLanding(ServerPlayer player) {
+        if (!BlackSpace.inSequences(player.level()) || Headspace.mapAt(player.getX(), player.getY(), player.getZ()) != MAP) {
+            return false;
+        }
+        int tx = Mth.floor(Headspace.tileX(MAP, player.getX())), ty = Mth.floor(Headspace.tileY(MAP, player.getZ()));
+        double floor = HsWorld.placement(MAP).y() + 1 + 2 * LANDING;
+        return tx >= X0 && tx <= X1 && ty >= Y0 && ty <= Y1 && player.onGround() && Math.abs(player.getY() - floor) < 0.5;
+    }
+
+    @SubscribeEvent
+    public static void onPlayerTick(PlayerTickEvent.Post event) {
+        if (!(event.getEntity() instanceof ServerPlayer player) || player.tickCount % 4 != 0) {
+            return;
+        }
+        if (onLanding(player) && JuiceUtil.isOmori(player) && !player.isSpectator() && player.isAlive() && !done(player)
+                && !ForestStory.busy(player) && !OmoriDefeat.active(player)) {
+            ForestStory.beat(player, BEAT);
+        }
+    }
+
+    /** OMORI's knife through him: OMORI FURIOUS (the user), only while the scene plays for it. */
+    public static void furious(ServerPlayer player) {
+        if (BEAT.equals(ForestStory.playing(player)) && Headspace.mapAt(player.getX(), player.getY(), player.getZ()) == MAP) {
+            EmotionUtil.setAndSync(player, Emotion.FURIOUS);
+        }
+    }
+
+    /** Where BASIL lands from the wall (the foot of it), and there STRANGER's body stands. */
+    public static Vec3 bodyAt() {
+        HsWorld.Placement at = HsWorld.placement(MAP);
+        return new Vec3(at.blockX(10) + 1, at.y() + 1 + 2 * LANDING, at.blockZ(0) + Headspace.map(MAP).wallZ() + 1.28);
+    }
+
+    /** The first glitch: BASIL fallen is a body with STRANGER's skin, turned to OMORI. */
+    public static void body(ServerPlayer player) {
+        if (!BEAT.equals(ForestStory.playing(player)) || Headspace.mapAt(player.getX(), player.getY(), player.getZ()) != MAP
+                // (He is one: someone else on the stage with him, he stays there.)
+                || anyoneOnStage(player.serverLevel())) {
+            return;
+        }
+        gone();
+        standing = StrangerPlayer.stand(player.serverLevel(), bodyAt(), 0);
+        bodyFor = player.getUUID();
+    }
+
+    /** The second glitch: OMORI on the RECITAL STAGE, STRANGER face to face with it. */
+    public static void toStage(ServerPlayer player) {
+        if (!BEAT.equals(ForestStory.playing(player)) || Headspace.mapAt(player.getX(), player.getY(), player.getZ()) != MAP) {
+            return;
+        }
+        player.setData(ModAttachments.CHURCH_STRANGER, true);
+        arrive(player);
+    }
+
+    /** There, on the stage, facing STRANGER. */
+    public static void arrive(ServerPlayer player) {
+        bodyFor = null;
+        ServerLevel level = player.server.getLevel(Headspace.levelOf(Headspace.RECITAL_STAGE));
+        if (level == null) {
+            return;
+        }
+        Headspace.ensure(level, Headspace.RECITAL_STAGE);
+        Vec3 at = onStage(OMORI_X, FACE_Y);
+        player.stopRiding();
+        player.resetFallDistance();
+        player.setDeltaMovement(Vec3.ZERO);
+        player.teleportTo(level, at.x, at.y, at.z, OMORI_YAW, 0);
+        stand(level);
+    }
+
+    /** STRANGER there, if not already. */
+    private static void stand(ServerLevel level) {
+        if (standing == null || standing.isRemoved() || standing.level() != level
+                || standing.position().distanceToSqr(onStage(STRANGER_X, FACE_Y)) > 1) {
+            gone();
+            standing = StrangerPlayer.stand(level, onStage(STRANGER_X, FACE_Y), STRANGER_YAW);
+        }
+    }
+
+    /** Whether anyone (not a fake player) is on the RECITAL STAGE ({@code level}: the sequences' dimension). */
+    private static boolean anyoneOnStage(ServerLevel level) {
+        return level.players().stream().anyMatch(p -> !p.isFakePlayer()
+                && Headspace.mapAt(p.getX(), p.getY(), p.getZ()) == Headspace.RECITAL_STAGE);
+    }
+
+    private static void gone() {
+        bodyFor = null;
+        if (standing != null) {
+            TestPlayers.leave(standing);
+            standing = null;
+        }
+    }
+
+    /** STRANGER standing on the stage now, or null. */
+    @Nullable
+    public static StrangerPlayer standing() {
+        return standing;
+    }
+
+    /** Every second: he is on the stage while anyone is there (or where OMORI's scene has him), and gone when not. */
+    @SubscribeEvent
+    public static void onServerTick(ServerTickEvent.Post event) {
+        MinecraftServer server = event.getServer();
+        if (server.getTickCount() % 20 != 0) {
+            return;
+        }
+        ServerLevel level = server.getLevel(Headspace.levelOf(Headspace.RECITAL_STAGE));
+        if (level != null && anyoneOnStage(level)) {
+            stand(level);
+            return;
+        }
+        ServerPlayer watching = bodyFor == null ? null : server.getPlayerList().getPlayer(bodyFor);
+        if (watching == null || !BEAT.equals(ForestStory.playing(watching))) {
+            gone();
+        }
+    }
+
+    @SubscribeEvent
+    public static void onServerStopping(ServerStoppingEvent event) {
+        gone();
+    }
+
+    /** The client says its beat is over (or closed). Whether it was this one's. */
+    static boolean finished(ServerPlayer player, String beat) {
+        return beat.equals(BEAT);
+    }
+}

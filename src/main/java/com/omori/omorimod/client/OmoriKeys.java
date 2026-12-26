@@ -75,8 +75,8 @@ public final class OmoriKeys {
      */
     @SubscribeEvent
     public static void onRenderLayer(RenderGuiLayerEvent.Pre event) {
-        if (hidesHud() && !event.getName().equals(BlackSpaceClient.FLASH_LAYER) && !event.getName().equals(HeadspaceClient.FEAR_LAYER)
-                && !event.getName().equals(WorldFearClient.LAYER)) {
+        if (hidesHud() && !keptPortrait(event.getName()) && !event.getName().equals(BlackSpaceClient.FLASH_LAYER)
+                && !event.getName().equals(HeadspaceClient.FEAR_LAYER) && !event.getName().equals(WorldFearClient.LAYER)) {
             event.setCanceled(true);
         }
     }
@@ -97,6 +97,12 @@ public final class OmoriKeys {
     }
 
     /** OMORI's own screens and scenes, and any scene played as a film (Cinematic): no crosshair, no hotbar, nothing. */
+    /** OMORI's portrait, over a scene that keeps it (SceneScreen.keepsPortrait). */
+    private static boolean keptPortrait(net.minecraft.resources.ResourceLocation layer) {
+        return layer.equals(EmotionPortraitLayer.LAYER_ID) && Minecraft.getInstance().screen instanceof SceneScreen scene
+                && scene.keepsPortrait();
+    }
+
     private static boolean hidesHud() {
         Screen screen = Minecraft.getInstance().screen;
         return screen instanceof OmoriMenuScreen || screen instanceof EmotionChartScreen || screen instanceof HangmanScreen || screen instanceof KeyPickupScreen

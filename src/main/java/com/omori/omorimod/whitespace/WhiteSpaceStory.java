@@ -185,6 +185,18 @@ public final class WhiteSpaceStory {
             com.omori.omorimod.headspace.BasilHole.fallen(player);
             return;
         }
+        if (action == SceneActionPayload.Action.CHURCH_FURIOUS) {
+            com.omori.omorimod.headspace.ChurchStranger.furious(player);
+            return;
+        }
+        if (action == SceneActionPayload.Action.CHURCH_BODY) {
+            com.omori.omorimod.headspace.ChurchStranger.body(player);
+            return;
+        }
+        if (action == SceneActionPayload.Action.CHURCH_STAGE) {
+            com.omori.omorimod.headspace.ChurchStranger.toStage(player);
+            return;
+        }
         if (action == SceneActionPayload.Action.PICNIC_EAT) {
             com.omori.omorimod.headspace.Headspace.picnicEaten(player);
             return;

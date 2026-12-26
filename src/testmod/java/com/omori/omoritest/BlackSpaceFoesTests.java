@@ -1854,8 +1854,9 @@ final class BlackSpaceFoesTests {
             });
             step(20, () -> screenshot("omoritest_church_" + view[0] + "_" + view[1] + "_" + view[2] + "_" + view[4] + ".png"));
         }
-        // BASIL and his SOMETHING moving (the user, 2026-12-26): seen from the platform, eight pictures of them over time.
-        float[][] moved = new float[8][];
+        // BASIL's SOMETHING moving (the user, 2026-12-26), BASIL sunk in it out of sight (2026-12-27): seen from the
+        // platform, eight pictures of it over time.
+        int[][] moved = new int[8][];
         int[] before = new int[1];
         serverCheck(1, "(on the platform, before SOMETHING)", player -> {
             var at = com.omori.omorimod.headspace.HsWorld.placement(456);
@@ -1871,13 +1872,18 @@ final class BlackSpaceFoesTests {
             });
         }
         step(1, () -> {
-            check("BASIL and his SOMETHING drawn moving on the far wall",
+            check("BASIL's SOMETHING drawn moving on the far wall",
                     com.omori.omorimod.client.BasilSomethingWall.drawnForTests() > before[0]);
-            check("...both poses of the tendrils taking turns, and BASIL bobbing",
+            check("...both poses of the tendrils taking turns, BASIL sunk in it",
                     java.util.Arrays.stream(moved).anyMatch(f -> f[0] == 0) && java.util.Arrays.stream(moved).anyMatch(f -> f[0] == 1)
-                            && java.util.Arrays.stream(moved).map(f -> Math.round(f[1] * 10)).distinct().count() > 3);
+                            && java.util.Arrays.stream(moved).allMatch(f -> f[1] == 0 && f[2] == 0));
         });
         step(1, () -> mc.options.hideGui = false);
+        // (STRANGER's scene on the landing has its own part, church_stranger: not on this walk up.)
+        serverCheck(1, "(STRANGER's scene seen)", player -> {
+            player.setData(com.omori.omorimod.ModAttachments.CHURCH_STRANGER, true);
+            return true;
+        });
         commands(1, "gamemode survival");
         // Up its stairs from the nave, onto its platform (five tiles up).
         serverCheck(1, "(in the nave, at the foot of its stairs)", player -> {
@@ -1949,6 +1955,165 @@ final class BlackSpaceFoesTests {
         serverUntil(80, "out of the church's doors: on the stoop before the church again (SNOWY HILL), a block over its snow", player ->
                 com.omori.omorimod.headspace.Headspace.mapAt(player.getX(), player.getY(), player.getZ()) == 455 && player.onGround()
                         && Math.abs(player.getY() - (floorY(455, 20, 13) + 1)) < 0.05);
+        commands(1, "gamemode survival", "blackspace @s reset", "execute in minecraft:overworld run tp @s 1000.5 -60 1000.5 0 0");
+
+        section("church_stranger");
+        // STRANGER in the CHURCH OF SOMETHING (the user, 2026-12-27): OMORI walks up onto the landing; the door, and STRANGER
+        // in it, "You are finally here."; he walks to the stairs, up them, close; OMORI's knife goes through him (FURIOUS);
+        // BASIL comes up out of his SOMETHING and STRANGER goes through OMORI up into him; BASIL shakes, falls, and is a
+        // body with STRANGER's skin; OMORI is on the RECITAL STAGE face to face with it, named STRANGER.
+        commands(1, "class @s omori", "gamemode survival", "blackspace @s reset", "vastforest church reset",
+                "execute in minecraft:overworld run tp @s 1000.5 -60 1000.5 0 0");
+        commands(20, "blackspace @s sequence 19");
+        serverCheck(40, "(in SNOWY HILL)", player -> com.omori.omorimod.headspace.Headspace.mapAt(player.getX(), player.getY(), player.getZ()) == 455);
+        serverCheck(1, "(in the church, at the foot of its stairs)", player -> {
+            com.omori.omorimod.headspace.Headspace.ensure(player.serverLevel(), 456);
+            var at = com.omori.omorimod.headspace.HsWorld.placement(456);
+            player.connection.teleport(at.blockX(10) + 1, floorY(456, 10, 25), at.blockZ(25) + 1, 180, 0);
+            return !com.omori.omorimod.headspace.ChurchStranger.done(player);
+        });
+        step(80, () -> {
+            SceneScreen.speed = 1;
+            mc.options.keyUp.setDown(true);
+        });
+        until(200, "walking up onto the landing: STRANGER's scene", () -> scene() != null
+                && com.omori.omorimod.client.ChurchStrangerClient.activeForTests());
+        step(1, () -> mc.options.keyUp.setDown(false));
+        until(200, "STRANGER in the church's doorway, at the far end of the nave", () -> {
+            Vec3 there = com.omori.omorimod.client.ChurchStrangerClient.strangerForTests();
+            return there != null && there.z > com.omori.omorimod.headspace.HsWorld.placement(456).blockZ(44);
+        });
+        until(200, "...\"You are finally here.\"", () -> sceneLineIs("headspace.omori.story.stranger.church.0"));
+        step(30, () -> {
+            check("...OMORI's eyes turned down the nave to him (" + mc.player.getYRot() + ")",
+                    Math.abs(net.minecraft.util.Mth.wrapDegrees(mc.player.getYRot())) < 25);
+            screenshot("omoritest_stranger_door.png");
+        });
+        advance("headspace.omori.story.stranger.church.0");
+        until(400, "he comes up to the stairs: \"It is time to put an end to this...\"", () ->
+                sceneLineIs("headspace.omori.story.stranger.church.1"));
+        step(2, () -> {
+            Vec3 there = com.omori.omorimod.client.ChurchStrangerClient.strangerForTests();
+            double ty = there == null ? 0 : com.omori.omorimod.headspace.Headspace.tileY(456, there.z);
+            check("...at the foot of the stairs (row " + ty + ")", ty > 23 && ty < 26);
+            screenshot("omoritest_stranger_stairs.png");
+        });
+        advance("headspace.omori.story.stranger.church.1");
+        serverUntil(300, "he comes up close; OMORI's knife goes through him: OMORI FURIOUS", player ->
+                com.omori.omorimod.emotion.EmotionUtil.get(player) == com.omori.omorimod.emotion.Emotion.FURIOUS);
+        step(2, () -> {
+            Vec3 there = com.omori.omorimod.client.ChurchStrangerClient.strangerForTests();
+            // (Almost all the way up: on the stairs just below OMORI, close.)
+            check("...close before OMORI, at the stairs' head (" + there + ", OMORI " + mc.player.position() + ")", there != null
+                    && Math.hypot(there.x - mc.player.getX(), there.z - mc.player.getZ()) < 2.2
+                    && there.y <= mc.player.getY() + 0.1 && there.y > mc.player.getY() - 2.6);
+            screenshot("omoritest_stranger_slash.png");
+        });
+        step(12, () -> screenshot("omoritest_stranger_miss.png"));
+        until(200, "...\"What? Did you forget that I don't have a physical body?\"", () ->
+                sceneLineIs("headspace.omori.story.stranger.church.2"));
+        step(2, () -> screenshot("omoritest_stranger_line2.png"));
+        advance("headspace.omori.story.stranger.church.2");
+        until(300, "BASIL's SOMETHING: his head comes out of it", () -> {
+            int[] cell = com.omori.omorimod.client.BasilSomethingWall.movingForTests();
+            return cell[1] == 1 && cell[2] == 2;
+        });
+        step(40, () -> screenshot("omoritest_basil_head.png"));
+        until(300, "...then most of him", () -> {
+            int[] cell = com.omori.omorimod.client.BasilSomethingWall.movingForTests();
+            return cell[1] == 2 && cell[2] == 0;
+        });
+        step(30, () -> screenshot("omoritest_basil_most.png"));
+        until(300, "...till all of him stands out of the wall, his SOMETHING without him", () -> {
+            int[] cell = com.omori.omorimod.client.BasilSomethingWall.movingForTests();
+            return com.omori.omorimod.client.ChurchStrangerClient.bodyForTests() != null && cell[1] == 0 && cell[2] == 0;
+        });
+        step(30, () -> screenshot("omoritest_basil_whole.png"));
+        until(300, "\"This won't end as you had expected.\"", () -> sceneLineIs("headspace.omori.story.stranger.church.3"));
+        step(10, () -> screenshot("omoritest_stranger_line3.png"));
+        advance("headspace.omori.story.stranger.church.3");
+        until(300, "he walks on through OMORI", () -> {
+            Vec3 there = com.omori.omorimod.client.ChurchStrangerClient.strangerForTests();
+            return there != null && Math.hypot(there.x - mc.player.getX(), there.z - mc.player.getZ()) < 0.8;
+        });
+        step(2, () -> screenshot("omoritest_stranger_through.png"));
+        until(400, "...up onto BASIL", () -> {
+            Vec3 there = com.omori.omorimod.client.ChurchStrangerClient.strangerForTests();
+            return there != null && there.y > floorY(456, 10, 17) + 4;
+        });
+        step(10, () -> screenshot("omoritest_stranger_on_basil.png"));
+        until(300, "...on whom he fades away", () -> com.omori.omorimod.client.ChurchStrangerClient.strangerForTests() == null);
+        until(300, "BASIL shakes, harder and harder", () -> com.omori.omorimod.client.ChurchStrangerClient.shakenForTests() > 0.75F);
+        step(1, () -> screenshot("omoritest_basil_shaking.png"));
+        until(300, "...comes off and falls to the floor", () -> {
+            Vec3 body = com.omori.omorimod.client.ChurchStrangerClient.bodyForTests();
+            return body != null && body.y < floorY(456, 10, 15) + 0.01;
+        });
+        step(20, () -> {
+            check("...standing as OMORI draws BASIL, not spread as on the wall", com.omori.omorimod.client.ChurchStrangerClient.standingForTests());
+            screenshot("omoritest_basil_fallen.png");
+        });
+        serverUntil(200, "a glitch: in his place a body with STRANGER's skin, named STRANGER", player -> {
+            var stranger = com.omori.omorimod.headspace.ChurchStranger.standing();
+            return stranger != null && stranger.position().distanceTo(com.omori.omorimod.headspace.ChurchStranger.bodyAt()) < 0.6
+                    && stranger.getName().getString().equals("STRANGER");
+        });
+        step(50, () -> screenshot("omoritest_stranger_body.png"));
+        until(400, "another glitch: the scene over, OMORI on the RECITAL STAGE", () -> scene() == null
+                && com.omori.omorimod.headspace.Headspace.mapAt(mc.player.getX(), mc.player.getY(), mc.player.getZ())
+                == com.omori.omorimod.headspace.Headspace.RECITAL_STAGE);
+        serverCheck(40, "face to face on its boards: OMORI looking at STRANGER; the scene done", player -> {
+            var stranger = com.omori.omorimod.headspace.ChurchStranger.standing();
+            Vec3 me = com.omori.omorimod.headspace.ChurchStranger.onStage(com.omori.omorimod.headspace.ChurchStranger.OMORI_X,
+                    com.omori.omorimod.headspace.ChurchStranger.FACE_Y);
+            Vec3 his = com.omori.omorimod.headspace.ChurchStranger.onStage(com.omori.omorimod.headspace.ChurchStranger.STRANGER_X,
+                    com.omori.omorimod.headspace.ChurchStranger.FACE_Y);
+            LOGGER.info("[OMORITEST] on the stage at {}, STRANGER at {}", player.position(), stranger == null ? null : stranger.position());
+            return player.position().distanceTo(me) < 0.3 && stranger != null && stranger.position().distanceTo(his) < 0.3
+                    && com.omori.omorimod.headspace.ChurchStranger.done(player);
+        });
+        step(20, () -> {
+            var seen = mc.level.getPlayerByUUID(com.omori.omorimod.headspace.StrangerPlayer.ID);
+            check("...STRANGER seen with his skin, his face in the tab list",
+                    seen instanceof net.minecraft.client.player.AbstractClientPlayer drawn
+                            && drawn.getSkin().texture().getPath().equals("textures/entity/stranger_skin.png")
+                            && mc.getConnection().getPlayerInfo(com.omori.omorimod.headspace.StrangerPlayer.ID) != null
+                            && com.omori.omorimod.client.ChurchStrangerClient.noiseForTests());
+            screenshot("omoritest_stage_face.png");
+        });
+        step(1, () -> mc.options.keyPlayerList.setDown(true));
+        step(10, () -> screenshot("omoritest_stage_tab.png"));
+        step(1, () -> mc.options.keyPlayerList.setDown(false));
+        commands(1, "gamemode spectator");
+        step(1, () -> mc.options.hideGui = true);
+        // (The stage seen: from its side, from the seats, from high over them, STRANGER close, the curtain, a corner.)
+        for (double[] view : new double[][]{{14.5, 16, 180, 0, 3}, {14.5, 22, 180, 8, 6}, {14.5, 30, 180, 20, 16},
+                {15.8, 11.9, -90, 5, 1}, {14.5, 12.5, 180, -12, 2}, {4, 18, 225, 12, 8}}) {
+            serverCheck(1, "the RECITAL STAGE from " + view[0] + ", " + view[1], player -> {
+                var at = com.omori.omorimod.headspace.HsWorld.placement(com.omori.omorimod.headspace.Headspace.RECITAL_STAGE);
+                player.connection.teleport(at.blockX(0) + 2 * view[0], at.y() + 1 + view[4], at.blockZ(0) + 2 * view[1],
+                        (float) view[2], (float) view[3]);
+                return true;
+            });
+            // (Off the stage's boards the screen waits its four seconds for the place to come before it fades in.)
+            step(130, () -> screenshot("omoritest_stage_" + (int) view[0] + "_" + (int) view[1] + "_" + (int) view[4] + ".png"));
+        }
+        step(1, () -> mc.options.hideGui = false);
+        commands(1, "gamemode survival");
+        // Once: back on the church's landing, nothing.
+        serverCheck(1, "(back on the church's landing)", player -> {
+            var at = com.omori.omorimod.headspace.HsWorld.placement(456);
+            player.connection.teleport(at.blockX(10) + 1, floorY(456, 10, 18), at.blockZ(18) + 1, 180, 0);
+            return true;
+        });
+        step(60, () -> check("once for each OMORI: back on the landing, no scene", scene() == null
+                && !com.omori.omorimod.client.ChurchStrangerClient.activeForTests()));
+        commands(1, "vastforest church reset");
+        serverCheck(5, "/vastforest church reset: to happen again", player -> !com.omori.omorimod.headspace.ChurchStranger.done(player));
+        serverCheck(1, "(seen, again)", player -> {
+            player.setData(com.omori.omorimod.ModAttachments.CHURCH_STRANGER, true);
+            return true;
+        });
         commands(1, "gamemode survival", "blackspace @s reset", "execute in minecraft:overworld run tp @s 1000.5 -60 1000.5 0 0");
 
         section("headspace_decor");

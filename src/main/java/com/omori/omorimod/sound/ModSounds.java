@@ -123,7 +123,9 @@ public final class ModSounds {
                 // (The tree house, inside the ELEVATOR: OMORI plays it at 70 %, so in sounds.json.)
                 "bs_loop4",
                 // (The way to BASIL's house, its cave and the house, late in the story: headspace/BasilStage.)
-                "fat_cemetary", "theme_basil", "theme_basil_slow"}) {
+                "fat_cemetary", "theme_basil", "theme_basil_slow",
+                // (The RECITAL STAGE: OMORI's map 381 plays this drone, its amb_white_noise under it: RECITAL_NOISE.)
+                "xx_ambient_loop"}) {
             HEADSPACE_MUSIC.put(name, register("music." + name));
         }
     }
@@ -205,6 +207,14 @@ public final class ModSounds {
     public static final DeferredHolder<SoundEvent, SoundEvent> BASIL_FALL_HUM = register("blackspace.se.xx_ambient_loop");
     public static final DeferredHolder<SoundEvent, SoundEvent> BASIL_FALL_TUNE = register("blackspace.se.perfect_descent");
     public static final DeferredHolder<SoundEvent, SoundEvent> BASIL_FALL_SPLASH = register("blackspace.se.basil_splash");
+    /** BASIL coming back up out of his SOMETHING on the church's wall: OMORI's sounds of him going under (map 456). */
+    public static final DeferredHolder<SoundEvent, SoundEvent> BASIL_REVERB = register("blackspace.se.ft_big_reverb");
+    public static final DeferredHolder<SoundEvent, SoundEvent> BASIL_SAND = register("blackspace.se.ft_sand");
+    public static final DeferredHolder<SoundEvent, SoundEvent> BASIL_GLOOP = register("abyss.ft_gloop");
+    public static final DeferredHolder<SoundEvent, SoundEvent> BASIL_THUD = register("blackspace.se.se_impact2");
+    public static final DeferredHolder<SoundEvent, SoundEvent> THROUGH_YOU = register("blackspace.se.se_bs_glitchyoop");
+    /** The RECITAL STAGE's noise (OMORI's amb_white_noise). */
+    public static final DeferredHolder<SoundEvent, SoundEvent> RECITAL_NOISE = register("recital.noise");
 
     private ModSounds() {
     }

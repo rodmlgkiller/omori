@@ -86,7 +86,13 @@ public record SceneActionPayload(Action action) implements CustomPacketPayload {
         /** ABBI beaten, begging: forgiven (abyss/AbbiEntity.decide). */
         ABBI_FORGIVE,
         /** ...not forgiven. */
-        ABBI_KILL
+        ABBI_KILL,
+        /** The CHURCH OF SOMETHING: OMORI's knife goes through STRANGER: OMORI is FURIOUS (headspace/ChurchStranger). */
+        CHURCH_FURIOUS,
+        /** ...BASIL fallen: a body with STRANGER's skin in his place. */
+        CHURCH_BODY,
+        /** ...BASIL fallen, the screen glitched: OMORI on the RECITAL STAGE, face to face with STRANGER. */
+        CHURCH_STAGE
     }
 
     public static final Type<SceneActionPayload> TYPE =
