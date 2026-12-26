@@ -6,11 +6,17 @@ import net.neoforged.neoforge.common.ModConfigSpec;
 public final class MariConfig {
 
     /** Whom "Mari?" (at her picnic) fights when they hurt an OMORI. */
-    public enum DefendAgainst {
+    public enum DefendAgainst implements net.neoforged.neoforge.common.TranslatableEnum {
         /** Only players who aren't OMORI. */
         PLAYERS,
         /** Those players, and any other creature (monsters, animals...). */
-        ALL
+        ALL;
+
+        @Override
+        public net.minecraft.network.chat.Component getTranslatedName() {
+            return net.minecraft.network.chat.Component.translatable("omori.configuration.defendAgainst."
+                    + name().toLowerCase(java.util.Locale.ROOT));
+        }
     }
 
     public static final ModConfigSpec SPEC;

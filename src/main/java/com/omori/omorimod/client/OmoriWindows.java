@@ -87,9 +87,15 @@ public final class OmoriWindows {
         graphics.fill(x0 + 1, y0 + 1, x1 - 1, y1 - 1, BLACK);
     }
 
+    /** Whether a screen draws itself: the mod's own (not its config screens: NeoForge's but for a few rows). */
+    private static boolean own(Screen screen) {
+        return screen.getClass().getName().startsWith("com.omori.")
+                && !(screen instanceof net.neoforged.neoforge.client.gui.ConfigurationScreen.ConfigurationSectionScreen);
+    }
+
     /** ScreenMixin: a screen's background; whether it was drawn here (else Minecraft's). */
     public static boolean background(Screen screen, GuiGraphics graphics) {
-        if (!OmoriGuiStyle.active() || Minecraft.getInstance().level == null || screen.getClass().getName().startsWith("com.omori.")) {
+        if (!OmoriGuiStyle.active() || Minecraft.getInstance().level == null || own(screen)) {
             return false;
         }
         if (screen instanceof PauseScreen) {
@@ -103,7 +109,7 @@ public final class OmoriWindows {
     /** ScreenMixin: what is behind a container (Minecraft: the world darkened): its windows; whether they were drawn. */
     public static boolean behind(Screen screen, GuiGraphics graphics) {
         if (!(screen instanceof AbstractContainerScreen<?> container) || !OmoriGuiStyle.active()
-                || screen.getClass().getName().startsWith("com.omori.")) {
+                || own(screen)) {
             return false;
         }
         if (windowed(container)) {
@@ -317,7 +323,7 @@ public final class OmoriWindows {
     /** The titles written as widgets, in capitals. */
     @SubscribeEvent
     public static void onInit(ScreenEvent.Init.Post event) {
-        if (!OmoriGuiStyle.active() || event.getScreen().getClass().getName().startsWith("com.omori.")) return;
+        if (!OmoriGuiStyle.active() || own(event.getScreen())) return;
         for (var drawn : event.getScreen().renderables) {
             if (!(drawn instanceof StringWidget words)) continue;
             words.setMessage(caps(words.getMessage()));

@@ -37,7 +37,7 @@ public final class GlitchConfig {
         RIFTS = builder.comment("Whether GLITCH RIFTS tear into the Overworld near players of OMORI's class (in survival, their REMOTE",
                         "EXECUTOR's Firewall not on) once a part of the Vast Forest",
                         "is restored: a distorted piece of it, its glitches coming out while someone is near, gone again after a while.")
-                .define("rift.enabled", true);
+                .translation("omori.configuration.rift.enabled").define("rift.enabled", true);
         RIFT_MIN_MINUTES = builder.comment("Fewest minutes between two rifts near the same player.")
                 .defineInRange("rift.minMinutes", 3, 1, 120);
         RIFT_MAX_MINUTES = builder.comment("Most minutes between two rifts near the same player.")

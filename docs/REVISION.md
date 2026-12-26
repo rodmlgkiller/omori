@@ -2358,3 +2358,14 @@ found (even if picked up there), what was done in it forgotten. OMORI comes back
 SPACE's LAPTOP (its own white door never led into BLACK SPACE; after a fall into the void it no longer leads back
 into the segment).
 What the defeat drops stays where it fell, inside the segment. STAB in CAT DISSECTION is still its way out.
+
+## The mod's settings edited in game (2026-12-26)
+
+The user: "puedes hacer ahora que las configuraciones del mod sean editable ingame en el apartado de mods y
+configuracion". Mods, OMORI, Config opens NeoForge's own screen (OmoriModClient) over the mod's 8 config files; names
+for every setting and section (omori.configuration.* in en_us and es_es) and a tooltip in Spanish. Saved, they apply at
+once. The world's own (server) ones only from inside a world, not open to LAN nor on someone else's server: NeoForge's
+rule. Its few words of its own (Client/Server Options, Undo, Reset) have no Spanish in NeoForge and stay in English.
+The level tables of the stats name their rows "Level 1".."Level 50" (NeoForge counts from 0; client/ConfigScreens), and
+these screens have the OMORI frame as every other (OmoriWindows left the mod's own screens alone). Sheet:
+docs/config/1_pantallas.png. Test section config_screen: 0 failures.

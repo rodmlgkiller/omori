@@ -15,8 +15,8 @@ public final class StalkConfig {
         ModConfigSpec.Builder builder = new ModConfigSpec.Builder();
         builder.push("something");
         ENABLED = builder.comment("Whether SOMETHING comes to watch an OMORI out of the mod's own dimensions.")
-                .define("enabled", true);
-        CREATIVE = builder.comment("Also to an OMORI in creative (never in spectator).").define("alsoInCreative", true);
+                .translation("omori.configuration.something.enabled").define("enabled", true);
+        CREATIVE = builder.comment("Also to an OMORI in creative (never in spectator).").translation("omori.configuration.something.alsoInCreative").define("alsoInCreative", true);
         QUIET = builder.comment("Minutes out there (since the last time) before it may first show up.")
                 .defineInRange("quietMinutes", 8.0, 0, 600);
         GROWS = builder.comment("Minutes after that over which its coming grows likelier: at their end, about once a minute.")

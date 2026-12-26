@@ -18,14 +18,14 @@ public final class FearConfig {
         ModConfigSpec.Builder b = new ModConfigSpec.Builder();
         b.comment("OMORI's fears everywhere out of this mod's own dimensions. A fear goes from 0 to 1 (100 %); at 1 it takes OMORI to its fight.",
                 "Times are seconds from 0 to 1.").push("general");
-        CREATIVE = b.comment("Also to an OMORI in creative (never in spectator).").define("alsoInCreative", false);
+        CREATIVE = b.comment("Also to an OMORI in creative (never in spectator).").translation("omori.configuration.general.alsoInCreative").define("alsoInCreative", false);
         LOSES = b.comment("Away from it, a fear is lost this many times as fast as it was last gained (SOMETHING's too).")
                 .defineInRange("losesTimesFaster", 1.5, 0.05, 100);
         // (Losing is not beating it: afraid again at once unless told otherwise.)
         RESPITE = b.comment("Beaten by a fear: seconds without any of them after getting back (0: afraid again at once).")
                 .defineInRange("secondsLeftAloneAfterLosing", 0.0, 0, 36000);
         b.pop().push("dark");
-        DARK = b.define("enabled", true);
+        DARK = b.translation("omori.configuration.dark.enabled").define("enabled", true);
         DARK_LIGHT = b.comment("Afraid at this light or less where OMORI is (0 to 15). NIGHT VISION: no fear of the dark.")
                 .defineInRange("light", 5, 0, 15);
         PITCH = b.comment("Seconds in the pitch dark (light 0), not under the sky: a closed room, a cave.")
@@ -36,7 +36,7 @@ public final class FearConfig {
                 .defineInRange("openNightMost", 1.0, 0, 1);
         SKY_LIGHT = b.comment("Sky light from which OMORI counts as under the sky (0 to 15).").defineInRange("skyLight", 8, 1, 15);
         b.pop().push("water");
-        DROWNING = b.define("enabled", true);
+        DROWNING = b.translation("omori.configuration.water.enabled").define("enabled", true);
         DEEP = b.comment("Blocks of water, one over the other, for it to be deep.").defineInRange("deepBlocks", 3, 1, 64);
         SWIMMING = b.comment("Seconds swimming in deep water.").defineInRange("swimSeconds", 8.0, 0.5, 3600);
         UNDER = b.comment("Seconds with the head under it.").defineInRange("headUnderSeconds", 4.0, 0.5, 3600);
@@ -44,7 +44,7 @@ public final class FearConfig {
         BY_WATER = b.comment("Seconds by the water.").defineInRange("shoreSeconds", 40.0, 1, 3600);
         SHORE = b.comment("The most it comes to by the water (1: it takes OMORI).").defineInRange("shoreMost", 0.4, 0, 1);
         b.pop().push("spiders");
-        SPIDERS = b.define("enabled", true);
+        SPIDERS = b.translation("omori.configuration.spiders.enabled").define("enabled", true);
         SPIDER_NEAR = b.comment("From how far (blocks) a spider is feared: seen, or within 4.").defineInRange("distance", 12.0, 1, 48);
         SPIDER = b.comment("Seconds with one spider right by. Several add up.").defineInRange("spiderBesideSeconds", 20.0, 0.5, 3600);
         SPIDER_HALF = b.comment("Seconds with one spider half 'distance' away.").defineInRange("spiderHalfwaySeconds", 30.0, 0.5, 3600);

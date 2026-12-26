@@ -19,6 +19,7 @@ public final class OmoriClientConfig {
         builder.push("portrait");
         SHOW_PORTRAIT = builder
                 .comment("Show the emotion portrait (bottom left) when you have the omori class.")
+                .translation("omori.configuration.portrait.show")
                 .define("show", true);
         PORTRAIT_PIXEL_SCALE = builder
                 .comment("Screen pixels per sprite pixel. It is lowered automatically if the portrait would not fit.")
@@ -39,6 +40,7 @@ public final class OmoriClientConfig {
         NOW_PLAYING = builder
                 .comment("Show OMORI's songs (bottom right) for 3 seconds as they start, and in the pause menu: their title, composer and how far into them they are.",
                         "Also switched on and off from the pause menu.")
+                .translation("omori.configuration.nowPlaying.show")
                 .define("show", true);
         builder.pop();
         USE_OMORI_FONT = builder
