@@ -5,7 +5,7 @@
  * counted from the ground line under its door's stoop), so its walls, windows, door and trims are that drawing itself;
  * its roofs are drawn from above with the same slope (half a block up a block across), built here as rows of slabs
  * (Minecraft's way) with the drawing's own seams on them; its belfry stands on the ridge behind the gable as drawn and
- * its spire is the drawing's own outline in square slices. What the drawing does not show (its sides, its back, how
+ * its spire is a square pyramid stepped a pixel at a time, in the drawing's colours. What the drawing does not show (its sides, its back, how
  * deep it is) is made up from the same boards and trims. It is moved north (23 px of the drawing) so that its door
  * stands at the edge of the tile OMORI walks on in front of it.
  */
@@ -381,11 +381,112 @@ final class ChurchOut {
         mesh.east(face, x1, front, top);
         mesh.shade = 0.7F;
         mesh.north(face, x1, back, top);
-        // Its ledge and, over it, the spire: the drawing's own outline, slice by slice, square.
-        int[] box = pic.sub(596, 105, 88, 84).bounds();
-        Img spire = pic.sub(596 + box[0], 105 + box[1], box[2], 189 - 105 - box[1]);
+        // Its ledge and, over it, the spire.
         markAll(596, 105, 684, 189);
-        lathe(mesh, spire, (596 + box[0] + box[2] / 2.0) * PX, top, (front + back) / 2, 8, 1);
+        spire(640 * PX, top, (front + back) / 2);
+    }
+
+    /**
+     * The spire's middle column of the drawing; its rows from the tip's to under its ledge; where its straight slope
+     * starts and where the eave ends it; half its width there, at the tip and at the eave (px).
+     */
+    private static final int SX = 640, STOP = 111, SEND = 189, TIP = 113, EAVE = 184, TIP_HALF = 4, EAVE_HALF = 34;
+
+    /**
+     * The spire: a square pyramid, stepped a pixel at a time (the user's "debe ser una piramide con un escalonado
+     * suave"). Its height and its two widths are the drawing's. Each row of its faces is that row of the drawing's front
+     * side (its seams and the eave's lines with it), the two edges toward the west lit as the drawing's lit edge and the
+     * two toward the east dark as its shaded one; its tip and the ledge under the eave are the drawing's own widths.
+     */
+    private void spire(double cx, double base, double cz) {
+        int rows = SEND - STOP;
+        int[] r = new int[rows];
+        for (int j = 0; j < rows; j++) {
+            int y = STOP + j;
+            if (y >= TIP && y <= EAVE) {
+                r[j] = TIP_HALF + Math.round((EAVE_HALF - TIP_HALF) * (y - TIP) / (float) (EAVE - TIP));
+            } else {
+                int x = SX - 48;
+                while (x < SX && red(x, y) < 0) {
+                    x++;
+                }
+                r[j] = SX - x;
+            }
+        }
+        float was = mesh.shade;
+        for (int j0 = 0, j1; j0 < rows; j0 = j1) {
+            for (j1 = j0 + 1; j1 < rows && r[j1] == r[j0]; j1++) {
+            }
+            int n = r[j0], h = j1 - j0, y = STOP + j0;
+            if (n <= 0) {
+                continue;
+            }
+            double top = base + (SEND - y) * PX, half = n * PX;
+            mesh.shade = 1;
+            mesh.south(face(y, h, n, true, false), cx - half, cz + half, top);
+            mesh.west(face(y, h, n, true, true), cx - half, cz - half, top);
+            mesh.shade = 0.8F;
+            mesh.east(face(y, h, n, false, false), cx + half, cz + half, top);
+            mesh.shade = 0.7F;
+            mesh.north(face(y, h, n, false, true), cx + half, cz - half, top);
+        }
+        // What each step leaves bare: its top where the one over it is narrower, its underside where the one under is.
+        mesh.shade = 1;
+        for (int j = 0; j < rows; j++) {
+            int over = j == 0 ? 0 : r[j - 1], under = j == rows - 1 ? 0 : r[j + 1];
+            if (r[j] > over) {
+                mesh.floor(ring(STOP + j, r[j], over), cx - r[j] * PX, cz - r[j] * PX, base + (SEND - STOP - j) * PX);
+            }
+            if (j < rows - 1 && r[j] > under) {
+                // Facing down: laid from its south edge northward.
+                mesh.surf(ring(STOP + j, r[j], under), Mesh.v(cx - r[j] * PX, base + (SEND - STOP - j - 1) * PX, cz + r[j] * PX),
+                        Mesh.v(PX, 0, 0), Mesh.v(0, 0, -PX));
+            }
+        }
+        mesh.shade = was;
+    }
+
+    /** A row's colour on a face: the drawing's middle column. */
+    private int slate(int y) {
+        return pic.get(SX, y) | 0xFF000000;
+    }
+
+    /** A row's lit edge (the brightest of the drawing's left half of its spire), or its shaded one (the right's). */
+    private int edge(int y, boolean lit) {
+        int best = -1, c = slate(y);
+        for (int x = lit ? SX - 34 : SX + 8; x < (lit ? SX - 2 : SX + 34); x++) {
+            int v = red(x, y);
+            if (v > 0x10 && (best < 0 || (lit ? v > best : v < best))) {
+                best = v;
+                c = pic.get(x, y) | 0xFF000000;
+            }
+        }
+        return c;
+    }
+
+    /** A band of a face, 2n px wide: its left and right edges lit or shaded as said (lit: toward the west). */
+    private Img face(int y, int h, int n, boolean leftLit, boolean rightLit) {
+        Img img = new Img(2 * n, h);
+        for (int j = 0; j < h; j++) {
+            for (int i = 0; i < 2 * n; i++) {
+                img.set(i, j, i < 2 && n > 2 ? edge(y + j, leftLit) : i >= 2 * n - 2 && n > 2 ? edge(y + j, rightLit) : slate(y + j));
+            }
+        }
+        return img;
+    }
+
+    /** The square ring of a step, n px to a side, round a hole m: in the row's colours, its corners as the edges. */
+    private Img ring(int y, int n, int m) {
+        Img img = new Img(2 * n, 2 * n);
+        for (int j = 0; j < 2 * n; j++) {
+            for (int i = 0; i < 2 * n; i++) {
+                int ax = i < n ? n - i : i - n + 1, az = j < n ? n - j : j - n + 1;
+                if (ax > m || az > m) {
+                    img.set(i, j, ax > n - 2 && az > n - 2 ? edge(y, i < n) : slate(y));
+                }
+            }
+        }
+        return img;
     }
 
     /**

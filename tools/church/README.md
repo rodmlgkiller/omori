@@ -17,7 +17,7 @@ two blocks a tile, 16 px a block.
   climbs two blocks a row of tiles; the rock under a terrace's snowy rim is its sheer face, standing where the terrace
   ends (its top goes on over the rows where the face is drawn); the pines and the picnic basket are left to the mod as
   things (they turn to whoever looks). `ChurchOut.java` is the church itself, from its drawing (layer "GROUND- III"): its
-  front an elevation, its roofs rows of slabs, its belfry and spire in square slices; its sides and back, which OMORI
+  front an elevation, its roofs rows of slabs, its belfry in square faces and its spire a finely stepped square pyramid; its sides and back, which OMORI
   never draws, made of the same boards.
 
   OMORI draws each cliff as a round tower: its end columns a row further back, its foot curving up at both ends with

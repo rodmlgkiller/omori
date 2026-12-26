@@ -2431,3 +2431,22 @@ cubos, y ambos tipos sandias de charms y normales, re haz el modelo para que sea
   blocks up, was 2.1); the splats on the eyes and the red particles are as before.
 - Its HEARTs, its arms' places and hitboxes and its attacks are as before.
   Sheets: docs/blackspace/mimic_horror_1_modelo.png, mimic_horror_2_creacion.png. Test sections bs_07_mimic, bs_07_views.
+
+## The church's spire a pyramid; BASIL and his SOMETHING moving (2026-12-26)
+
+The user, with two screenshots of the belfry: "ahora una solucion que va a ser bastante complicada, el pico del campanario
+de la iglesia se deberia ver asi en un contexto 2d pero se ve como la segunda imagen debido a que se interpreto de otra
+manera"; then "debe ser una piramide con un escalonado suave". And: "podrias tambien hacer que basil y su something esten
+animados dentro de la church" (asked how: "solo se mueven").
+
+- The spire (`ChurchOut.spire`): a square pyramid stepped a pixel at a time, as tall and as wide at tip and eave as
+  OMORI's drawing; its faces carry the drawing's seams row by row, its west edges lit and its east ones dark. It was
+  square slices of the drawing's outline, filled out to their corners with the outline's black, with its two side faces
+  painted on their fronts: black blocks round it and a swollen shape.
+- BASIL and his SOMETHING (`client/BasilSomethingWall`): OMORI's two poses of the tendrils in turns, each tendril
+  writhing on its own (the picture bent on a grid, more the farther from the body), BASIL rocking and breathing.
+- Decisions taken alone, to review: the drawing's side faces and the eave's kick are not in the pyramid's shape (the
+  eave only in its lines); the writhing's size and speed; the two poses and not OMORI's own event timing (its
+  data/Map456.json not downloaded again).
+  Sheets: docs/church/9_campanario_piramide.png, 10_basil_animado.png. Test sections bs19_views, bs_church.
+  Downloads: OmoriSource maps/map455.json (154,600 B), data/Map455.json (61,558 B).

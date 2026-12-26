@@ -1777,6 +1777,20 @@ final class BlackSpaceFoesTests {
             });
             step(seenAfter(455, view[0], view[1]), () -> screenshot("omoritest_bs19fix_" + n + ".png"));
         }
+        // The belfry's spire, a pyramid stepped finely (the user's two pictures, 2026-12-26): from before it, its west,
+        // its corner, over it and from the ground before the church. {x, blocks over the top terrace, z, yaw, pitch}
+        double[][] spire = {{40, 15.2, 30, 180, 0}, {30, 15.2, 19.75, -90, 0}, {33, 15.2, 26.75, -135, 0}, {40, 21, 28, 180, 34},
+                {40, 0, 34, 180, -36}, {47, 18, 27, 135, 10}};
+        for (int k = 0; k < spire.length; k++) {
+            double[] view = spire[k];
+            int n = k + 1;
+            serverCheck(1, "the spire, view " + n, player -> {
+                var at = com.omori.omorimod.headspace.HsWorld.placement(455);
+                player.connection.teleport(at.blockX(0) + view[0], floorY(455, 20, 14) - 1 + view[1], at.blockZ(0) + view[2], (float) view[3], (float) view[4]);
+                return true;
+            });
+            step(seenAfter(455, 20, 14) + 20, () -> screenshot("omoritest_bs19spire_" + n + ".png"));
+        }
         step(1, () -> mc.options.hideGui = false);
         commands(1, "gamemode survival", "blackspace @s reset", "execute in minecraft:overworld run tp @s 1000.5 -60 1000.5 0 0");
 
@@ -1840,6 +1854,29 @@ final class BlackSpaceFoesTests {
             });
             step(20, () -> screenshot("omoritest_church_" + view[0] + "_" + view[1] + "_" + view[2] + "_" + view[4] + ".png"));
         }
+        // BASIL and his SOMETHING moving (the user, 2026-12-26): seen from the platform, eight pictures of them over time.
+        float[][] moved = new float[8][];
+        int[] before = new int[1];
+        serverCheck(1, "(on the platform, before SOMETHING)", player -> {
+            var at = com.omori.omorimod.headspace.HsWorld.placement(456);
+            player.connection.teleport(at.blockX(10) + 1, floorY(456, 10, 15) - 1 + 10, at.blockZ(19) + 1, 180, 0);
+            return true;
+        });
+        step(30, () -> before[0] = com.omori.omorimod.client.BasilSomethingWall.drawnForTests());
+        for (int k = 0; k < 8; k++) {
+            int n = k;
+            step(5, () -> {
+                moved[n] = com.omori.omorimod.client.BasilSomethingWall.movingForTests();
+                screenshot("omoritest_church_something_" + n + ".png");
+            });
+        }
+        step(1, () -> {
+            check("BASIL and his SOMETHING drawn moving on the far wall",
+                    com.omori.omorimod.client.BasilSomethingWall.drawnForTests() > before[0]);
+            check("...both poses of the tendrils taking turns, and BASIL bobbing",
+                    java.util.Arrays.stream(moved).anyMatch(f -> f[0] == 0) && java.util.Arrays.stream(moved).anyMatch(f -> f[0] == 1)
+                            && java.util.Arrays.stream(moved).map(f -> Math.round(f[1] * 10)).distinct().count() > 3);
+        });
         step(1, () -> mc.options.hideGui = false);
         commands(1, "gamemode survival");
         // Up its stairs from the nave, onto its platform (five tiles up).
