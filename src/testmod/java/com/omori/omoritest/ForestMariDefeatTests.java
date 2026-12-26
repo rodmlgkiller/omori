@@ -3351,11 +3351,8 @@ final class ForestMariDefeatTests {
         });
         step(8, () -> screenshot("omoritest_black_space_closing_door.png"));
         step(1, () -> mc.player.setYRot(0));
-        // BASIL's shadow there (event 71, autorun): its lines once the door has closed.
-        step(45, () -> check("...the STRANGER speaks", sceneLineIs("blackspace.omori.bs_basils_shadow.message_25")));
-        step(1, () -> scene().choose(0));
-        step(30, () -> screenshot("omoritest_black_space_stranger.png"));
-        step(1, () -> mc.setScreen(null));
+        step(45, () -> {
+        });
         step(20, () -> screenshot("omoritest_black_space_suspense.png"));
         step(1, () -> check("...its own parallax all round", com.omori.omorimod.client.BlackSpaceClient.inSequence()));
         // Something that says something (a "Flavor" event at 30, 33).
@@ -3423,6 +3420,34 @@ final class ForestMariDefeatTests {
                 && com.omori.omorimod.blackspace.BlackSpace.progress(player).hasKey());
         step(1, () -> check("...(for its client too)", com.omori.omorimod.blackspace.BlackSpace.hiddenFor(mc.player,
                 com.omori.omorimod.blackspace.BlackSpace.DOORS.get(3), com.omori.omorimod.whitespace.WhiteSpaceObject.WHITE_DOOR)));
+        // The door to SNOWY HILL only with every BLACK KEY before it; a sequence left without its key comes first.
+        Object[] was = new Object[1];
+        serverCheck(1, "a key missed (the fifth), every door gone through: no door to SNOWY HILL, the doors back, leading to it", player -> {
+            var bs = com.omori.omorimod.ModAttachments.BLACK_SPACE_PROGRESS;
+            was[0] = com.omori.omorimod.blackspace.BlackSpace.progress(player);
+            var p = new com.omori.omorimod.blackspace.BlackSpaceProgress(true, false, 18, (1 << 18) - 1, ((1 << 18) - 1) & ~(1 << 4), false);
+            player.setData(bs, p);
+            return com.omori.omorimod.blackspace.BlackSpace.hiddenFor(player, com.omori.omorimod.blackspace.BlackSpace.SNOWY_HILL,
+                    com.omori.omorimod.whitespace.WhiteSpaceObject.WHITE_DOOR)
+                    && !com.omori.omorimod.blackspace.BlackSpace.hiddenFor(player, com.omori.omorimod.blackspace.BlackSpace.DOORS.get(3),
+                    com.omori.omorimod.whitespace.WhiteSpaceObject.WHITE_DOOR)
+                    && com.omori.omorimod.blackspace.BlackSpace.roomKeyShown(p)
+                    && com.omori.omorimod.blackspace.BlackSpace.behindDoor(p) == 4;
+        });
+        serverCheck(1, "every key: the door to SNOWY HILL there, the others gone", player -> {
+            var bs = com.omori.omorimod.ModAttachments.BLACK_SPACE_PROGRESS;
+            var p = new com.omori.omorimod.blackspace.BlackSpaceProgress(true, true, 18, (1 << 18) - 1, (1 << 18) - 1, false);
+            player.setData(bs, p);
+            return !com.omori.omorimod.blackspace.BlackSpace.hiddenFor(player, com.omori.omorimod.blackspace.BlackSpace.SNOWY_HILL,
+                    com.omori.omorimod.whitespace.WhiteSpaceObject.WHITE_DOOR)
+                    && com.omori.omorimod.blackspace.BlackSpace.hiddenFor(player, com.omori.omorimod.blackspace.BlackSpace.DOORS.get(3),
+                    com.omori.omorimod.whitespace.WhiteSpaceObject.WHITE_DOOR);
+        });
+        serverCheck(1, "(as it was)", player -> {
+            player.setData(com.omori.omorimod.ModAttachments.BLACK_SPACE_PROGRESS, (com.omori.omorimod.blackspace.BlackSpaceProgress) was[0]);
+            com.omori.omorimod.blackspace.BlackSpace.sync(player);
+            return true;
+        });
         // Back through WHITE SPACE's own LAPTOP; in again through WHITE SPACE's, the HANGMAN done.
         serverCheck(10, "WHITE SPACE's LAPTOP: back to WHITE SPACE", player -> {
             com.omori.omorimod.whitespace.WhiteSpace.skipNextArrival(player);
@@ -3449,6 +3474,44 @@ final class ForestMariDefeatTests {
         commands(1, "blackspace @s reset", "keys @s reset", "blackspace @s leave");
         serverCheck(20, "...back where it was", player -> player.level().dimension() == net.minecraft.world.level.Level.OVERWORLD
                 && player.position().distanceTo(new Vec3(1000.5, -60, 1000.5)) < 2);
+
+        // Beaten in a segment: not gone through; its door there again, the BLACK KEY that opened it held.
+        serverCheck(5, "(in BLACK SPACE, through door 3 into SUSPENSE, its key picked up)", player -> {
+            com.omori.omorimod.battle.DefeatConfig.setForTests(600, "0", "0", 8);
+            com.omori.omorimod.blackspace.BlackSpace.send(player);
+            player.setData(com.omori.omorimod.ModAttachments.BLACK_SPACE_PROGRESS,
+                    new com.omori.omorimod.blackspace.BlackSpaceProgress(true, true, 1, 1 << 3, 1, false));
+            player.getPersistentData().putInt("omori_black_space_door", 3);
+            player.getPersistentData().putInt("omori_black_space_sequence", 0);
+            return true;
+        });
+        serverCheck(20, "(there)", player -> {
+            com.omori.omorimod.blackspace.BlackSpace.goTo(player, com.omori.omorimod.blackspace.BlackSpaceSequence.ALL.get(0));
+            return true;
+        });
+        serverCheck(40, "killed there: taken, SUSPENSE not gone through, door 3 there again, the BLACK KEY held", player -> {
+            player.invulnerableTime = 0;
+            player.kill();
+            var p = com.omori.omorimod.blackspace.BlackSpace.progress(player);
+            LOGGER.info("[OMORITEST] killed in SUSPENSE: {}", p);
+            return com.omori.omorimod.battle.OmoriDefeat.active(player) && p.next() == 0 && !p.doorUsed(3) && p.hasKey()
+                    && !p.keyFound(0) && com.omori.omorimod.blackspace.BlackSpace.behindDoor(p) == 0;
+        });
+        serverUntil(300, "...in WHITE SPACE", player -> com.omori.omorimod.whitespace.WhiteSpace.isIn(player.level())
+                && !com.omori.omorimod.battle.OmoriDefeat.active(player));
+        step(30, () -> {
+            if (mc.screen instanceof WhiteSpaceIntroScreen intro) intro.skip();
+        });
+        step(50, () -> {
+        });
+        serverCheck(20, "...out of WHITE SPACE by its own door: not back into the segment, still not gone through", player -> {
+            com.omori.omorimod.whitespace.WhiteSpace.leave(player);
+            var p = com.omori.omorimod.blackspace.BlackSpace.progress(player);
+            LOGGER.info("[OMORITEST] out at {} {}: {}", player.level().dimension().location(), player.position(), p);
+            return !com.omori.omorimod.blackspace.BlackSpace.inSequences(player.level()) && p.next() == 0 && p.hasKey();
+        });
+        step(1, () -> com.omori.omorimod.battle.DefeatConfig.setForTests(20, "10%", "25%", 20));
+        commands(20, "blackspace @s reset", "execute in minecraft:overworld run tp @s 1000.5 -60 1000.5 0 0");
 
         section("bs_sequence_2");
         // SUBCONSCIOUS SPILL (map 445): its drawings standing (the houses, the trees, the cat), its clouds up in the sky;

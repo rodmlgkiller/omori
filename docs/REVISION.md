@@ -2339,3 +2339,22 @@ her comes in there, `/mari summon` there does nothing, and left behind she is at
 
 Then (the user, the same day): "que este cayendo bocabajo pero sin animacion como si estubiera de pie": its body as it
 stands, upside down, no limbs moving; the quarter turns stay (OMORI's spinning).
+
+## The door to SNOWY HILL, only with every BLACK KEY (2026-12-26)
+
+The user: "que la puerta que lleva a chruch of something solo aparezca cuando el jugador haya cogido todas las llaves de
+los anteriores segmentos del blackspace". The CHURCH is in SNOWY HILL: its door is there once the keys of the 18
+sequences before it are found (it was after eight doors). So that a key missed is not lost for good: a room door leads
+first to the sequence left without its key; the room's KEY is there again; and if all 18 doors are gone through with a
+key still missing, they are back.
+
+## Dying in a segment of BLACK SPACE doesn't count it (2026-12-26)
+
+The user: "que morir dentro de un segmento no lo cuente como completado, que esa puerta no desaparezca y el jugador
+deba repetirlo para continuar". It did: the door was spent and the segment counted on going through the door, and the
+white door out of WHITE SPACE led back inside the segment. Now (BlackSpace.died, from OmoriDefeat's defeat and STAB,
+and a real death for who isn't an OMORI): its door is there again, the BLACK KEY held again, that segment's own KEY not
+found (even if picked up there), what was done in it forgotten. OMORI comes back to BLACK SPACE as before: WHITE
+SPACE's LAPTOP (its own white door never led into BLACK SPACE; after a fall into the void it no longer leads back
+into the segment).
+What the defeat drops stays where it fell, inside the segment. STAB in CAT DISSECTION is still its way out.

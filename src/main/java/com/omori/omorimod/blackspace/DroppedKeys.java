@@ -60,6 +60,11 @@ public final class DroppedKeys {
         SEEN_FROM.remove(player.getUUID());
     }
 
+    /** The one lying on that map forgotten: {@code player} died there. */
+    static void forget(ServerPlayer player, int map) {
+        DROPPED.getOrDefault(player.getUUID(), new HashMap<>()).remove(map);
+    }
+
     /** Whether {@code player} comes to its key there now: taken (BlackSpace has it then). */
     static boolean takes(ServerPlayer player, int map) {
         Vec3 at = at(player, map);

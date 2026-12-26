@@ -210,6 +210,8 @@ public final class OmoriDefeat {
         player.stopUsingItem();
         player.setSprinting(false);
         player.clearFire();
+        // (In one of BLACK SPACE's segments: not gone through, to be done again.)
+        com.omori.omorimod.blackspace.BlackSpace.died(player);
         if (WhiteSpace.isIn(level)) {
             standInWhiteSpace(player, level);
         } else if (belowWorld(player)) {
@@ -271,6 +273,9 @@ public final class OmoriDefeat {
             return;
         }
         com.omori.omorimod.headspace.MariStory.backToPicnic(player);
+        if (!com.omori.omorimod.blackspace.BlackSpace.stabWayOut(player)) {
+            com.omori.omorimod.blackspace.BlackSpace.died(player);
+        }
         player.stopRiding();
         player.closeContainer();
         player.stopUsingItem();
@@ -768,8 +773,11 @@ public final class OmoriDefeat {
             // Fallen into the void: back where it last stood (leaving WHITE SPACE the usual way too).
             back = ground.at;
             backYaw = ground.yaw;
-            player.setData(com.omori.omorimod.ModAttachments.WHITE_SPACE_RETURN,
-                    new com.omori.omorimod.whitespace.ReturnPoint(s.level, back.x, back.y, back.z, backYaw, 0));
+            // (Not back into a segment of BLACK SPACE: that one is to be gone through again.)
+            if (s.level != com.omori.omorimod.blackspace.BlackSpace.SEQUENCES) {
+                player.setData(com.omori.omorimod.ModAttachments.WHITE_SPACE_RETURN,
+                        new com.omori.omorimod.whitespace.ReturnPoint(s.level, back.x, back.y, back.z, backYaw, 0));
+            }
         } else if (s.door != null && player.server.getLevel(s.level) instanceof ServerLevel level
                 && level.getEntity(s.door) instanceof WhiteDoorEntity door) {
             back = door.front(1.6);

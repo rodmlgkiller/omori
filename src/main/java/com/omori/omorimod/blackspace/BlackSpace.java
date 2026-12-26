@@ -42,7 +42,9 @@ import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.bus.api.EventPriority;
 import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.event.entity.living.LivingDeathEvent;
 import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 import net.neoforged.neoforge.event.server.ServerStartedEvent;
 import net.neoforged.neoforge.event.tick.PlayerTickEvent;
@@ -63,8 +65,9 @@ import java.util.UUID;
  * still hangs there), and round it the black doors of BLACK SPACE. A BLACK KEY lies in the room; with one held a door
  * opens (CE 217) and leads to the next of the sequences (BlackSpaceSequence, maps of the Vast Forest's dimension, black
  * all round), where the door closes behind (CE 218). Each sequence has its BLACK KEY somewhere (CE 230); holding it,
- * the RED HANDS there take OMORI back to the room (CE 219). Each door goes once; after eight, the door to SNOWY HILL is
- * there too. WHITE SPACE's own LAPTOP (its static) is the way back; omori players who have finished the HANGMAN come
+ * the RED HANDS there take OMORI back to the room (CE 219). Each door goes once; the door to SNOWY HILL (where the
+ * CHURCH OF SOMETHING is) is there once the BLACK KEY of every sequence before it has been found (the user,
+ * 2026-12-26). A sequence left without its key is what the next door leads to. WHITE SPACE's own LAPTOP (its static) is the way back; omori players who have finished the HANGMAN come
  * in through WHITE SPACE's LAPTOP (map 87's event 3, page 6). One tile is {@link #TILE} blocks, as in WHITE SPACE.
  */
 @EventBusSubscriber(modid = OmoriMod.MOD_ID)
@@ -98,9 +101,9 @@ public final class BlackSpace {
     private static final int[][] DOOR_TILES = {{7, -18}, {-8, -14}, {9, -8}, {5, -5}, {5, -13}, {-6, -7}, {10, 2}, {-10, -1},
             {6, 9}, {-15, 5}, {-7, 8}, {-13, -9}, {14, -9}, {-14, -16}, {16, -2}, {15, -16}, {-17, -2}, {18, 8}};
     public static final List<BlockPos> DOORS = java.util.Arrays.stream(DOOR_TILES).map(t -> tile(t[0], 1, t[1])).toList();
-    /** The door to SNOWY HILL (event 40, where WHITE SPACE's door is), there once eight doors were gone through. */
+    /** The door to SNOWY HILL (event 40, where WHITE SPACE's door is), there once every BLACK KEY before it is found. */
     public static final BlockPos SNOWY_HILL = tile(-2, 1, -4);
-    public static final int SNOWY_HILL_DOOR = DOOR_TILES.length, SNOWY_HILL_FROM = 8;
+    public static final int SNOWY_HILL_DOOR = DOOR_TILES.length;
     /** The last sequence (SNOWY HILL), where every door leads after all the others. */
     public static final int LAST = BlackSpaceSequence.ALL.size() - 1;
 
@@ -198,10 +201,37 @@ public final class BlackSpace {
 
     /**
      * The room's BLACK KEY is there for a player who never took it; and again for one with none who can't go on (came
-     * out of its last sequence without its key: the RED HANDS only come for one holding a key).
+     * out of a sequence without its key: the RED HANDS only come for one holding a key).
      */
     public static boolean roomKeyShown(BlackSpaceProgress progress) {
-        return !progress.hasKey() && (!progress.roomKeyTaken() || progress.next() > 0 && !progress.keyFound(progress.next() - 1));
+        return !progress.hasKey() && (!progress.roomKeyTaken()
+                || progress.next() > 0 && (missed(progress) >= 0 || !progress.keyFound(progress.next() - 1)));
+    }
+
+    /** The first sequence before SNOWY HILL gone past without its BLACK KEY, or -1. */
+    public static int missed(BlackSpaceProgress progress) {
+        for (int i = 0; i < Math.min(progress.next(), LAST); i++) {
+            if (!progress.keyFound(i)) {
+                return i;
+            }
+        }
+        return -1;
+    }
+
+    /** Whether the BLACK KEY of every sequence before SNOWY HILL was found: its door is there. */
+    public static boolean allKeys(BlackSpaceProgress progress) {
+        return (progress.keysFound() & (1 << LAST) - 1) == (1 << LAST) - 1;
+    }
+
+    /** The sequence one of the room's doors leads to: one left without its key first, else the next. */
+    public static int behindDoor(BlackSpaceProgress progress) {
+        int missed = missed(progress);
+        return missed >= 0 ? missed : Math.min(progress.next(), LAST);
+    }
+
+    /** Whether one of the room's doors is gone: gone through; all there again once all are and a key is still missing. */
+    public static boolean doorGone(BlackSpaceProgress progress, int door) {
+        return progress.doorUsed(door) && !(progress.usedDoors() == (1 << DOORS.size()) - 1 && missed(progress) >= 0);
     }
 
     /**
@@ -222,9 +252,81 @@ public final class BlackSpace {
         BlackSpaceProgress progress = progress(player);
         if (object == WhiteSpaceObject.WHITE_DOOR) {
             int door = doorIndex(pos);
-            return door == SNOWY_HILL_DOOR ? progress.next() < SNOWY_HILL_FROM : door >= 0 && progress.doorUsed(door);
+            return door == SNOWY_HILL_DOOR ? !allKeys(progress) : door >= 0 && doorGone(progress, door);
         }
         return object == WhiteSpaceObject.BLACK_KEY && !roomKeyShown(progress);
+    }
+
+    // ---------------------------------------------------------------- dying in a sequence
+
+    /** The door last gone through, and the sequence it led to (the player's persistent data). */
+    private static final String DOOR_TAG = "omori_black_space_door", DOOR_SEQUENCE_TAG = "omori_black_space_sequence";
+
+    /**
+     * Dead in a sequence (an OMORI defeated or STABbed, anyone else killed): it doesn't count as gone through (the
+     * user, 2026-12-26: "que morir dentro de un segmento no lo cuente como completado, que esa puerta no desaparezca y
+     * el jugador deba repetirlo"). Its door is there again, the BLACK KEY that opened it held again, its own BLACK KEY
+     * not found (even if picked up there), and what was done there forgotten.
+     */
+    public static void died(ServerPlayer player) {
+        if (!inSequences(player.level())) {
+            return;
+        }
+        int map = Headspace.mapAt(player.getX(), player.getY(), player.getZ());
+        BlackSpaceSequence sequence = BlackSpaceSequence.onMap(map) != null ? BlackSpaceSequence.onMap(map) : BlackSpaceSequence.riddenOn(map);
+        if (sequence == null) {
+            return;
+        }
+        int i = sequence.index();
+        BlackSpaceProgress progress = progress(player);
+        int doors = progress.usedDoors();
+        if (player.getPersistentData().contains(DOOR_TAG) && player.getPersistentData().getInt(DOOR_SEQUENCE_TAG) == i) {
+            doors &= ~(1 << player.getPersistentData().getInt(DOOR_TAG));
+        }
+        forgetSequence(player, i);
+        set(player, new BlackSpaceProgress(progress.roomKeyTaken(), i < progress.next() || progress.hasKey(),
+                progress.next() == i + 1 ? i : progress.next(), doors, progress.keysFound() & ~(1 << i), progress.mewoCut()));
+    }
+
+    /** What that player used, was told and was about to happen to it in that sequence (and the places inside it). */
+    private static void forgetSequence(ServerPlayer player, int index) {
+        UUID id = player.getUUID();
+        java.util.stream.Stream.concat(BlackSpaceSequence.ALL.stream(), BlackSpaceSequence.INSIDES.stream())
+                .filter(s -> s.index() == index).forEach(s -> {
+            for (int map : s.ride() == null ? new int[]{s.map()} : new int[]{s.map(), s.ride().map()}) {
+                for (Set<String> keys : List.of(SWITCHED.getOrDefault(id, new HashSet<>()), CAME_NEAR.getOrDefault(id, new HashSet<>()))) {
+                    keys.removeIf(k -> k.startsWith(map + ":"));
+                }
+                DroppedKeys.forget(player, map);
+            }
+            Map<Integer, Integer> counted = COUNTERS.get(id);
+            if (counted != null) {
+                s.events().forEach(e -> counted.remove(e.counter()));
+            }
+            if (s.map() == com.omori.omorimod.friends.FriendsFight.MAP) {
+                com.omori.omorimod.friends.FriendsFight.forget(player);
+            }
+        });
+        if (FOLLOWING.remove(id) != null) {
+            PacketDistributor.sendToPlayer(player, new BlackSpaceEffectPayload(BlackSpaceEffectPayload.Effect.STAY, Vec3.ZERO));
+        }
+        ENTERING.remove(id);
+        AUTORUN.remove(id);
+        TOUCHED.remove(id);
+        REPEATING.remove(id);
+        MEWO_YES.remove(id);
+        BUTLER_TALKS.remove(id);
+        LATER.remove(id);
+        SPIDER.remove(id);
+        RIDING.remove(id);
+    }
+
+    /** Whoever isn't an OMORI dies for real there: the same (an OMORI's defeat: battle/OmoriDefeat). */
+    @SubscribeEvent(priority = EventPriority.LOWEST)
+    public static void onDeath(LivingDeathEvent event) {
+        if (event.getEntity() instanceof ServerPlayer player && !JuiceUtil.isOmori(player)) {
+            died(player);
+        }
     }
 
     // ---------------------------------------------------------------- the room
@@ -361,15 +463,17 @@ public final class BlackSpace {
             return;
         }
         BlackSpaceProgress progress = progress(player);
-        int sequence = door == SNOWY_HILL_DOOR ? LAST : Math.min(progress.next(), LAST);
+        int sequence = door == SNOWY_HILL_DOOR ? LAST : behindDoor(progress);
         if (!progress.hasKey() || !Headspace.known(BlackSpaceSequence.ALL.get(sequence).map())) {
             heard(player, ModSounds.BLACK_SPACE_LOCKED);
             OmoriMessages.show(player, Component.translatable("blackspace." + OmoriMod.MOD_ID + ".locked"));
             return;
         }
         heard(player, ModSounds.BLACK_SPACE_UNLOCK);
-        // The key used up; the door is gone for it once gone through.
-        set(player, new BlackSpaceProgress(progress.roomKeyTaken(), false, sequence + 1, progress.usedDoors(), progress.keysFound(), progress.mewoCut()));
+        // The key used up; the door is gone for it once gone through (kept, to give it back should it die there).
+        player.getPersistentData().putInt(DOOR_TAG, door);
+        player.getPersistentData().putInt(DOOR_SEQUENCE_TAG, sequence);
+        set(player, new BlackSpaceProgress(progress.roomKeyTaken(), false, Math.max(progress.next(), sequence + 1), progress.usedDoors(), progress.keysFound(), progress.mewoCut()));
         ENTERING.put(player.getUUID(), new Entering(pos, door, sequence, player.level().getGameTime()));
     }
 
@@ -486,6 +590,10 @@ public final class BlackSpace {
     public static boolean sequenceTick(ServerPlayer player, int map, float x, float y) {
         if (player instanceof com.omori.omorimod.twoside.MirrorOmori) {
             // (Nothing there is for that one.)
+            return true;
+        }
+        if (com.omori.omorimod.battle.OmoriDefeat.active(player) && inSequences(player.level())) {
+            // (Being taken: nothing there is for it any more, no key picked up again.)
             return true;
         }
         // What was to happen by now (on a ride's map too: back to the room at its end).
