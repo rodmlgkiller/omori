@@ -1017,6 +1017,7 @@ final class CoastPyreflyChaseTests {
         HiddenKeysTests.sectionsHiddenKeys(mc);
         StationTests.sectionsBridgeFog(mc);
         ConfigScreenTests.sectionsConfigScreen(mc);
+        ForestEntryTests.sectionsForestEntry(mc);
         StationTests.sectionsStation(mc);
         SeaRiftTests.sectionsFirewall(mc);
         SeaRiftTests.sectionsSeaRift(mc);

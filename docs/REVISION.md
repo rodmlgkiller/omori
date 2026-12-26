@@ -2369,3 +2369,24 @@ rule. Its few words of its own (Client/Server Options, Undo, Reset) have no Span
 The level tables of the stats name their rows "Level 1".."Level 50" (NeoForge counts from 0; client/ConfigScreens), and
 these screens have the OMORI frame as every other (OmoriWindows left the mod's own screens alone). Sheet:
 docs/config/1_pantallas.png. Test section config_screen: 0 failures.
+
+## Out of NEIGHBOR'S ROOM into the Vast Forest (2026-12-26)
+
+The user's words: "que la salida de neighbors room no haga sonido de puerta al interactuar con ella y tocarla con el
+avatar sirva para salir, y que la pantalla de carga del jugador omori tenga el fondo en negro en vez del fondo de carga
+de minecraft, y que al entrar al vast forest el tp de mari no haga ruido y la carga del mapa no se haga entera de golpe
+ya que eso da demasiado lag".
+
+- "La salida" read as the door at the top of the stairs (the one that made a door's sound): silent now, and walking into
+  it goes through (NeighborsRoom). Using it still does too.
+- "Mari?" coming to someone who walked into the Vast Forest less than 5 s before makes no glitch sound (her particles
+  stay); any other time as ever.
+- An OMORI's loading screen between places is black with "Loading terrain..." (client/LoadingScreen). The screen
+  loading a world from the main menu is not changed: the game does not know the class yet.
+- The Vast Forest is laid out a bit at a time: what is within 32 blocks at once, the rest 6 ms a tick (Headspace
+  ensureSoon); on screen, its ground pictures are made in the background and its parts built a few a frame. In the test
+  world, entering: the server's ~660 ms in two ticks to ~130 ms behind the loading screen; the client's worst frame
+  from ~350 ms to ~60 ms. A first visit to a new world was not measured.
+- Test section forest_entry: 0 failures. "all unlocked: no glitches" (forest_segments) fails the same without these
+  changes. "a LOST SPROUT MOLE ... Mari stays" failed once in a long run and passed alone and with forest_segments.
+  Sheet: docs/forest_entry/1_puerta_bosque_carga.png.

@@ -66,7 +66,7 @@ public final class HeadspaceWater {
     private static DynamicTexture texture;
     private static int shown = -1;
     /** Each map's moving tiles (none: empty). */
-    private static final Map<String, Optional<Moving>> MOVING = new HashMap<>();
+    private static final Map<String, Optional<Moving>> MOVING = new java.util.concurrent.ConcurrentHashMap<>();
 
     private HeadspaceWater() {
     }
@@ -231,7 +231,7 @@ public final class HeadspaceWater {
 
     /** Its pictures (read once); null if they couldn't be. */
     @Nullable
-    private static NativeImage frames() {
+    private static synchronized NativeImage frames() {
         if (frames == null && !unreadable) {
             try (InputStream in = Minecraft.getInstance().getResourceManager().open(FRAMES)) {
                 frames = NativeImage.read(in);

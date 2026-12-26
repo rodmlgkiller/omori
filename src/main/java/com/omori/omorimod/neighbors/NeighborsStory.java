@@ -57,10 +57,8 @@ public final class NeighborsStory {
             case NR_BASEBALL -> say(player, "baseball");
             // (One of ABBI's pools, here and in the Vast Forest: what it says, what it brings once she is forgiven.)
             case NR_TENTACLE -> com.omori.omorimod.abyss.AbbiPools.use(player, pos);
-            case NR_TOP_DOOR -> {
-                level.playSound(null, pos, ModSounds.NEIGHBORS_DOOR_UNLOCK.value(), SoundSource.BLOCKS, 1, 1);
-                Headspace.enterFromNeighbors(player);
-            }
+            // (No door's sound; walked into, it takes one through too: NeighborsRoom.)
+            case NR_TOP_DOOR -> Headspace.enterFromNeighbors(player);
             // (Looked through its keyhole less than 5 minutes ago: locked, both ways.)
             case NR_EXIT_DOOR -> WhiteSpaceStory.play(player, Scene.EXIT_DOOR, !keyholeLocked(player));
             default -> {

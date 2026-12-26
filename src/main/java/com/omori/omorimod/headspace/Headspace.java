@@ -229,7 +229,17 @@ public final class Headspace {
      */
     public static void ensure(ServerLevel level, int id) {
         // (Only in its own dimension: a BLACK SPACE sequence met by a Vast Forest map isn't laid out there.)
-        if (levelOf(id) != level.dimension() || !BUILT.add(level.dimension().location() + ":" + id)) {
+        if (levelOf(id) != level.dimension()) {
+            return;
+        }
+        String key = level.dimension().location() + ":" + id;
+        Laying laying = LAYING.remove(key);
+        if (laying != null && BUILT.contains(key)) {
+            // (Being laid a few columns a tick, ensureSoon: whoever asks here needs all of it now.)
+            laying.finish();
+            return;
+        }
+        if (!BUILT.add(key)) {
             return;
         }
         if (!ForestSegments.open(level.getServer(), id)) {
@@ -237,6 +247,11 @@ public final class Headspace {
             return;
         }
         ensureMap(level, id);
+        laid(level, id);
+    }
+
+    /** What goes on a map once its blocks are there. */
+    private static void laid(ServerLevel level, int id) {
         placeLadders(level, id);
         placeTallLadder(level, id);
         clearWhereItLay(level, id);
@@ -295,6 +310,13 @@ public final class Headspace {
     }
 
     private static void ensureMap(ServerLevel level, int id) {
+        Layout layout = layout(level, id);
+        for (int column = 0; column < layout.columns(); column++) {
+            layout.place(level, column);
+        }
+    }
+
+    private static Layout layout(ServerLevel level, int id) {
         // (The way to BASIL's house without its picnic, once that is gone: BasilStage.)
         HsMap map = BasilStage.noPicnic(id, BasilStage.kept()) ? BasilStage.look(id, BasilStage.kept()) : map(id);
         HsWorld.Placement at = HsWorld.placement(id);
@@ -689,30 +711,174 @@ public final class Headspace {
                 top = Math.max(top, p.getY());
             }
         }
-        BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
-        for (int ty = -1; ty <= map.height; ty++) {
-            for (int tx = -1; tx <= map.width; tx++) {
-                boolean tile = mine[(ty + 1) * (map.width + 2) + tx + 1];
-                for (int dx = 0; dx < 2; dx++) {
-                    for (int dz = 0; dz < 2; dz++) {
-                        int x = at.blockX(tx) + dx, z = at.blockZ(ty) + dz;
-                        for (int y = 0; tile && y <= top; y++) {
-                            // (Laid out from the ground's 0; a map in the sky, at.y higher.)
-                            pos.set(x, y, z);
-                            BlockState wanted = blocks.getOrDefault(pos, Blocks.AIR.defaultBlockState());
-                            pos.set(x, y + at.y(), z);
-                            if (!level.getBlockState(pos).equals(wanted)) {
-                                level.setBlock(pos.immutable(), wanted, Block.UPDATE_CLIENTS);
-                            }
-                        }
-                        // The anchors' own level (nobody else's).
-                        pos.set(x, anchorY(id), z);
-                        BlockState anchor = blocks.getOrDefault(pos, Blocks.AIR.defaultBlockState());
-                        if (!level.getBlockState(pos).equals(anchor)) {
-                            level.setBlock(pos.immutable(), anchor, Block.UPDATE_CLIENTS);
+        return new Layout(id, map, at, blocks, mine, top);
+    }
+
+    /**
+     * A map's blocks worked out: placed a column of it at a time (a tile's 2x2 blocks, and its anchor if it has one);
+     * column (ty + 1) * (width + 2) + tx + 1, from the walls round it (tx or ty -1) on.
+     */
+    private record Layout(int id, HsMap map, HsWorld.Placement at, Map<BlockPos, BlockState> blocks, boolean[] mine, int top) {
+
+        int columns() {
+            return mine.length;
+        }
+
+        void place(ServerLevel level, int column) {
+            int tx = column % (map.width + 2) - 1, ty = column / (map.width + 2) - 1;
+            BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
+            boolean tile = mine[column];
+            for (int dx = 0; dx < 2; dx++) {
+                for (int dz = 0; dz < 2; dz++) {
+                    int x = at.blockX(tx) + dx, z = at.blockZ(ty) + dz;
+                    for (int y = 0; tile && y <= top; y++) {
+                        // (Laid out from the ground's 0; a map in the sky, at.y higher.)
+                        pos.set(x, y, z);
+                        BlockState wanted = blocks.getOrDefault(pos, Blocks.AIR.defaultBlockState());
+                        pos.set(x, y + at.y(), z);
+                        if (!level.getBlockState(pos).equals(wanted)) {
+                            level.setBlock(pos.immutable(), wanted, Block.UPDATE_CLIENTS);
                         }
                     }
+                    // The anchors' own level (nobody else's).
+                    pos.set(x, anchorY(id), z);
+                    BlockState anchor = blocks.getOrDefault(pos, Blocks.AIR.defaultBlockState());
+                    if (!level.getBlockState(pos).equals(anchor)) {
+                        level.setBlock(pos.immutable(), anchor, Block.UPDATE_CLIENTS);
+                    }
                 }
+            }
+        }
+
+        /** How far (blocks, on the ground) a column is from (x, z): one with an anchor, the part of the map drawn from it. */
+        double distance(int column, double x, double z) {
+            int tx = column % (map.width + 2) - 1, ty = column / (map.width + 2) - 1;
+            boolean anchor = tx >= 0 && ty >= 0 && tx < map.width && ty < map.height && tx % CHUNK == 0 && ty % CHUNK == 0;
+            int size = anchor ? 2 * CHUNK : 2;
+            return away(x, z, at.blockX(tx), at.blockZ(ty), at.blockX(tx) + size, at.blockZ(ty) + size);
+        }
+    }
+
+    /** How far (x, z) is from a rectangle of the ground, blocks. */
+    private static double away(double x, double z, double x0, double z0, double x1, double z1) {
+        double dx = Math.max(0, Math.max(x0 - x, x - x1)), dz = Math.max(0, Math.max(z0 - z, z - z1));
+        return Math.sqrt(dx * dx + dz * dz);
+    }
+
+    // ---------------------------------------------------------------- laid out a bit at a time
+
+    /** How far round a player the Vast Forest is laid at once, blocks; the rest, this long a tick (nanoseconds). */
+    private static final double LAID_NEAR = 32;
+    private static final long LAY_NANOS = 6_000_000;
+
+    /** The maps being laid, by BUILT's key, in the order they were first needed. */
+    private static final Map<String, Laying> LAYING = new java.util.LinkedHashMap<>();
+
+    private static final class Laying {
+        final ServerLevel level;
+        final int id;
+        /** Where it was first needed: the nearest of it laid first. */
+        final double x, z;
+        Layout layout;
+        int[] order;
+        boolean[] done;
+        int next, left;
+
+        Laying(ServerLevel level, int id, double x, double z) {
+            this.level = level;
+            this.id = id;
+            this.x = x;
+            this.z = z;
+        }
+
+        void work() {
+            if (layout != null) return;
+            layout = layout(level, id);
+            double[] far = new double[layout.columns()];
+            Integer[] sorted = new Integer[far.length];
+            for (int i = 0; i < far.length; i++) {
+                far[i] = layout.distance(i, x, z);
+                sorted[i] = i;
+            }
+            java.util.Arrays.sort(sorted, java.util.Comparator.comparingDouble(i -> far[i]));
+            order = java.util.Arrays.stream(sorted).mapToInt(Integer::intValue).toArray();
+            done = new boolean[far.length];
+            left = far.length;
+        }
+
+        void place(int column) {
+            if (done[column]) return;
+            done[column] = true;
+            left--;
+            layout.place(level, column);
+        }
+
+        /** Whether any of the map is within LAID_NEAR of (x, z). */
+        boolean near(double px, double pz) {
+            HsMap map = map(id);
+            HsWorld.Placement at = HsWorld.placement(id);
+            return away(px, pz, at.blockX(-1), at.blockZ(-1), at.blockX(map.width) + 2, at.blockZ(map.height) + 2) <= LAID_NEAR;
+        }
+
+        void placeNear(double px, double pz) {
+            work();
+            for (int i = 0; i < layout.columns(); i++) {
+                if (!done[i] && layout.distance(i, px, pz) <= LAID_NEAR) place(i);
+            }
+        }
+
+        /** All that is left, and what goes on it. */
+        void finish() {
+            work();
+            while (next < order.length) place(order[next++]);
+            laid(level, id);
+        }
+    }
+
+    /**
+     * The Vast Forest as a player needs it (walked into, or about): what is near (x, z) laid now, the rest a few
+     * columns a tick, the nearest first (all of it at once froze the game, the user 2026-12-26). Elsewhere, as
+     * {@link #ensure}.
+     */
+    public static void ensureSoon(ServerLevel level, int id, double x, double z) {
+        if (level.dimension() != LEVEL || levelOf(id) != LEVEL) {
+            ensure(level, id);
+            return;
+        }
+        String key = level.dimension().location() + ":" + id;
+        Laying laying = LAYING.get(key);
+        if (laying == null) {
+            if (!BUILT.add(key) || !ForestSegments.open(level.getServer(), id)) return;
+            laying = new Laying(level, id, x, z);
+            LAYING.put(key, laying);
+        }
+        if (laying.near(x, z)) {
+            laying.placeNear(x, z);
+            if (laying.left == 0) {
+                LAYING.remove(key);
+                laying.finish();
+            }
+        }
+    }
+
+    /** For tests: how many maps are still being laid. */
+    public static int laying() {
+        return LAYING.size();
+    }
+
+    @SubscribeEvent
+    public static void onLayingTick(net.neoforged.neoforge.event.tick.ServerTickEvent.Post event) {
+        long until = System.nanoTime() + LAY_NANOS;
+        while (!LAYING.isEmpty() && System.nanoTime() < until) {
+            var first = LAYING.entrySet().iterator().next();
+            Laying laying = first.getValue();
+            laying.work();
+            while (laying.next < laying.order.length && System.nanoTime() < until) {
+                laying.place(laying.order[laying.next++]);
+            }
+            if (laying.next >= laying.order.length) {
+                LAYING.remove(first.getKey());
+                laying.finish();
             }
         }
     }
@@ -1343,6 +1509,7 @@ public final class Headspace {
     /** The forest's segments changed (ForestSegments): each map laid out again as players come by. */
     public static void relayOut() {
         BUILT.clear();
+        LAYING.clear();
     }
 
     /** A map changed: laid out again now if it was laid out (else when someone comes by). */
@@ -1376,7 +1543,6 @@ public final class Headspace {
         if (level == null || !known(id) || !ForestSegments.open(player.server, id)) {
             return;
         }
-        ensure(level, id);
         // A target tile that isn't there any more (a ladder taken off the map): the nearest walkable one, off the ways.
         HsMap target = map(id);
         if (!walkable(target, tx, ty)) {
@@ -1394,6 +1560,8 @@ public final class Headspace {
             tx = bx;
             ty = by;
         }
+        HsWorld.Placement laid = HsWorld.placement(id);
+        ensureSoon(level, id, laid.blockX(tx) + 1, laid.blockZ(ty) + 1);
         ON_ARRIVAL.add(player.getUUID());
         player.resetFallDistance();
         // Direction 0: as the player was facing.
@@ -1433,9 +1601,9 @@ public final class Headspace {
             return;
         }
         // However the player got there (/tp too), the map is there, and the ones it meets.
-        ensure(player.serverLevel(), id);
+        ensureSoon(player.serverLevel(), id, player.getX(), player.getZ());
         for (int next : HsWorld.neighbours(id)) {
-            ensure(player.serverLevel(), next);
+            ensureSoon(player.serverLevel(), next, player.getX(), player.getZ());
         }
         if (forest) {
             web(player, id);
@@ -1981,7 +2149,7 @@ public final class Headspace {
                 && event.getEntity() instanceof ServerPlayer player) {
             int id = mapAt(player.getX(), player.getY(), player.getZ());
             if (id >= 0) {
-                ensure(player.serverLevel(), id);
+                ensureSoon(player.serverLevel(), id, player.getX(), player.getZ());
             }
         }
     }
@@ -1994,7 +2162,7 @@ public final class Headspace {
         if (event.getEntity() instanceof ServerPlayer player && hasMaps(player.level())) {
             int id = mapAt(player.getX(), player.getY(), player.getZ());
             if (id >= 0) {
-                ensure(player.serverLevel(), id);
+                ensureSoon(player.serverLevel(), id, player.getX(), player.getZ());
             }
         }
     }
@@ -2010,6 +2178,7 @@ public final class Headspace {
     @SubscribeEvent
     public static void onServerStopped(net.neoforged.neoforge.event.server.ServerStoppedEvent event) {
         BUILT.clear();
+        LAYING.clear();
         ON_ARRIVAL.clear();
         TAKING.clear();
         SAID_AFRAID.clear();

@@ -276,6 +276,22 @@ public final class NeighborsRoom {
         player.teleportTo(level, door.x, door.y, door.z, 0, 0);
     }
 
+    /** OMORI walking into the door at the top of the stairs goes through it (no need to use it). */
+    @SubscribeEvent
+    public static void onPlayerTick(net.neoforged.neoforge.event.tick.PlayerTickEvent.Post event) {
+        if (event.getEntity() instanceof ServerPlayer player && isIn(player.level()) && !player.isSpectator()
+                && touchesTopDoor(player) && player.tickCount % 2 == 0) {
+            com.omori.omorimod.headspace.Headspace.enterFromNeighbors(player);
+        }
+    }
+
+    private static boolean touchesTopDoor(ServerPlayer player) {
+        var box = player.getBoundingBox();
+        // (Its blocks are whole: their front is a block south of the wall's z.)
+        return player.getY() > WALL_HEIGHT + 0.5 && player.getY() < WALL_HEIGHT + 4 && box.minZ < WALL_Z + 1.03
+                && player.getX() > STAIRS_WEST && player.getX() < STAIRS_EAST + 1;
+    }
+
     @SubscribeEvent
     public static void onServerStarted(ServerStartedEvent event) {
         ServerLevel level = event.getServer().getLevel(LEVEL);

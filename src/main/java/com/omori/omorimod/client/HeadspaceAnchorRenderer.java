@@ -79,6 +79,10 @@ public class HeadspaceAnchorRenderer implements BlockEntityRenderer<HsAnchorBloc
     private static int viewerMap = -1;
     private static long viewerFrame = -1;
 
+    /** How long a frame goes on building parts not built yet (nanoseconds; one at least): the rest, the next ones. */
+    private static final long BUILD_NANOS = 6_000_000;
+    private static long building;
+
     /** The map the camera is on worked out again (the level drawn from another camera this frame: TvFeed). */
     static void forgetViewer() {
         viewerFrame = -1;
@@ -93,6 +97,7 @@ public class HeadspaceAnchorRenderer implements BlockEntityRenderer<HsAnchorBloc
         long frame = mc.getFrameTimeNs();
         if (frame != viewerFrame) {
             viewerFrame = frame;
+            building = 0;
             Vec3 camera = mc.gameRenderer.getMainCamera().getPosition();
             viewerMap = Headspace.mapAt(camera.x, camera.y, camera.z);
         }
@@ -218,8 +223,21 @@ public class HeadspaceAnchorRenderer implements BlockEntityRenderer<HsAnchorBloc
         int cx = (pos.getX() - at.blockX(0)) / 2, cy = (pos.getZ() - at.blockZ(0)) / 2;
         // (Built as it is for the player now: the FOGGY BRIDGE's pier with or without its walkways that come and go.)
         int variant = FoggyPierClient.variant(id, cx, cy);
-        Chunk chunk = CHUNKS.computeIfAbsent(((long) id << 44) | ((long) variant << 40) | ((long) (cx & 0xFFFFF) << 20) | (cy & 0xFFFFF),
-                key -> build(map, cx, cy, Tiles.of(map.id), variant));
+        long key = ((long) id << 44) | ((long) variant << 40) | ((long) (cx & 0xFFFFF) << 20) | (cy & 0xFFFFF);
+        Chunk chunk = CHUNKS.get(key);
+        if (chunk == null) {
+            // (All the parts in sight built in one frame froze it, walking into the forest: a few a frame.)
+            if (building >= BUILD_NANOS || !HeadspaceGrounds.ready(map, variant)) {
+                return;
+            }
+            long start = System.nanoTime();
+            chunk = build(map, cx, cy, Tiles.of(map.id), variant, start + BUILD_NANOS - building);
+            building += System.nanoTime() - start;
+            if (chunk == null) {
+                return;
+            }
+            CHUNKS.put(key, chunk);
+        }
         // Coming back (ForestStoryClient: its segment restored): there and not, a part at a time, jumping about.
         float settled = ForestStoryClient.settled(id);
         float unsettled = 1 - settled;
@@ -438,7 +456,7 @@ public class HeadspaceAnchorRenderer implements BlockEntityRenderer<HsAnchorBloc
                         return tiles.buried(index);
                     }
                 };
-                piece.chunks.add(build(map, cx, cy, inside, 0));
+                piece.chunks.add(build(map, cx, cy, inside, 0, Long.MAX_VALUE));
                 piece.starts.add(new int[]{cx, cy});
             }
         }
@@ -865,8 +883,12 @@ public class HeadspaceAnchorRenderer implements BlockEntityRenderer<HsAnchorBloc
      * (HsMap.builtAt: the mound before the OLD SHOE), is drawn as that instead of its tiles' ground: each of its quads
      * with the part its middle is over (off the map's sides, the nearest); its things (what turns to whoever looks: the
      * hill's pines, the mound's trees) as any map's.
+     * <p>
+     * Past {@code deadline} (System.nanoTime) with meshes of things still to make, null: they are kept, and it goes
+     * on where it left off the next time.
      */
-    private static Chunk build(HsMap map, int cx, int cy, Tiles tiles, int variant) {
+    @javax.annotation.Nullable
+    private static Chunk build(HsMap map, int cx, int cy, Tiles tiles, int variant, long deadline) {
         float tw = map.width * T, th = map.height * T;
         float bx = -2 * cx, bz = -2 * cy;
         Quads ground = new Quads(), earth = new Quads(), cliff = new Quads(), dark = new Quads(), water = new Quads(), moving = new Quads();
@@ -1076,6 +1098,7 @@ public class HeadspaceAnchorRenderer implements BlockEntityRenderer<HsAnchorBloc
         }
         boolean[] mask = THING_MASKS.computeIfAbsent(map.key, id -> readMask(texture(id, "_things"), map.atlasWidth, map.atlasHeight));
         List<Standing> standing = new ArrayList<>();
+        int made = 0;
         for (int index = 0; index < map.things.size(); index++) {
             HsMap.Thing thing = map.things.get(index);
             // Things cut by the map's sides belong to its nearest tile.
@@ -1089,7 +1112,12 @@ public class HeadspaceAnchorRenderer implements BlockEntityRenderer<HsAnchorBloc
                 VertexBuffer[] meshes = new VertexBuffer[thing.frameCount()];
                 for (int k = 0; k < meshes.length; k++) {
                     HsMap.Thing drawing = thing.frame(k);
-                    meshes[k] = MESHES.computeIfAbsent(map.key + ":" + drawing.u() + "," + drawing.v() + (drawing.picket() ? ":" + pmask : ""), key -> {
+                    String mesh = map.key + ":" + drawing.u() + "," + drawing.v() + (drawing.picket() ? ":" + pmask : "");
+                    boolean fresh = !MESHES.containsKey(mesh);
+                    if (fresh && made > 0 && System.nanoTime() > deadline) {
+                        return null;
+                    }
+                    meshes[k] = MESHES.computeIfAbsent(mesh, key -> {
                         Quads quads = new Quads();
                         quads.tint = map.tint;
                         if (drawing.picket()) {
@@ -1126,6 +1154,9 @@ public class HeadspaceAnchorRenderer implements BlockEntityRenderer<HsAnchorBloc
                         }
                         return quads.upload();
                     });
+                    if (fresh && meshes[k] != null) {
+                        made++;
+                    }
                     if (meshes[k] == null) {
                         meshes[k] = meshes[0];
                     }

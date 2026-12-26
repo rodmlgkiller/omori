@@ -5,15 +5,19 @@ import com.mojang.logging.LogUtils;
 import com.omori.omorimod.OmoriMod;
 import com.omori.omorimod.headspace.Headspace;
 import com.omori.omorimod.headspace.HsMap;
+import net.minecraft.Util;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.texture.DynamicTexture;
 import net.minecraft.resources.ResourceLocation;
 import org.slf4j.Logger;
 
+import javax.annotation.Nullable;
+
 import java.io.InputStream;
 import java.util.Arrays;
 import java.util.HashMap;
 import java.util.Map;
+import java.util.concurrent.CompletableFuture;
 
 /**
  * The Vast Forest's ground pictures as drawn: their files (textures/headspace/&lt;id&gt;.png) without the grass and
@@ -32,7 +36,25 @@ public final class HeadspaceGrounds {
     /** How many pixels of grass and flowers were painted out of each map's ground as drawn (tests). */
     private static final Map<String, Integer> ERASED = new HashMap<>();
 
+    /** Grounds being worked out off the render thread (ready), by map's key; taken as they are made. */
+    private static final Map<String, CompletableFuture<Drawn>> DRAWING = new HashMap<>();
+
+    /** A ground worked out: its picture if not its file's as it is, what was painted out, what moves under it. */
+    private record Drawn(@Nullable NativeImage image, int erased, @Nullable int[] under) {
+    }
+
     private HeadspaceGrounds() {
+    }
+
+    /**
+     * Whether a map's ground can be had now: else it is being worked out in the background meanwhile (reading and
+     * cleaning its pictures on the render thread froze it a third of a second a map, walking into the forest).
+     */
+    static boolean ready(HsMap map, int variant) {
+        if (variant != 0 || MADE.containsKey(name(map, variant))) {
+            return true;
+        }
+        return DRAWING.computeIfAbsent(map.key, key -> CompletableFuture.supplyAsync(() -> draw(map, 0), Util.backgroundExecutor())).isDone();
     }
 
     public static ResourceLocation of(HsMap map) {
@@ -86,12 +108,30 @@ public final class HeadspaceGrounds {
     }
 
     private static ResourceLocation make(HsMap map, int variant) {
+        CompletableFuture<Drawn> early = variant == 0 ? DRAWING.remove(map.key) : null;
+        Drawn drawn = early != null ? early.join() : draw(map, variant);
+        if (variant == 0) {
+            ERASED.put(map.key, drawn.erased());
+        }
+        if (drawn.under() != null) {
+            UNDER.put(name(map, variant), drawn.under());
+        }
+        if (drawn.image() == null) {
+            return file(map.key, "");
+        }
+        ResourceLocation id = ResourceLocation.fromNamespaceAndPath(OmoriMod.MOD_ID, "headspace_ground/" + name(map, variant));
+        Minecraft.getInstance().getTextureManager().register(id, new DynamicTexture(drawn.image()));
+        return id;
+    }
+
+    /** A map's ground worked out from its files (any thread). */
+    private static Drawn draw(HsMap map, int variant) {
         ResourceLocation file = file(map.key, "");
         boolean decor = map.things.stream().anyMatch(HsMap.Thing::decor);
         // (The forest's water: the Vast Forest's own maps only; what moves of BLACK SPACE's is in its own list of tiles.)
         boolean forest = Headspace.levelOf(map.id) == Headspace.LEVEL;
         if (!decor && !forest && !HeadspaceWater.moves(map)) {
-            return file;
+            return new Drawn(null, 0, null);
         }
         Minecraft mc = Minecraft.getInstance();
         try (InputStream in = mc.getResourceManager().open(file)) {
@@ -102,26 +142,18 @@ public final class HeadspaceGrounds {
                     erased = erase(map, ground, atlas);
                 }
             }
-            if (variant == 0) {
-                ERASED.put(map.key, erased);
-            }
             patch(ground, variant);
             int[] under = HeadspaceWater.cutOut(map, ground, forest);
-            if (under != null) {
-                UNDER.put(name(map, variant), under);
-            }
             if (erased == 0 && under == null && variant == 0) {
                 ground.close();
-                return file;
+                return new Drawn(null, 0, null);
             }
-            ResourceLocation id = ResourceLocation.fromNamespaceAndPath(OmoriMod.MOD_ID, "headspace_ground/" + name(map, variant));
-            mc.getTextureManager().register(id, new DynamicTexture(ground));
             LOGGER.debug("Vast Forest map {}: {} ground pixels of grass and flowers painted over, moving water or tiles under {} tiles", map.id,
                     erased, under == null ? 0 : Arrays.stream(under).filter(k -> k != HeadspaceWater.NONE).count());
-            return id;
+            return new Drawn(ground, erased, under);
         } catch (Exception e) {
             LOGGER.warn("Couldn't clean the ground of map {}", map.id, e);
-            return file;
+            return new Drawn(null, 0, null);
         }
     }
 
