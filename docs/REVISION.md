@@ -2379,8 +2379,8 @@ ya que eso da demasiado lag".
 
 - "La salida" read as the door at the top of the stairs (the one that made a door's sound): silent now, and walking into
   it goes through (NeighborsRoom). Using it still does too.
-- "Mari?" coming to someone who walked into the Vast Forest less than 5 s before makes no glitch sound (her particles
-  stay); any other time as ever.
+- "Mari?" keeps her glitch's sound as one walks in: made silent at first, then the user (the same day): "pensando
+  mejor que mari siga haciendo ruido en esa situación".
 - An OMORI's loading screen between places is black with "Loading terrain..." (client/LoadingScreen). The screen
   loading a world from the main menu is not changed: the game does not know the class yet.
 - The Vast Forest is laid out a bit at a time: what is within 32 blocks at once, the rest 6 ms a tick (Headspace

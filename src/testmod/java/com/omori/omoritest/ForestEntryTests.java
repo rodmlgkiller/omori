@@ -16,7 +16,7 @@ import static com.omori.omoritest.OmoriTestMod.*;
 
 /**
  * The test mod's section of the way from NEIGHBOR'S ROOM into the Vast Forest (the user, 2026-12-26): the door at the
- * top of the stairs walked into, without its sound; "Mari?" coming quietly; the forest laid a bit at a time; an
+ * top of the stairs walked into, without its sound; the forest laid a bit at a time; an
  * OMORI's black loading screen.
  */
 final class ForestEntryTests {
@@ -62,22 +62,9 @@ final class ForestEntryTests {
         });
         step(1, () -> {
             check("no door sound", !heard("neighbors.door_unlock"));
-            check("\"Mari?\" made no noise coming (" + HEARD.stream().filter(n -> n.contains("mari")).toList() + ")",
-                    !heard("mari.glitch") && !heard("mari.static") && !heard("mari.something"));
+            check("...\"Mari?\"'s glitch heard coming", heard("mari.glitch"));
         });
-        step(160, () -> {
-            screenshot("omoritest_entry_2_forest.png");
-            HEARD.clear();
-        });
-        serverCheck(1, "later, dropped out again", player -> {
-            MariEntity mari = MariStory.find(player.server);
-            if (mari == null) {
-                return false;
-            }
-            mari.moveTo(mari.getX(), -200, mari.getZ());
-            return true;
-        });
-        step(40, () -> check("...her glitch heard as ever", heard("mari.glitch")));
+        step(160, () -> screenshot("omoritest_entry_2_forest.png"));
         serverCheck(1, "the forest all laid", player -> Headspace.laying() == 0);
         step(1, () -> mc.setScreen(new ReceivingLevelScreen(() -> false, ReceivingLevelScreen.Reason.OTHER)));
         step(10, () -> screenshot("omoritest_entry_3_loading.png"));

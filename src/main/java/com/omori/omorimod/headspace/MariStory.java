@@ -585,17 +585,15 @@ public final class MariStory {
      */
     static void glitch(ServerLevel level, Vec3 at, @Nullable MariEntity appearing) {
         glitch(level, at);
-        if (appearing != null && !justWalkedIn(level) && level.getRandom().nextFloat() < 0.1F) {
+        if (appearing != null && level.getRandom().nextFloat() < 0.1F) {
             appearing.setSomething(3);
             level.playSound(null, at.x, at.y, at.z, ModSounds.MARI_SOMETHING.get(), SoundSource.NEUTRAL, 1, 1);
         }
     }
 
     static void glitch(ServerLevel level, Vec3 at) {
-        if (!justWalkedIn(level)) {
-            level.playSound(null, at.x, at.y, at.z, ModSounds.MARI_GLITCH.get(), SoundSource.NEUTRAL, 1, 0.8F);
-            level.playSound(null, at.x, at.y, at.z, ModSounds.MARI_STATIC.get(), SoundSource.NEUTRAL, 0.6F, 1);
-        }
+        level.playSound(null, at.x, at.y, at.z, ModSounds.MARI_GLITCH.get(), SoundSource.NEUTRAL, 1, 0.8F);
+        level.playSound(null, at.x, at.y, at.z, ModSounds.MARI_STATIC.get(), SoundSource.NEUTRAL, 0.6F, 1);
         int[] colours = {0x54E8FF, 0xFF3CC8, 0x6C0EFF, 0xFFFFFF};
         for (int c : colours) {
             Vector3f rgb = new Vector3f((c >> 16 & 255) / 255F, (c >> 8 & 255) / 255F, (c & 255) / 255F);
@@ -1131,27 +1129,10 @@ public final class MariStory {
      * {@link #noMari}): then she goes back to the picnic, waiting for it; only as it goes into WHITE SPACE does she say she
      * will wait there (TOAST says nothing).
      */
-    /** When each player last came into the Vast Forest (the server's ticks). */
-    private static final Map<UUID, Integer> WALKED_IN = new HashMap<>();
-    /** How long after it she comes without a sound, ticks. */
-    private static final int QUIET = 100;
-
-    /** Whether someone has just walked into the Vast Forest: her coming to them then makes no noise. */
-    private static boolean justWalkedIn(ServerLevel level) {
-        int now = level.getServer().getTickCount();
-        return Headspace.isIn(level) && level.players().stream().anyMatch(player -> {
-            Integer when = WALKED_IN.get(player.getUUID());
-            return when != null && now >= when && now - when < QUIET;
-        });
-    }
-
     @SubscribeEvent
     public static void onChangedDimension(PlayerEvent.PlayerChangedDimensionEvent event) {
         if (!(event.getEntity() instanceof ServerPlayer player)) {
             return;
-        }
-        if (event.getTo() == Headspace.LEVEL) {
-            WALKED_IN.put(player.getUUID(), player.server.getTickCount());
         }
         ServerLevel from = player.server.getLevel(event.getFrom());
         if (from == null) {
