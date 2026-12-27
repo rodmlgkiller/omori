@@ -7,7 +7,6 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.util.Mth;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.InteractionHand;
-import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 
 import java.util.ArrayDeque;
@@ -21,15 +20,16 @@ import java.util.UUID;
  * round; and every few seconds it stands and shoots its vines out of itself one after another at whom it is after
  * (WiltedVines). Now and then,
  * its GLADIUS (Gladius), the shears driven into the boards toward whom it is after, and held there; its roses (Roses) all
- * about it, when they are near. Each takes 50 of its JUICE; the last it can pay for is its cacti (CactusField), after
- * which its knees give way (StrangerDuel). Its attack with the shears is seen coming (StrangerDuel#strike).
+ * about it, when they are near; and its cacti (CactusField). Each takes 50 of its JUICE; the last it can pay for is surely
+ * its cacti (the user: "garantizados de aparecer cuando basil vaya a intentar recuperarse"), after which its knees give
+ * way (StrangerDuel). Its attack with the shears is seen coming (StrangerDuel#strike).
  */
 final class StrangerBrain {
 
     /** Ticks: before the first call of the vines; between one call's last vine back and the next call; between cuts. */
     static final int FIRST = 40, EVERY = 90, EVERY_MORE = 40, HITS = 20;
-    /** Ticks: standing as it calls the cacti up (not its last: StrangerDuel). */
-    static final int CACTI_CALLS = 30;
+    /** Ticks: standing as it calls the cacti up (not its last: StrangerDuel); before the first; between one and the next. */
+    static final int CACTI_CALLS = 30, CACTI_FIRST = 300, CACTI_EVERY = 760, CACTI_EVERY_MORE = 240;
     /** Ticks: in its stab (client/StrangerStabPose) for its gladioli; before the first; between one and the next. */
     static final int GLADIUS_CALLS = 38, GLADIUS_FIRST = 120, GLADIUS_EVERY = 200, GLADIUS_EVERY_MORE = 80;
     /** Ticks: standing as it calls its roses up; before the first; between one call and the next. */
@@ -47,7 +47,7 @@ final class StrangerBrain {
     private int casting, nextCast = FIRST, nextHit = HITS, side = 1, sideFor = 40, casts, cactiCalls;
     /** For tests: its cacti asked for. */
     private boolean cactiAsked;
-    private int rest, nextGladius = GLADIUS_FIRST, nextRose = ROSE_FIRST, gladiusCalls, roseCalls;
+    private int rest, nextGladius = GLADIUS_FIRST, nextRose = ROSE_FIRST, nextCacti = CACTI_FIRST, gladiusCalls, roseCalls;
     /** Of the vines of this call: how many are still to shoot, how many have, ticks till the next. */
     private int shots, shot, nextShot;
     /** Driven into the boards: it looks where the corridor goes, not after anyone. */
@@ -64,6 +64,7 @@ final class StrangerBrain {
     void callNow() {
         nextCast = 0;
         casting = rest = shots = 0;
+        nextCacti = Math.max(nextCacti, CACTI_EVERY);
     }
 
     /** A tick at its attack with the shears (StrangerDuel): the time to its skills goes on. */
@@ -72,6 +73,7 @@ final class StrangerBrain {
         nextCast--;
         nextGladius--;
         nextRose--;
+        nextCacti--;
     }
 
     /** How many times it has called the vines up. */
@@ -93,19 +95,21 @@ final class StrangerBrain {
     void gladiusNow() {
         nextGladius = 0;
         casting = rest = 0;
+        nextCacti = Math.max(nextCacti, CACTI_EVERY);
     }
 
     void roseNow() {
         nextRose = 0;
         casting = rest = 0;
+        nextCacti = Math.max(nextCacti, CACTI_EVERY);
     }
 
-    void tick(List<ServerPlayer> targets, AABB stage) {
+    void tick(List<ServerPlayer> targets, StrangerArena arena) {
         WiltedVines vines = StrangerFight.vines();
         CactusField cacti = StrangerFight.cacti();
         Gladius gladius = StrangerFight.gladius();
         Roses roses = StrangerFight.roses();
-        go(Vec3.ZERO, false);
+        go(Vec3.ZERO, false, false);
         ServerPlayer target = targets.stream().min(Comparator.comparingDouble(p -> p.distanceToSqr(self))).orElse(null);
         if (target == null) {
             was.clear();
@@ -125,7 +129,7 @@ final class StrangerBrain {
         }
         if (shots > 0) {
             // Standing, shooting them.
-            shoot(target, vines, stage);
+            shoot(target, vines, arena);
             return;
         }
         if (casting > 0) {
@@ -136,19 +140,22 @@ final class StrangerBrain {
         nextCast--;
         nextGladius--;
         nextRose--;
+        nextCacti--;
         Vec3 to = target.position().subtract(self.position()).multiply(1, 0, 1);
         double far = to.horizontalDistance();
         if (rest == 0) {
-            // (Its JUICE for one skill more: that one its cacti, and its knees give way.)
+            // (Its JUICE for one skill more: that one surely its cacti, and its knees give way. Else its cacti as any
+            // other of its skills, when its old ones are gone.)
             boolean last = JuiceUtil.get(self).current() < 2 * StrangerDuel.COST;
-            if (last || cactiAsked) {
+            if (last || cactiAsked || nextCacti <= 0 && !cacti.any()) {
                 self.swing(InteractionHand.MAIN_HAND, true);
                 cacti.sink();
-                cacti.call(self, stage, random());
+                cacti.call(self, arena, random());
+                spend();
                 cactiCalls++;
                 cactiAsked = false;
+                nextCacti = CACTI_EVERY + random().nextInt(CACTI_EVERY_MORE);
                 if (last) {
-                    spend();
                     StrangerFight.duel().exhaust();
                     rest = REST;
                 } else {
@@ -158,7 +165,7 @@ final class StrangerBrain {
             }
             if (nextRose <= 0 && !roses.any() && !roses.gripped(target.getUUID()) && far <= ROSE_NEAR) {
                 self.swing(InteractionHand.MAIN_HAND, true);
-                roses.cast(self, Roses.aim(self.position(), target.position(), stage, random()));
+                roses.cast(self, Roses.aim(self.position(), target.position(), arena, random()));
                 spend();
                 roseCalls++;
                 nextRose = ROSE_EVERY + random().nextInt(ROSE_EVERY_MORE);
@@ -166,11 +173,11 @@ final class StrangerBrain {
                 return;
             }
             if (nextGladius <= 0 && !gladius.any() && far >= GLADIUS_FROM && far <= GLADIUS_TO) {
-                stab(target, gladius, stage);
+                stab(target, gladius, arena);
                 return;
             }
             if (nextCast <= 0 && !vines.any()) {
-                call(target, vines, stage);
+                call(target, vines, arena);
                 return;
             }
         }
@@ -202,7 +209,7 @@ final class StrangerBrain {
             }
             runs = false;
         }
-        go(inside(way, stage), runs);
+        go(arena.steer(self.position(), way), runs, arena.rough() && self.horizontalCollision && self.onGround());
         if (nextHit > 0) {
             nextHit--;
         }
@@ -225,22 +232,24 @@ final class StrangerBrain {
     }
 
     /** Its vines called up: it stands and shoots them out of itself one after another at whom it is after. */
-    private void call(ServerPlayer target, WiltedVines vines, AABB stage) {
+    private void call(ServerPlayer target, WiltedVines vines, StrangerArena arena) {
         vines.calls(self);
         spend();
         shots = WiltedVines.LEAST + random().nextInt(WiltedVines.MOST - WiltedVines.LEAST + 1);
         shot = nextShot = 0;
         casts++;
-        shoot(target, vines, stage);
+        shoot(target, vines, arena);
     }
 
     /** The next of them, when its time comes: a snap of the shears, and a vine out of its body. */
-    private void shoot(ServerPlayer target, WiltedVines vines, AABB stage) {
+    private void shoot(ServerPlayer target, WiltedVines vines, StrangerArena arena) {
         if (--nextShot > 0) {
             return;
         }
         Vec3 going = was.size() < 2 ? Vec3.ZERO : was.getLast().subtract(was.getFirst()).scale(1.0 / (was.size() - 1));
-        WiltedVines.Vine vine = WiltedVines.aimed(self.position(), target.position(), going, shot % 3 == 2, stage.minY, random());
+        double floor = arena.ground(target.getX(), target.getZ(), target.getY());
+        WiltedVines.Vine vine = WiltedVines.aimed(self.position(), target.position(), going, shot % 3 == 2,
+                Double.isNaN(floor) ? target.getY() - 1 : floor, random());
         self.swing(InteractionHand.MAIN_HAND, true);
         vines.cast(self, java.util.List.of(vine));
         shot++;
@@ -253,10 +262,10 @@ final class StrangerBrain {
     }
 
     /** Turned on whom it is after, the shears raised and driven into the boards: the corridor marked where it points. */
-    private void stab(ServerPlayer target, Gladius gladius, AABB stage) {
+    private void stab(ServerPlayer target, Gladius gladius, StrangerArena arena) {
         looks(target.getEyePosition(), 180);
         self.setXRot(0);
-        gladius.cast(self, Gladius.aim(self.position(), Vec3.directionFromRotation(0, self.getYRot()), stage, random()));
+        gladius.cast(self, Gladius.aim(self.position(), Vec3.directionFromRotation(0, self.getYRot()), arena, random()));
         spend();
         gladiusCalls++;
         locked = true;
@@ -295,16 +304,8 @@ final class StrangerBrain {
         self.setXRot(Mth.clamp(self.getXRot() + Mth.clamp(pitch - self.getXRot(), -most, most), -90, 90));
     }
 
-    /** Never off the stage's boards: a way out of them turned back. */
-    private Vec3 inside(Vec3 way, AABB stage) {
-        double x = self.getX() + way.x * 0.6, z = self.getZ() + way.z * 0.6, edge = 0.8;
-        double wx = x < stage.minX + edge ? Math.max(way.x, 0.6) : x > stage.maxX - edge ? Math.min(way.x, -0.6) : way.x;
-        double wz = z < stage.minZ + edge ? Math.max(way.z, 0.6) : z > stage.maxZ - edge ? Math.min(way.z, -0.6) : way.z;
-        return new Vec3(wx, 0, wz);
-    }
-
-    /** Its keys: that way (in the world), running or not. */
-    private void go(Vec3 way, boolean runs) {
+    /** Its keys: that way (in the world), running or not, jumping up a step in its way or not. */
+    private void go(Vec3 way, boolean runs, boolean jumps) {
         Vec3 ahead = Vec3.directionFromRotation(0, self.getYRot()), left = new Vec3(ahead.z, 0, -ahead.x);
         double length = way.horizontalDistance();
         if (length > 1) {
@@ -313,6 +314,6 @@ final class StrangerBrain {
         self.zza = (float) way.dot(ahead);
         self.xxa = (float) way.dot(left);
         self.setSprinting(runs && self.zza > 0.5F);
-        self.setJumping(false);
+        self.setJumping(jumps);
     }
 }

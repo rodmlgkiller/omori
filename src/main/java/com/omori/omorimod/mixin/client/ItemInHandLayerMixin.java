@@ -52,10 +52,14 @@ public abstract class ItemInHandLayerMixin {
     private void omori$stabKnife(ItemInHandRenderer renderer, LivingEntity entity, ItemStack stack, ItemDisplayContext context, boolean left,
                                  PoseStack pose, MultiBufferSource buffers, int light, Operation<Void> original) {
         Object model = ((RenderLayer<?, ?>) (Object) this).getParentModel();
+        // (STRANGER driving its stab out of the clash: its shears along its arm.)
+        pose.pushPose();
+        com.omori.omorimod.client.StrangerDuelClient.alongTheArm(entity, pose);
         if (!StabKnife.render(model, entity, stack, context, left, pose, buffers,
                 into -> original.call(renderer, entity, stack, context, left, pose, into, light))) {
             original.call(renderer, entity, stack, context, left, pose, buffers, light);
         }
+        pose.popPose();
     }
 
     @WrapOperation(method = "render(Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/MultiBufferSource;ILnet/minecraft/world/entity/LivingEntity;FFFFFF)V",

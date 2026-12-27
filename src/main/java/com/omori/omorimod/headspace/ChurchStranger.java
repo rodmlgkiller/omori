@@ -112,6 +112,7 @@ public final class ChurchStranger {
             return;
         }
         gone();
+        LooseStranger.gone();
         standing = StrangerPlayer.stand(player.serverLevel(), bodyAt(), 0);
         bodyFor = player.getUUID();
     }
@@ -122,6 +123,20 @@ public final class ChurchStranger {
             return;
         }
         player.setData(ModAttachments.CHURCH_STRANGER, true);
+        arrive(player);
+    }
+
+    /**
+     * To its fight, begun again from nothing (/blackspace stranger, the user: "un comando para llevar a la pelea y
+     * restaurarla"): not beaten, its scene seen; the way back kept, as into BLACK SPACE.
+     */
+    public static void toFight(ServerPlayer player) {
+        com.omori.omorimod.blackspace.BlackSpace.rememberWayBack(player);
+        player.setData(ModAttachments.CHURCH_STRANGER, true);
+        com.omori.omorimod.stranger.StrangerFight.reset(player);
+        // (A new one: its fight from nothing.)
+        LooseStranger.gone();
+        gone();
         arrive(player);
     }
 
@@ -149,6 +164,8 @@ public final class ChurchStranger {
         if (standing == null || standing.isRemoved() || standing.level() != level
                 || standing.position().distanceToSqr(onStage(STRANGER_X, FACE_Y)) > 1) {
             gone();
+            // (One STRANGER at a time: the story's before the egg's.)
+            LooseStranger.gone();
             standing = StrangerPlayer.stand(level, onStage(STRANGER_X, FACE_Y), STRANGER_YAW);
         }
     }

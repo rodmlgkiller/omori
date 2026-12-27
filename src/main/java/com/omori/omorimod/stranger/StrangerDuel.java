@@ -230,7 +230,7 @@ public final class StrangerDuel {
     // ---------------------------------------------------------------- the clash
 
     private void clash(StrangerPlayer self, ServerPlayer player) {
-        AABB stage = StrangerFight.stage();
+        StrangerArena arena = StrangerFight.arena();
         begin(Act.CLASH, player);
         score = 0.5F;
         key = mark = presses = 0;
@@ -238,45 +238,36 @@ public final class StrangerDuel {
         StrangerFight.clearSkills(self.serverLevel());
         Vec3 to = player.position().subtract(self.position()).multiply(1, 0, 1);
         axis = to.lengthSqr() < 1e-4 ? Vec3.directionFromRotation(0, self.getYRot()) : to.normalize();
-        anchor = room(new Vec3(self.getX(), stage.minY, self.getZ()), stage);
+        double floor = arena.ground(self.getX(), self.getZ(), self.getY());
+        anchor = room(new Vec3(self.getX(), Double.isNaN(floor) ? self.getY() : floor, self.getZ()), arena);
         send(self, StrangerDuelPayload.CLASH, player, score, 0);
-        place(self, player, stage);
+        place(self, player, arena);
         clang(self, contact(self, player), 18);
     }
 
-    /** Its spot for the clash: shifted along it so there is room behind both on the boards for what follows. */
-    private Vec3 room(Vec3 at, AABB stage) {
-        double behind = reach(at, axis.scale(-1), stage), ahead = reach(at, axis, stage);
+    /** Its spot for the clash: shifted along it so there is room behind both (on the boards, the ground) for what follows. */
+    private Vec3 room(Vec3 at, StrangerArena arena) {
+        double behind = reach(at, axis.scale(-1), arena), ahead = reach(at, axis, arena);
         double shift = 0;
         if (behind < 1.6) {
             shift = 1.6 - behind;
         } else if (ahead < APART + 2.0) {
             shift = -Math.min(behind - 1.6, APART + 2.0 - ahead);
         }
-        return inside(at.add(axis.scale(shift)), stage);
+        return arena.toward(at, at.add(axis.scale(shift)));
     }
 
-    /** How far from {@code at} that way to the boards' edge (a little in from it). */
-    private static double reach(Vec3 at, Vec3 way, AABB stage) {
-        double most = 64;
-        if (Math.abs(way.x) > 1e-4) {
-            most = Math.min(most, ((way.x > 0 ? stage.maxX - 0.6 : stage.minX + 0.6) - at.x) / way.x);
-        }
-        if (Math.abs(way.z) > 1e-4) {
-            most = Math.min(most, ((way.z > 0 ? stage.maxZ - 0.6 : stage.minZ + 0.6) - at.z) / way.z);
-        }
-        return Math.max(0, most);
-    }
-
-    private static Vec3 inside(Vec3 at, AABB stage) {
-        return new Vec3(Mth.clamp(at.x, stage.minX + 0.6, stage.maxX - 0.6), at.y, Mth.clamp(at.z, stage.minZ + 0.6, stage.maxZ - 0.6));
+    /** How far from {@code at} that way there is room (to the boards' edge, or a wall or drop). */
+    private static double reach(Vec3 at, Vec3 way, StrangerArena arena) {
+        Vec3 end = arena.toward(at, at.add(way.scale(8)));
+        return Math.max(0, (end.x - at.x) * way.x + (end.z - at.z) * way.z);
     }
 
     /** The two of them in the clash: the pair pushed toward whom it is going against. */
-    private void place(StrangerPlayer self, ServerPlayer player, AABB stage) {
+    private void place(StrangerPlayer self, ServerPlayer player, StrangerArena arena) {
         Vec3 middle = anchor.add(axis.scale(APART / 2 - (score - 0.5) * 0.9));
-        stand(self, inside(middle.subtract(axis.scale(APART / 2)), stage), player.position());
-        put(player, inside(middle.add(axis.scale(APART / 2)), stage));
+        stand(self, arena.toward(anchor, middle.subtract(axis.scale(APART / 2))), player.position());
+        put(player, arena.toward(anchor, middle.add(axis.scale(APART / 2))));
     }
 
     /** One of the clash's keys ({@code k}: 0 A, 1 S, 2 D), by its player. */
@@ -384,7 +375,7 @@ public final class StrangerDuel {
         if (t > READY) {
             score = Math.max(0, score - (PUSHES + MORE * (t - READY) / 20F) / 20F);
         }
-        place(self, player, StrangerFight.stage());
+        place(self, player, StrangerFight.arena());
         if (t % 3 == 0) {
             Vec3 at = contact(self, player);
             self.serverLevel().sendParticles(ModParticles.SPARK.get(), at.x, at.y, at.z, 3, 0.04, 0.04, 0.04, 0.22);
@@ -410,16 +401,17 @@ public final class StrangerDuel {
     }
 
     private void winTick(StrangerPlayer self, ServerPlayer player) {
-        AABB stage = StrangerFight.stage();
+        StrangerArena arena = StrangerFight.arena();
         // (Shoved off; slashed across; thrown far back.)
-        Vec3 shoved = inside(selfFrom.subtract(axis.scale(0.6)), stage), near = inside(otherFrom.subtract(axis.scale(0.4)), stage);
+        Vec3 shoved = arena.toward(selfFrom, selfFrom.subtract(axis.scale(0.6))),
+                near = arena.toward(otherFrom, otherFrom.subtract(axis.scale(0.4)));
         Vec3 at = selfFrom.lerp(shoved, ease(t / 6F));
         if (t > SLASH_AT) {
-            at = shoved.lerp(inside(shoved.subtract(axis.scale(THROW)), stage), out((t - SLASH_AT) / (float) THROWN));
+            at = shoved.lerp(arena.toward(shoved, shoved.subtract(axis.scale(THROW))), out((t - SLASH_AT) / (float) THROWN));
         }
         Vec3 mine = otherFrom.lerp(near, ease(t / 6F));
         if (t > SLASH_AT - 2) {
-            mine = near.lerp(inside(near.subtract(axis.scale(0.55)), stage), ease((t - SLASH_AT + 2) / 6F));
+            mine = near.lerp(arena.toward(near, near.subtract(axis.scale(0.55))), ease((t - SLASH_AT + 2) / 6F));
         }
         stand(self, at, mine);
         if (t <= WIN_RELEASE) {
@@ -462,14 +454,15 @@ public final class StrangerDuel {
     }
 
     private void loseTick(StrangerPlayer self, ServerPlayer player) {
-        AABB stage = StrangerFight.stage();
+        StrangerArena arena = StrangerFight.arena();
         // (A step into its stab; the kick, its own feet giving a little; its target sent flying back.)
-        Vec3 in = inside(selfFrom.add(axis.scale(0.25)), stage);
+        Vec3 in = arena.toward(selfFrom, selfFrom.add(axis.scale(0.25)));
         Vec3 at = selfFrom.lerp(in, ease(t / (float) STAB_AT));
         if (t > KICK_AT) {
-            at = in.lerp(inside(in.subtract(axis.scale(0.35)), stage), out((t - KICK_AT) / 8F));
+            at = in.lerp(arena.toward(in, in.subtract(axis.scale(0.35))), out((t - KICK_AT) / 8F));
         }
-        Vec3 mine = t <= KICK_AT ? otherFrom : otherFrom.lerp(inside(otherFrom.add(axis.scale(KICK)), stage), out((t - KICK_AT) / (float) THROWN));
+        Vec3 mine = t <= KICK_AT ? otherFrom
+                : otherFrom.lerp(arena.toward(otherFrom, otherFrom.add(axis.scale(KICK))), out((t - KICK_AT) / (float) THROWN));
         stand(self, at, mine);
         if (t <= LOSE_RELEASE) {
             put(player, mine);
@@ -481,6 +474,9 @@ public final class StrangerDuel {
             sound(self, "battle.knife_hit", 1, 0.9F);
             sound(self, "sad.cut", 0.9F, 0.8F);
             player.hurt(OmoriDamageTypes.duel(self), stabbed);
+            // (Its blood, out of where the blades go in: seen.)
+            Vec3 in2 = player.position().subtract(axis.scale(0.3));
+            self.serverLevel().sendParticles(ModParticles.BLOOD.get(), in2.x, in2.y + 0.95, in2.z, 16, 0.08, 0.12, 0.08, 0.14);
             if (!player.isAlive()) {
                 stop(self);
                 return;

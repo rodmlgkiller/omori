@@ -11,6 +11,7 @@ import com.omori.omorimod.headspace.ForestStory;
 import com.omori.omorimod.headspace.Headspace;
 import com.omori.omorimod.headspace.HsMap;
 import com.omori.omorimod.headspace.HsWorld;
+import com.omori.omorimod.headspace.LooseStranger;
 import com.omori.omorimod.headspace.StrangerPlayer;
 import com.omori.omorimod.foe.OmoriFoe;
 import com.omori.omorimod.juice.Juice;
@@ -59,9 +60,11 @@ import java.util.UUID;
 /**
  * STRANGER's fight on the RECITAL STAGE (the user, 2026-12-27): "que tenga armadura como la de omori, pensado para un
  * boss de nivel 45, tendra 999 de vida [...] ponle la skill de flower crown". STRANGER is the one standing there
- * (ChurchStranger's StrangerPlayer). It begins a moment after OMORI is there with it; with nobody there (dead, taken to
+ * (ChurchStranger's StrangerPlayer), or the one out of its spawn egg anywhere (LooseStranger; where it fights:
+ * {@link StrangerArena}). It begins a moment after OMORI is there with it; with nobody there (dead, taken to
  * WHITE SPACE) it begins again from nothing; beaten, it is gone for whoever fought it (STRANGER_BEATEN, /vastforest
- * church reset). Its parries, its JUICE running out and the clash of knife and shears: {@link StrangerDuel}.
+ * church reset; the egg's counts for nothing). Its parries, its JUICE running out and the clash of knife and shears:
+ * {@link StrangerDuel}.
  * <p>
  * Its armor is OMORI's (its curve, OmoriArmor): the DEFENSE of an OMORI of level 45, as STRESSED OUT has it. Its hits
  * (the GARDEN SHEARS, each vine) take what {@link #hitOn} says, after the target's DEFENSE, as OMORI's foes' do.
@@ -81,6 +84,8 @@ public final class StrangerFight {
     public static final int BLEEDS = 100;
     /** Ticks: standing before it fights; with nobody there before it begins again; going to pieces once beaten. */
     public static final int STANDS = 40, AWAY = 60, FALLS = 30;
+    /** Blocks: how near one must be to the egg's STRANGER to be in its fight (the stage's: on the stage). */
+    public static final int SEES = 40;
 
     /** For tests: it doesn't begin on its own; it stands where it is (no moving, cutting nor calling). */
     public static boolean holdForTests, stillForTests;
@@ -143,11 +148,34 @@ public final class StrangerFight {
         return bar;
     }
 
-    /** Whom it fights: OMORI's on the stage (its scene over) who have not beaten it. */
+    /** Whom it fights: OMORI's on the stage (its scene over) who have not beaten it; out of its egg, whoever is near. */
     public static List<ServerPlayer> fighters(ServerLevel level) {
-        return level.players().stream().filter(p -> !p.isFakePlayer() && p.isAlive() && !p.isSpectator()
-                && !OmoriDefeat.active(p) && !beaten(p) && !ChurchStranger.BEAT.equals(ForestStory.playing(p))
+        var about = level.players().stream().filter(p -> !p.isFakePlayer() && p.isAlive() && !p.isSpectator()
+                && !OmoriDefeat.active(p));
+        if (one != null && LooseStranger.is(one)) {
+            return about.filter(p -> p.distanceToSqr(one) < SEES * SEES).toList();
+        }
+        return about.filter(p -> !beaten(p) && !ChurchStranger.BEAT.equals(ForestStory.playing(p))
                 && Headspace.mapAt(p.getX(), p.getY(), p.getZ()) == Headspace.RECITAL_STAGE).toList();
+    }
+
+    /** Where it fights now: the stage's boards, or, out of its egg, the ground about. */
+    public static StrangerArena arena() {
+        return one != null && LooseStranger.is(one) ? LooseStranger.arena() : new StrangerArena.Boards(stage());
+    }
+
+    /** From nothing again, if it fights (/blackspace stranger). */
+    public static void restart() {
+        if (one != null && one.fights()) {
+            again(one);
+        }
+    }
+
+    /** From nothing again, if {@code player} has been fighting it (/blackspace reset). */
+    public static void restartFor(ServerPlayer player) {
+        if (fought.contains(player.getUUID())) {
+            restart();
+        }
     }
 
     /** The stage's boards (blocks: their top the floor, minY). */
@@ -247,7 +275,7 @@ public final class StrangerFight {
                 stranger.setSprinting(false);
                 return;
             }
-            brain.tick(fighters(stranger.serverLevel()).stream().filter(p -> !p.isCreative()).toList(), stage());
+            brain.tick(fighters(stranger.serverLevel()).stream().filter(p -> !p.isCreative()).toList(), arena());
         }
     }
 
@@ -388,10 +416,12 @@ public final class StrangerFight {
         stranger.setHealth(stranger.getMaxHealth());
         int juice = StrangerConfig.juice();
         JuiceUtil.setAndSync(stranger, new Juice(juice, juice), false);
-        Vec3 spot = ChurchStranger.onStage(ChurchStranger.STRANGER_X, ChurchStranger.FACE_Y);
+        boolean egg = LooseStranger.is(stranger);
+        Vec3 spot = egg ? LooseStranger.home() : ChurchStranger.onStage(ChurchStranger.STRANGER_X, ChurchStranger.FACE_Y);
+        float yaw = egg ? LooseStranger.yaw() : ChurchStranger.STRANGER_YAW;
         stranger.setDeltaMovement(Vec3.ZERO);
-        stranger.moveTo(spot.x, spot.y, spot.z, ChurchStranger.STRANGER_YAW, 0);
-        stranger.setYHeadRot(ChurchStranger.STRANGER_YAW);
+        stranger.moveTo(spot.x, spot.y, spot.z, yaw, 0);
+        stranger.setYHeadRot(yaw);
         over();
         clearSkills(stranger.serverLevel());
         CACTI.clear();
@@ -423,7 +453,8 @@ public final class StrangerFight {
         ServerLevel level = stranger.serverLevel();
         for (UUID id : fought) {
             ServerPlayer player = level.getServer().getPlayerList().getPlayer(id);
-            if (player != null) {
+            // (The egg's beaten counts for nothing: the story's is the stage's.)
+            if (player != null && !LooseStranger.is(stranger)) {
                 player.setData(ModAttachments.STRANGER_BEATEN, true);
             }
         }
@@ -457,7 +488,7 @@ public final class StrangerFight {
 
     @SubscribeEvent
     public static void onServerTick(ServerTickEvent.Post event) {
-        StrangerPlayer stranger = ChurchStranger.standing();
+        StrangerPlayer stranger = ChurchStranger.standing() != null ? ChurchStranger.standing() : LooseStranger.standing();
         if (stranger == null || stranger.isRemoved() || stranger != one) {
             if (one != null) {
                 DUEL.stop(one);
@@ -475,7 +506,11 @@ public final class StrangerFight {
         if (falling > 0) {
             level.sendParticles(ParticleTypes.SQUID_INK, one.getX(), one.getY() + 1, one.getZ(), 12, 0.3, 0.7, 0.3, 0.04);
             if (--falling == 0) {
-                ChurchStranger.beaten();
+                if (LooseStranger.is(one)) {
+                    LooseStranger.gone();
+                } else {
+                    ChurchStranger.beaten();
+                }
                 one = null;
             }
             return;

@@ -2,9 +2,13 @@ package com.omori.omorimod.client;
 
 import com.omori.omorimod.OmoriMod;
 import com.omori.omorimod.effect.ModParticles;
+import com.omori.omorimod.stranger.StrangerArena;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.particle.TerrainParticle;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.state.BlockState;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
@@ -24,10 +28,27 @@ public final class StageDustParticle {
     }
 
     static TerrainParticle bit(ClientLevel level, double x, double y, double z, double vx, double vy, double vz) {
-        TerrainParticle particle = new TerrainParticle(level, x, y, z, vx, vy, vz, Blocks.OAK_PLANKS.defaultBlockState());
-        particle.setColor(0.36F, 0.45F, 0.72F);
+        // (Off the stage, the egg's STRANGER: bits of the ground there, as they are.)
+        boolean stage = StrangerArena.onStage(level, x, y, z);
+        TerrainParticle particle = new TerrainParticle(level, x, y, z, vx, vy, vz, stage ? Blocks.OAK_PLANKS.defaultBlockState()
+                : under(level, x, y, z));
+        if (stage) {
+            particle.setColor(0.36F, 0.45F, 0.72F);
+        }
         made++;
         return particle;
+    }
+
+    /** The block underfoot there (up to two below), or dirt. */
+    private static BlockState under(ClientLevel level, double x, double y, double z) {
+        BlockPos.MutableBlockPos at = BlockPos.containing(x, y - 0.05, z).mutable();
+        for (int i = 0; i < 3; i++, at.move(Direction.DOWN)) {
+            BlockState state = level.getBlockState(at);
+            if (!state.isAir() && !state.getCollisionShape(level, at).isEmpty()) {
+                return state;
+            }
+        }
+        return Blocks.DIRT.defaultBlockState();
     }
 
     /** For tests: how many have been made so far. */

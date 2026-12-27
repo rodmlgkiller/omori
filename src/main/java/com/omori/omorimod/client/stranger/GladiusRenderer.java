@@ -6,6 +6,7 @@ import com.omori.omorimod.OmoriMod;
 import com.omori.omorimod.client.StrangerStabPose;
 import com.omori.omorimod.network.GladiusPayload;
 import com.omori.omorimod.stranger.Gladius;
+import com.omori.omorimod.stranger.StrangerArena;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.LightTexture;
 import net.minecraft.client.renderer.MultiBufferSource;
@@ -14,6 +15,7 @@ import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
 import net.minecraft.util.RandomSource;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
@@ -121,7 +123,7 @@ public final class GladiusRenderer {
 
         VertexConsumer marks = buffers.getBuffer(RenderType.entityTranslucentEmissive(WHITE));
         for (Shown s : SHOWN) {
-            mark(marks, pose, s.cast, ticks - s.start + partial, light);
+            mark(marks, pose, s.cast, ticks - s.start + partial, light, mc.level);
         }
         buffers.endBatch(RenderType.entityTranslucentEmissive(WHITE));
 
@@ -142,8 +144,8 @@ public final class GladiusRenderer {
         poseStack.popPose();
     }
 
-    /** The corridor on the boards: a red wash, its two edges, chevrons going away from STRANGER, blinking. */
-    private static void mark(VertexConsumer out, PoseStack.Pose pose, Gladius.Cast cast, float age, int light) {
+    /** The corridor on the boards (or over the ground): a red wash, its two edges, chevrons going away from STRANGER, blinking. */
+    private static void mark(VertexConsumer out, PoseStack.Pose pose, Gladius.Cast cast, float age, int light, Level level) {
         float t = age - Gladius.STABS;
         double last = Gladius.MARKED + cast.length() * 0.4 + Gladius.GROWS;
         if (t < 0 || t > last) {
@@ -152,20 +154,56 @@ public final class GladiusRenderer {
         // It runs out from the blade as it strikes, then beats.
         double reach = cast.length() * Math.min(1, t / 4.0);
         boolean bright = t > last - 6 ? (int) t % 2 == 0 : (int) (t / 4) % 2 == 0;
-        Vec3 start = cast.start().add(0, 0.012, 0), way = cast.way(), side = new Vec3(-way.z, 0, way.x).scale(Gladius.WIDTH / 2);
-        Vec3 end = start.add(way.scale(reach));
+        Vec3 way = cast.way(), side = new Vec3(-way.z, 0, way.x).scale(Gladius.WIDTH / 2);
+        List<Vec3> line = line(level, cast.start(), way, reach);
         int wash = bright ? 0x66FF1E2A : 0x40C81420;
-        Shapes.sprite(out, pose, start.add(side), end.add(side), end.subtract(side), start.subtract(side), WHOLE, wash, light);
-        for (int way2 = -1; way2 <= 1; way2 += 2) {
-            Vec3 edge = side.scale(way2);
-            Shapes.beam(out, pose, start.add(edge), end.add(edge), 0.035, 0, 0xE0FF1E2A, light);
+        for (int i = 1; i < line.size(); i++) {
+            Vec3 a = line.get(i - 1), b = line.get(i);
+            Shapes.sprite(out, pose, a.add(side), b.add(side), b.subtract(side), a.subtract(side), WHOLE, wash, light);
+            for (int way2 = -1; way2 <= 1; way2 += 2) {
+                Vec3 edge = side.scale(way2);
+                Shapes.beam(out, pose, a.add(edge), b.add(edge), 0.035, 0, 0xE0FF1E2A, light);
+            }
         }
         for (double at = 1.2; at < reach - 0.4; at += 1.8) {
-            Vec3 point = start.add(way.scale(at + 0.45)).add(0, 0.006, 0);
-            Vec3 back = start.add(way.scale(at)).add(0, 0.006, 0);
+            Vec3 point = on(line, at + 0.45).add(0, 0.006, 0);
+            Vec3 back = on(line, at).add(0, 0.006, 0);
             Shapes.beam(out, pose, back.add(side.scale(0.55)), point, 0.04, 0, 0xC0FF4050, light);
             Shapes.beam(out, pose, back.subtract(side.scale(0.55)), point, 0.04, 0, 0xC0FF4050, light);
         }
+    }
+
+    /**
+     * The corridor's middle from {@code start}, {@code reach} on: on the stage straight; over other ground, half a block at
+     * a time at the ground's height (StrangerArena).
+     */
+    private static List<Vec3> line(Level level, Vec3 start, Vec3 way, double reach) {
+        Vec3 from = start.add(0, 0.012, 0);
+        if (StrangerArena.onStage(level, start.x, start.y, start.z)) {
+            return List.of(from, from.add(way.scale(reach)));
+        }
+        List<Vec3> line = new ArrayList<>(List.of(from));
+        double height = start.y;
+        for (double far = 0.5; far < reach + 0.5; far += 0.5) {
+            Vec3 at = start.add(way.scale(Math.min(far, reach)));
+            double ground = StrangerArena.floor(level, at.x, at.z, height);
+            height = Double.isNaN(ground) ? height : ground;
+            line.add(new Vec3(at.x, height + 0.012, at.z));
+        }
+        return line;
+    }
+
+    /** The point {@code far} along that line. */
+    private static Vec3 on(List<Vec3> line, double far) {
+        for (int i = 1; i < line.size(); i++) {
+            Vec3 a = line.get(i - 1), b = line.get(i);
+            double length = Math.hypot(b.x - a.x, b.z - a.z);
+            if (far <= length || i == line.size() - 1) {
+                return a.lerp(b, length < 1e-6 ? 0 : far / length);
+            }
+            far -= length;
+        }
+        return line.get(0);
     }
 
     /** That part ({@code part}'s texture) of one gladiolus, as far out as it is. */

@@ -5,6 +5,7 @@ import com.mojang.brigadier.context.CommandContext;
 import com.omori.omorimod.OmoriMod;
 import com.omori.omorimod.blackspace.BlackSpace;
 import com.omori.omorimod.blackspace.BlackSpaceSequence;
+import com.omori.omorimod.headspace.ChurchStranger;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
 import net.minecraft.commands.arguments.EntityArgument;
@@ -35,12 +36,17 @@ public final class BlackSpaceCommand {
         event.getDispatcher().register(Commands.literal("blackspace")
                 .requires(source -> source.hasPermission(2))
                 .executes(ctx -> run(ctx, List.of(ctx.getSource().getPlayerOrException()), "enter", BlackSpace::send))
+                // STRANGER's fight, begun again, and there (ChurchStranger#toFight).
+                .then(Commands.literal("stranger")
+                        .executes(ctx -> run(ctx, List.of(ctx.getSource().getPlayerOrException()), "stranger", ChurchStranger::toFight)))
                 .then(Commands.argument("targets", EntityArgument.players())
                         .executes(ctx -> run(ctx, EntityArgument.getPlayers(ctx, "targets"), "enter", BlackSpace::send))
                         .then(Commands.literal("leave")
                                 .executes(ctx -> run(ctx, EntityArgument.getPlayers(ctx, "targets"), "leave", BlackSpace::leave)))
                         .then(Commands.literal("reset")
                                 .executes(ctx -> run(ctx, EntityArgument.getPlayers(ctx, "targets"), "reset", BlackSpace::reset)))
+                        .then(Commands.literal("stranger")
+                                .executes(ctx -> run(ctx, EntityArgument.getPlayers(ctx, "targets"), "stranger", ChurchStranger::toFight)))
                         .then(Commands.literal("sequence")
                                 .then(Commands.argument("number", IntegerArgumentType.integer(1, BlackSpaceSequence.ALL.size()))
                                         .executes(ctx -> {

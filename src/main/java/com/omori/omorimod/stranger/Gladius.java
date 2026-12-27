@@ -113,15 +113,24 @@ public final class Gladius {
         return 1.75 * flower.size;
     }
 
-    /** The call: from {@code feet} along {@code toward} (flattened), on the stage's boards ({@code stage}: minY). */
-    public static Cast aim(Vec3 feet, Vec3 toward, AABB stage, RandomSource random) {
+    /** The call: from {@code feet} along {@code toward} (flattened), on the boards or the ground ({@code arena}). */
+    public static Cast aim(Vec3 feet, Vec3 toward, StrangerArena arena, RandomSource random) {
         Vec3 flat = new Vec3(toward.x, 0, toward.z);
         Vec3 way = flat.lengthSqr() < 1e-4 ? new Vec3(0, 0, 1) : flat.normalize();
-        Vec3 foot = new Vec3(feet.x, stage.minY, feet.z), side = new Vec3(-way.z, 0, way.x);
+        double floor = arena.ground(feet.x, feet.z, feet.y);
+        Vec3 foot = new Vec3(feet.x, Double.isNaN(floor) ? feet.y : floor, feet.z), side = new Vec3(-way.z, 0, way.x);
         Vec3 start = foot.add(way.scale(0.8));
-        // As long as the boards go that way, at most LENGTH.
-        double length = 0;
-        while (length < LENGTH && inside(start.add(way.scale(length + 0.5)), stage, 0.3)) {
+        // As long as the boards (or the ground) go that way, at most LENGTH: its height followed, half a block at a time.
+        List<Double> heights = new ArrayList<>(List.of(foot.y));
+        double length = 0, height = foot.y;
+        while (length < LENGTH) {
+            Vec3 next = start.add(way.scale(length + 0.5));
+            double ground = arena.holds(next.x, next.z, 0.3) ? arena.ground(next.x, next.z, height) : Double.NaN;
+            if (Double.isNaN(ground)) {
+                break;
+            }
+            height = ground;
+            heights.add(height);
             length += 0.5;
         }
         length = Math.max(length, 2);
@@ -131,31 +140,33 @@ public final class Gladius {
             double off = random.nextGaussian() * 1.0;
             for (int i = 1 + random.nextInt(5); i > 0; i--) {
                 double along = far + random.nextGaussian() * 0.55, aside = off + random.nextGaussian() * 0.6;
-                grow(flowers, start, way, side, along, aside, foot, stage, random);
+                grow(flowers, start, way, side, along, aside, foot, arena, heights, random);
             }
         }
         // And strays, anywhere about it.
         for (int i = (int) (length * 0.6); i > 0; i--) {
             double along = random.nextDouble() * (length + PAST), aside = (random.nextDouble() - 0.5) * 2 * SPREAD;
-            grow(flowers, start, way, side, along, aside, foot, stage, random);
+            grow(flowers, start, way, side, along, aside, foot, arena, heights, random);
         }
         return new Cast(foot, way, length, flowers);
     }
 
     /** A flower {@code along} the way from {@code start} and {@code aside} of it, if there is room for one. */
     private static void grow(List<Flower> flowers, Vec3 start, Vec3 way, Vec3 side, double along, double aside, Vec3 foot,
-                             AABB stage, RandomSource random) {
-        Vec3 at = start.add(way.scale(along)).add(side.scale(aside));
-        if (along < 0 || Math.abs(aside) > SPREAD || !inside(at, stage, 0.25) || at.distanceTo(foot) < 1.1
-                || flowers.stream().anyMatch(f -> f.at.distanceTo(at) < APART)) {
+                             StrangerArena arena, List<Double> heights, RandomSource random) {
+        Vec3 flat = start.add(way.scale(along)).add(side.scale(aside));
+        if (along < 0 || Math.abs(aside) > SPREAD || !arena.holds(flat.x, flat.z, 0.25)
+                || Math.hypot(flat.x - foot.x, flat.z - foot.z) < 1.1
+                || flowers.stream().anyMatch(f -> Math.hypot(f.at.x - flat.x, f.at.z - flat.z) < APART)) {
             return;
         }
-        flowers.add(new Flower(at, STABS + MARKED + (int) (along * 0.4) + random.nextInt(7), 0.7F + random.nextFloat() * 0.65F,
-                random.nextInt()));
-    }
-
-    private static boolean inside(Vec3 at, AABB stage, double edge) {
-        return at.x > stage.minX + edge && at.x < stage.maxX - edge && at.z > stage.minZ + edge && at.z < stage.maxZ - edge;
+        double near = heights.get(Math.max(0, Math.min(heights.size() - 1, (int) Math.round(along / 0.5))));
+        double ground = arena.ground(flat.x, flat.z, near);
+        if (Double.isNaN(ground)) {
+            return;
+        }
+        flowers.add(new Flower(new Vec3(flat.x, ground, flat.z), STABS + MARKED + (int) (along * 0.4) + random.nextInt(7),
+                0.7F + random.nextFloat() * 0.65F, random.nextInt()));
     }
 
     /** The call made (and every client on the level told to draw it). */

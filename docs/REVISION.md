@@ -2765,3 +2765,37 @@ public repository (the hearts are the mod's own).
 
 No downloads. Sheets `docs/stranger/church_10_parry.png` and `church_10_clash.png`. `tools/stranger/HerbalStrip.java`
 makes the HERBAL REMEDY strip from the installed Dreamer mod. Tests: `church_stranger`, `church_stranger_fight`.
+
+## STRANGER: cacti as a skill, the stab seen, its spawn egg, /blackspace stranger, 999 JUICE (2026-12-27)
+
+The user: "los cactus pueden aparecer como cualquier otra skill solo que estan garantizados de aparecer cuando basil vaya
+a intentar recuperarse, al fallar el clash basil apuñala a omori, que stranger tenga un spawn egg con el bsprite de basil
+con los ojos rojos de logo, y haz un comando para llevar a la pelea y restaurarla, ademas que el commando / blakcspace
+reset reinicie tambien la zona", while it was done: "ah si que los cactus del basil generado por spawn egg salgan en
+cualquier parte no solo en el escenario", and after: "que stranger tenga 999 de juice"
+
+- The cacti are a skill like the others now (the first about 15 s into the fight, then every 38 to 50 s, never while some
+  are up), each 50 of its JUICE; and surely its last one, after which its knees give way.
+- JUICE 999 (the setting is `strangerMaxJuice` now: a file that kept the old `strangerJuice = 200` would have kept it
+  200). Each skill still takes 50: nineteen of them (the last its cacti) before its knees give way, where it was four.
+- The lost clash's stab: it was there but did not read as one (the shears pointed up from its outstretched arm). While it
+  drives it, its shears are turned about its grip to lie along its arm, their tip a little up (`StrangerDuelClient.alongTheArm`,
+  from `ItemInHandLayerMixin`), into OMORI's belly, with blood. OMORI, stabbed, lets its knife arm fall (raised before
+  it, the knife hid the stab and read as OMORI's own attack).
+- STRANGER Spawn Egg (in the mod's tab): its icon BASIL's sprite with red eyes (`bs_basil.png`, as it is). Used on a
+  block, STRANGER there, and the same fight, anywhere: its cacti, gladioli and roses come up on whatever ground there is
+  (the gladioli's red corridor follows it), it jumps up steps, takes no fall damage and goes at most 40 blocks from
+  where it was put. It fights whoever is within 40 blocks (not creative, as any mob); with none for 3 s it is whole
+  again where it was put; nobody within 128 blocks for a minute, it goes; beaten, it goes and counts for nothing in the
+  story. Bits of the ground there fly (the stage's keep their oak without colour).
+- `/blackspace stranger` (or `/blackspace <targets> stranger`): to its fight from the start: on the stage, a new
+  STRANGER, not beaten, the church's scene counted as seen. From the overworld the way back is kept
+  (`/blackspace @s leave`).
+- `/blackspace <targets> reset` also resets the CHURCH OF SOMETHING's scene and STRANGER's fight (not beaten), and a
+  fight that player was in begins again.
+
+Decisions taken alone, to review: one STRANGER at a time (to the game it is one player): the egg is refused while there is
+one, and the story's comes first (the egg's leaves when the stage needs it); how often the cacti come; `/blackspace
+stranger` does not heal OMORI; creative players are not attacked.
+
+No downloads. Sheets `docs/stranger/church_11_egg.png` and `church_11_stab.png`. Tests: `church_stranger`, `church_stranger_fight` (the egg on a flat world with two steps, the commands).

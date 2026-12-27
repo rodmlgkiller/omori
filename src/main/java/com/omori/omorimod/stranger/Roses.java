@@ -102,30 +102,34 @@ public final class Roses {
      * The marks: all over the boards about {@code middle} (within RADIUS), a few right about whoever is near
      * ({@code near}: their feet, or null), coming up in a wave outward.
      */
-    public static List<Bush> aim(Vec3 middle, Vec3 near, AABB stage, RandomSource random) {
+    public static List<Bush> aim(Vec3 middle, Vec3 near, StrangerArena arena, RandomSource random) {
         List<Bush> bushes = new ArrayList<>();
         if (near != null && near.distanceTo(middle) < RADIUS + 0.5) {
-            add(bushes, new Vec3(near.x, stage.minY, near.z), middle, stage, random);
+            add(bushes, near.x, near.z, near.y, middle, arena, random);
             for (int tries = 0; tries < 30 && bushes.size() < 3; tries++) {
                 double angle = random.nextDouble() * Math.PI * 2, far = 1.1 + random.nextDouble() * 0.9;
-                add(bushes, new Vec3(near.x + Math.cos(angle) * far, stage.minY, near.z + Math.sin(angle) * far), middle, stage, random);
+                add(bushes, near.x + Math.cos(angle) * far, near.z + Math.sin(angle) * far, near.y, middle, arena, random);
             }
         }
         int wanted = 20 + random.nextInt(7);
         for (int tries = 0; tries < 400 && bushes.size() < wanted; tries++) {
             double angle = random.nextDouble() * Math.PI * 2, far = 1.2 + Math.sqrt(random.nextDouble()) * (RADIUS - 1.2);
-            add(bushes, new Vec3(middle.x + Math.cos(angle) * far, stage.minY, middle.z + Math.sin(angle) * far), middle, stage, random);
+            add(bushes, middle.x + Math.cos(angle) * far, middle.z + Math.sin(angle) * far, middle.y, middle, arena, random);
         }
         return bushes;
     }
 
-    /** One more bush at {@code at}, if on the boards and not on another's. */
-    private static void add(List<Bush> bushes, Vec3 at, Vec3 middle, AABB stage, RandomSource random) {
-        if (at.x < stage.minX + 0.4 || at.x > stage.maxX - 0.4 || at.z < stage.minZ + 0.4 || at.z > stage.maxZ - 0.4
-                || bushes.stream().anyMatch(b -> b.at.distanceTo(at) < 1.05)) {
+    /** One more bush at (x, z) on the ground about height {@code near}, if on it and not on another's. */
+    private static void add(List<Bush> bushes, double x, double z, double near, Vec3 middle, StrangerArena arena, RandomSource random) {
+        if (!arena.holds(x, z, 0.4) || bushes.stream().anyMatch(b -> Math.hypot(b.at.x - x, b.at.z - z) < 1.05)) {
             return;
         }
-        int delay = (int) (at.distanceTo(new Vec3(middle.x, at.y, middle.z)) * 1.1) + random.nextInt(3);
+        double ground = arena.ground(x, z, near);
+        if (Double.isNaN(ground)) {
+            return;
+        }
+        Vec3 at = new Vec3(x, ground, z);
+        int delay = (int) (Math.hypot(x - middle.x, z - middle.z) * 1.1) + random.nextInt(3);
         bushes.add(new Bush(at, delay, random.nextInt()));
     }
 
@@ -167,10 +171,9 @@ public final class Roses {
         }
         for (var entry : List.copyOf(grips.entrySet())) {
             ServerPlayer player = level.getServer().getPlayerList().getPlayer(entry.getKey());
-            // (Gone as well from one beaten, or no longer on the boards.)
+            // (Gone as well from one beaten, or no longer in the fight: off the boards, or far.)
             if (player == null || !player.isAlive() || player.isSpectator() || player.level() != level || OmoriDefeat.active(player)
-                    || Headspace.mapAt(player.getX(), player.getY(), player.getZ()) != Headspace.RECITAL_STAGE
-                    || now >= entry.getValue().until) {
+                    || !StrangerFight.fighters(level).contains(player) || now >= entry.getValue().until) {
                 release(level, entry.getKey(), player);
             } else if (now % 10 == 0) {
                 level.sendParticles(new DustParticleOptions(new Vector3f(0.25F, 0.45F, 0.95F), 0.8F), player.getX(),

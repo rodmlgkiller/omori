@@ -746,6 +746,31 @@ public final class StrangerDuelClient {
         }
     }
 
+    // ---------------------------------------------------------------- its shears
+
+    /** How many times its shears have been drawn turned for its stab (tests). */
+    private static int turned;
+
+    /**
+     * ItemInHandLayerMixin, before a hand's item is drawn (the pose at the hand): while STRANGER drives its stab, its shears
+     * swung about the grip to lie along its arm, so they point into whom it stabs (held as usual, they pointed up).
+     */
+    public static void alongTheArm(net.minecraft.world.entity.LivingEntity entity, com.mojang.blaze3d.vertex.PoseStack pose) {
+        Move move = MOVES.get(entity.getId());
+        if (move == null || move.kind != Kind.STAB_KICK) {
+            return;
+        }
+        int age = ticks - move.start;
+        if (age >= com.omori.omorimod.stranger.StrangerDuel.STAB_AT - 5 && age < com.omori.omorimod.stranger.StrangerDuel.KICK_AT) {
+            pose.mulPose(com.mojang.math.Axis.XP.rotationDegrees(-85));
+            turned++;
+        }
+    }
+
+    public static int turnedForTests() {
+        return turned;
+    }
+
     // ---------------------------------------------------------------- for tests
 
     /** For tests: what motion of the duel that one is in ("", none). */

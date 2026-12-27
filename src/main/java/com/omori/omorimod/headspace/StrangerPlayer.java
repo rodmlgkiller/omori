@@ -85,6 +85,12 @@ public final class StrangerPlayer extends TestPlayer {
         return fights && !com.omori.omorimod.stranger.StrangerFight.turnedAside(this, source) && super.hurt(source, amount);
     }
 
+    /** No fall hurts it (out of its egg it jumps about whatever ground there is). */
+    @Override
+    public boolean causeFallDamage(float distance, float multiplier, net.minecraft.world.damagesource.DamageSource source) {
+        return false;
+    }
+
     @Override
     public boolean isPushable() {
         return false;

@@ -146,6 +146,10 @@ import static com.omori.omoritest.CoreTests.*;
  */
 final class BlackSpaceFoesTests {
 
+    /** OMORI left out of what is drawn (a picture of STRANGER's stab with its shears alone). */
+    private static volatile boolean hideSelf;
+    private static boolean hidingSelf;
+
     private BlackSpaceFoesTests() {
     }
 
@@ -661,6 +665,158 @@ final class BlackSpaceFoesTests {
             StrangerFight.holdForTests = false;
         });
         commands(1, "vastforest church reset", "blackspace @s reset", "effect clear @s");
+        strangersEgg(mc);
+    }
+
+    /**
+     * The user's (2026-12-27): its spawn egg (its fight anywhere, on whatever ground: here the flat world's, a step up and
+     * another), /blackspace stranger to its fight from the start, /blackspace reset the zone too.
+     */
+    private static void strangersEgg(Minecraft mc) {
+        commands(1, "gamemode survival", "difficulty normal", "time set day",
+                "execute in minecraft:overworld run tp @s 1000.5 -60 1000.5 -90 10",
+                "execute in minecraft:overworld run fill 1006 -60 994 1014 -60 1006 minecraft:grass_block",
+                "execute in minecraft:overworld run fill 1009 -59 996 1014 -59 1004 minecraft:dirt");
+        BlockPos on = new BlockPos(1003, -61, 1000);
+        serverCheck(20, "(its parry off; still)", player -> {
+            com.omori.omorimod.stranger.StrangerDuel.chanceForTests = 0;
+            StrangerFight.stillForTests = true;
+            StrangerFight.holdForTests = false;
+            player.removeAllEffects();
+            player.setHealth(player.getMaxHealth());
+            return com.omori.omorimod.headspace.LooseStranger.standing() == null && ChurchStranger.standing() == null;
+        });
+        serverCheck(1, "its egg used on the grass: STRANGER there, the egg gone", player -> {
+            var egg = new ItemStack(ModItems.STRANGER_SPAWN_EGG.get());
+            player.setItemInHand(InteractionHand.MAIN_HAND, egg);
+            var hit = new BlockHitResult(new Vec3(1003.5, -60, 1000.5), Direction.UP, on, false);
+            var result = player.gameMode.useItemOn(player, player.serverLevel(), egg, InteractionHand.MAIN_HAND, hit);
+            var stranger = com.omori.omorimod.headspace.LooseStranger.standing();
+            return result.consumesAction() && stranger != null && egg.isEmpty()
+                    && stranger.position().distanceTo(new Vec3(1003.5, -60, 1000.5)) < 0.1;
+        });
+        serverUntil(80, "...a moment later it fights, whole, its red bar shown", player -> {
+            var stranger = com.omori.omorimod.headspace.LooseStranger.standing();
+            return stranger != null && stranger.fights() && stranger.getHealth() == 999 && StrangerFight.bar() != null
+                    && StrangerFight.bar().getPlayers().contains(player);
+        });
+        serverCheck(1, "a second egg: refused, the one STRANGER still the same", player -> {
+            var one = com.omori.omorimod.headspace.LooseStranger.standing();
+            var egg = new ItemStack(ModItems.STRANGER_SPAWN_EGG.get());
+            player.setItemInHand(InteractionHand.MAIN_HAND, egg);
+            var hit = new BlockHitResult(new Vec3(1001.5, -60, 1002.5), Direction.UP, new BlockPos(1001, -61, 1002), false);
+            var result = player.gameMode.useItemOn(player, player.serverLevel(), egg, InteractionHand.MAIN_HAND, hit);
+            boolean refused = !result.consumesAction() && egg.getCount() == 1 && com.omori.omorimod.headspace.LooseStranger.standing() == one;
+            player.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);
+            return refused;
+        });
+        step(5, () -> screenshot("omoritest_egg_stranger.png"));
+        serverCheck(30, "(away from it; its cacti)", player -> {
+            player.getAbilities().invulnerable = true;
+            player.onUpdateAbilities();
+            player.connection.teleport(999.5, -60, 1000.5, -90, 12);
+            StrangerFight.cactiForTests();
+            StrangerFight.stillForTests = false;
+            return true;
+        });
+        serverCheck(3, "out there its cacti come up on the ground, the steps' included", player -> {
+            StrangerFight.stillForTests = true;
+            var cacti = StrangerFight.cacti().cacti();
+            long grounded = cacti.stream().filter(c -> Math.abs(com.omori.omorimod.stranger.StrangerArena.floor(player.serverLevel(),
+                    c.getX(), c.getZ(), c.getY()) - c.getY()) < 0.01).count();
+            long up = cacti.stream().filter(c -> c.getY() > -59.5).count();
+            LOGGER.info("[OMORITEST] {} cacti out of the stage, {} on the ground, {} up the steps", cacti.size(), grounded, up);
+            return cacti.size() >= 30 && grounded == cacti.size() && up >= 5;
+        });
+        step(60, () -> screenshot("omoritest_egg_cacti.png"));
+        serverCheck(1, "(from above)", player -> {
+            player.getAbilities().flying = true;
+            player.onUpdateAbilities();
+            player.connection.teleport(996.5, -51, 1000.5, -90, 45);
+            return true;
+        });
+        step(20, () -> screenshot("omoritest_egg_cacti_over.png"));
+        serverCheck(1, "(its gladioli, toward OMORI up the steps)", player -> {
+            StrangerFight.cacti().clear();
+            var stranger = com.omori.omorimod.headspace.LooseStranger.standing();
+            stranger.moveTo(1003.5, -60, 1000.5);
+            player.connection.teleport(1011.5, -58, 1000.5, 90, 20);
+            StrangerFight.gladiusForTests();
+            StrangerFight.stillForTests = false;
+            return true;
+        });
+        step(16, () -> {
+            check("...their corridor over the ground", com.omori.omorimod.client.stranger.GladiusRenderer.shownForTests() >= 1);
+            screenshot("omoritest_egg_gladius_marks.png");
+        });
+        step(30, () -> screenshot("omoritest_egg_gladius.png"));
+        serverCheck(1, "(seen from aside)", player -> {
+            StrangerFight.stillForTests = true;
+            player.connection.teleport(1006.5, -55, 991.5, 0, 30);
+            return true;
+        });
+        step(8, () -> screenshot("omoritest_egg_gladius_side.png"));
+        serverCheck(1, "(its roses)", player -> {
+            StrangerFight.gladius().clear(player.serverLevel());
+            var stranger = com.omori.omorimod.headspace.LooseStranger.standing();
+            stranger.moveTo(1003.5, -60, 1000.5);
+            player.connection.teleport(1008.5, -59, 1000.5, 90, 20);
+            StrangerFight.rosesForTests();
+            StrangerFight.stillForTests = false;
+            return true;
+        });
+        step(40, () -> screenshot("omoritest_egg_roses.png"));
+        serverCheck(20, "(its knees: beaten)", player -> {
+            StrangerFight.stillForTests = true;
+            StrangerFight.roses().clear(player.serverLevel());
+            player.getAbilities().invulnerable = false;
+            player.getAbilities().flying = false;
+            player.onUpdateAbilities();
+            var stranger = com.omori.omorimod.headspace.LooseStranger.standing();
+            stranger.setHealth(1);
+            stranger.invulnerableTime = 0;
+            stranger.hurt(player.damageSources().playerAttack(player), 10000);
+            return StrangerFight.falling();
+        });
+        serverUntil(60, "the egg's beaten goes, and counts for nothing", player ->
+                com.omori.omorimod.headspace.LooseStranger.standing() == null && !StrangerFight.beaten(player) && StrangerFight.bar() == null);
+        // To its fight from the start: there, on the stage.
+        serverCheck(1, "(beaten on the stage, say)", player -> {
+            player.setData(ModAttachments.STRANGER_BEATEN, true);
+            return true;
+        });
+        commands(1, "blackspace @s stranger");
+        serverUntil(100, "/blackspace @s stranger: on the stage with STRANGER, not beaten, to fight it", player -> {
+            var stranger = ChurchStranger.standing();
+            return com.omori.omorimod.headspace.Headspace.mapAt(player.getX(), player.getY(), player.getZ())
+                    == com.omori.omorimod.headspace.Headspace.RECITAL_STAGE && stranger != null && !StrangerFight.beaten(player)
+                    && ChurchStranger.done(player);
+        });
+        serverCheck(1, "(still; whole)", player -> {
+            StrangerFight.stillForTests = true;
+            return true;
+        });
+        serverUntil(80, "...and it fights, whole", player -> {
+            var stranger = ChurchStranger.standing();
+            return stranger != null && stranger.fights() && stranger.getHealth() == 999;
+        });
+        serverCheck(1, "(hurt)", player -> {
+            ChurchStranger.standing().setHealth(500);
+            player.setData(ModAttachments.STRANGER_BEATEN, true);
+            return true;
+        });
+        commands(1, "blackspace @s reset");
+        serverCheck(5, "/blackspace @s reset: the zone too, to happen and be fought again, STRANGER whole", player -> {
+            var stranger = ChurchStranger.standing();
+            return !ChurchStranger.done(player) && !StrangerFight.beaten(player)
+                    && (stranger == null || stranger.getHealth() == 999);
+        });
+        commands(1, "execute in minecraft:overworld run tp @s 1000.5 -60 1000.5 0 0",
+                "execute in minecraft:overworld run fill 1006 -60 994 1014 -59 1006 minecraft:air");
+        step(1, () -> {
+            com.omori.omorimod.stranger.StrangerDuel.chanceForTests = -1;
+            StrangerFight.stillForTests = false;
+        });
     }
 
     /** Its GLADIUS and its ROSE (the user, 2026-12-27), in the middle of its fight. */
@@ -769,7 +925,8 @@ final class BlackSpaceFoesTests {
         });
         step(17, () -> screenshot("omoritest_duel_remedy_hearts.png"));
         serverUntil(60, "...its JUICE all back, on its feet", player -> StrangerFight.duel().act() == com.omori.omorimod.stranger.StrangerDuel.Act.NONE
-                && JuiceUtil.get(ChurchStranger.standing()).current() == 200 && JuiceUtil.get(ChurchStranger.standing()).max() == 200);
+                && JuiceUtil.get(ChurchStranger.standing()).current() == com.omori.omorimod.stranger.StrangerConfig.juice()
+                && JuiceUtil.get(ChurchStranger.standing()).max() == 999);
         step(1, () -> mc.options.hideGui = false);
         commands(1, "gamemode survival");
         // Down again: OMORI's knife at it starts the clash. Won.
@@ -824,7 +981,7 @@ final class BlackSpaceFoesTests {
         step(17, () -> screenshot("omoritest_duel_win_remedy.png"));
         serverUntil(80, "...it takes its HERBAL REMEDY and gets up, its JUICE back", player ->
                 StrangerFight.duel().act() == com.omori.omorimod.stranger.StrangerDuel.Act.NONE
-                        && JuiceUtil.get(ChurchStranger.standing()).current() == 200);
+                        && JuiceUtil.get(ChurchStranger.standing()).current() == 999);
         step(2, () -> check("...OMORI its own again, dust from the boards (" + (com.omori.omorimod.client.StrangerDuelClient.dustForTests() - count[2]) + ")",
                 !com.omori.omorimod.client.StrangerDuelClient.lockedForTests() && !com.omori.omorimod.client.StrangerDuelClient.chasingForTests()
                         && com.omori.omorimod.client.StrangerDuelClient.dustForTests() > count[2]));
@@ -850,11 +1007,30 @@ final class BlackSpaceFoesTests {
             return count[5] >= 15;
         });
         step(20, () -> screenshot("omoritest_duel_clash_losing.png"));
+        int[] turned = new int[1];
         serverUntil(200, "its push takes it: the clash lost", player -> {
             held[1] = player.getHealth();
+            turned[0] = com.omori.omorimod.client.StrangerDuelClient.turnedForTests();
             return StrangerFight.duel().act() == com.omori.omorimod.stranger.StrangerDuel.Act.LOSE;
         });
-        step(8, () -> screenshot("omoritest_duel_stab.png"));
+        step(8, () -> {
+            check("...its shears along its arm, into OMORI", com.omori.omorimod.client.StrangerDuelClient.turnedForTests() > turned[0]);
+            screenshot("omoritest_duel_stab.png");
+        });
+        step(1, () -> {
+            if (!hidingSelf) {
+                hidingSelf = true;
+                net.neoforged.neoforge.common.NeoForge.EVENT_BUS.addListener(net.neoforged.neoforge.client.event.RenderPlayerEvent.Pre.class,
+                        event -> {
+                            if (hideSelf && event.getEntity() == mc.player) {
+                                event.setCanceled(true);
+                            }
+                        });
+            }
+            hideSelf = true;
+        });
+        step(1, () -> screenshot("omoritest_duel_stab_alone.png"));
+        step(1, () -> hideSelf = false);
         serverCheck(2, "...stabbed: 40% of its HEART", player -> {
             float lost = held[1] - player.getHealth();
             LOGGER.info("[OMORITEST] STRANGER's stab out of the clash takes {} of {}", lost, player.getMaxHealth());
@@ -864,7 +1040,7 @@ final class BlackSpaceFoesTests {
         step(7, () -> screenshot("omoritest_duel_kicked.png"));
         serverUntil(80, "...STRANGER takes its HERBAL REMEDY, its JUICE back", player ->
                 StrangerFight.duel().act() == com.omori.omorimod.stranger.StrangerDuel.Act.NONE
-                        && JuiceUtil.get(ChurchStranger.standing()).current() == 200);
+                        && JuiceUtil.get(ChurchStranger.standing()).current() == 999);
         step(2, () -> check("...OMORI its own again, dust from the boards (" + (com.omori.omorimod.client.StrangerDuelClient.dustForTests() - count[4]) + ")",
                 !com.omori.omorimod.client.StrangerDuelClient.lockedForTests() && !com.omori.omorimod.client.StrangerDuelClient.chasingForTests()
                         && com.omori.omorimod.client.StrangerDuelClient.dustForTests() > count[4]));
@@ -1026,7 +1202,7 @@ final class BlackSpaceFoesTests {
         int flowers = 0, off = 0;
         for (int n = 0; n < 200; n++) {
             // (The way along z: aside is x.)
-            for (var flower : Gladius.aim(Vec3.ZERO, new Vec3(0, 0, 1), boards, random).flowers()) {
+            for (var flower : Gladius.aim(Vec3.ZERO, new Vec3(0, 0, 1), new com.omori.omorimod.stranger.StrangerArena.Boards(boards), random).flowers()) {
                 flowers++;
                 off += Math.abs(flower.at().x) > Gladius.WIDTH / 2 ? 1 : 0;
             }
@@ -1132,7 +1308,7 @@ final class BlackSpaceFoesTests {
             Vec3 way = towardMiddle(stranger.position()), side = new Vec3(-way.z, 0, way.x);
             Vec3 at = stranger.position().add(way.scale(6)).add(side.scale(2));
             player.connection.teleport(at.x, at.y + 4.5, at.z, yawTo(way.scale(-6).subtract(side.scale(2))), 32);
-            StrangerFight.roses().cast(ChurchStranger.standing(), Roses.aim(stranger.position(), null, StrangerFight.stage(),
+            StrangerFight.roses().cast(ChurchStranger.standing(), Roses.aim(stranger.position(), null, new com.omori.omorimod.stranger.StrangerArena.Boards(StrangerFight.stage()),
                     net.minecraft.util.RandomSource.create(9)));
             return true;
         });
@@ -1159,8 +1335,8 @@ final class BlackSpaceFoesTests {
             Vec3 at = stranger.position().add(towardMiddle(stranger.position()).scale(6));
             player.connection.teleport(at.x, StrangerFight.stage().minY, at.z, 0, 0);
             was[0] = StrangerFight.callsForTests();
-            // (Its JUICE whole: three of them, and its cacti as its last.)
-            StrangerFight.juiceForTests(200);
+            // (Its JUICE whole: none of these its last, its cacti a skill like the others.)
+            StrangerFight.juiceForTests(com.omori.omorimod.stranger.StrangerConfig.juice());
             StrangerFight.stillForTests = false;
             return true;
         });
@@ -1172,6 +1348,17 @@ final class BlackSpaceFoesTests {
                         now[2], now[3]);
             }
             return all;
+        });
+        serverCheck(1, "...its cacti among them, 50 of its JUICE each, its knees not giving way", player -> {
+            int[] now = StrangerFight.callsForTests();
+            int called = 0;
+            for (int i = 0; i < 4; i++) {
+                called += now[i] - was[0][i];
+            }
+            int juice = JuiceUtil.get(ChurchStranger.standing()).current();
+            LOGGER.info("[OMORITEST] STRANGER called {} times, {} of its JUICE left", called, juice);
+            return juice == com.omori.omorimod.stranger.StrangerConfig.juice() - called * com.omori.omorimod.stranger.StrangerDuel.COST
+                    && StrangerFight.duel().act() != com.omori.omorimod.stranger.StrangerDuel.Act.TIRED;
         });
         step(30, () -> screenshot("omoritest_fight_all.png"));
         serverCheck(1, "(hurtable again, all of it away)", player -> {

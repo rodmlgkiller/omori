@@ -38,6 +38,9 @@ public final class ModItems {
     public static final DeferredItem<ShinyKnifeItem> RED_KNIFE = ITEMS.register("red_knife", () -> new ShinyKnifeItem(KnifeKind.RED));
     /** STRANGER's weapon (GardenShearsItem). */
     public static final DeferredItem<GardenShearsItem> GARDEN_SHEARS = ITEMS.register("garden_shears", GardenShearsItem::new);
+    /** STRANGER's egg (headspace/LooseStranger): its icon BASIL's sprite with red eyes (bs_basil.png, as it is). */
+    public static final DeferredItem<com.omori.omorimod.headspace.StrangerEggItem> STRANGER_SPAWN_EGG = ITEMS.register("stranger_spawn_egg",
+            () -> new com.omori.omorimod.headspace.StrangerEggItem(new net.minecraft.world.item.Item.Properties()));
     public static final DeferredItem<SnackItem> BREAD = ITEMS.register("bread", () -> new SnackItem(() -> PocketItem.BREAD));
     /** What the playground's RECYCLING MACHINE asks for first (recycle/RecycleMachine): glitching all over. */
     public static final DeferredItem<LostDataItem> LOST_DATA = ITEMS.register("lost_data", LostDataItem::new);

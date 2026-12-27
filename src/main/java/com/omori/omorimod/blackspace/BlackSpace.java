@@ -193,6 +193,9 @@ public final class BlackSpace {
         RIDING.remove(player.getUUID());
         com.omori.omorimod.friends.FriendsFight.forget(player);
         DroppedKeys.forget(player);
+        // (The CHURCH OF SOMETHING and STRANGER's fight again too: the user's "que [...] reset reinicie tambien la zona".)
+        com.omori.omorimod.headspace.ChurchStranger.reset(player);
+        com.omori.omorimod.stranger.StrangerFight.restartFor(player);
     }
 
     /** The door at {@code pos} (0 to 17, {@link #SNOWY_HILL_DOOR}), or -1. */
@@ -376,14 +379,19 @@ public final class BlackSpace {
         if (level == null) {
             return;
         }
+        rememberWayBack(player);
+        ensureRoom(level);
+        player.resetFallDistance();
+        player.teleportTo(level, SPAWN.x, SPAWN.y, SPAWN.z, yaw, 0);
+    }
+
+    /** Where the player is kept, to go back there ({@link #leave}), unless it is one of OMORI's places already. */
+    public static void rememberWayBack(ServerPlayer player) {
         Level from = player.level();
         if (!isIn(from) && !inSequences(from) && !WhiteSpace.isIn(from) && !NeighborsRoom.isIn(from) && !Headspace.isIn(from)) {
             player.setData(ModAttachments.BLACK_SPACE_RETURN, new ReturnPoint(from.dimension(),
                     player.getX(), player.getY(), player.getZ(), player.getYRot(), player.getXRot()));
         }
-        ensureRoom(level);
-        player.resetFallDistance();
-        player.teleportTo(level, SPAWN.x, SPAWN.y, SPAWN.z, yaw, 0);
     }
 
     /** Back where the player was before BLACK SPACE; from OMORI's places, WHITE SPACE (where its LAPTOP leads). */
