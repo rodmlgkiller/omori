@@ -30,6 +30,13 @@ public final class ChurchScenes extends SceneScreen {
     /** OMORI's sounds of BASIL going under, as its map 456 plays them (volume 90, pitch 50). */
     private static final float SINK_PITCH = 0.5F;
 
+    /** For tests: whether BASIL's figure turned into STRANGER's body with the screen all black. */
+    private static boolean swappedInTheDark;
+
+    public static boolean swappedInTheDarkForTests() {
+        return swappedInTheDark;
+    }
+
     private ChurchScenes() {
         super(Scene.STORY, false);
     }
@@ -39,6 +46,7 @@ public final class ChurchScenes extends SceneScreen {
         if (!ChurchStranger.BEAT.equals(beat)) {
             return null;
         }
+        swappedInTheDark = false;
         ChurchScenes screen = new ChurchScenes();
         screen.beat = beat;
         // What is said at the screen's bottom (the user's portrait at its left), clear of him.
@@ -64,12 +72,12 @@ public final class ChurchScenes extends SceneScreen {
         // Up the nave, to the foot of the stairs.
         then(call(() -> {
             ChurchStrangerClient.walkToStairs();
-            ChurchStrangerClient.zoom(0.7F, 240);
+            ChurchStrangerClient.zoom(0.7F, 420);
         }), arrived(), wait(20), message(name, storyLine("stranger.church.1")));
         // Up the stairs, close; OMORI's knife through him: FURIOUS.
         then(call(() -> {
             ChurchStrangerClient.walkUp();
-            ChurchStrangerClient.zoom(1, 100);
+            ChurchStrangerClient.zoom(1, 170);
         }), arrived(), wait(30), send(SceneActionPayload.Action.CHURCH_FURIOUS), call(() -> {
             LocalPlayer player = Minecraft.getInstance().player;
             if (player != null) {
@@ -136,15 +144,17 @@ public final class ChurchScenes extends SceneScreen {
                     heard(ModSounds.BASIL_THUD.get(), 1, 1);
                     CameraShake.shake((long) (500 / speed), 60, 2.4F, true);
                 }), wait(90));
-        // A glitch: a body with STRANGER's skin where he fell, named STRANGER.
+        // A glitch, all black at that instant: there where he fell, a body with STRANGER's skin, named STRANGER (the user:
+        // "se oscurezca la pantalla completamente en ese instante para que no se vea el cambio").
         then(call(() -> {
             heard(ModSounds.MARI_GLITCH.get(), 1, 1);
             ForestStoryClient.screenErrors(650);
-        }), wait(14), send(SceneActionPayload.Action.CHURCH_BODY), f -> ChurchStrangerClient.strangerThere() || f > 90,
+        }), wait(8), fade(1, 2), send(SceneActionPayload.Action.CHURCH_BODY), f -> ChurchStrangerClient.strangerThere() || f > 90,
                 call(() -> {
+                    swappedInTheDark = black.value() >= 1;
                     ChurchStrangerClient.hideBody();
-                    ForestStoryClient.follow(ChurchScenes::stranger, 20);
-                }), wait(150));
+                    ForestStoryClient.follow(ChurchScenes::stranger, 1);
+                }), wait(24), call(() -> heard(ModSounds.MARI_GLITCH.get(), 1.3F, 0.6F)), fade(0, 6), wait(140));
         // Another glitch: the RECITAL STAGE, face to face with him.
         then(call(() -> {
             heard(ModSounds.MARI_GLITCH.get(), 0.8F, 1);

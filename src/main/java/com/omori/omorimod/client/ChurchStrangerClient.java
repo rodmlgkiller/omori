@@ -50,15 +50,21 @@ public final class ChurchStrangerClient {
     private static final ResourceLocation BODY = OmoriSprites.rl("textures/blackspace/characters/bs_basil_body.png");
     /** Its two poses (tools/stranger/BasilBody): each 25 x 30, its left 13 px left of the frame's middle, its foot 78 px up. */
     private static final int BODY_W = 25, BODY_H = 30, BODY_LEFT = -13, BODY_FOOT = 78;
-    /** Once he has come off the wall: BASIL as OMORI draws him standing, facing whoever looks (its $BS BASIL, the same black and white). */
-    private static final ResourceLocation STANDING = OmoriSprites.rl("textures/blackspace/characters/bs_basil.png");
-    private static final int STANDING_SHEET_W = 384, STANDING_SHEET_H = 256, STANDING_U = 32, STANDING_SIZE = 32;
+    /** BASIL fallen: the user's own picture of him (tools/stranger/FallenArt), one frame. */
+    private static final ResourceLocation STANDING = OmoriSprites.rl("textures/blackspace/characters/bs_basil_fallen.png");
+    private static final int STANDING_SIZE = 32;
     private static final ResourceLocation SLASH = OmoriSprites.rl("textures/effect/slash.png");
     /** textures/effect/slash.png: 4 frames of 174 x 294 (SlashEffects shows them 80 ms each; here, seen bigger and slower). */
     private static final int SLASH_FRAMES = 4;
     private static final long SLASH_MS = 110, MISS_MS = 1300, POSE_MS = 460;
     /** How fast BASIL falls (blocks a second squared), how far from the wall he lands, how long he squashes landing (ms). */
     private static final double GRAVITY = 22, OFF_WALL = 1.0;
+    /**
+     * STRANGER's pace (blocks a second): up the nave, up the stairs, on through OMORI, and up to BASIL. A slow walk (the
+     * user, 2026-12-27: "la haga mas despacio pero se mueva la misma distancia"); his steps turn with the way walked, so
+     * they are as slow.
+     */
+    private static final double PACE_NAVE = 3.6, PACE_STAIRS = 2.5, PACE_THROUGH = 2.0, PACE_UP = 2.7;
     private static final long SQUASH_MS = 260;
 
     private static boolean active;
@@ -159,7 +165,7 @@ public final class ChurchStrangerClient {
 
     /** From the door to the foot of the stairs. */
     static void walkToStairs() {
-        walk(6.2, true, tile(10.5, 24.3));
+        walk(PACE_NAVE, true, tile(10.5, 24.3));
     }
 
     /** Up the stairs (its columns 9 to 11), across to in front of OMORI, to stand close before it. */
@@ -178,7 +184,7 @@ public final class ChurchStrangerClient {
             way.add(onFloor(player.getX(), top));
         }
         way.add(near);
-        walk(4.2, true, way.toArray(Vec3[]::new));
+        walk(PACE_STAIRS, true, way.toArray(Vec3[]::new));
     }
 
     /** A place of the church in the world, on its floor. */
@@ -195,11 +201,11 @@ public final class ChurchStrangerClient {
         }
         Vec3 through = onFloor(player.getX(), player.getZ()), behind = onFloor(player.getX(), player.getZ() - 1.4);
         Vec3 wall = onFloor(foot.x, foot.z + 1.6);
-        walk(3.4, true, through, behind, wall);
+        walk(PACE_THROUGH, true, through, behind, wall);
         Vec3 up = restBody(foot).add(0, -0.1, 0.55);
         Leg last = legs.get(legs.size() - 1);
         long start = last.start() + last.ms();
-        legs.add(new Leg(last.to(), up, start, Math.max(1, (long) (up.distanceTo(last.to()) / 4.5 * 1000 / SceneScreen.speed)), false));
+        legs.add(new Leg(last.to(), up, start, Math.max(1, (long) (up.distanceTo(last.to()) / PACE_UP * 1000 / SceneScreen.speed)), false));
     }
 
     /** Along those points, so many blocks a second, from where he is. */
@@ -467,7 +473,7 @@ public final class ChurchStrangerClient {
         pose.translate(foot.x - camera.x, foot.y - camera.y, foot.z - camera.z);
         pose.scale(1 / 16F, squash / 16F, 1 / 16F);
         if (off) {
-            CutOutSprites.draw(consumer, pose, STANDING, STANDING_SHEET_W, STANDING_SHEET_H, STANDING_U, 0, STANDING_SIZE, STANDING_SIZE, 4, -1);
+            CutOutSprites.draw(consumer, pose, STANDING, STANDING_SIZE, STANDING_SIZE, 0, 0, STANDING_SIZE, STANDING_SIZE, 4, -1);
         } else {
             int frame = (int) (Util.getMillis() / POSE_MS % 2);
             CutOutSprites.draw(consumer, pose, BODY, 2 * BODY_W, BODY_H, frame * BODY_W, 0, BODY_W, BODY_H, 4, -1);

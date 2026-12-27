@@ -23,8 +23,12 @@ public class Recital {
     /** OMORI's map is 29 x 80; the mod's holds the stage and the hall's first rows (the rest of the chairs are only drawn). */
     static final int WIDE = 29, TALL = 80, ROWS = 32;
     static final double PX = Mesh.PX;
-    /** The stage's walked tiles (OMORI's collision): columns 9..19, rows 9..12; the music stand's, shut. */
-    static final int X0 = 9, X1 = 19, Y0 = 9, Y1 = 12, STAND_X = 14, STAND_Y = 10;
+    /**
+     * The stage's walked tiles: columns 9..19 (OMORI's collision), rows 1..12: OMORI's own from 9, and as deep again twice
+     * over behind them (the user, 2026-12-27: "haz que el escenario se alarge hacia atras considerablemente"). Nothing on it:
+     * OMORI's music stand and the light over it taken away (the user's too).
+     */
+    static final int X0 = 9, X1 = 19, OMORI_Y0 = 9, Y0 = 1, Y1 = 12;
     /** The boards' height over the hall (blocks). */
     static final double STAGE = 2;
     /** Its curtain's plane: the stage's front edge (blocks south). */
@@ -57,25 +61,33 @@ public class Recital {
         boards();
         front();
         curtain();
-        light();
-        stand(29, 21.5);
         carpet();
         chairs();
     }
 
-    /** OMORI's boards (BS_Stage 32), columns 8..20 and rows 9..12, under its dark (GROUND - III). */
+    /**
+     * OMORI's boards (BS_Stage 32), columns 8..20 and rows 9..12, under its dark (GROUND - III); behind them, its first
+     * row of them again and again to the back (a tile's three boards: the lines go on unbroken).
+     */
     void boards() {
         Img boards = m.layer("GROUND - I", "GROUND - III");
-        mesh.floorHere(boards.sub(8 * 32, Y0 * 32, 13 * 32, (Y1 - Y0 + 1) * 32), STAGE);
+        mesh.floorHere(boards.sub(8 * 32, OMORI_Y0 * 32, 13 * 32, (Y1 - OMORI_Y0 + 1) * 32), STAGE);
+        Img row = boards.sub(8 * 32, OMORI_Y0 * 32, 13 * 32, 32).loose();
+        for (int y = Y0; y < OMORI_Y0; y++) {
+            mesh.floor(row, 16, 2 * y, STAGE);
+        }
     }
 
     /** The stage's front and sides, down to the hall: its boards' edge in the dark. */
     void front() {
-        Img face = m.layer("GROUND - I").sub(8 * 32, Y0 * 32, 13 * 32, (int) Math.round(STAGE * 16)).loose().dark(0.45F).onto(0);
+        Img face = m.layer("GROUND - I").sub(8 * 32, OMORI_Y0 * 32, 13 * 32, (int) Math.round(STAGE * 16)).loose().dark(0.45F).onto(0);
         mesh.south(face, 16, FRONT, STAGE);
-        Img side = face.sub(0, 0, (int) Math.round((FRONT - 2 * Y0) * 16), face.h);
-        mesh.west(side, 16, 2 * Y0, STAGE);
-        mesh.east(side, 42, FRONT, STAGE);
+        // (The sides, all the stage's depth: OMORI's edge as far as it goes, then again.)
+        for (double z = 2 * Y0; z < FRONT; z += 8) {
+            Img side = face.sub(0, 0, (int) Math.round(Math.min(8, FRONT - z) * 16), face.h);
+            mesh.west(side, 16, z, STAGE);
+            mesh.east(side, 42, z + side.w * PX, STAGE);
+        }
     }
 
     /** OMORI's curtain (ABOVE ALL - II), whole, standing on the stage's front edge: its drapes down to the boards. */
@@ -86,50 +98,6 @@ public class Recital {
         mesh.shade = 1;
         mesh.sprite(curtain, 16 + (b[0] + b[2] / 2.0) * PX, STAGE, FRONT, 4 * PX, false);
         System.out.println("curtain " + b[2] + " x " + b[3] + " px");
-    }
-
-    /**
-     * The light coming down in the middle (GROUND - IV, column 14 rows 5..10): its column, four see-through sides of
-     * OMORI's drawing round the tile's middle, and its round end laid on the boards.
-     */
-    void light() {
-        Img beam = m.layer("GROUND - IV").sub(STAND_X * 32, 5 * 32, 32, 6 * 32).loose();
-        double x0 = 2 * STAND_X, x1 = x0 + 2, z0 = 2 * STAND_Y + 0.5, z1 = z0 + 2, top = STAGE + beam.h * PX;
-        Img side = thin(beam, 0.3F);
-        mesh.glow = true;
-        mesh.south(side, x0, z1, top);
-        mesh.north(side, x1, z0, top);
-        mesh.west(side, x0, z0, top);
-        mesh.east(side, x1, z1, top);
-        mesh.floor(beam.sub(0, beam.h - 32, 32, 32), x0, z0, STAGE + 0.02);
-        mesh.glow = false;
-    }
-
-    /** A picture with its see-through made more so. */
-    static Img thin(Img img, float f) {
-        Img o = img.copy();
-        for (int k = 0; k < o.p.length; k++) {
-            o.p[k] = o.p[k] & 0xFFFFFF | Math.round((o.p[k] >>> 24) * f) << 24;
-        }
-        return o;
-    }
-
-    /**
-     * The music stand (GROUND - V's legs, ABOVE ALL - I's desk), its own colours: a cross of feet, a pole, and the desk
-     * with OMORI's drawing of it on both faces.
-     */
-    void stand(double cx, double cz) {
-        Img desk = m.layer("ABOVE ALL - I").sub(STAND_X * 32 + 8, STAND_Y * 32 + 18, 16, 14).loose();
-        Img legs = m.layer("GROUND - V").sub(STAND_X * 32 + 11, (STAND_Y + 1) * 32, 10, 16).loose();
-        int black = 0xFF000000 | BasilHouse.darkest(desk), grey = 0xFF000000 | legs.get(5, 10);
-        Img dark = Img.flat(16, 16, black), light = Img.flat(16, 16, grey);
-        double p = PX;
-        mesh.shade = 1;
-        mesh.box(cx - 5 * p, STAGE, cz - p, cx + 5 * p, STAGE + 2 * p, cz + p, light, dark, dark, dark, dark);
-        mesh.box(cx - p, STAGE, cz - 5 * p, cx + p, STAGE + 2 * p, cz + 5 * p, light, dark, dark, dark, dark);
-        mesh.box(cx - p, STAGE + 2 * p, cz - p, cx + p, STAGE + 16 * p, cz + p, null, light, light, dark, dark);
-        mesh.box(cx - 8 * p, STAGE + 16 * p, cz - p, cx + 8 * p, STAGE + 30 * p, cz + p, dark, desk, desk, dark, dark);
-        mesh.solid(cx - 0.5, STAGE, cz - 0.5, cx + 0.5, STAGE + 2, cz + 0.5);
     }
 
     /** The carpet down the hall (columns 13..15 from row 17), as OMORI's picture has it, dark and all. */
@@ -220,7 +188,7 @@ public class Recital {
 
     // ---------------------------------------------------------------- for the mod
 
-    /** The mod's map: the stage walked (the music stand's tile not), its height a tile; nothing else. */
+    /** The mod's map: the stage walked, its height a tile; nothing else. */
     void data(Path assets) throws IOException {
         Path file = assets.resolve("headspace/" + ID + ".json");
         if (!Files.exists(file)) {
@@ -231,7 +199,7 @@ public class Recital {
         for (int y = Y0; y <= Y1; y++) {
             for (int x = X0; x <= X1; x++) {
                 d.level[x][y] = 1;
-                d.cell[x][y] = x == STAND_X && y == STAND_Y ? 'o' : '.';
+                d.cell[x][y] = '.';
             }
         }
         d.sides(m);

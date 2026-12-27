@@ -2490,3 +2490,27 @@ basil con ese diseño no en t-pose".
   BS_Blackspace.png (208,236 B), BS_Blackspace_3.png (388,676 B), Terrain.png (157,227 B); BASIL's animation files
   data/Map456.json (126,832 B), img $BS_BASIL_SOMETHING_GROW.png (808,347 B), $BS_shadow_basil_something.png (329,126 B),
   $DW_BASIL_SOMETHING.png (37,384 B), basilsomethinggrab.png (912,450 B), $BS_BASIL_GRAB.png (49,863 B).
+
+## STRANGER: the stage deeper, the swap in the dark, the fallen BASIL, red eyes, a slow walk (2026-12-27)
+
+The user, with a picture of BASIL fallen (64x64): "quita el objeto que hay en el escenario y la luz que hay encima y en
+el suelo, manteniendo el patron del suelo, y haz que el escenario se alarge hacia atras considerablemente, tambien en el
+corte en el que se intercambia el basil sprite por stranger jugador se oscurezca la pantalla completamente en ese instante
+para que no se vea el cambio, y el sprite de basil al caer debe ser este, ponle los ojos rojos brillantes al stranger
+jugador"; then "y que la animacion de stranger caminando la haga mas despacio pero se mueva la misma distancia".
+
+- The RECITAL STAGE (`tools/church/Recital.java`): OMORI's music stand and the light over it are gone; walked rows 1..12
+  (3 times as deep as before: OMORI's 9..12 and its first row of boards again behind them). The curtain stays at the front.
+- The swap of BASIL fallen for the STRANGER player is under a black screen (`ChurchScenes`: black, the body asked for,
+  black a moment more once seen, back with a second glitch).
+- BASIL fallen is the user's picture (`tools/stranger/fallen.png`, halved to its own 32x32 and moved down a pixel so he
+  stands on the floor, not a colour of it changed: `tools/stranger/FallenArt`, `bs_basil_fallen.png`).
+- STRANGER's skin has two red eyes, two pixels high as the fallen picture's, lit whatever the light round them
+  (`client/StrangerEyes`, `stranger_eyes.png`; written by `tools/stranger/SkinArt`). The black hollow of the skin's own
+  face stays under the right one.
+- His walk: 3.6 / 2.5 / 2.0 / 2.7 blocks a second (nave, stairs, through OMORI, up to BASIL), before 6.2 / 4.2 / 3.4 /
+  4.5; the same way walked, and the steps turn with it. The camera's drawing in on him lengthened with it.
+- Decisions taken alone, to review: how deep the stage is (three times); how slow the walk; the eyes' places and size.
+- STRANGER as a boss at level 45: not made; the user's details of its skills to come.
+- Test section church_stranger (52 checks, 0 failures). The hall's chairs now show from a camera in the hall too.
+  Sheet: docs/stranger/church_4_changes.png. No downloads.

@@ -1990,6 +1990,14 @@ final class BlackSpaceFoesTests {
             screenshot("omoritest_stranger_door.png");
         });
         advance("headspace.omori.story.stranger.church.0");
+        // A slow walk (the user's): in two seconds, about seven blocks of the nave.
+        Vec3[] walkedFrom = new Vec3[1];
+        step(20, () -> walkedFrom[0] = com.omori.omorimod.client.ChurchStrangerClient.strangerForTests());
+        step(40, () -> {
+            Vec3 there = com.omori.omorimod.client.ChurchStrangerClient.strangerForTests();
+            double gone = there == null || walkedFrom[0] == null ? -1 : Math.hypot(there.x - walkedFrom[0].x, there.z - walkedFrom[0].z);
+            check("...walking slowly up the nave (" + gone + " blocks in two seconds)", gone > 5 && gone < 9.5);
+        });
         until(400, "he comes up to the stairs: \"It is time to put an end to this...\"", () ->
                 sceneLineIs("headspace.omori.story.stranger.church.1"));
         step(2, () -> {
@@ -2058,7 +2066,12 @@ final class BlackSpaceFoesTests {
             return stranger != null && stranger.position().distanceTo(com.omori.omorimod.headspace.ChurchStranger.bodyAt()) < 0.6
                     && stranger.getName().getString().equals("STRANGER");
         });
-        step(50, () -> screenshot("omoritest_stranger_body.png"));
+        step(50, () -> {
+            check("...turned with the screen all black, so the change is not seen",
+                    com.omori.omorimod.client.ChurchScenes.swappedInTheDarkForTests());
+            check("...his eyes glowing red", com.omori.omorimod.client.StrangerEyes.glowingForTests());
+            screenshot("omoritest_stranger_body.png");
+        });
         until(400, "another glitch: the scene over, OMORI on the RECITAL STAGE", () -> scene() == null
                 && com.omori.omorimod.headspace.Headspace.mapAt(mc.player.getX(), mc.player.getY(), mc.player.getZ())
                 == com.omori.omorimod.headspace.Headspace.RECITAL_STAGE);
@@ -2084,10 +2097,21 @@ final class BlackSpaceFoesTests {
         step(1, () -> mc.options.keyPlayerList.setDown(true));
         step(10, () -> screenshot("omoritest_stage_tab.png"));
         step(1, () -> mc.options.keyPlayerList.setDown(false));
+        // The stage gone back and nothing on it: walked where the music stand was, and far back.
+        for (double[] spot : new double[][]{{14.5, 10.5, 180}, {14.5, 1.7, 0}}) {
+            serverCheck(1, "(on the boards at " + spot[0] + ", " + spot[1] + ")", player -> {
+                Vec3 at = com.omori.omorimod.headspace.ChurchStranger.onStage(spot[0], spot[1]);
+                player.connection.teleport(at.x, at.y + 0.1, at.z, (float) spot[2], 10);
+                return true;
+            });
+            serverCheck(60, "...standing on them", player -> player.onGround()
+                    && Math.abs(player.getY() - com.omori.omorimod.headspace.ChurchStranger.onStage(spot[0], spot[1]).y) < 0.05);
+            step(1, () -> screenshot("omoritest_stage_walk_" + (int) spot[1] + ".png"));
+        }
         commands(1, "gamemode spectator");
         step(1, () -> mc.options.hideGui = true);
         // (The stage seen: from its side, from the seats, from high over them, STRANGER close, the curtain, a corner.)
-        for (double[] view : new double[][]{{14.5, 16, 180, 0, 3}, {14.5, 22, 180, 8, 6}, {14.5, 30, 180, 20, 16},
+        for (double[] view : new double[][]{{14.5, 16, 180, 0, 3}, {14.5, 22, 180, 8, 6}, {14.5, 30, 180, 20, 16}, {14.5, 0.3, 0, 22, 9}, {3, 3, -65, 28, 18},
                 {15.8, 11.9, -90, 5, 1}, {14.5, 12.5, 180, -12, 2}, {4, 18, 225, 12, 8}}) {
             serverCheck(1, "the RECITAL STAGE from " + view[0] + ", " + view[1], player -> {
                 var at = com.omori.omorimod.headspace.HsWorld.placement(com.omori.omorimod.headspace.Headspace.RECITAL_STAGE);
