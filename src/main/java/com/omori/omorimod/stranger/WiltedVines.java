@@ -14,9 +14,9 @@ import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.network.PacketDistributor;
 
-import javax.annotation.Nullable;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -25,28 +25,37 @@ import java.util.UUID;
  * STRANGER's FLOWER CROWN (the user's name for it; in the mod it comes from: WILTED VINES), 2026-12-27: "las vines que
  * salen de esa skill modelo de cubos con los pinchos en sprite normal. estas vines primero marcaran con un hilo rojo
  * parpadeando hacia donde van a salir y despues saldran superapido empalando a esa posicion, estas ignoraran iframes y
- * seguiran haciendo daño mientras se retraen desde donde salieron, saldran de 20-42 disparadas, seran un patron muy
- * dificil de esquivar".
+ * seguiran haciendo daño mientras se retraen desde donde salieron". Changed the same day: "que las vines mejor salgan
+ * todas disparadas desde basil y salgan menos y sean mas lentas pero salgan con timings diferentes apuntando hacia omori
+ * con ligeros offsets en la punteria".
  * <p>
  * The server keeps them and does their harm; each client draws them from the same times (client/stranger/VinesRenderer).
- * A vine: the thread blinks from where it will come out to where it goes (TELEGRAPH), it shoots out (EXTEND), stays
- * stuck (HOLD) and is drawn back into where it came from (RETRACT). Each hurts someone once on its way out and once
- * more on its way back, whatever their hurt cooldown (the damage type is in minecraft:bypasses_cooldown).
+ * STRANGER stands and shoots them out of itself one after another (StrangerBrain), each at where OMORI is then (one in
+ * three at where it is going), a little off. A vine: the thread blinks from where it comes out to where it goes
+ * (TELEGRAPH), it shoots out (SPEED), stays stuck (HOLD) and is drawn back into where it came from (BACK). Each hurts
+ * someone once on its way out and once more on its way back, but, the user's ("mejor que las vines no ignoren
+ * iframes"), never one in their hurt cooldown: it hurts them once that is over, if it is still on them then.
  */
 public final class WiltedVines {
 
-    /** Ticks: the thread alone; shooting out; stuck there; drawn back. */
-    public static final int TELEGRAPH = 16, EXTEND = 3, HOLD = 8, RETRACT = 8, LIFE = TELEGRAPH + EXTEND + HOLD + RETRACT;
-    /** As many at once, the user's: "saldran de 20-42 disparadas". */
-    public static final int LEAST = 20, MOST = 42;
+    /** Ticks: the thread alone; stuck there (longer than the hurt cooldown, so that drawn back it can hurt again). */
+    public static final int TELEGRAPH = 16, HOLD = 12;
+    /** Blocks a tick: shooting out; drawn back. */
+    public static final double SPEED = 0.75, BACK = 1.0;
+    /** As many a call; ticks from one to the next: APART and up to APART_MORE - 1 more. */
+    public static final int LEAST = 9, MOST = 14, APART = 3, APART_MORE = 6;
     /** How near its way counts as struck (blocks, beyond the body's own box). */
     private static final double THICK = 0.2;
     /** Past where it aims, so that it goes through (blocks). */
     private static final double THROUGH = 0.9;
+    /** How far off where it aims (a spread, blocks): sideways; up and down. */
+    private static final double OFF = 0.35, OFF_UP = 0.3;
+    /** Of the ones that lead OMORI: by as far as it goes while the thread shows, at most this far (blocks). */
+    private static final double LEAD_FAR = 2.5;
 
     /**
      * One vine: out of {@code from} to {@code to} the crooked way of its {@code seed} (VineShape), {@code delay} ticks
-     * after the cast its thread shows.
+     * after it is called its thread shows.
      */
     public record Vine(Vec3 from, Vec3 to, int delay, int seed, VineShape shape) {
 
@@ -54,13 +63,29 @@ public final class WiltedVines {
             this(from, to, delay, seed, VineShape.of(from, to, seed));
         }
 
+        /** Ticks it takes shooting out. */
+        public int extend() {
+            return Math.max(2, Mth.ceil(shape.length / SPEED));
+        }
+
+        /** Ticks it takes being drawn back. */
+        public int retract() {
+            return Math.max(2, Mth.ceil(shape.length / BACK));
+        }
+
+        /** Ticks from its thread showing to its end. */
+        public int life() {
+            return TELEGRAPH + extend() + HOLD + retract();
+        }
+
         /** How many blocks of it are out {@code age} ticks after its own start: 0 while only the thread shows, and once gone. */
         public double out(float age) {
             float t = age - TELEGRAPH;
-            if (t < 0 || t >= EXTEND + HOLD + RETRACT) {
+            int extend = extend(), retract = retract();
+            if (t < 0 || t >= extend + HOLD + retract) {
                 return 0;
             }
-            float out = t < EXTEND ? (t + 1) / EXTEND : t < EXTEND + HOLD ? 1 : 1 - (t - EXTEND - HOLD + 1) / RETRACT;
+            float out = t < extend ? (t + 1) / extend : t < extend + HOLD ? 1 : 1 - (t - extend - HOLD + 1) / retract;
             return shape.length * Mth.clamp(out, 0, 1);
         }
     }
@@ -79,31 +104,36 @@ public final class WiltedVines {
 
     private final List<Volley> volleys = new ArrayList<>();
 
-    /** Whether any vine of a volley's is still only marked (no new volley over it). */
-    public boolean marking(long now) {
-        return volleys.stream().anyMatch(v -> v.vines.stream().anyMatch(vine -> now - v.start - vine.delay() < TELEGRAPH));
-    }
-
     /** Whether there is any of them left. */
     public boolean any() {
         return !volleys.isEmpty();
     }
 
-    /** A volley: {@code vines} from now on (and every client on the level told to draw them). */
-    public void cast(StrangerPlayer stranger, List<Vine> vines) {
-        volleys.add(new Volley(stranger.level().getGameTime(), vines));
-        ServerLevel level = stranger.serverLevel();
-        PacketDistributor.sendToPlayersInDimension(level, new WiltedVinesPayload(vines));
-        level.playSound(null, stranger.getX(), stranger.getY() + 1, stranger.getZ(),
+    /** For tests: each vine there is now, and the tick its volley began. */
+    public Map<Vine, Long> liveForTests() {
+        Map<Vine, Long> live = new LinkedHashMap<>();
+        volleys.forEach(v -> v.vines.forEach(vine -> live.put(vine, v.start)));
+        return live;
+    }
+
+    /** STRANGER calls them up (before the first of them shoots). */
+    public void calls(StrangerPlayer stranger) {
+        stranger.level().playSound(null, stranger.getX(), stranger.getY() + 1, stranger.getZ(),
                 SoundEvent.createVariableRangeEvent(net.minecraft.resources.ResourceLocation.fromNamespaceAndPath(
                         com.omori.omorimod.OmoriMod.MOD_ID, "blackspace.se.se_bs_scare2")), SoundSource.HOSTILE, 0.9F, 0.5F);
+    }
+
+    /** These {@code vines} from now on (and every client on the level told to draw them). */
+    public void cast(StrangerPlayer stranger, List<Vine> vines) {
+        volleys.add(new Volley(stranger.level().getGameTime(), vines));
+        PacketDistributor.sendToPlayersInDimension(stranger.serverLevel(), new WiltedVinesPayload(vines));
     }
 
     /** Every tick of the fight: the ones out strike whom they touch. */
     public void tick(StrangerPlayer stranger, List<ServerPlayer> targets) {
         ServerLevel level = stranger.serverLevel();
         long now = level.getGameTime();
-        volleys.removeIf(volley -> volley.vines.stream().allMatch(vine -> now - volley.start - vine.delay() >= LIFE));
+        volleys.removeIf(volley -> volley.vines.stream().allMatch(vine -> now - volley.start - vine.delay() >= vine.life()));
         for (Volley volley : volleys) {
             for (int i = 0; i < volley.vines.size(); i++) {
                 Vine vine = volley.vines.get(i);
@@ -116,7 +146,7 @@ public final class WiltedVines {
                     level.playSound(null, vine.from().x, vine.from().y, vine.from().z, SoundEvents.TRIDENT_THROW.value(),
                             SoundSource.HOSTILE, 0.35F, 0.55F + level.random.nextFloat() * 0.2F);
                 }
-                int phase = age - TELEGRAPH < EXTEND + HOLD ? 1 : 2;
+                int phase = age - TELEGRAPH < vine.extend() + HOLD ? 1 : 2;
                 for (ServerPlayer target : targets) {
                     int[] struck = volley.struck.computeIfAbsent(target.getUUID(), u -> new int[volley.vines.size()]);
                     if ((struck[i] & phase) != 0 || !touches(target, vine, out)) {
@@ -148,48 +178,22 @@ public final class WiltedVines {
     }
 
     /**
-     * A volley after {@code target} (its feet at {@code feet}, moving {@code going} a tick) on a floor at {@code floor}:
-     * 20 to 42 vines. A third or so go for it: where it is, or where it will be if it keeps on, from the sides, from
-     * over it, out of the floor under it; the rest cross the place about it, so there is little room to get out of the
-     * way.
+     * One shot out of STRANGER (its feet at {@code body}) after the one whose feet are at {@code feet}, moving {@code going}
+     * a tick: out of its body at the middle of that one (where it is, or, {@code leads}, where it will be if it keeps on),
+     * a little off, and on past it; never into the boards at {@code floor}.
      */
-    public static List<Vine> volley(Vec3 feet, Vec3 going, double floor, RandomSource random) {
-        int count = LEAST + random.nextInt(MOST - LEAST + 1);
-        int aimed = Math.max(7, count / 3);
-        List<Vine> vines = new ArrayList<>(count);
-        Vec3 ahead = new Vec3(going.x, 0, going.z).scale(TELEGRAPH + EXTEND);
-        for (int i = 0; i < count; i++) {
-            boolean after = i < aimed;
-            Vec3 at;
-            if (after) {
-                Vec3 there = i % 2 == 0 ? feet : feet.add(ahead);
-                at = there.add(random.nextGaussian() * 0.25, 0.5 + random.nextDouble() * 1.0, random.nextGaussian() * 0.25);
-            } else {
-                double angle = random.nextDouble() * Math.PI * 2, far = 1.5 + random.nextDouble() * 5.5;
-                at = new Vec3(feet.x + Math.cos(angle) * far, floor + 0.3 + random.nextDouble() * 1.7, feet.z + Math.sin(angle) * far);
-            }
-            Vec3 from;
-            // (Those after it come each in its own way; the others from the sides.)
-            int way = after ? i % 4 : 0;
-            if (way == 3) {
-                // Out of the floor, straight up through where it was aimed.
-                from = new Vec3(at.x, floor + 0.05, at.z);
-                at = new Vec3(at.x, floor + 2.4, at.z);
-            } else {
-                double angle = random.nextDouble() * Math.PI * 2;
-                double far = way == 2 ? 1 + random.nextDouble() * 2.5 : 8 + random.nextDouble() * 4;
-                double high = way == 2 ? 6 + random.nextDouble() * 2 : 0.15 + random.nextDouble() * 3.6;
-                from = new Vec3(at.x + Math.cos(angle) * far, floor + high, at.z + Math.sin(angle) * far);
-            }
-            Vec3 dir = at.subtract(from).normalize();
-            Vec3 to = way == 3 ? at : at.add(dir.scale(THROUGH));
-            // (Never into the boards.)
-            if (to.y < floor + 0.15) {
-                to = new Vec3(to.x, floor + 0.15, to.z);
-            }
-            int delay = after ? i * 22 / aimed + random.nextInt(3) : random.nextInt(20);
-            vines.add(new Vine(from, to, delay, random.nextInt()));
+    public static Vine aimed(Vec3 body, Vec3 feet, Vec3 going, boolean leads, double floor, RandomSource random) {
+        double angle = random.nextDouble() * Math.PI * 2, r = 0.2 + random.nextDouble() * 0.25;
+        Vec3 from = body.add(Math.cos(angle) * r, 0.6 + random.nextDouble(), Math.sin(angle) * r);
+        Vec3 ahead = leads ? new Vec3(going.x, 0, going.z).scale(TELEGRAPH) : Vec3.ZERO;
+        if (ahead.length() > LEAD_FAR) {
+            ahead = ahead.normalize().scale(LEAD_FAR);
         }
-        return vines;
+        Vec3 at = feet.add(ahead).add(random.nextGaussian() * OFF, 0.95 + random.nextGaussian() * OFF_UP, random.nextGaussian() * OFF);
+        Vec3 to = at.add(at.subtract(from).normalize().scale(THROUGH));
+        if (to.y < floor + 0.15) {
+            to = new Vec3(to.x, floor + 0.15, to.z);
+        }
+        return new Vine(from, to, 0, random.nextInt());
     }
 }

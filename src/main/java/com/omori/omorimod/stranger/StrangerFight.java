@@ -291,6 +291,11 @@ public final class StrangerFight {
         }
     }
 
+    /** For tests: how many vines its last call has shot, and how many it has still to. */
+    public static int[] shotsForTests() {
+        return brain == null ? new int[2] : brain.shots();
+    }
+
     /** For tests: the cacti called up now. */
     public static void cactiForTests() {
         if (brain != null) {

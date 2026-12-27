@@ -16,7 +16,7 @@ import java.util.List;
  */
 public final class VineShape {
 
-    /** Blocks of its end kept on its straight line (what it is aimed at is within them: WiltedVines#volley's THROUGH). */
+    /** Blocks of its end kept on its straight line (what it is aimed at is within them: WiltedVines#aimed's THROUGH). */
     private static final double STRAIGHT = 1.4;
 
     /** A short twig out of it, {@code at} blocks along it: from the joint to its end. */

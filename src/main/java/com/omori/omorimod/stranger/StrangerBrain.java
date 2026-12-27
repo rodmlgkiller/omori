@@ -16,14 +16,15 @@ import java.util.UUID;
 /**
  * What STRANGER does in its fight, each tick (as MirrorBrain does for OMORI?: by the keys and hits of a player, moved and
  * hurt by the server's own rules): after whoever of OMORI's is nearest, cutting with the GARDEN SHEARS up close, going
- * round; and every few seconds it stands, raises the shears and the vines' threads show (WiltedVines). Now and then,
+ * round; and every few seconds it stands and shoots its vines out of itself one after another at whom it is after
+ * (WiltedVines). Now and then,
  * its cacti (CactusField): while its rings stand about it, it stays among them; its GLADIUS (Gladius), the shears driven
  * into the boards toward whom it is after, and held there; its roses (Roses) all about it, when they are near.
  */
 final class StrangerBrain {
 
-    /** Ticks: standing as it calls the vines up; before the first; between one call and the next; between cuts. */
-    static final int CALLS = 22, FIRST = 40, EVERY = 90, EVERY_MORE = 40, HITS = 20;
+    /** Ticks: before the first call of the vines; between one call's last vine back and the next call; between cuts. */
+    static final int FIRST = 40, EVERY = 90, EVERY_MORE = 40, HITS = 20;
     /** Ticks: standing as it calls the cacti up; before the first; after the last of them is gone till the next. */
     static final int CACTI_CALLS = 30, CACTI_FIRST = 200, CACTI_AFTER = 200;
     /** Ticks: in its stab (client/StrangerStabPose) for its gladioli; before the first; between one and the next. */
@@ -41,6 +42,8 @@ final class StrangerBrain {
     private final StrangerPlayer self;
     private int casting, nextCast = FIRST, nextHit = HITS, side = 1, sideFor = 40, casts, nextCacti = CACTI_FIRST, cactiCalls;
     private int rest, nextGladius = GLADIUS_FIRST, nextRose = ROSE_FIRST, gladiusCalls, roseCalls;
+    /** Of the vines of this call: how many are still to shoot, how many have, ticks till the next. */
+    private int shots, shot, nextShot;
     /** Driven into the boards: it looks where the corridor goes, not after anyone. */
     private boolean locked;
     private UUID after;
@@ -54,12 +57,17 @@ final class StrangerBrain {
     /** For tests: the next call now. */
     void callNow() {
         nextCast = 0;
-        casting = rest = 0;
+        casting = rest = shots = 0;
     }
 
     /** How many times it has called the vines up. */
     int casts() {
         return casts;
+    }
+
+    /** For tests: how many vines its last call has shot, and how many it has still to. */
+    int[] shots() {
+        return new int[]{shot, shots};
     }
 
     /** For tests: the cacti now; its gladioli; its roses. */
@@ -101,6 +109,11 @@ final class StrangerBrain {
         if (!locked) {
             looks(target.getEyePosition(), TURNS);
         }
+        if (shots > 0) {
+            // Standing, shooting them.
+            shoot(target, vines, stage);
+            return;
+        }
         if (casting > 0) {
             casting--;
             return;
@@ -132,7 +145,7 @@ final class StrangerBrain {
                 stab(target, gladius, stage);
                 return;
             }
-            if (nextCast <= 0 && !vines.marking(self.level().getGameTime())) {
+            if (nextCast <= 0 && !vines.any()) {
                 call(target, vines, stage);
                 return;
             }
@@ -183,14 +196,31 @@ final class StrangerBrain {
         rest = REST;
     }
 
-    /** The shears raised: the vines' threads show about the one it is after, and it stands as they do. */
+    /** Its vines called up: it stands and shoots them out of itself one after another at whom it is after. */
     private void call(ServerPlayer target, WiltedVines vines, AABB stage) {
-        Vec3 going = was.size() < 2 ? Vec3.ZERO : was.getLast().subtract(was.getFirst()).scale(1.0 / (was.size() - 1));
-        self.swing(InteractionHand.MAIN_HAND, true);
-        vines.cast(self, WiltedVines.volley(target.position(), going, stage.minY, random()));
+        vines.calls(self);
+        shots = WiltedVines.LEAST + random().nextInt(WiltedVines.MOST - WiltedVines.LEAST + 1);
+        shot = nextShot = 0;
         casts++;
-        nextCast = EVERY + random().nextInt(EVERY_MORE);
-        called(CALLS);
+        shoot(target, vines, stage);
+    }
+
+    /** The next of them, when its time comes: a snap of the shears, and a vine out of its body. */
+    private void shoot(ServerPlayer target, WiltedVines vines, AABB stage) {
+        if (--nextShot > 0) {
+            return;
+        }
+        Vec3 going = was.size() < 2 ? Vec3.ZERO : was.getLast().subtract(was.getFirst()).scale(1.0 / (was.size() - 1));
+        WiltedVines.Vine vine = WiltedVines.aimed(self.position(), target.position(), going, shot % 3 == 2, stage.minY, random());
+        self.swing(InteractionHand.MAIN_HAND, true);
+        vines.cast(self, java.util.List.of(vine));
+        shot++;
+        nextShot = WiltedVines.APART + random().nextInt(WiltedVines.APART_MORE);
+        if (--shots == 0) {
+            // The last: it stands till it is back in it.
+            called(vine.life());
+            nextCast = EVERY + random().nextInt(EVERY_MORE);
+        }
     }
 
     /** Turned on whom it is after, the shears raised and driven into the boards: the corridor marked where it points. */

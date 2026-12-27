@@ -82,7 +82,7 @@ public final class VinesRenderer {
             return;
         }
         ticks++;
-        SHOWN.removeIf(s -> ticks - s.start - s.vine.delay() >= WiltedVines.LIFE);
+        SHOWN.removeIf(s -> ticks - s.start - s.vine.delay() >= s.vine.life());
         for (Shown s : SHOWN) {
             if (ticks - s.start - s.vine.delay() == WiltedVines.TELEGRAPH) {
                 Vec3 from = s.vine.from(), way = s.vine.shape().joints.get(1).subtract(from).normalize().scale(0.25);

@@ -67,7 +67,8 @@ public final class CactusRenderer extends EntityRenderer<StrangerCactus> {
         }
         poseStack.scale(size, size, size);
         PoseStack.Pose pose = poseStack.last();
-        float dark = 1 - 0.14F * Math.min(cactus.cut(), StrangerCactus.BREAKS);
+        // (Darker the more it is cut: nearly half by the time it breaks.)
+        float dark = 1 - 0.42F * Math.min(cactus.cut(), StrangerCactus.BREAKS) / StrangerCactus.BREAKS;
         int skin = FastColor.ARGB32.colorFromFloat(1, dark, dark, dark);
         List<Part> parts = parts(cactus.shape());
 

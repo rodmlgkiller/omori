@@ -2676,3 +2676,35 @@ Decisions taken alone, to review: where the arms are held (from the lower corner
 with an empty off hand; the frame is drawn full bright (the stage is dark), the arms' skin in the stage's light.
 
 No downloads. Sheet `docs/stranger/church_8_roses.png`. Tests: `church_stranger`, `church_stranger_fight` (140 checks).
+
+## STRANGER fights: vines shot from STRANGER, BASIL's attack, more gladioli, cacti in two hits (2026-12-27)
+
+The user: "que las vines mejor salgan todas disparadas desde basil y salgan menos y sean mas lentas pero salgan con
+timings diferentes apuntando hacia omori con ligeros offsets en la punteria, y otra cosa resulta que basil si que tiene
+effecto de atacar, solo que no estara en el github ya que es de la version de consola, mando link de la pagina
+https://static.wikia.nocookie.net/omori/images/6/6a/Attack_%28Basil%29.gif/revision/latest?cb=20220629075757,
+solamentes oscurece este ataque y quitale el color, las gladius deben salir bas y en patrones mas irregulares el pasillo
+rojo es solo orientativo de por donde van a salir pero que se salgan del patron", and then: "y que los cactuses aguanten
+2 golpes cargados en vez de 3".
+
+- Vines: 9 to 14 a call (were 20 to 42), one every 3 to 8 ticks, each out of STRANGER's body at where OMORI is then (one
+  in three at where it is going, at most 2.5 blocks ahead), a little off (a 0.35 block spread). Slower: 0.75 blocks a
+  tick out (before, the whole way in 3 ticks), 1 block a tick back; the red thread 16 ticks first, as before. STRANGER
+  stands and snaps the shears at each, until the last is back in it. And (the user: "y mejor que las vines no ignoren
+  iframes") they keep to the hurt cooldown: one never hurts someone just hurt, only once that is over, if it is still on
+  them; stuck 12 ticks (were 8, the cooldown being 10) so that drawn back they can still hurt.
+- The shears' cut is BASIL's attack from the console game: the OMORI wiki's "Attack (Basil).gif", grey and at 55% of its
+  brightness, at its own pace (two streaks from the sides, meeting at 0.6 s, a burst, sparks), over whom it cuts and over
+  the struck player's screen. The drawn snip and its tool are gone; `tools/stranger/BasilAttackArt.java` makes the sheet
+  from the GIF.
+- GLADIUS: more of them (about 35 a call, a third of them beside the corridor; were about 23), in clumps with gaps, up to 3.2 blocks beside the
+  corridor's line and 1.5 past its end, leaning more variously. "bas" was read as "más".
+- Cacti: two charged cuts break one; darkened as much by then as before by three.
+
+Decisions taken alone, to review: the counts, times and speeds above; the effect keeps the GIF's times, so its burst
+comes about 0.7 s after the cut's damage (the approach could be played quicker); it is level and as big as 1.8 times the
+struck one's height; the damage of each vine is as before, so a call now does less at most.
+
+Download: "Attack (Basil).gif", 28,824 bytes, from static.wikia.nocookie.net (the OMORI wiki). The wiki refuses
+automated downloads (a Cloudflare check), so it was opened in the app's own browser and saved from there.
+Sheet `docs/stranger/church_9_round.png`. Tests: `church_stranger`, `church_stranger_fight`, 145 checks passed.

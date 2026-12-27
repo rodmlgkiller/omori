@@ -237,7 +237,7 @@ public final class OmoriCombat {
 
     /**
      * Every knife swing at a living entity shows OMORI's slash on it (to everyone watching, and over the screen of a
-     * player that is hit), and every swing of STRANGER's GARDEN SHEARS, whoever's, their snip. Hitting something that can't
+     * player that is hit), and every swing of STRANGER's GARDEN SHEARS, whoever's, their cut. Hitting something that can't
      * be hurt (invulnerable mob, creative player...) is a MISS.
      */
     @SubscribeEvent

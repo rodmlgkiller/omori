@@ -46,13 +46,16 @@ public final class SlashEffects {
     private static final int FRAME_W = 174, FRAME_H = 294, FRAMES = 4;
     private static final long FRAME_MS = 80;
     /**
-     * STRANGER's GARDEN SHEARS' own cut (tools/stranger/SnipArt, laid out as slash.png): two blades closing on each other,
-     * lying across whom they cut, tilted a little their own way each time.
+     * The GARDEN SHEARS' cut: BASIL's attack in OMORI on consoles, without its colours and darkened (the user,
+     * 2026-12-27; tools/stranger/BasilAttackArt): two streaks coming in from either side, meeting, bursting and
+     * scattering; frames of 296 x 94 one under the other, each shown as long as in the original (BASIL_MS),
+     * its middle on the middle of whom it cuts.
      */
-    private static final ResourceLocation SNIP = OmoriSprites.rl("textures/effect/snip.png");
-    private static final long SNIP_FRAME_MS = 90;
-    private static final float SNIP_TILT = (float) Math.toRadians(20);
-    private static final java.util.Random SNIP_TILTS = new java.util.Random();
+    private static final ResourceLocation BASIL = OmoriSprites.rl("textures/effect/basil_attack.png");
+    private static final int BASIL_W = 296, BASIL_H = 94;
+    private static final int[] BASIL_MS = {100, 60, 250, 70, 70, 70, 70, 70, 70, 70, 70};
+    /** It is this wide compared with the struck entity's height (at least 1 block); on the struck player's screen, this share of its width. */
+    private static final float BASIL_WIDE = 1.8F, BASIL_ON_SCREEN = 0.8F;
     /** The slash is this tall compared with the struck entity (at least 1 block). */
     private static final float HEIGHT_PER_ENTITY_HEIGHT = 0.9F;
     /** On the struck player's screen: this share of the screen height. */
@@ -88,35 +91,62 @@ public final class SlashEffects {
      * anticlockwise), {@code flipped}: drawn the other way round; {@code size}: how big, of a slash as ever; {@code aside},
      * {@code up}: where its middle is from the middle of whom it is on (of that one's height: to the screen's right, up);
      * {@code echoA}, {@code echoB}: the colours of the two fainter ones beside it, a frame behind it (0: none);
-     * {@code texture}: its picture (a knife's slash, or the shears' snip).
+     * {@code art}: its picture (a knife's slash, or the shears' cut).
      */
     private record Slash(int entityId, long start, int tint, long frameMs, float turn, boolean flipped, float size, float aside, float up, int echoA, int echoB,
-                         ResourceLocation texture) {
+                         Art art) {
 
         Slash(int entityId, long start, int tint) {
-            this(entityId, start, tint, FRAME_MS, 0, false, 1, 0, 0, 0, 0, TEXTURE);
+            this(entityId, start, tint, FRAME_MS, 0, false, 1, 0, 0, 0, 0, Art.KNIFE);
         }
 
-        /** The shears' snip: across whom it is on, tilted a little. */
-        static Slash snip(int entityId, long start) {
-            float turn = (float) Math.PI / 2 + (SNIP_TILTS.nextFloat() * 2 - 1) * SNIP_TILT;
-            return new Slash(entityId, start, 0xFFFFFFFF, SNIP_FRAME_MS, turn, SNIP_TILTS.nextBoolean(), 1, 0, 0, 0, 0, SNIP);
+        /** The shears' cut: as it is, level, at its own pace (frameMs is not used). */
+        static Slash shears(int entityId, long start) {
+            return new Slash(entityId, start, 0xFFFFFFFF, 0, 0, false, 1, 0, 0, 0, 0, Art.SHEARS);
         }
 
         /** Current frame, or -1 once it is over. */
         int frame(long now) {
+            if (art == Art.SHEARS) {
+                long left = now - start;
+                for (int i = 0; i < BASIL_MS.length; i++) {
+                    left -= BASIL_MS[i];
+                    if (left < 0) {
+                        return i;
+                    }
+                }
+                return -1;
+            }
             long frame = (now - start) / frameMs;
             return frame < FRAMES ? (int) frame : -1;
         }
 
         /** The frame of the fainter ones beside it, or -1 (none; not yet; over). */
         int echoFrame(long now) {
+            if (echoA == 0) {
+                return -1;
+            }
             long frame = (now - start) / frameMs - 1;
-            return echoA != 0 && frame >= 0 && frame < FRAMES ? (int) frame : -1;
+            return frame >= 0 && frame < FRAMES ? (int) frame : -1;
         }
 
         boolean over(long now) {
             return frame(now) < 0 && echoFrame(now) < 0;
+        }
+    }
+
+    /** A picture: its frames, {@code w} x {@code h}, one under the other. */
+    private enum Art {
+        KNIFE(TEXTURE, FRAME_W, FRAME_H, FRAMES), SHEARS(BASIL, BASIL_W, BASIL_H, BASIL_MS.length);
+
+        final ResourceLocation texture;
+        final int w, h, frames;
+
+        Art(ResourceLocation texture, int w, int h, int frames) {
+            this.texture = texture;
+            this.w = w;
+            this.h = h;
+            this.frames = frames;
         }
     }
 
@@ -127,7 +157,7 @@ public final class SlashEffects {
 
     static {
         SlashPayload.clientHandler = payload -> ACTIVE.add(payload.knife() == SlashPayload.SHEARS
-                ? Slash.snip(payload.entityId(), Util.getMillis())
+                ? Slash.shears(payload.entityId(), Util.getMillis())
                 : new Slash(payload.entityId(), Util.getMillis(), com.omori.omorimod.item.KnifeKind.byOrdinal(payload.knife()).slashTint()));
     }
 
@@ -163,7 +193,7 @@ public final class SlashEffects {
         boolean flipped = Math.abs(cross) < 0.05F * Math.sqrt(x * x + y * y) ? (which & 1) == 1 : cross < 0;
         float turn = (float) Math.atan2(y, x) - (flipped ? GOES_FLIPPED : GOES);
         float aside = (which * 37 % 11 / 10F - 0.5F) * 0.16F, upBy = (which * 53 % 13 / 12F - 0.5F) * 0.22F;
-        ACTIVE.add(new Slash(on.getId(), Util.getMillis(), tint, frameMs, turn, flipped, size, aside, upBy, echoA | 0xFF000000, echoB | 0xFF000000, TEXTURE));
+        ACTIVE.add(new Slash(on.getId(), Util.getMillis(), tint, frameMs, turn, flipped, size, aside, upBy, echoA | 0xFF000000, echoB | 0xFF000000, Art.KNIFE));
         return new float[]{(float) Math.toDegrees(turn), flipped ? 1 : 0, (float) Math.toDegrees(Math.atan2(y, x))};
     }
 
@@ -176,23 +206,23 @@ public final class SlashEffects {
         long now = Util.getMillis();
         List<Integer> tints = new ArrayList<>();
         for (Slash slash : ACTIVE) {
-            if (slash.entityId == entityId && slash.texture == TEXTURE && slash.frame(now) >= 0) {
+            if (slash.entityId == entityId && slash.art == Art.KNIFE && slash.frame(now) >= 0) {
                 tints.add(slash.tint);
             }
         }
         return tints;
     }
 
-    /** For tests: how many of the shears' snips are on that one now. */
-    public static int snipsOn(int entityId) {
+    /** For tests: how many of the shears' cuts are on that one now. */
+    public static int shearsOn(int entityId) {
         long now = Util.getMillis();
-        int snips = 0;
+        int cuts = 0;
         for (Slash slash : ACTIVE) {
-            if (slash.entityId == entityId && slash.texture == SNIP && slash.frame(now) >= 0) {
-                snips++;
+            if (slash.entityId == entityId && slash.art == Art.SHEARS && slash.frame(now) >= 0) {
+                cuts++;
             }
         }
-        return snips;
+        return cuts;
     }
 
     /** For tests: how many cuts that go their own way have been drawn so far: over someone in the world, and over this client's own screen. */
@@ -254,7 +284,8 @@ public final class SlashEffects {
         // Slightly in front of the entity, towards the camera, so the body doesn't hide it.
         pose.translate(slash.aside * tall, slash.up * tall, spot.wide() * 0.7 + nearer);
         pose.mulPose(Axis.ZP.rotation(slash.turn));
-        float scale = tall * HEIGHT_PER_ENTITY_HEIGHT * slash.size / FRAME_H;
+        Art art = slash.art;
+        float scale = tall * slash.size * (art == Art.SHEARS ? BASIL_WIDE / art.w : HEIGHT_PER_ENTITY_HEIGHT / art.h);
         pose.scale(scale, -scale, scale);
         // (Across the way the picture's slash goes: down and to its right, or to its left the other way round. A cut:
         // its slash's own middle where its frame's would be.)
@@ -262,9 +293,9 @@ public final class SlashEffects {
         pose.translate((beside * 0.862F - MIDDLE_X * own) * side, -beside * 0.508F - MIDDLE_Y * own, 0);
 
         Matrix4f matrix = pose.last().pose();
-        VertexConsumer consumer = event.getMultiBufferSource().getBuffer(RenderType.text(slash.texture));
-        float x0 = -FRAME_W / 2F, x1 = FRAME_W / 2F, y0 = -FRAME_H / 2F, y1 = FRAME_H / 2F;
-        float v0 = (float) frame / FRAMES, v1 = (float) (frame + 1) / FRAMES, u0 = slash.flipped ? 1 : 0, u1 = 1 - u0;
+        VertexConsumer consumer = event.getMultiBufferSource().getBuffer(RenderType.text(art.texture));
+        float x0 = -art.w / 2F, x1 = art.w / 2F, y0 = -art.h / 2F, y1 = art.h / 2F;
+        float v0 = (float) frame / art.frames, v1 = (float) (frame + 1) / art.frames, u0 = slash.flipped ? 1 : 0, u1 = 1 - u0;
         int light = SpriteSink.FULL_BRIGHT;
         consumer.addVertex(matrix, x0, y0, 0).setColor(tint).setUv(u0, v0).setLight(light);
         consumer.addVertex(matrix, x0, y1, 0).setColor(tint).setUv(u0, v1).setLight(light);
@@ -307,7 +338,9 @@ public final class SlashEffects {
     }
 
     private static void drawOnScreen(GuiGraphics graphics, Slash slash, int frame, int tint, float beside) {
-        float height = graphics.guiHeight() * SCREEN_HEIGHT_SHARE * Math.min(slash.size, MOST_ON_SCREEN), scale = height / FRAME_H;
+        Art art = slash.art;
+        float height = graphics.guiHeight() * SCREEN_HEIGHT_SHARE * Math.min(slash.size, MOST_ON_SCREEN);
+        float scale = art == Art.SHEARS ? graphics.guiWidth() * BASIL_ON_SCREEN / art.w : height / art.h;
         PoseStack pose = graphics.pose();
         pose.pushPose();
         // (The screen's own way: down is more. Turned the same way round as it is seen over anyone else.)
@@ -315,10 +348,10 @@ public final class SlashEffects {
         pose.mulPose(Axis.ZP.rotation(-slash.turn));
         pose.scale(scale, scale, 1);
         float side = slash.flipped ? -1 : 1, own = slash.echoA != 0 ? 1 : 0;
-        pose.translate((beside * 0.862F - MIDDLE_X * own) * side - FRAME_W / 2F, -beside * 0.508F - MIDDLE_Y * own - FRAME_H / 2F, 0);
+        pose.translate((beside * 0.862F - MIDDLE_X * own) * side - art.w / 2F, -beside * 0.508F - MIDDLE_Y * own - art.h / 2F, 0);
         RenderSystem.enableBlend();
         graphics.setColor((tint >> 16 & 255) / 255F, (tint >> 8 & 255) / 255F, (tint & 255) / 255F, (tint >>> 24) / 255F);
-        graphics.blit(slash.texture, 0, 0, FRAME_W, FRAME_H, slash.flipped ? FRAME_W : 0, frame * FRAME_H, slash.flipped ? -FRAME_W : FRAME_W, FRAME_H, FRAME_W, FRAME_H * FRAMES);
+        graphics.blit(art.texture, 0, 0, art.w, art.h, slash.flipped ? art.w : 0, frame * art.h, slash.flipped ? -art.w : art.w, art.h, art.w, art.h * art.frames);
         graphics.setColor(1, 1, 1, 1);
         RenderSystem.disableBlend();
         pose.popPose();

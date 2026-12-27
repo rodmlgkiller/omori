@@ -30,10 +30,12 @@ import java.util.UUID;
  * que esta apuntando, rapidamente despues de eso salen creciendo del suelo en patrones irregulares y mas dispersos entre
  * si flores gladius rosas en modelo de cubos [...] incinadas hacia la direccion opuesta de stranger, como estacas de puas,
  * estas al golpear haran un daño considerable que ignorara armadura".
+ * Later the same day: "las gladius deben salir bas y en patrones mas irregulares el pasillo rojo es solo orientativo de
+ * por donde van a salir pero que se salgan del patron" (more of them, more irregular, out of the corridor's lines).
  * <p>
  * It raises the shears and drives them into the boards (STABS): a red corridor shows along where it looks; MARKED ticks
- * after, pink gladioli come out of it in a wave going away from it, scattered, each leaning away from it; they stand a
- * while as stakes and sink back. Each call strikes one once, whether as they come out or walked into afterwards, and
+ * after, pink gladioli come out in a wave going away from it: in clumps and gaps, many beside the corridor and past its
+ * end (it only shows roughly where), each leaning away from it; they stand a while as stakes and sink back. Each call strikes one once, whether as they come out or walked into afterwards, and
  * nothing of armor or DEFENSE takes any of it away (StrangerFight#hitThrough).
  * <p>
  * The server keeps them and does their harm; each client draws them from the same times (client/stranger/GladiusRenderer).
@@ -44,6 +46,8 @@ public final class Gladius {
     public static final int STABS = 10, MARKED = 14, GROWS = 4, STANDS = 50, SINKS = 12;
     /** Blocks: the corridor's length at most and its width. */
     public static final double LENGTH = 16, WIDTH = 2.8;
+    /** How far off the corridor's line they may come up, and past its end; how near one another (blocks). */
+    public static final double SPREAD = 3.2, PAST = 1.5, APART = 0.6;
     /** How near its stem counts as struck (blocks, beyond the body's own box): its blossoms and leaves round it. */
     private static final double THICK = 0.22;
 
@@ -100,7 +104,7 @@ public final class Gladius {
         Vec3 away = flower.at.subtract(cast.feet).multiply(1, 0, 1);
         away = away.lengthSqr() < 0.01 ? cast.way : away.normalize();
         RandomSource random = RandomSource.create(flower.seed * 17L + 3);
-        double tilt = 0.55 + random.nextDouble() * 0.3, turn = (random.nextDouble() - 0.5) * 0.5;
+        double tilt = 0.35 + random.nextDouble() * 0.6, turn = (random.nextDouble() - 0.5) * 0.9;
         double cos = Math.cos(turn), sin = Math.sin(turn);
         Vec3 flat = new Vec3(away.x * cos - away.z * sin, 0, away.x * sin + away.z * cos);
         return flat.scale(Math.sin(tilt)).add(0, Math.cos(tilt), 0);
@@ -124,19 +128,32 @@ public final class Gladius {
         }
         length = Math.max(length, 2);
         List<Flower> flowers = new ArrayList<>();
-        for (double far = 0.5; far < length; far += 0.7 + random.nextDouble() * 0.55) {
-            int here = random.nextFloat() < 0.4F ? 2 : 1;
-            for (int i = 0; i < here; i++) {
-                double off = (random.nextDouble() - 0.5) * (WIDTH - 0.6);
-                Vec3 at = start.add(way.scale(far + (random.nextDouble() - 0.5) * 0.5)).add(side.scale(off));
-                if (!inside(at, stage, 0.25) || flowers.stream().anyMatch(f -> f.at.distanceTo(at) < 0.8)) {
-                    continue;
-                }
-                flowers.add(new Flower(at, STABS + MARKED + (int) (far * 0.4) + random.nextInt(3), 0.8F + random.nextFloat() * 0.4F,
-                        random.nextInt()));
+        // Clumps along the way, off its line to one side or the other, with gaps between them.
+        for (double far = 0.3; far < length + PAST; far += 0.7 + random.nextDouble() * 1.1) {
+            double off = random.nextGaussian() * 1.0;
+            for (int i = 1 + random.nextInt(5); i > 0; i--) {
+                double along = far + random.nextGaussian() * 0.55, aside = off + random.nextGaussian() * 0.6;
+                grow(flowers, start, way, side, along, aside, foot, stage, random);
             }
         }
+        // And strays, anywhere about it.
+        for (int i = (int) (length * 0.6); i > 0; i--) {
+            double along = random.nextDouble() * (length + PAST), aside = (random.nextDouble() - 0.5) * 2 * SPREAD;
+            grow(flowers, start, way, side, along, aside, foot, stage, random);
+        }
         return new Cast(foot, way, length, flowers);
+    }
+
+    /** A flower {@code along} the way from {@code start} and {@code aside} of it, if there is room for one. */
+    private static void grow(List<Flower> flowers, Vec3 start, Vec3 way, Vec3 side, double along, double aside, Vec3 foot,
+                             AABB stage, RandomSource random) {
+        Vec3 at = start.add(way.scale(along)).add(side.scale(aside));
+        if (along < 0 || Math.abs(aside) > SPREAD || !inside(at, stage, 0.25) || at.distanceTo(foot) < 1.1
+                || flowers.stream().anyMatch(f -> f.at.distanceTo(at) < APART)) {
+            return;
+        }
+        flowers.add(new Flower(at, STABS + MARKED + (int) (along * 0.4) + random.nextInt(7), 0.7F + random.nextFloat() * 0.65F,
+                random.nextInt()));
     }
 
     private static boolean inside(Vec3 at, AABB stage, double edge) {

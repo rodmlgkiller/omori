@@ -37,7 +37,8 @@ import java.util.UUID;
  * patrones y tamaños, los cactus saldran de espacios del suelo previamente marcados con rojo, desenterrandose con
  * particulas de tierra, estos haran daño de contacto y empujaran ligeramente [...] despues de 20-30 segundos [...] se
  * comienzan a enterrar solos y desaparecen, golpear con el click los cactus los daña proporcionalmente a lo cargado
- * [...] de 3 golpes completamente cargados se romperan [...] pincharse con un cactus dara 5 segundos [...] sangrado".
+ * [...] de 3 golpes completamente cargados se romperan [...] pincharse con un cactus dara 5 segundos [...] sangrado"; later
+ * the same day: "que los cactuses aguanten 2 golpes cargados en vez de 3".
  * <p>
  * It is at the floor, ages by its own ticks: marked (red, on the boards), rising out of them, standing, sinking back.
  * Drawn by client/stranger/CactusRenderer out of its shape, size and flower.
@@ -47,7 +48,7 @@ public final class StrangerCactus extends Entity {
     /** Ticks: coming up out of the floor; going back into it. */
     public static final int RISES = 12, SINKS = 24;
     /** Fully charged hits that break it. */
-    public static final float BREAKS = 3;
+    public static final float BREAKS = 2;
     /** How long a push from it lasts before another (ticks). */
     private static final int PUSH_EVERY = 8;
 
