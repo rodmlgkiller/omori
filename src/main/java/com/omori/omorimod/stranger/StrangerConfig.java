@@ -17,7 +17,7 @@ public final class StrangerConfig {
         builder.push("stranger");
         HEART = builder.comment("STRANGER's HEART in its fight (1024 is the most a player can have).")
                 .defineInRange("strangerHeart", HEART_DEFAULT, 20, 1024);
-        DAMAGE = builder.comment("Times STRANGER's hits (GARDEN SHEARS and WILTED VINES).")
+        DAMAGE = builder.comment("Times STRANGER's hits (GARDEN SHEARS, WILTED VINES, cacti, GLADIUS and ROSE).")
                 .defineInRange("strangerDamage", 1.0, 0.1, 5.0);
         builder.pop();
         SPEC = builder.build();
