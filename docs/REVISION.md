@@ -2551,3 +2551,63 @@ The user: "que coja las tijeras de podar en la mano izquierda, y hazle un corte 
   heart), then slivers; tilted its own way each time. The knife's sound and the HEART taken stay (the user's earlier
   "sonidos como el cuchillo de omori").
 - Test section church_stranger (62 checks, 0 failures). Sheet: docs/stranger/church_6_left_hand.png. No downloads.
+
+## STRANGER fights: FLOWER CROWN's vines and the cacti (2026-12-27)
+
+The user: "que tenga armadura como la de omori, pensado para un boss de nivel 45, tendra 999 de vida, se que es mucho ya
+lo bajare si veo que es demasiado, mejor ponle la skill de flower crown pero haz las vines que salen de esa skill modelo
+de cubos con los pinchos en sprite normal. estas vines primero marcaran con un hilo rojo parpadeando hacia donde van a
+salir y despues saldran superapido empalando a esa posicion, estas ignoraran iframes y seguiran haciendo daño mientras se
+retraen desde donde salieron, saldran de 20-42 disparadas, seran un patron muy dificil de esquivar". And: "otra skill
+sera llenar el estadio de cactus prioritariamente rodeando a stranger para cubrirlo, estos seran cactus hechos modelo de
+cubos con spinas hechas tambien en sprite de 1 cara, puede haberlos con flor o sin flor de diferentes patrones y tamaños,
+los cactus saldran de espacios del suelo previamente marcados con rojo, desenterrandose con particulas de tierra, estos
+haran daño de contacto y empujaran ligeramente al hacer contacto con ellos, despues de 20-30 segundos existiendo se
+comienzan a enterrar solos y desaparecen, golpear con el click los cactus los daña proporcionalmente a lo cargado que
+estubiera el ataque de 3 golpes completamente cargados se romperan el cactus, añade las particulas y efectos que
+consideres ademas pincharse con un cactus dara 5 segundos del efecto de sangrado, que las vines tambien den ese efecto de
+la misma manera". (Next ability: the user's, later.)
+
+The fight (`stranger/StrangerFight`, `StrangerBrain`):
+
+- Begins 2 s after an OMORI stands on the stage (the church's scene over). Creative doesn't start it; spectators don't
+  count. The FEARS' red bar, "STRANGER". With nobody there for 3 s (dead, WHITE SPACE) it begins again from nothing.
+- Beaten: it goes to pieces and is gone for those who fought it (`STRANGER_BEATEN`); `/vastforest church reset` brings it
+  back. Until beaten, landing on the church's landing takes OMORI straight back to the stage.
+- 999 HEART. Armor: the DEFENSE of an OMORI of level 45 as STRESSED OUT has it (58.5), on OMORI's curve.
+- Settings (`omori-stranger-server.toml`, editable in game): `strangerHeart` (20 to 1024), `strangerDamage` (0.1 to 5).
+- It comes after the nearest (running from far off), goes round them up close and cuts with the shears every second; it
+  never leaves the stage.
+
+FLOWER CROWN (`stranger/WiltedVines`, the Dreamer mod calls it WILTED VINES):
+
+- Called first after 2 s, then every 4.5 to 6.5 s; it stands raising the shears as it does.
+- 20 to 42 vines. The red thread blinks from where each comes out to where it goes (0.8 s), then it shoots out (3 ticks),
+  stays (0.4 s) and draws back into where it came from (0.4 s).
+- About a third go after OMORI (where they are, or where they will be if they keep on: from the sides, over them, out of
+  the floor); the rest cross the place about them.
+- Each strikes once on its way out and once on its way back, whatever the hurt cooldown, and gives BLEEDING for 5 s.
+- Cube models with thorns as flat sprites.
+
+CACTUS (`stranger/CactusField`, `StrangerCactus`):
+
+- Called first after 10 s, then 10 s after the last is gone. Two rings about STRANGER (the inner one shut, the outer one
+  open here and there) and up to 36 over the stage.
+- Marked red on the boards, then they come up with earth flying, in a wave outward.
+- Column, arm, two arms, barrel or cluster; flowers in four colours or none; sizes 0.85 to 1.25. Spines are one-faced sprites.
+- Touching one hurts, pushes a little (again every 0.4 s) and gives BLEEDING for 5 s.
+- Each stands 20 to 30 s, then buries itself. A left click damages it by how charged the attack is: three fully charged
+  blows break it (chips, petals and earth). STRANGER's own attacks don't.
+- While its rings stand, STRANGER stays among them and lets OMORI come to it.
+
+Damage, for an OMORI of level 45 (318 HEART), after its DEFENSE and with STRESSED OUT's ATTACK: shears about 12% (about
+40), a vine about 7% each way (about 23), a cactus prick about 6% (about 19), BLEEDING on top.
+
+OMORI's hits on it (999 HEART, DEFENSE 58.5), measured: knife 0.6 to 0.8, STAB 1.5, STAB while SAD 41 (DEFENSE ignored).
+A whole volley cast at an OMORI that stands still takes all its HEART (its plot armor saves it once).
+
+Decisions taken alone, to review: the damage shares; the vines' timing and aim; the cacti's layout, count, sizes and
+colours; how often each is called; the 2 s before it begins; no reward for beating it yet; the art (vine bark, thorns,
+cactus skin and spines: `tools/stranger/FightArt`, our own drawings, not OMORI's nor the Dreamer mod's).
+
+No downloads. Tests: `church_stranger`, `church_stranger_fight`, `config_screen` (126 checks, 0 failures).
