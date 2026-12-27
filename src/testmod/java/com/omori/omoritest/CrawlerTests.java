@@ -4,13 +4,17 @@ import com.omori.omorimod.blackspace.BlackSpace;
 import com.omori.omorimod.blackspace.BlackSpaceSequence;
 import com.omori.omorimod.blackspace.DroppedKeys;
 import com.omori.omorimod.client.CinematicScreen;
+import com.omori.omorimod.client.NowPlaying;
 import com.omori.omorimod.client.crawler.CrawlerClient;
+import com.omori.omorimod.client.crawler.CrawlerMusic;
 import com.omori.omorimod.crawler.CrawlerFight;
 import com.omori.omorimod.crawler.KingCrawler;
 import com.omori.omorimod.faceless.FacelessMob;
 import com.omori.omorimod.glitch.GlitchSproutMole;
+import com.omori.omorimod.sound.ModSounds;
 import net.minecraft.client.Minecraft;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.sounds.Music;
 import net.minecraft.world.phys.Vec3;
 
 import static com.omori.omoritest.OmoriTestMod.*;
@@ -79,7 +83,9 @@ final class CrawlerTests {
             put(player, CrawlerFight.keyAt().add(-16, 0, 1));
             return CrawlerFight.boss() == null;
         });
+        Music numbers = new Music(ModSounds.HEADSPACE_MUSIC.get("bs_numbered"), 0, 0, true);
         step(20, () -> {
+            check("its map's own music, Numbers", mc.getMusicManager().isPlayingMusic(numbers) && "none".equals(CrawlerMusic.stateForTests()));
             check("its key seen at the far end", CrawlerClient.key() != null);
             cameraAt(CrawlerFight.keyAt().add(-6, 2, 1), CrawlerFight.keyAt().add(0, 1, 0));
         });
@@ -92,6 +98,8 @@ final class CrawlerTests {
         });
         serverUntil(20, "it comes", player -> CrawlerFight.boss() != null && CrawlerFight.boss().act() == KingCrawler.Act.COME);
         until(20, "...watched", () -> CrawlerClient.playing() && mc.screen instanceof CinematicScreen);
+        until(10, "...the map's music quiet as it comes, Stasis not yet",
+                () -> "quiet".equals(CrawlerMusic.stateForTests()) && !mc.getMusicManager().isPlayingMusic(numbers));
         for (int i = 0; i < 18; i++) {
             int n = i;
             step(i == 0 ? 6 : 9, () -> screenshot("omoritest_king_come" + (n < 10 ? "0" : "") + n + ".png"));
@@ -103,6 +111,9 @@ final class CrawlerTests {
             LOGGER.info("[OMORITEST] KING CRAWLER HEART {} x{}, pieces {}; OMORI's {}", boss.getMaxHealth(), boss.heartScale(), boss.piecesForTests().size(), player.getMaxHealth());
             return boss.fights() && boss.piecesForTests().size() == KingCrawler.SEGMENTS;
         });
+        until(10, "...Stasis playing, its name in the corner, and whose it is a remix of", () -> "fight".equals(CrawlerMusic.stateForTests())
+                && "Stasis".equals(NowPlaying.shownForTests()) && "Sweet Paralysis - Pedro Silva".equals(NowPlaying.originalShownForTests()));
+        step(10, () -> screenshot("omoritest_king_stasis.png"));
         step(4, () -> screenshot("omoritest_king_eyes.png"));
         look(6, 2, 2, 1.8);
         step(3, () -> screenshot("omoritest_king_front.png"));
@@ -309,6 +320,11 @@ final class CrawlerTests {
             return t > 800 && kinds.size() >= 5 && hits[0] >= 3;
         });
         step(1, () -> LOGGER.info("[OMORITEST] it did {}; its faceless ones {}", kinds, dives));
+        step(1, () -> {
+            int played = CrawlerMusic.playedForTests();
+            LOGGER.info("[OMORITEST] Stasis on for {} ticks (one play of it: 1382)", played);
+            check("...past its end: round again and still playing", played > 1423 && "fight".equals(CrawlerMusic.stateForTests()));
+        });
         serverCheck(1, "hurt badly", player -> {
             KingCrawler.holdForTests = true;
             CrawlerFight.boss().setHealth(CrawlerFight.boss().getMaxHealth() * 0.1F);
@@ -324,11 +340,19 @@ final class CrawlerTests {
             return CrawlerFight.boss().isDeadOrDying();
         });
         for (int t : new int[]{20, 50, 80, 98, 104}) {
-            step(t == 20 ? 20 : t == 98 ? 18 : t == 104 ? 6 : 30, () -> screenshot("omoritest_king_dies" + t + ".png"));
+            step(t == 20 ? 20 : t == 98 ? 18 : t == 104 ? 6 : 30, () -> {
+                screenshot("omoritest_king_dies" + t + ".png");
+                if (t == 20) {
+                    check("beaten: Stasis fading away", "fading".equals(CrawlerMusic.stateForTests()));
+                } else if (t == 80) {
+                    check("...gone quiet while it bursts", "quiet".equals(CrawlerMusic.stateForTests()));
+                }
+            });
         }
         serverUntil(40, "...gone, none of its brood left, the key on the ground", player -> CrawlerFight.boss() == null && DroppedKeys.at(player, MAP) != null
                 && player.level().getEntitiesOfClass(net.minecraft.world.entity.Mob.class, player.getBoundingBox().inflate(80),
                 m -> m instanceof FacelessMob || m instanceof GlitchSproutMole || m instanceof com.omori.omorimod.crawler.CrawlerSegment).isEmpty());
+        until(40, "...Numbers back", () -> "none".equals(CrawlerMusic.stateForTests()) && mc.getMusicManager().isPlayingMusic(numbers));
         step(20, () -> screenshot("omoritest_king_left.png"));
         step(1, () -> cameraAt(null, null));
         serverCheck(1, "to the key", player -> {

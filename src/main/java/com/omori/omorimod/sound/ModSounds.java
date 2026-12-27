@@ -140,6 +140,8 @@ public final class ModSounds {
      * first phase, the white noise under it (amb_white_noise), as troop 891 has them. */
     public static final DeferredHolder<SoundEvent, SoundEvent> BOSS_OMORI_MUSIC = register("music.boss_omori");
     public static final DeferredHolder<SoundEvent, SoundEvent> BOSS_OMORI_NOISE = register("music.boss_omori_noise");
+    /** KING CRAWLER fought (client/crawler/CrawlerMusic): "Stasis", a remix of "Sweet Paralysis" (Pedro Silva), looping. */
+    public static final DeferredHolder<SoundEvent, SoundEvent> STASIS_MUSIC = register("music.boss_king_crawler");
     public static final DeferredHolder<SoundEvent, SoundEvent> MIRROR_GHOST = register("headspace.ghost_moving");
     /** A picnic eaten (OMORI's SE_Picnic). */
     public static final DeferredHolder<SoundEvent, SoundEvent> PICNIC = register("headspace.picnic");

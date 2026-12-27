@@ -72,6 +72,11 @@ public final class CrawlerClient {
         return king != null && king.fights();
     }
 
+    /** Whether it is about: coming, fought or going. */
+    public static boolean there() {
+        return king != null;
+    }
+
     /** Whether nothing is shown over it: any piece of its body, or it as it comes. */
     public static boolean bare(Entity entity) {
         return entity instanceof CrawlerSegment || entity instanceof KingCrawler k && k.act() == KingCrawler.Act.COME;

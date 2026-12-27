@@ -2864,3 +2864,25 @@ ENERGY ends with it); a skill on others counts as attacking; STRANGER's own parr
 its knees and its HERBAL REMEDY come sooner.
 
 No downloads. Tests: `charm_effects`, `church_stranger_fight`, `mari_fade`, `mari_toast`, `mari_wait_hit`, `plot_armor`.
+
+## KING CRAWLER fought to "Stasis" (2026-12-27)
+
+The user: "ponla como musica de boss para el el king crawler, como esta es una cancion remix su discor sera el disco negro
+pero con color rojo en vez de negro, su nombre sera "Stasis" y al lado saldra el nombre original de la cancion con los
+creditos del creador la cancion original es sweet paralisis".
+
+- "Stasis" (`sounds/music/stasis.ogg`, the loop made for the user from their file: 69.12 s, 36 bars at 125 BPM) plays in
+  INCUBATION CHAMBER from the moment KING CRAWLER's fight begins till it is over, round and round without a gap: a sound
+  looping by itself (`client/crawler/CrawlerMusic`), not Minecraft's `Music`, which would start it over after one.
+  Checked with Minecraft's own ogg decoder: exactly its 3,317,760 samples a turn.
+- The chamber's own music (Numbers) stops as it comes, is back once it is gone: quiet while it comes and while it bursts.
+  Beaten (or gone), Stasis fades in 3 s; OMORI defeated, at once.
+- Its box (`now_playing.json`): a red record (`vinyl_red.png`, the black and white one with red for black:
+  `tools/RedVinyl`), "Stasis", beside it "(Sweet Paralysis - Pedro Silva)", under it "Remix"; 69.12 s of it.
+  (Sweet Paralysis is track 76 of the official soundtrack, Pedro Silva's: its theme against KING CRAWLER and the other
+  King in OMORI.)
+
+Decisions taken alone, to review: quiet while it comes (not Numbers), and Stasis from the fight's start, not from the
+ground's first trembling; "Remix" under its title; volume 0.9, as OMORI's own boss theme's.
+
+No downloads. Tests: `bs_17_king`.

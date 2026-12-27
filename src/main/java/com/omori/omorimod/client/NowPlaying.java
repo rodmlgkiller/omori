@@ -39,7 +39,8 @@ import java.util.Map;
 /**
  * OMORI's songs as they start (assets/omori/now_playing.json: the official soundtrack's titles and composers): a little
  * box slides up at the bottom right (clear of OMORI's portrait, bottom left, and of the hotbar's bars) with its record
- * spinning (the official vinyls: the white one, or the black and white one), its title, who wrote it, and how far into
+ * spinning (the official vinyls: the white one, or the black and white one; a remix's, the black one in red,
+ * tools/RedVinyl), its title (a remix's: beside it, the song it remixes and its maker), who wrote it, and how far into
  * it it is, [-----] 0.03-4.32; three seconds later it slides away by itself. In the pause menu it is up again, over the
  * menu above its switch, for the song playing then (paused with the game, its record still). Played over again
  * (looping, or started again straight after it was over), a song isn't up again by itself; stopped, it is forgotten.
@@ -48,11 +49,12 @@ import java.util.Map;
 @EventBusSubscriber(modid = OmoriMod.MOD_ID, value = Dist.CLIENT)
 public final class NowPlaying {
 
-    private record Song(int track, String title, String composer, float seconds, boolean dark) {
+    private record Song(int track, String title, @Nullable String original, String composer, float seconds, ResourceLocation vinyl) {
     }
 
     private static final ResourceLocation VINYL_WHITE = OmoriSprites.rl("textures/gui/now_playing/vinyl_white.png");
     private static final ResourceLocation VINYL_DARK = OmoriSprites.rl("textures/gui/now_playing/vinyl_dark.png");
+    private static final ResourceLocation VINYL_RED = OmoriSprites.rl("textures/gui/now_playing/vinyl_red.png");
     private static final ResourceLocation LAYER_ID = OmoriSprites.rl("now_playing");
     /** Sliding up or away: this long (ticks). */
     private static final float SLIDE = 8;
@@ -103,8 +105,14 @@ public final class NowPlaying {
             for (Map.Entry<String, JsonElement> e : root.entrySet()) {
                 if (!e.getValue().isJsonObject()) continue;
                 JsonObject s = e.getValue().getAsJsonObject();
+                ResourceLocation vinyl = switch (s.get("disc").getAsString()) {
+                    case "dark" -> VINYL_DARK;
+                    case "red" -> VINYL_RED;
+                    default -> VINYL_WHITE;
+                };
                 songs.put(OmoriSprites.rl(e.getKey()), new Song(s.get("track").getAsInt(), s.get("title").getAsString(),
-                        s.get("composer").getAsString(), s.get("seconds").getAsFloat(), "dark".equals(s.get("disc").getAsString())));
+                        s.has("original") ? s.get("original").getAsString() : null, s.get("composer").getAsString(),
+                        s.get("seconds").getAsFloat(), vinyl));
             }
         } catch (java.io.IOException e) {
             throw new IllegalStateException("Can't read OMORI's songs", e);
@@ -116,6 +124,12 @@ public final class NowPlaying {
     @Nullable
     public static String shownForTests() {
         return wanted() ? song.title : null;
+    }
+
+    /** For tests: what is beside that title (a remix's original and its maker), or null. */
+    @Nullable
+    public static String originalShownForTests() {
+        return wanted() ? song.original : null;
     }
 
     @SubscribeEvent
@@ -216,7 +230,10 @@ public final class NowPlaying {
         int passed = Math.min(DASHES, (int) (DASHES * seconds / s.seconds));
         String time = " " + clock(seconds) + "-" + clock(s.seconds);
         String bar = "[" + "-".repeat(DASHES) + "]" + time;
-        int textW = Math.max(font.width(s.title), (int) Math.ceil(Math.max(font.width(s.composer), font.width(bar)) * SMALL));
+        // (A remix: "(its original - its maker)" beside its title, small.)
+        String original = s.original == null ? null : "(" + s.original + ")";
+        int titleW = font.width(s.title) + (original == null ? 0 : 4 + (int) Math.ceil(font.width(original) * SMALL));
+        int textW = Math.max(titleW, (int) Math.ceil(Math.max(font.width(s.composer), font.width(bar)) * SMALL));
         // (Laid out full size, drawn SIZE of it.)
         int disc = 22, w = 4 + disc + 5 + textW + 6, h = 32;
         int boxW = Mth.ceil(w * SIZE), boxH = Mth.ceil(h * SIZE);
@@ -249,10 +266,18 @@ public final class NowPlaying {
         g.pose().pushPose();
         g.pose().translate(4 + disc / 2F, h / 2F, 0);
         g.pose().mulPose(Axis.ZP.rotationDegrees(turn));
-        g.blit(s.dark ? VINYL_DARK : VINYL_WHITE, -disc / 2, -disc / 2, disc, disc, 0, 0, 64, 64, 64, 64);
+        g.blit(s.vinyl, -disc / 2, -disc / 2, disc, disc, 0, 0, 64, 64, 64, 64);
         g.pose().popPose();
         int tx = 4 + disc + 5;
         g.drawString(font, s.title, tx, 4, 0xFFFFFFFF, false);
+        if (original != null) {
+            g.pose().pushPose();
+            // (Its foot on the title's.)
+            g.pose().translate(tx + font.width(s.title) + 4, 4 + font.lineHeight * (1 - SMALL), 0);
+            g.pose().scale(SMALL, SMALL, 1);
+            g.drawString(font, original, 0, 0, 0xFFB4B4B4, false);
+            g.pose().popPose();
+        }
         g.pose().pushPose();
         g.pose().translate(tx, 14, 0);
         g.pose().scale(SMALL, SMALL, 1);

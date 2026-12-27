@@ -169,6 +169,11 @@ public final class HeadspaceClient {
             event.setMusic(null);
             return;
         }
+        if (com.omori.omorimod.client.crawler.CrawlerMusic.ownsMusic()) {
+            // KING CRAWLER there: its own, "Stasis" (looping by itself), or quiet as it comes and goes.
+            event.setMusic(null);
+            return;
+        }
         if (com.omori.omorimod.client.kitekid.KiteKidClient.fightNear()) {
             // KITE KID turning round (quiet), fought ("Fade"), going (quiet).
             event.setMusic(com.omori.omorimod.client.kitekid.KiteKidClient.music());
