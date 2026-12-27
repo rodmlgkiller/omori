@@ -15,10 +15,14 @@ import java.util.function.Consumer;
 /**
  * Server -> client: an omori player swung its knife at entity {@code entityId}; show OMORI's slash on it (and over
  * the whole screen if it is the local player). {@code knife}: which of OMORI's knives it was (KnifeKind's place among
- * them: the RED KNIFE's slash is red). The client registers itself in {@link #clientHandler}.
+ * them: the RED KNIFE's slash is red), or {@link #SHEARS}: a swing of STRANGER's GARDEN SHEARS, their own cut instead.
+ * The client registers itself in {@link #clientHandler}.
  */
 @EventBusSubscriber(modid = OmoriMod.MOD_ID)
 public record SlashPayload(int entityId, int knife) implements CustomPacketPayload {
+
+    /** In place of a knife's ordinal: STRANGER's GARDEN SHEARS, their own cut (client/SlashEffects). */
+    public static final int SHEARS = -1;
 
     public static final Type<SlashPayload> TYPE =
             new Type<>(ResourceLocation.fromNamespaceAndPath(OmoriMod.MOD_ID, "slash"));

@@ -2540,3 +2540,14 @@ dreamer prelude que tengo instalado en mi omori".
   img/system/itemImportant.png (270,358 B).
 - Test sections bs_church and church_stranger (102 checks, 0 failures; church_stranger again with close views of the
   shears, 62 checks, 0 failures). Sheet: docs/stranger/church_5_shears.png.
+
+## STRANGER: left handed, the shears' own cut (2026-12-27)
+
+The user: "que coja las tijeras de podar en la mano izquierda, y hazle un corte diferente al del cuchillo de omori".
+
+- STRANGER holds the GARDEN SHEARS in its left hand (its main arm is the left one).
+- A hit of the shears shows their own snip instead of a knife's slash (`tools/stranger/SnipArt`, `textures/effect/snip.png`,
+  our own drawing): two blades of light closing on each other across the one hit, a star where they shut (red at its
+  heart), then slivers; tilted its own way each time. The knife's sound and the HEART taken stay (the user's earlier
+  "sonidos como el cuchillo de omori").
+- Test section church_stranger (62 checks, 0 failures). Sheet: docs/stranger/church_6_left_hand.png. No downloads.

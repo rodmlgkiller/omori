@@ -144,14 +144,15 @@ final class BlackSpaceFoesTests {
     }
 
     /**
-     * STRANGER on the RECITAL STAGE (the user, 2026-12-27): STRESSED OUT and nothing else; the GARDEN SHEARS in its hand,
-     * and a cut of theirs looks and sounds as a knife's.
+     * STRANGER on the RECITAL STAGE (the user, 2026-12-27): STRESSED OUT and nothing else; the GARDEN SHEARS in its left
+     * hand, and a cut of theirs their own snip, with a knife's sound and HEART shown.
      */
     private static void strangersShears(Minecraft mc) {
         var stressed = com.omori.omorimod.emotion.Emotion.STRESSED_OUT;
-        serverCheck(1, "STRANGER STRESSED OUT with the GARDEN SHEARS, and nothing makes it feel anything else", player -> {
+        serverCheck(1, "STRANGER STRESSED OUT with the GARDEN SHEARS in its left hand, and nothing makes it feel anything else", player -> {
             var stranger = com.omori.omorimod.headspace.ChurchStranger.standing();
             return stranger != null && com.omori.omorimod.item.GardenShearsItem.heldBy(stranger)
+                    && stranger.getMainArm() == net.minecraft.world.entity.HumanoidArm.LEFT
                     && com.omori.omorimod.emotion.EmotionUtil.get(stranger) == stressed
                     && !com.omori.omorimod.emotion.EmotionUtil.setAndSync(stranger, com.omori.omorimod.emotion.Emotion.HAPPY)
                     && !com.omori.omorimod.emotion.EmotionUtil.setAndSync(stranger, com.omori.omorimod.emotion.Emotion.NEUTRAL)
@@ -159,20 +160,25 @@ final class BlackSpaceFoesTests {
         });
         step(5, () -> {
             var seen = mc.level.getPlayerByUUID(com.omori.omorimod.headspace.StrangerPlayer.ID);
-            check("...and seen so: the shears in its hand, STRESSED OUT",
-                    seen != null && com.omori.omorimod.item.GardenShearsItem.heldBy(seen) && com.omori.omorimod.emotion.EmotionUtil.get(seen) == stressed);
+            check("...and seen so: the shears in its left hand, STRESSED OUT",
+                    seen != null && com.omori.omorimod.item.GardenShearsItem.heldBy(seen) && seen.getMainArm() == net.minecraft.world.entity.HumanoidArm.LEFT
+                            && com.omori.omorimod.emotion.EmotionUtil.get(seen) == stressed);
             screenshot("omoritest_stage_shears.png");
         });
-        // The shears in its hand, close: from its right (where its hand is), and from before it.
+        // The shears in its hand, close: from its left (where its hand is), and from before it.
         commands(1, "gamemode spectator");
         step(1, () -> mc.options.hideGui = true);
-        for (double[] view : new double[][]{{0, -2.2, 0}, {-2.0, -1.4, -55}}) {
+        // (Kept on the stage's own tiles: from off it, STRANGER goes, there being nobody on the stage.)
+        for (double[] view : new double[][]{{0, 1.7, 180, 1}, {-1.9, 1.3, -124, 2}}) {
             serverCheck(1, "(STRANGER seen close)", player -> {
                 var stranger = com.omori.omorimod.headspace.ChurchStranger.standing();
+                if (stranger == null) {
+                    return false;
+                }
                 player.connection.teleport(stranger.getX() + view[0], stranger.getY() - 0.2, stranger.getZ() + view[1], (float) view[2], 10);
                 return true;
             });
-            step(40, () -> screenshot("omoritest_stage_shears_" + (int) -view[2] + ".png"));
+            step(40, () -> screenshot("omoritest_stage_shears_" + (int) view[3] + ".png"));
         }
         step(1, () -> mc.options.hideGui = false);
         commands(1, "gamemode survival");
@@ -201,13 +207,16 @@ final class BlackSpaceFoesTests {
             stranger.attack(struck);
             return struck.getHealth() < struck.getMaxHealth();
         });
-        step(3, () -> {
+        step(2, () -> screenshot("omoritest_stage_shears_cut_0.png"));
+        step(1, () -> {
+            int snips = com.omori.omorimod.client.SlashEffects.snipsOn(golem[0]);
             var tints = com.omori.omorimod.client.SlashEffects.tintsOn(golem[0]);
-            check("...OMORI's slash over it, white as the SHINY KNIFE's (" + tints + ")", tints.size() == 1 && tints.get(0) == 0xFFFFFFFF);
+            check("...their own snip over it, not a knife's slash (" + snips + " snips, slashes " + tints + ")", snips == 1 && tints.isEmpty());
             check("...and the knife's sound", heard.stream().anyMatch(name -> name.equals(
                     com.omori.omorimod.sound.ModSounds.KNIFE_HIT.get().getLocation().toString())));
             screenshot("omoritest_stage_shears_cut.png");
         });
+        step(1, () -> screenshot("omoritest_stage_shears_cut_2.png"));
         serverCheck(20, "(the golem gone)", player -> {
             com.omori.omorimod.headspace.ChurchStranger.standing().level().getEntity(golem[0]).discard();
             return true;

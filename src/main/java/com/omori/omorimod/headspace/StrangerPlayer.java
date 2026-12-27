@@ -10,6 +10,7 @@ import com.omori.omorimod.testplayer.TestPlayers;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.entity.HumanoidArm;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.phys.Vec3;
@@ -20,7 +21,7 @@ import java.util.UUID;
 /**
  * STRANGER in the flesh, on the RECITAL STAGE (ChurchStranger): a player of the server's own with nobody behind it (as
  * testplayer/TestPlayer), BASIL's body with the user's skin (client: textures/entity/stranger_skin.png, his face in the
- * player list too), named STRANGER, the GARDEN SHEARS in its hand (item/GardenShearsItem). STRESSED OUT, and nothing
+ * player list too), named STRANGER, the GARDEN SHEARS in its left hand (item/GardenShearsItem). STRESSED OUT, and nothing
  * makes it feel anything else (emotion/EmotionUtil#canFeel). Its fight is not made yet: it only stands there, nothing
  * hurts it, nothing pushes it.
  */
@@ -44,6 +45,8 @@ public final class StrangerPlayer extends TestPlayer {
         // (Before it is anywhere: whoever sees it is told then.)
         stranger.setData(ModAttachments.EMOTION, Emotion.STRESSED_OUT);
         stranger.setItemSlot(EquipmentSlot.MAINHAND, new ItemStack(ModItems.GARDEN_SHEARS.get()));
+        // (In its left hand, the user's: it is left handed.)
+        stranger.setMainArm(HumanoidArm.LEFT);
         TestPlayers.join(stranger);
         return stranger;
     }
