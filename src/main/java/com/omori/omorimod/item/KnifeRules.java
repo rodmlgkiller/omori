@@ -210,7 +210,7 @@ public final class KnifeRules {
 
     /** The OMORI whose knife's hit that is (its own melee hit: no skill of its, nothing it threw), on someone else. */
     @Nullable
-    private static ServerPlayer knifeHit(DamageSource source, LivingEntity target) {
+    public static ServerPlayer knifeHit(DamageSource source, LivingEntity target) {
         return source.getEntity() instanceof ServerPlayer player && player != target && source.getDirectEntity() == player
                 && !source.is(OmoriDamageTypes.IS_SKILL) && isOmori(player) ? player : null;
     }

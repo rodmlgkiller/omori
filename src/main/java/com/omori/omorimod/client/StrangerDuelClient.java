@@ -92,8 +92,11 @@ public final class StrangerDuelClient {
             this.clip = clip;
         }
 
+        /** How fast it plays (its attack's, as the server has it come). */
+        float pace = 1;
+
         float time(float partial) {
-            return ticks - start + partial;
+            return (ticks - start + partial) * pace;
         }
 
         /** Its channels at {@code t} into {@code v}; how much of them shows. */
@@ -124,7 +127,7 @@ public final class StrangerDuelClient {
 
         boolean over() {
             // (One that holds its last pose waits for the next; not for ever.)
-            return clip != null && (clip.out > 0 ? ticks - start > clip.length + 1 : ticks - start > clip.length + 400)
+            return clip != null && (clip.out > 0 ? (ticks - start) * pace > clip.length + 1 : (ticks - start) * pace > clip.length + 400)
                     || clip == null && ticks - start > 1200;
         }
     }
@@ -146,8 +149,12 @@ public final class StrangerDuelClient {
     /** This client's OMORI in a clash or what ends it: with whom (-1: not), since when, how it ends (-1: still clashing). */
     private static int clashWith = -1;
     private static int endStart, endWon = -1;
-    /** Its right click parries until then (client ticks; 0: nothing coming); when the last window began. */
-    private static int parryUntil, parryFrom;
+    /**
+     * Its right click parries until then (client ticks; 0: nothing coming), from {@link #parryOpens}; when the attack
+     * began. Pressed before it opens: too early, that attack not to be turned aside any more.
+     */
+    private static int parryUntil, parryFrom, parryOpens;
+    private static boolean parryEarly;
     private static int ownParryAt = -1000;
     private static boolean chasing, parrySent;
     private static int dust, parriesSent;
@@ -180,12 +187,19 @@ public final class StrangerDuelClient {
         boolean mine = other == me.getId();
         switch (p.kind()) {
             case StrangerDuelPayload.STRIKE -> {
-                start(stranger, Kind.ATTACK, StrangerMotion.ATTACK);
-                face(stranger, other, p.next() + 8);
+                // (Its ticks to its hit, faster after each of OMORI's parries; value: the right click's window.)
+                int windUp = p.next();
+                float pace = com.omori.omorimod.stranger.StrangerDuel.STRIKE / (float) windUp;
+                start(stranger, Kind.ATTACK, StrangerMotion.ATTACK).pace = pace;
+                // (BASIL's attack over whom it strikes, its burst when the hit lands.)
+                SlashEffects.shears(other, pace);
+                face(stranger, other, windUp + 8);
                 if (mine && omori(me)) {
                     parryFrom = ticks;
-                    parryUntil = ticks + p.next();
+                    parryUntil = ticks + windUp;
+                    parryOpens = parryUntil - Math.round(p.value());
                     parrySent = false;
+                    parryEarly = false;
                 }
             }
             case StrangerDuelPayload.PARRIED -> {
@@ -464,12 +478,17 @@ public final class StrangerDuelClient {
         }
     }
 
-    /** Its right click while STRANGER's attack is coming: the parry. */
+    /** Its right click while STRANGER's attack is coming: the parry, if its window is open. */
     private static void parry() {
         if (parryUntil == 0 || ticks > parryUntil || parrySent) {
             return;
         }
         parrySent = true;
+        if (ticks < parryOpens) {
+            parryEarly = true;
+            Minecraft.getInstance().player.playSound(net.minecraft.sounds.SoundEvents.DISPENSER_FAIL, 0.6F, 1.4F);
+            return;
+        }
         parriesSent++;
         PacketDistributor.sendToServer(new StrangerDuelInputPayload(StrangerDuelInputPayload.PARRY));
     }
@@ -693,7 +712,9 @@ public final class StrangerDuelClient {
 
     /**
      * Its right click beside the crosshair while STRANGER's attack comes: the mod's mouse with its right button lit (as
-     * its other right clicks), twice as big, blinking; the time left to press it shrinking under it.
+     * its other right clicks), twice as big; the time left shrinking under it, gold where a press turns the attack aside,
+     * grey before that, the gold marked where it begins. Its button grey while it is too soon, blinking when the press
+     * turns it aside; green pressed; crossed out pressed too soon.
      */
     private static void renderPrompt(GuiGraphics graphics, DeltaTracker delta) {
         Minecraft mc = Minecraft.getInstance();
@@ -701,7 +722,9 @@ public final class StrangerDuelClient {
             return;
         }
         float partial = delta.getGameTimeDeltaPartialTick(false);
-        float left = Mth.clamp((parryUntil - ticks - partial) / Math.max(1, parryUntil - parryFrom), 0, 1);
+        int all = Math.max(1, parryUntil - parryFrom);
+        float left = Mth.clamp((parryUntil - ticks - partial) / all, 0, 1);
+        float zone = Mth.clamp((parryUntil - parryOpens) / (float) all, 0, 1);
         float in = Mth.clamp((ticks - parryFrom + partial) / 2F, 0, 1);
         int x = graphics.guiWidth() / 2 + 16, y = graphics.guiHeight() / 2 - 16;
         PoseStack pose = graphics.pose();
@@ -713,18 +736,32 @@ public final class StrangerDuelClient {
         RenderSystem.enableBlend();
         graphics.blit(MOUSE, 0, 0, MOUSE_W + 1, 0, MOUSE_W, MOUSE_H, MOUSE_W * 2 + 1, MOUSE_H);
         RenderSystem.disableBlend();
-        if (parrySent) {
+        if (parryEarly) {
+            graphics.fill(6, 1, 10, 5, 0xFF3A3A3A);
+            for (int i = 0; i < 4; i++) {
+                graphics.fill(6 + i, 1 + i, 7 + i, 2 + i, 0xFFFF4040);
+                graphics.fill(9 - i, 1 + i, 10 - i, 2 + i, 0xFFFF4040);
+            }
+        } else if (parrySent) {
             graphics.fill(6, 1, 10, 5, 0xFF9BE86A);
+        } else if (ticks < parryOpens) {
+            graphics.fill(6, 1, 10, 5, 0xFF6E6E6E);
         } else if (((ticks / 2) & 1) != 0) {
             graphics.fill(6, 1, 10, 5, 0xFFFFE070);
         }
         pose.popPose();
-        // Time left.
-        int white = 0xFFFFFFFF;
+        // Time left: gold within the window, grey before it, where it opens marked.
+        int white = 0xFFFFFFFF, gold = 0xFFFFD040, w = Math.round(22 * left), z = Math.round(22 * zone);
         graphics.fill(x - 1, y + 33, x + 23, y + 37, 0xFF000000);
-        graphics.fill(x, y + 34, x + Math.round(22 * left), y + 36, left > 0.35F ? white : 0xFFFF4040);
-        Component parry = OmoriMenuScreen.text(Component.translatable("gui.omori.duel.parry"));
-        graphics.drawString(mc.font, parry, x + 11 - mc.font.width(parry) / 2, y + 40, white, true);
+        graphics.fill(x, y + 34, x + Math.min(w, z), y + 36, gold);
+        if (w > z) {
+            graphics.fill(x + z, y + 34, x + w, y + 36, 0xFF8A8A8A);
+        }
+        if (z < 22) {
+            graphics.fill(x + z, y + 32, x + z + 1, y + 38, gold);
+        }
+        Component parry = OmoriMenuScreen.text(Component.translatable(parryEarly ? "gui.omori.duel.parry_early" : "gui.omori.duel.parry"));
+        graphics.drawString(mc.font, parry, x + 11 - mc.font.width(parry) / 2, y + 40, parryEarly ? 0xFFFF4040 : white, true);
     }
 
     // ---------------------------------------------------------------- over
@@ -753,11 +790,23 @@ public final class StrangerDuelClient {
 
     /**
      * ItemInHandLayerMixin, before a hand's item is drawn (the pose at the hand): while STRANGER drives its stab, its shears
-     * swung about the grip to lie along its arm, so they point into whom it stabs (held as usual, they pointed up).
+     * swung about the grip to lie along its arm, so they point into whom it stabs (held as usual, they pointed up); through
+     * its attack's swing, most of the way, so they cut across rather than pass upright.
      */
     public static void alongTheArm(net.minecraft.world.entity.LivingEntity entity, com.mojang.blaze3d.vertex.PoseStack pose) {
         Move move = MOVES.get(entity.getId());
-        if (move == null || move.kind != Kind.STAB_KICK) {
+        if (move == null) {
+            return;
+        }
+        if (move.kind == Kind.ATTACK) {
+            float at = move.time(0);
+            float share = FollowUpMotion.ease(at / 5) * (1 - FollowUpMotion.ease((at - 17) / 5));
+            if (share > 0) {
+                pose.mulPose(com.mojang.math.Axis.XP.rotationDegrees(-60 * share));
+            }
+            return;
+        }
+        if (move.kind != Kind.STAB_KICK) {
             return;
         }
         int age = ticks - move.start;
@@ -812,6 +861,16 @@ public final class StrangerDuelClient {
 
     public static int parriesSentForTests() {
         return parriesSent;
+    }
+
+    /** For tests: client ticks before the right click's window opens (not over 0: open). */
+    public static int opensInForTests() {
+        return parryOpens - ticks;
+    }
+
+    /** For tests: whether the last right click was too early. */
+    public static boolean earlyForTests() {
+        return parryEarly;
     }
 
     public static int dustForTests() {

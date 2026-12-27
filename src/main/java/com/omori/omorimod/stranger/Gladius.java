@@ -40,8 +40,14 @@ import java.util.UUID;
  */
 public final class Gladius {
 
-    /** Ticks: the shears raised; the corridor marked alone; a flower coming up; standing; going back down. */
-    public static final int STABS = 10, MARKED = 14, GROWS = 4, STANDS = 50, SINKS = 12;
+    /**
+     * Ticks: the shears raised; the corridor marked alone; a flower coming up; standing; going back down. The user
+     * (2026-12-27): "que el ataque de las gladius sea un 25% mas rapido": from 10, 14 and 4, and a wave of 0.4 a block.
+     */
+    public static final int STABS = 8, MARKED = 11, GROWS = 3, STANDS = 50, SINKS = 12;
+    /** Ticks a block along the corridor its wave takes; how much each flower may lag behind it. */
+    public static final double WAVE = 0.32;
+    private static final int LAG = 6;
     /** Blocks: the corridor's length at most and its width. */
     public static final double LENGTH = 16, WIDTH = 2.8;
     /** How far off the corridor's line they may come up, and past its end; how near one another (blocks). */
@@ -165,7 +171,7 @@ public final class Gladius {
         if (Double.isNaN(ground)) {
             return;
         }
-        flowers.add(new Flower(new Vec3(flat.x, ground, flat.z), STABS + MARKED + (int) (along * 0.4) + random.nextInt(7),
+        flowers.add(new Flower(new Vec3(flat.x, ground, flat.z), STABS + MARKED + (int) (along * WAVE) + random.nextInt(LAG),
                 0.7F + random.nextFloat() * 0.65F, random.nextInt()));
     }
 

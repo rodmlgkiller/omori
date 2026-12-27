@@ -399,6 +399,7 @@ public final class StrangerFight {
         int juice = StrangerConfig.juice();
         JuiceUtil.setAndSync(stranger, new Juice(juice, juice), false);
         DUEL.clear();
+        DUEL.newFight();
         if (bar != null) {
             bar.removeAllPlayers();
         }
@@ -412,6 +413,7 @@ public final class StrangerFight {
     /** From nothing again: back where it stood, whole, its vines gone, waiting. */
     private static void again(StrangerPlayer stranger) {
         DUEL.stop(stranger);
+        DUEL.newFight();
         stranger.fights(false);
         stranger.setHealth(stranger.getMaxHealth());
         int juice = StrangerConfig.juice();

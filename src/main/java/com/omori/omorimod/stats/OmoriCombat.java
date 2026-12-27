@@ -205,6 +205,29 @@ public final class OmoriCombat {
         }
     }
 
+    /** The least HEART a basic hit of an OMORI takes (the user, 2026-12-27: "como minimo 3 de daño"). */
+    public static final float BASIC_LEAST = 3;
+
+    /**
+     * After armor and before what may keep it from dying (LOWEST): an OMORI's basic hit that does harm takes at least
+     * BASIC_LEAST, whatever armor, DEFENSE or a foe's emotion leave of it (its miss and a parry of it are still nothing;
+     * onDamagePre takes the emotion's share off after this, so it is put in beforehand).
+     */
+    @SubscribeEvent(priority = EventPriority.LOW)
+    public static void onBasicHit(LivingDamageEvent.Pre event) {
+        LivingEntity target = event.getEntity();
+        if (target.level().isClientSide() || event.getNewDamage() <= 0
+                || com.omori.omorimod.item.KnifeRules.knifeHit(event.getSource(), target) == null) {
+            return;
+        }
+        double taken = event.getSource().is(DamageTypeTags.BYPASSES_ARMOR) ? 1 : EmotionEffects.damageTaken(EmotionUtil.get(target));
+        float scale = target instanceof com.omori.omorimod.foe.OmoriFoe foe ? Math.max(1, foe.heartScale()) : 1;
+        float least = (float) (BASIC_LEAST / scale / Math.max(0.01, taken));
+        if (event.getNewDamage() < least) {
+            event.setNewDamage(least);
+        }
+    }
+
     /**
      * After armor and before absorption: anyone SAD / ANGRY takes less / more (emotions.multiplyDamageTaken, see
      * EmotionEffects#damageTaken); anyone sad (omori or not, mobs too) pays part of the HP damage with JUICE, while it

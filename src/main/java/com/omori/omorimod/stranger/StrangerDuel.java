@@ -4,8 +4,8 @@ import com.omori.omorimod.abyss.TheAbyss;
 import com.omori.omorimod.effect.ModParticles;
 import com.omori.omorimod.followup.SadFollowUps;
 import com.omori.omorimod.headspace.StrangerPlayer;
+import com.omori.omorimod.juice.Juice;
 import com.omori.omorimod.juice.JuiceUtil;
-import com.omori.omorimod.network.SlashPayload;
 import com.omori.omorimod.network.StrangerDuelPayload;
 import com.omori.omorimod.skill.OmoriDamageTypes;
 import net.minecraft.core.particles.ParticleTypes;
@@ -48,6 +48,23 @@ public final class StrangerDuel {
     public static final float PARRY_CHANCE = 0.75F;
     /** Ticks: from its attack's start to its hit (BASIL's attack bursting); after it, before it moves on. */
     public static final int STRIKE = 16, RECOVERS = 8;
+    /**
+     * The user (2026-12-27): "que cada parry a un ataque basico de basil le gaste 5 de juice y los parrys se hagan
+     * progresivamente mas dificiles y rapidos cuantos mas aciertos de parry hayan habido en la pelea". JUICE each of
+     * OMORI's parries of its attack takes; the fastest its attack comes; the narrowest the moment a right click turns it
+     * aside (ticks before its hit); ticks its hit waits past that, for a click sent in time to get to it.
+     */
+    public static final int PARRY_JUICE = 5, FASTEST = 8, NARROWEST = 4, LATE = 2;
+
+    /** Its attack's ticks from its start to its hit, after {@code parried} of OMORI's parries: half a tick less each. */
+    public static int windUp(int parried) {
+        return Math.max(FASTEST, STRIKE - (parried + 1) / 2);
+    }
+
+    /** The last ticks of it in which a right click turns it aside: all of it at first, one less each parry. */
+    public static int window(int parried) {
+        return Math.max(NARROWEST, Math.min(STRIKE - parried, windUp(parried)));
+    }
     /** Ticks it reels, its attack turned aside. */
     public static final int REELS = 14;
     /** JUICE each of its skills takes. */
@@ -85,6 +102,8 @@ public final class StrangerDuel {
     private boolean healed;
     /** For tests: hits of its targets it turned aside; of its own its targets turned aside; what its last slash took. */
     private int parries, turns;
+    /** OMORI's parries of its attack in this fight; the ticks of the attack it is at. */
+    private int parried, windUp = STRIKE;
     private float slashed, stabbed;
 
     public Act act() {
@@ -131,6 +150,26 @@ public final class StrangerDuel {
         return t;
     }
 
+    /** OMORI's parries of its attack in this fight (each one the next comes harder). */
+    public int parried() {
+        return parried;
+    }
+
+    /** For tests: the ticks of the attack it is at, from its start to its hit. */
+    public int windUpForTests() {
+        return windUp;
+    }
+
+    /** For tests: as after {@code n} of OMORI's parries. */
+    public void parriedForTests(int n) {
+        parried = n;
+    }
+
+    /** A new fight: its attack as slow and as easy to turn aside as at first. */
+    void newFight() {
+        parried = 0;
+    }
+
     // ---------------------------------------------------------------- its attack
 
     /** Its attack with the shears at {@code target} begins, if it is free for it. */
@@ -139,10 +178,10 @@ public final class StrangerDuel {
             return false;
         }
         begin(Act.STRIKE, target);
-        send(self, StrangerDuelPayload.STRIKE, target, 0, STRIKE);
-        // (BASIL's attack over whom it strikes, as it begins: its burst when the hit lands.)
-        PacketDistributor.sendToPlayersTrackingEntityAndSelf(target, new SlashPayload(target.getId(), SlashPayload.SHEARS));
-        sound(self, SoundEvents.SHEEP_SHEAR, 0.7F, 1.4F);
+        windUp = windUp(parried);
+        // (The client starts BASIL's attack over whom it strikes as this gets to it, as fast as its own.)
+        send(self, StrangerDuelPayload.STRIKE, target, window(parried), windUp);
+        sound(self, SoundEvents.SHEEP_SHEAR, 0.7F, 1.4F * STRIKE / windUp);
         return true;
     }
 
@@ -157,10 +196,13 @@ public final class StrangerDuel {
 
     /** {@code player} right clicked: its attack turned aside, if it was coming at it. */
     void playerParry(StrangerPlayer self, ServerPlayer player) {
-        if (act != Act.STRIKE || t > STRIKE || !player.getUUID().equals(other) || !JuiceUtil.isOmori(player)) {
+        if (act != Act.STRIKE || t >= windUp + LATE || !player.getUUID().equals(other) || !JuiceUtil.isOmori(player)) {
             return;
         }
         turns++;
+        parried++;
+        Juice juice = JuiceUtil.get(self);
+        JuiceUtil.setAndSync(self, juice.withCurrent(Math.max(0, juice.current() - PARRY_JUICE)));
         send(self, StrangerDuelPayload.TURNED, player, 0, 0);
         clang(self, contact(self, player), 16);
         act = Act.REEL;
@@ -308,13 +350,13 @@ public final class StrangerDuel {
         }
         switch (act) {
             case STRIKE -> {
-                if (player != null && t < STRIKE) {
+                if (player != null && t < windUp) {
                     face(self, player.position());
                 }
-                if (t == STRIKE) {
+                if (t == windUp + LATE) {
                     hit(self, player);
                 }
-                if (t >= STRIKE + RECOVERS) {
+                if (t >= windUp + LATE + Math.max(4, Math.round(RECOVERS * windUp / (float) STRIKE))) {
                     done();
                 }
             }

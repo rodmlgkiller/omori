@@ -2799,3 +2799,42 @@ one, and the story's comes first (the egg's leaves when the stage needs it); how
 stranger` does not heal OMORI; creative players are not attacked.
 
 No downloads. Sheets `docs/stranger/church_11_egg.png` and `church_11_stab.png`. Tests: `church_stranger`, `church_stranger_fight` (the egg on a flat world with two steps, the commands).
+
+## STRANGER fights: the shears' hand alone, parries that cost it JUICE and get harder, faster GLADIUS, a basic hit's least (2026-12-27)
+
+The user's: "que la animacion de ataque basico de basil sea con solo la mano de las tijeras, que cada parri a un ataque
+basico de basil le gaste 5 de juice y los parris se hagan progresivamente mas dificiles y rapidos cuantos mas aciertos de
+parry hayan habido en la pelea en genera, que el ataque de las gladius sea un 25% mas rapido y que los golpes basicos de
+omori hagan como minimo 3 de daño"
+
+- Its attack with the shears' (left) hand alone: drawn back out to its left, its body turned with them, swung across and
+  followed through, its right hand down at its side; through the swing its shears lie most of the way along its arm, so
+  they cut across.
+- Each of OMORI's parries of its attack takes 5 of STRANGER's JUICE (999: so many skills fewer).
+- Harder and faster by OMORI's parries in this fight (back to the start when the fight begins again). Its attack's ticks
+  to the hit (`StrangerDuel.windUp`): 16, half a tick less each parry, at least 8. The right click's moment (`window`, the
+  last ticks of it): all of it at first, a tick less each, at least 4.
+
+  | parries | attack (s) | right click's moment (s) |
+  |---|---|---|
+  | 0 | 0.8 | 0.8 (all of it) |
+  | 4 | 0.7 | 0.6 |
+  | 8 | 0.6 | 0.4 |
+  | 12 | 0.5 | 0.2 |
+  | 16 and on | 0.4 | 0.2 |
+
+  BASIL's burst and the whole motion play as fast. The mark: grey button while it is too soon, gold on the bar where the
+  moment is, blinking then; a click before it is crossed out ("Muy pronto") and that attack cannot be turned (so mashing
+  does not work). The hit lands 2 ticks after the attack's ticks, so a click in its last one gets to it.
+- GLADIUS a quarter faster: the shears down in 8 ticks (10), the corridor marked alone 11 (14), a flower out in 3 (4),
+  its wave 0.32 ticks a block (0.4): the first flower at 0.95 s (1.2). How long they stand and go down: the same.
+- A basic hit of an OMORI's takes at least 3 HEART (`OmoriCombat.onBasicHit`), whatever armor, DEFENSE and a foe's
+  emotion leave of it; a miss and a parry still take nothing; skills are not basic hits.
+  - On STRANGER it was about 0.7 a hit, charged or not: now 3, charged or not, so clicking without waiting does as much.
+  - Its DEFENSE leaves OMORI's STAB (not SAD) about 1.7: less than a basic hit now. SAD, STAB goes through it (about 39).
+
+Decisions taken alone, to review: "le gaste" is STRANGER's JUICE (not OMORI's); the progression's numbers; a click too
+soon loses that parry; the least applies to every OMORI basic hit on anything (not only STRANGER); GLADIUS stays and sinks
+as before.
+
+No downloads. Sheets `docs/stranger/church_12_attack.png` and `church_12_parry.png`. Tests: `church_stranger_fight`.

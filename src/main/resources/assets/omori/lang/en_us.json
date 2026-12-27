@@ -225,6 +225,7 @@
   "death.attack.omori.duel": "%1$s was stabbed with the GARDEN SHEARS",
   "death.attack.omori.duel.player": "%1$s was stabbed with %2$s's GARDEN SHEARS",
   "gui.omori.duel.clash": "Press A, S, D in order!",
+  "gui.omori.duel.parry_early": "Too soon",
   "gui.omori.duel.parry": "Parry",
   "death.attack.omori.rose_thorns": "%1$s bled out in %2$s's thorns",
   "entity.omori.stranger_cactus": "Cactus",

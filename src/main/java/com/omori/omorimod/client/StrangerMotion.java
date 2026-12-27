@@ -47,16 +47,20 @@ final class StrangerMotion {
             .rArm(-1.38F, -0.22F, 0.05F, 0.62F).lArm(-1.18F, 0.7F, -0.05F, 0.95F)
             .lLeg(-0.75F, 0, -0.06F, 0.72F).rLeg(0.62F, 0, 0.06F, 0.25F).root(0, 0, 0.08F);
 
-    /** Its attack with the shears, as BASIL's attack over its target: opened wide, coiled, snapped shut in front. */
+    /**
+     * Its attack with the shears (BASIL's basic attack), with their hand alone (the user, 2026-12-27: "con solo la mano
+     * de las tijeras"): drawn back out to its left, the body turned with them, swung across in front and followed
+     * through; its right hand left down at its side.
+     */
     static final FollowUpMotion.Clip ATTACK = new FollowUpMotion.Maker().rest(0, pose())
-            .pass(6, pose().torso(-0.12F, 0, 0).head(0.06F, 0, 0).lArm(-1.25F, -1.0F, -0.35F, 0.35F).rArm(-1.25F, 1.0F, 0.35F, 0.35F)
-                    .lLeg(-0.16F, 0, -0.04F, 0.25F).rLeg(0.22F, 0, 0.04F, 0.15F).root(0, 0, -0.08F))
-            .rest(10.5F, pose().torso(0.02F, 0, 0).head(0.04F, 0, 0).lArm(-1.45F, -1.18F, -0.42F, 0.55F).rArm(-1.45F, 1.18F, 0.42F, 0.55F)
-                    .lLeg(-0.22F, 0, -0.05F, 0.48F).rLeg(0.32F, 0, 0.05F, 0.32F).root(0, -0.01F, -0.12F))
-            .pass(15, pose().torso(0.4F, 0, 0).head(-0.18F, 0, 0).lArm(-1.45F, 0.62F, 0, 0.22F).rArm(-1.52F, -0.62F, 0, 0.22F)
-                    .lLeg(-0.78F, 0, -0.03F, 0.62F).rLeg(0.56F, 0, 0.03F, 0.2F).root(0, 0, 0.4F))
-            .rest(17, pose().torso(0.46F, 0, 0).head(-0.2F, 0, 0).lArm(-1.34F, 0.82F, 0.1F, 0.36F).rArm(-1.4F, -0.82F, -0.1F, 0.36F)
-                    .lLeg(-0.8F, 0, -0.03F, 0.66F).rLeg(0.58F, 0, 0.03F, 0.22F).root(0, 0, 0.42F))
+            .pass(6, pose().torso(-0.08F, -0.36F, 0).head(0.04F, 0.22F, 0).lArm(-1.2F, -1.05F, -0.35F, 0.6F).rArm(0.14F, 0.05F, 0.12F, 0.22F)
+                    .lLeg(-0.16F, 0, -0.04F, 0.22F).rLeg(0.22F, 0, 0.04F, 0.15F).root(0, 0, -0.08F))
+            .rest(10.5F, pose().torso(-0.04F, -0.55F, -0.04F).head(0.04F, 0.36F, 0).lArm(-1.5F, -1.5F, -0.5F, 0.85F)
+                    .rArm(0.2F, 0.08F, 0.18F, 0.25F).lLeg(-0.22F, 0, -0.05F, 0.46F).rLeg(0.32F, 0, 0.05F, 0.3F).root(0, -0.01F, -0.12F))
+            .pass(15, pose().torso(0.34F, 0.3F, 0.03F).head(-0.14F, -0.18F, 0).lArm(-1.5F, 0.35F, 0, 0.12F).rArm(0.34F, -0.05F, 0.2F, 0.3F)
+                    .lLeg(-0.76F, 0, -0.03F, 0.6F).rLeg(0.55F, 0, 0.03F, 0.2F).root(0, 0, 0.4F))
+            .rest(17, pose().torso(0.42F, 0.56F, 0.04F).head(-0.16F, -0.36F, 0).lArm(-1.15F, 1.1F, 0.22F, 0.45F)
+                    .rArm(0.3F, -0.08F, 0.22F, 0.3F).lLeg(-0.78F, 0, -0.03F, 0.64F).rLeg(0.58F, 0, 0.03F, 0.22F).root(0, 0, 0.42F))
             .rest(24, pose()).clip(24, 2, 5, true, false).blows(new float[]{15}, 0.6F, 0.6F);
 
     /** Its attack turned aside: thrown off it, arms flung, back on its heels. */

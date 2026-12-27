@@ -27,7 +27,7 @@ import java.util.List;
 public final class StrangerStabPose {
 
     /** Ticks after the call: raised by; driven in by; held till; up again by. */
-    private static final float RAISED = Gladius.STABS - 3, IN = Gladius.STABS + 1, HELD = Gladius.STABS + 18, UP = Gladius.STABS + 27;
+    private static final float RAISED = Gladius.STABS - 2, IN = Gladius.STABS + 1, HELD = Gladius.STABS + 14, UP = Gladius.STABS + 22;
 
     private static long ticks, began = Long.MIN_VALUE / 2;
     /** The poses pushed lower as they render, to be popped after. */

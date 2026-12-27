@@ -376,7 +376,8 @@ final class BlackSpaceFoesTests {
         serverCheck(20, "STAB on it", player -> {
             took[1] = 999 - ChurchStranger.standing().getHealth();
             LOGGER.info("[OMORITEST] a level 45 OMORI's STAB takes {} of STRANGER's 999", took[1]);
-            return took[1] > took[0];
+            // (Its DEFENSE all but stops it: now under a basic hit's least, 3, the user's of 2026-12-27; SAD's goes through.)
+            return took[1] > 1;
         });
         commands(1, "emotion @s sad");
         step(70, () -> mc.setScreen(new SkillWheelScreen()));
@@ -830,6 +831,7 @@ final class BlackSpaceFoesTests {
         float[] held = new float[2];
         serverCheck(20, "(whole; OMORI before it)", player -> {
             com.omori.omorimod.stranger.StrangerDuel.chanceForTests = 1;
+            StrangerFight.duel().parriedForTests(0);
             facing(player, 2.2);
             return true;
         });
@@ -846,6 +848,24 @@ final class BlackSpaceFoesTests {
             screenshot("omoritest_duel_parry.png");
         });
         serverCheck(8, "...and OMORI pushed off a little", player -> player.position().distanceTo(from[0]) > 0.2);
+        // The user's (2026-12-27): "que los golpes basicos de omori hagan como minimo 3 de daño". (Its parry off; OMORI's
+        // blow uncharged, a fraction of 1 past its armor; again if it misses.)
+        float[] least = new float[1];
+        serverCheck(20, "OMORI's hit, uncharged, takes 3 of its HEART for all its armor", player -> {
+            com.omori.omorimod.stranger.StrangerDuel.chanceForTests = 0;
+            var stranger = ChurchStranger.standing();
+            for (int i = 0; i < 30 && least[0] == 0; i++) {
+                stranger.invulnerableTime = 0;
+                player.resetAttackStrengthTicker();
+                float before = stranger.getHealth();
+                player.attack(stranger);
+                least[0] = before - stranger.getHealth();
+            }
+            LOGGER.info("[OMORITEST] OMORI's uncharged hit takes {} of STRANGER's HEART (armor {})", least[0], stranger.getArmorValue());
+            stranger.setHealth(999);
+            com.omori.omorimod.stranger.StrangerDuel.chanceForTests = 1;
+            return least[0] > 2.99F && least[0] < 3.01F;
+        });
         // Its attack, seen coming: OMORI's right click turns it aside.
         serverCheck(20, "(OMORI before it again)", player -> {
             com.omori.omorimod.stranger.StrangerDuel.chanceForTests = 0;
@@ -854,6 +874,7 @@ final class BlackSpaceFoesTests {
         });
         serverCheck(10, "(its attack at OMORI)", player -> {
             count[1] = StrangerFight.duel().turns();
+            count[2] = JuiceUtil.get(ChurchStranger.standing()).current();
             return StrangerFight.strikeForTests(player);
         });
         step(6, () -> {
@@ -871,6 +892,8 @@ final class BlackSpaceFoesTests {
             screenshot("omoritest_duel_turned.png");
         });
         serverCheck(1, "its right click in time: the attack turned aside", player -> StrangerFight.duel().turns() == count[1] + 1);
+        serverCheck(1, "...at 5 of STRANGER's JUICE", player -> JuiceUtil.get(ChurchStranger.standing()).current() == count[2] - 5
+                && StrangerFight.duel().parried() == 1);
         serverCheck(30, "...and no harm done", player -> player.getHealth() == player.getMaxHealth()
                 && StrangerFight.duel().act() == com.omori.omorimod.stranger.StrangerDuel.Act.NONE);
         step(1, () -> mc.options.setCameraType(net.minecraft.client.CameraType.THIRD_PERSON_BACK));
@@ -878,6 +901,110 @@ final class BlackSpaceFoesTests {
         step(9, () -> com.omori.omorimod.client.StrangerDuelClient.rightClickForTests());
         step(4, () -> screenshot("omoritest_duel_turned_3p.png"));
         step(30, () -> mc.options.setCameraType(net.minecraft.client.CameraType.FIRST_PERSON));
+        // The more of them, the faster it comes and the narrower the click's moment.
+        serverCheck(1, "(as after ten parries; OMORI whole)", player -> {
+            StrangerFight.duel().parriedForTests(10);
+            facing(player, 2.2);
+            return true;
+        });
+        serverCheck(20, "(its attack, faster)", player -> StrangerFight.strikeForTests(player));
+        serverCheck(1, "after more parries it comes faster: 11 ticks, the click's moment its last 6", player ->
+                StrangerFight.duel().windUpForTests() == 11 && com.omori.omorimod.stranger.StrangerDuel.window(10) == 6);
+        until(10, "(its mark shown)", () -> com.omori.omorimod.client.StrangerDuelClient.promptForTests()
+                && com.omori.omorimod.client.StrangerDuelClient.opensInForTests() > 0);
+        step(1, () -> {
+            com.omori.omorimod.client.StrangerDuelClient.rightClickForTests();
+            check("its right click before the moment: too soon, said", com.omori.omorimod.client.StrangerDuelClient.earlyForTests());
+        });
+        step(1, () -> screenshot("omoritest_duel_early.png"));
+        step(1, () -> com.omori.omorimod.client.StrangerDuelClient.rightClickForTests());
+        serverCheck(20, "...and that attack lands", player -> player.getHealth() < player.getMaxHealth());
+        serverCheck(20, "(its attack again, faster; OMORI whole)", player -> {
+            facing(player, 2.2);
+            count[1] = StrangerFight.duel().turns();
+            count[2] = JuiceUtil.get(ChurchStranger.standing()).current();
+            return StrangerFight.strikeForTests(player);
+        });
+        until(10, "(its mark shown, not open yet)", () -> com.omori.omorimod.client.StrangerDuelClient.promptForTests()
+                && com.omori.omorimod.client.StrangerDuelClient.opensInForTests() > 0);
+        step(2, () -> screenshot("omoritest_duel_prompt_narrow.png"));
+        until(10, "(its moment)", () -> com.omori.omorimod.client.StrangerDuelClient.opensInForTests() <= 0);
+        step(1, () -> {
+            screenshot("omoritest_duel_prompt_open.png");
+            com.omori.omorimod.client.StrangerDuelClient.rightClickForTests();
+        });
+        serverCheck(8, "its right click in the narrow moment turns it aside, 5 JUICE more", player ->
+                StrangerFight.duel().turns() == count[1] + 1 && player.getHealth() == player.getMaxHealth()
+                        && JuiceUtil.get(ChurchStranger.standing()).current() == count[2] - 5);
+        // Its attack as seen from its side: the shears' hand alone. (A camera of its own: STRANGER faces whom it strikes.)
+        int[] eye = new int[1];
+        serverCheck(30, "(as at first; a camera beside the two)", player -> {
+            StrangerFight.duel().parriedForTests(0);
+            var stranger = ChurchStranger.standing();
+            Vec3 middle = StrangerFight.stage().getCenter();
+            stranger.moveTo(middle.x, StrangerFight.stage().minY, middle.z, stranger.getYRot(), 0);
+            facing(player, 2.2);
+            Vec3 way = towardMiddle(stranger.position()), left = new Vec3(way.z, 0, -way.x);
+            Vec3 between = stranger.position().add(way.scale(1.0));
+            Vec3 at = between.add(left.scale(2.9)).add(0, 1.3, 0);
+            var camera = net.minecraft.world.entity.EntityType.ITEM_DISPLAY.create(player.serverLevel());
+            camera.moveTo(at.x, at.y, at.z, yawTo(between.subtract(at)), 6);
+            player.serverLevel().addFreshEntity(camera);
+            eye[0] = camera.getId();
+            return true;
+        });
+        until(20, "(the camera there)", () -> mc.level.getEntity(eye[0]) != null);
+        step(1, () -> {
+            mc.options.hideGui = true;
+            mc.setCameraEntity(mc.level.getEntity(eye[0]));
+        });
+        serverCheck(10, "(its attack)", player -> StrangerFight.strikeForTests(player));
+        until(10, "(its attack seen)", () -> "attack".equals(move(mc)));
+        step(6, () -> screenshot("omoritest_duel_attack_1.png"));
+        step(4, () -> screenshot("omoritest_duel_attack_2.png"));
+        step(3, () -> screenshot("omoritest_duel_attack_3.png"));
+        step(2, () -> screenshot("omoritest_duel_attack_4.png"));
+        step(3, () -> screenshot("omoritest_duel_attack_5.png"));
+        // ...from above: the shears' sweep.
+        serverCheck(30, "(a camera above them)", player -> {
+            var camera = player.serverLevel().getEntity(eye[0]);
+            camera.discard();
+            facing(player, 2.2);
+            var stranger = ChurchStranger.standing();
+            Vec3 way = towardMiddle(stranger.position()), at = stranger.position().add(way.scale(0.8)).add(0, 4.2, 0);
+            var above = net.minecraft.world.entity.EntityType.ITEM_DISPLAY.create(player.serverLevel());
+            above.moveTo(at.x, at.y, at.z, yawTo(way), 90);
+            player.serverLevel().addFreshEntity(above);
+            eye[0] = above.getId();
+            return true;
+        });
+        until(20, "(the camera there)", () -> mc.level.getEntity(eye[0]) != null);
+        step(1, () -> mc.setCameraEntity(mc.level.getEntity(eye[0])));
+        serverCheck(10, "(its attack)", player -> StrangerFight.strikeForTests(player));
+        until(10, "(its attack seen)", () -> "attack".equals(move(mc)));
+        step(6, () -> screenshot("omoritest_duel_attack_above_1.png"));
+        step(5, () -> screenshot("omoritest_duel_attack_above_2.png"));
+        step(3, () -> screenshot("omoritest_duel_attack_above_3.png"));
+        // ...and as OMORI sees it.
+        step(20, () -> mc.setCameraEntity(mc.player));
+        serverCheck(10, "(its attack at OMORI again; whole)", player -> {
+            var camera = player.serverLevel().getEntity(eye[0]);
+            if (camera != null) {
+                camera.discard();
+            }
+            facing(player, 2.2);
+            return true;
+        });
+        serverCheck(20, "(its attack)", player -> StrangerFight.strikeForTests(player));
+        until(10, "(its attack seen)", () -> "attack".equals(move(mc)));
+        step(6, () -> screenshot("omoritest_duel_attack_eyes_1.png"));
+        step(5, () -> screenshot("omoritest_duel_attack_eyes_2.png"));
+        step(3, () -> screenshot("omoritest_duel_attack_eyes_3.png"));
+        step(20, () -> mc.options.hideGui = false);
+        serverCheck(1, "(OMORI whole again)", player -> {
+            facing(player, 2.2);
+            return true;
+        });
         // Its JUICE for one skill more: its cacti, and its knees give way.
         int[][] calls = new int[1][];
         serverCheck(1, "(its JUICE down to one skill; OMORI away, unhurtable)", player -> {
@@ -1135,7 +1262,7 @@ final class BlackSpaceFoesTests {
             return true;
         });
         step(3, () -> screenshot("omoritest_fight_gladius_marked.png"));
-        step(14, () -> screenshot("omoritest_fight_gladius_growing.png"));
+        step(9, () -> screenshot("omoritest_fight_gladius_growing.png"));
         step(14, () -> {
             check("...the gladioli out (" + com.omori.omorimod.client.stranger.GladiusRenderer.outForTests() + ")",
                     com.omori.omorimod.client.stranger.GladiusRenderer.outForTests() >= 6);
@@ -1199,14 +1326,20 @@ final class BlackSpaceFoesTests {
         serverCheck(1, "more of them, in clumps and gaps, many beside the red corridor", player -> {
         var random = net.minecraft.util.RandomSource.create(11);
         var boards = new net.minecraft.world.phys.AABB(-100, 0, -100, 100, 5, 100);
-        int flowers = 0, off = 0;
+        int flowers = 0, off = 0, first = Integer.MAX_VALUE, last = 0;
         for (int n = 0; n < 200; n++) {
             // (The way along z: aside is x.)
             for (var flower : Gladius.aim(Vec3.ZERO, new Vec3(0, 0, 1), new com.omori.omorimod.stranger.StrangerArena.Boards(boards), random).flowers()) {
                 flowers++;
                 off += Math.abs(flower.at().x) > Gladius.WIDTH / 2 ? 1 : 0;
+                first = Math.min(first, flower.delay());
+                last = Math.max(last, flower.delay());
             }
         }
+        // (The user, 2026-12-27: "que el ataque de las gladius sea un 25% mas rapido": from 24 ticks to its first one, 35
+        // to its last.)
+        LOGGER.info("[OMORITEST] a call's gladioli come out from tick {} to tick {}", first, last);
+        check("its gladioli come out a quarter sooner", first == 19 && last <= 31);
         LOGGER.info("[OMORITEST] a call's gladioli: {} on average, {} of them beside the corridor", flowers / 200F,
                 (float) off / flowers);
         return flowers >= 30 * 200 && off > 0.15F * flowers;

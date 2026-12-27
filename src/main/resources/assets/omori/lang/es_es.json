@@ -229,6 +229,7 @@
   "death.attack.omori.duel": "%1$s recibió una puñalada de las tijeras de podar",
   "death.attack.omori.duel.player": "%1$s recibió una puñalada de las tijeras de podar de %2$s",
   "gui.omori.duel.clash": "¡Pulsa A, S, D en orden!",
+  "gui.omori.duel.parry_early": "Muy pronto",
   "gui.omori.duel.parry": "Parry",
   "death.attack.omori.rose_thorns": "%1$s se desangró entre las espinas de %2$s",
   "entity.omori.stranger_cactus": "Cactus",

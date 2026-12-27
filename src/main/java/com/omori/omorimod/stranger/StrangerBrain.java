@@ -31,7 +31,7 @@ final class StrangerBrain {
     /** Ticks: standing as it calls the cacti up (not its last: StrangerDuel); before the first; between one and the next. */
     static final int CACTI_CALLS = 30, CACTI_FIRST = 300, CACTI_EVERY = 760, CACTI_EVERY_MORE = 240;
     /** Ticks: in its stab (client/StrangerStabPose) for its gladioli; before the first; between one and the next. */
-    static final int GLADIUS_CALLS = 38, GLADIUS_FIRST = 120, GLADIUS_EVERY = 200, GLADIUS_EVERY_MORE = 80;
+    static final int GLADIUS_CALLS = 30, GLADIUS_FIRST = 120, GLADIUS_EVERY = 200, GLADIUS_EVERY_MORE = 80;
     /** Ticks: standing as it calls its roses up; before the first; between one call and the next. */
     static final int ROSE_CALLS = 22, ROSE_FIRST = 170, ROSE_EVERY = 260, ROSE_EVERY_MORE = 100;
     /** Ticks after one of these calls before another begins. */

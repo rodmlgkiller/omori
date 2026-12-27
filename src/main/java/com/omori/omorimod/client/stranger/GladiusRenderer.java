@@ -147,7 +147,7 @@ public final class GladiusRenderer {
     /** The corridor on the boards (or over the ground): a red wash, its two edges, chevrons going away from STRANGER, blinking. */
     private static void mark(VertexConsumer out, PoseStack.Pose pose, Gladius.Cast cast, float age, int light, Level level) {
         float t = age - Gladius.STABS;
-        double last = Gladius.MARKED + cast.length() * 0.4 + Gladius.GROWS;
+        double last = Gladius.MARKED + cast.length() * Gladius.WAVE + Gladius.GROWS;
         if (t < 0 || t > last) {
             return;
         }
