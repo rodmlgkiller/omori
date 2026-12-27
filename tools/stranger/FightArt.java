@@ -6,7 +6,7 @@ import java.util.Random;
 /**
  * The pictures of STRANGER's fight, drawn by us: the wilted vines' skin and their thorns, the cacti's skin and their
  * spines, and a white square (the red thread and marks, tinted); the GLADIUS's pink gladioli, the ROSE's blue roses
- * and what one they wrap sees. Run from the repository's root:
+ * and their stems. Run from the repository's root:
  * java tools/stranger/FightArt.java
  */
 public class FightArt {
@@ -31,10 +31,8 @@ public class FightArt {
         write(gladiusBud(), "effect/gladius_bud.png");
         write(roseStem(), "effect/rose_stem.png");
         write(roseLeaf(), "effect/rose_leaf.png");
-        BufferedImage rose = roseHead();
-        write(rose, "effect/rose_head.png");
+        write(roseHead(), "effect/rose_head.png");
         write(rosePetal(), "effect/rose_petal.png");
-        write(roseGrip(rose), "gui/rose_grip.png");
     }
 
     // ---------------------------------------------------------------- GLADIUS (the pink gladioli)
@@ -118,20 +116,54 @@ public class FightArt {
 
     // ---------------------------------------------------------------- ROSE (the blue roses)
 
-    /** A rose's stem: dark green, scarred. */
+    /**
+     * A rose's stem, its picture's width round a side of its blocks and over again along it: dark edges and a pale ridge,
+     * ringed where a shoot grew, little prickles (pale points, rusty feet) and scars.
+     */
     static BufferedImage roseStem() {
-        BufferedImage picture = new BufferedImage(16, 16, BufferedImage.TYPE_INT_ARGB);
+        int w = 8, h = 32;
+        BufferedImage picture = new BufferedImage(w, h, BufferedImage.TYPE_INT_ARGB);
+        int[] column = {rgb(22, 48, 30), rgb(40, 80, 46), rgb(56, 104, 58), rgb(96, 148, 78), rgb(70, 122, 64), rgb(48, 92, 52),
+                rgb(36, 72, 42), rgb(20, 42, 28)};
         Random random = new Random(12);
-        for (int y = 0; y < 16; y++) {
-            for (int x = 0; x < 16; x++) {
-                int colour = x % 2 == 0 ? rgb(36, 74, 46) : rgb(48, 92, 56);
-                if (random.nextInt(11) == 0) {
-                    colour = rgb(78, 52, 46);
+        for (int y = 0; y < h; y++) {
+            for (int x = 0; x < w; x++) {
+                int colour = column[x];
+                int roll = random.nextInt(9);
+                if (roll == 0) {
+                    colour = shade(colour, 0.7);
+                } else if (roll == 1) {
+                    colour = shade(colour, 1.22);
+                }
+                // A knuckle where a shoot grew, a dark line under it.
+                if (y == 9 || y == 25) {
+                    colour = shade(column[x], 1.45);
+                } else if (y == 10 || y == 26) {
+                    colour = shade(column[x], 0.55);
                 }
                 picture.setRGB(x, y, colour);
             }
         }
+        // Prickles: a pale point over a rusty foot.
+        int[][] prickles = {{1, 3}, {5, 15}, {2, 20}, {6, 30}};
+        for (int[] p : prickles) {
+            picture.setRGB(p[0], p[1], rgb(226, 206, 160));
+            picture.setRGB(p[0], p[1] + 1, rgb(140, 74, 48));
+            picture.setRGB(p[0] + 1, p[1] + 1, rgb(96, 50, 38));
+        }
+        // Old scars.
+        int[][] scars = {{4, 5, 3}, {1, 13, 2}, {6, 21, 3}};
+        for (int[] scar : scars) {
+            for (int y = scar[1]; y < scar[1] + scar[2]; y++) {
+                picture.setRGB(scar[0], y, rgb(104, 58, 46));
+            }
+        }
         return picture;
+    }
+
+    static int shade(int colour, double k) {
+        return rgb(Math.min(255, (int) ((colour >> 16 & 255) * k)), Math.min(255, (int) ((colour >> 8 & 255) * k)),
+                Math.min(255, (int) ((colour & 255) * k)));
     }
 
     /** A rose's leaf, its point up: toothed, veined. */
@@ -208,55 +240,6 @@ public class FightArt {
                 picture.setRGB(x, y, colour);
             }
         }
-        return picture;
-    }
-
-    /** What one wrapped sees: thorned stems winding round the edges of the view, blue roses on them, the middle clear. */
-    static BufferedImage roseGrip(BufferedImage rose) {
-        int w = 256, h = 144;
-        BufferedImage picture = new BufferedImage(w, h, BufferedImage.TYPE_INT_ARGB);
-        java.awt.Graphics2D g = picture.createGraphics();
-        Random random = new Random(45);
-        // Two stems along each edge, winding, thorns on the side toward the middle.
-        for (int edge = 0; edge < 4; edge++) {
-            boolean flat = edge < 2;
-            int length = flat ? w : h;
-            for (int strand = 0; strand < 2; strand++) {
-                double phase = random.nextDouble() * 6, deep = 4 + strand * 6;
-                int lastX = 0, lastY = 0;
-                for (int s = -4; s <= length + 4; s += 3) {
-                    double in = deep + Math.sin(s * (0.055 + strand * 0.02) + phase) * (3.5 + strand) + random.nextDouble() * 1.5;
-                    int x = flat ? s : (int) (edge == 2 ? in : w - 1 - in);
-                    int y = flat ? (int) (edge == 0 ? in : h - 1 - in) : s;
-                    if (s > -4) {
-                        g.setColor(new java.awt.Color(16, 36, 24));
-                        g.setStroke(new java.awt.BasicStroke(4 - strand, java.awt.BasicStroke.CAP_ROUND, java.awt.BasicStroke.JOIN_ROUND));
-                        g.drawLine(lastX, lastY, x, y);
-                        g.setColor(new java.awt.Color(48, 92, 56));
-                        g.setStroke(new java.awt.BasicStroke(2 - strand * 0.6F));
-                        g.drawLine(lastX, lastY, x, y);
-                    }
-                    if (random.nextInt(3) == 0) {
-                        // A thorn, toward the middle of the view, leaning.
-                        int dx = flat ? random.nextInt(5) - 2 : edge == 2 ? 1 : -1, dy = flat ? (edge == 0 ? 1 : -1) : random.nextInt(5) - 2;
-                        int far = 5 + random.nextInt(3);
-                        int tx = x + (flat ? dx : dx * far), ty = y + (flat ? dy * far : dy);
-                        g.setColor(new java.awt.Color(70, 50, 40));
-                        g.fillPolygon(new int[]{x - (flat ? 2 : 0), x + (flat ? 2 : 0), tx}, new int[]{y - (flat ? 0 : 2), y + (flat ? 0 : 2), ty}, 3);
-                        picture.setRGB(Math.clamp(tx, 0, w - 1), Math.clamp(ty, 0, h - 1), rgb(226, 214, 190));
-                    }
-                    lastX = x;
-                    lastY = y;
-                }
-            }
-        }
-        // Roses: the corners, and here and there along the edges.
-        int[][] at = {{12, 12, 26}, {w - 14, 10, 22}, {10, h - 12, 22}, {w - 13, h - 13, 28}, {78, 7, 14}, {172, 9, 17}, {96, h - 8, 16},
-                {190, h - 9, 13}, {7, 70, 15}, {w - 8, 80, 14}};
-        for (int[] r : at) {
-            g.drawImage(rose, r[0] - r[2] / 2, r[1] - r[2] / 2, r[2], r[2], null);
-        }
-        g.dispose();
         return picture;
     }
 

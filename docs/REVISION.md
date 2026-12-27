@@ -2651,3 +2651,28 @@ STRANGER aims the corridor where OMORI is as it stabs (no leading); the bushes' 
 No downloads. Sheet `docs/stranger/church_7_fight.png`. Tests: `church_stranger`, `church_stranger_fight` (138 checks).
 The flat sprites (petals, leaves, thorns, marks) are lit as facing up (`Shapes.sprite`), so they are not dark from some
 sides.
+
+## STRANGER fights: textured rose stems, the grip in blocks and sprites, arms wrapped (2026-12-27)
+
+The user's words: "debes tambien ponerle textura al tallo de los rosales y aunque es bonito el diseño de estar atrapado
+por las rosas en primera persona hazlo en estilo modelo de cubos y sprite, y questen tambien envueltos en el rosal los
+brazos del jugador".
+
+- Stems: a new picture (`effect/rose_stem.png`, 8x32: dark edges, a pale ridge, knuckles, prickles, scars), its whole
+  width round each side of a stem's blocks and over again along it (`Shapes.stem`), never stretched; the bushes' stems
+  thicker for it to be seen (0.046 / 0.036, were 0.035 / 0.026). Before, a side took about one column of pixels: it
+  looked flat.
+- Before the eyes of the one held: the same frame as before, now in blocks and sprites (`RoseGripView`, `RoseSprigs`):
+  two stems along each edge winding in depth, growing from the corners, thorns turned in, leaves, blue roses with their
+  petals at the corners and along the edges; drawn in and reddened as the thorns dig in. The flat picture
+  (`gui/rose_grip.png`) is gone; the faint red over the view as they dig in stays.
+- Both arms wrapped, raised as if bound (their own skin's arms, sleeves and all): a stem wound round each, thorns,
+  leaves and two roses, what they hold in its fist (the knife); the arm that strikes lunges; they strain a little, more
+  as the thorns dig in. While a skill draws its own arms (a follow-up), those are drawn instead; the frame stays.
+- Seen from outside: a stem wound round their body and one round each arm, moving with it (a players' layer,
+  `RoseGripLayer`).
+
+Decisions taken alone, to review: where the arms are held (from the lower corners, reaching in); both arms shown even
+with an empty off hand; the frame is drawn full bright (the stage is dark), the arms' skin in the stage's light.
+
+No downloads. Sheet `docs/stranger/church_8_roses.png`. Tests: `church_stranger`, `church_stranger_fight` (140 checks).

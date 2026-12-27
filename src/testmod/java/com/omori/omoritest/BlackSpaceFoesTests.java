@@ -728,13 +728,40 @@ final class BlackSpaceFoesTests {
             return StrangerFight.roses().gripped(player.getUUID()) && attack != null && speed != null && attack.getAmplifier() == 0
                     && speed.getAmplifier() == 0 && attack.getDuration() > 1100 && speed.getDuration() > 1100;
         });
+        int[] wrappedDrawn = new int[2];
+        // (Clear of the effects' own swirls for the pictures: at times one passes right before the camera.)
+        step(1, () -> mc.options.particles().set(net.minecraft.client.ParticleStatus.MINIMAL));
         step(12, () -> {
             check("...seen wrapped", com.omori.omorimod.client.stranger.RoseGripClient.heldForTests(mc.player.getUUID()));
+            check("...the roses round the view and both arms wrapped before its eyes",
+                    com.omori.omorimod.client.stranger.RoseGripView.framesForTests() > 0
+                            && com.omori.omorimod.client.stranger.RoseGripView.armsForTests() == 2);
             screenshot("omoritest_fight_rose_grip.png");
+            wrappedDrawn[0] = com.omori.omorimod.client.stranger.RoseGripView.framesForTests();
+            mc.player.swing(net.minecraft.world.InteractionHand.MAIN_HAND);
         });
-        step(1, () -> mc.options.setCameraType(CameraType.THIRD_PERSON_BACK));
-        step(8, () -> screenshot("omoritest_fight_rose_grip_back.png"));
-        step(1, () -> mc.options.setCameraType(CameraType.FIRST_PERSON));
+        // (Four ticks on: the lunge at its furthest.)
+        step(4, () -> screenshot("omoritest_fight_rose_swing.png"));
+        step(1, () -> {
+            wrappedDrawn[1] = com.omori.omorimod.client.stranger.RoseGripLayer.drawnForTests();
+            mc.options.setCameraType(CameraType.THIRD_PERSON_BACK);
+        });
+        step(8, () -> {
+            check("...and wrapped round its body and arms, seen from outside",
+                    com.omori.omorimod.client.stranger.RoseGripLayer.drawnForTests() > wrappedDrawn[1]);
+            screenshot("omoritest_fight_rose_grip_back.png");
+        });
+        // (Turned from STRANGER, or the camera before OMORI would be inside it.)
+        step(1, () -> {
+            mc.player.setYRot(mc.player.getYRot() + 180);
+            mc.options.setCameraType(CameraType.THIRD_PERSON_FRONT);
+        });
+        step(12, () -> screenshot("omoritest_fight_rose_grip_front.png"));
+        step(1, () -> {
+            mc.player.setYRot(mc.player.getYRot() - 180);
+            mc.options.setCameraType(CameraType.FIRST_PERSON);
+            mc.options.particles().set(net.minecraft.client.ParticleStatus.ALL);
+        });
         int[] dug = new int[1];
         step(1, () -> dug[0] = com.omori.omorimod.client.stranger.RoseGripClient.squeezesForTests());
         serverCheck(1, "OMORI attacks: the thorns dig in, and it bleeds", player -> {

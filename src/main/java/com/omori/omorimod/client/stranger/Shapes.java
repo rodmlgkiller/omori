@@ -25,10 +25,16 @@ final class Shapes {
      * dark seen from some sides.
      */
     static void sprite(VertexConsumer out, PoseStack.Pose pose, Vec3 a, Vec3 b, Vec3 c, Vec3 d, float[] uv, int colour, int light) {
-        corner(out, pose, a, uv[0], uv[1], colour, light, UP);
-        corner(out, pose, b, uv[2], uv[3], colour, light, UP);
-        corner(out, pose, c, uv[4], uv[5], colour, light, UP);
-        corner(out, pose, d, uv[6], uv[7], colour, light, UP);
+        sprite(out, pose, a, b, c, d, uv, colour, light, UP);
+    }
+
+    /** The same in a space whose up is {@code up} (an arm's, a player model's: its y down). */
+    static void sprite(VertexConsumer out, PoseStack.Pose pose, Vec3 a, Vec3 b, Vec3 c, Vec3 d, float[] uv, int colour, int light,
+                       Vec3 up) {
+        corner(out, pose, a, uv[0], uv[1], colour, light, up);
+        corner(out, pose, b, uv[2], uv[3], colour, light, up);
+        corner(out, pose, c, uv[4], uv[5], colour, light, up);
+        corner(out, pose, d, uv[6], uv[7], colour, light, up);
     }
 
     private static final Vec3 UP = new Vec3(0, 1, 0);
@@ -62,6 +68,41 @@ final class Shapes {
         float[] end = {0, 0, u, 0, u, u, 0, u};
         face(out, pose, f3, f2, f1, f0, end, colour, light);
         face(out, pose, t0, t1, t2, t3, end, colour, light);
+    }
+
+    /**
+     * A stem: a box from {@code from} to {@code to}, {@code half} wide each way across, turned {@code twist} about itself,
+     * its ends closed; each side the whole width of its picture (a quarter round further on than the last), the picture
+     * over again every {@code tile} blocks along it ({@code along}: how far along the whole stem {@code from} is), cut
+     * where it begins again so that it is never stretched. How far along {@code to} is.
+     */
+    static double stem(VertexConsumer out, PoseStack.Pose pose, Vec3 from, Vec3 to, double half, double twist, double tile,
+                       double along, int colour, int light) {
+        Vec3 way = to.subtract(from);
+        double length = way.length();
+        if (length < 1e-5) {
+            return along;
+        }
+        Vec3 a = way.scale(1 / length);
+        Vec3[] across = across(a, twist);
+        Vec3 b = across[0].scale(half), c = across[1].scale(half);
+        Vec3[] round = {b.add(c), c.subtract(b), b.add(c).scale(-1), b.subtract(c)};
+        for (int side = 0; side < 4; side++) {
+            Vec3 l = round[side], r = round[(side + 1) % 4];
+            double shift = side * 0.27, at = 0;
+            while (at < length - 1e-7) {
+                double v = (along + at) / tile + shift, cell = Math.floor(v + 1e-6);
+                double next = Math.min(length, at + (cell + 1 - v) * tile);
+                float lo = (float) (v - cell), hi = (float) ((along + next) / tile + shift - cell);
+                Vec3 p = from.add(a.scale(at)), q = from.add(a.scale(next));
+                face(out, pose, p.add(l), p.add(r), q.add(r), q.add(l), new float[]{0, lo, 1, lo, 1, hi, 0, hi}, colour, light);
+                at = next;
+            }
+        }
+        float[] end = {0, 0, 1, 0, 1, 0.25F, 0, 0.25F};
+        face(out, pose, from.add(round[3]), from.add(round[2]), from.add(round[1]), from.add(round[0]), end, colour, light);
+        face(out, pose, to.add(round[0]), to.add(round[1]), to.add(round[2]), to.add(round[3]), end, colour, light);
+        return along + length;
     }
 
     /** Two directions square to {@code a} and each other, turned {@code twist} about it. */
