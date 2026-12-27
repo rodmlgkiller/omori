@@ -4,6 +4,7 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.omori.omorimod.OmoriMod;
 import com.omori.omorimod.network.WiltedVinesPayload;
+import com.omori.omorimod.stranger.VineShape;
 import com.omori.omorimod.stranger.WiltedVines;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.LightTexture;
@@ -12,6 +13,7 @@ import net.minecraft.client.renderer.RenderType;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
+import net.minecraft.util.RandomSource;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
@@ -24,16 +26,17 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * STRANGER's vines (stranger/WiltedVines) drawn from the same times as they do their harm: a red thread blinking from
- * where one will come out to where it goes, then the vine shooting along it, blocks of dry bark turned a little one on
- * the next, thorns (flat sprites) out of its sides, a pointed end; drawn back into where it came from.
+ * STRANGER's vines (stranger/WiltedVines) drawn from the same times and the same crooked way (stranger/VineShape) as they
+ * do their harm: a red thread blinking along where one will come, then the vine shooting along it, blocks of dry bark
+ * turned one on the next, thick and thin, knotted, with short twigs; thorns (flat sprites) out of its sides every way, its
+ * growing end pointed; drawn back into where it came from.
  */
 @EventBusSubscriber(modid = OmoriMod.MOD_ID, value = Dist.CLIENT)
 public final class VinesRenderer {
 
     private static final ResourceLocation VINE = texture("wilted_vine"), THORN = texture("wilted_thorn"), WHITE = texture("white");
-    /** Half the vine's width; how long a block of it is; how much each is turned on the last. */
-    private static final double HALF = 0.11, PIECE = 0.45, TWIST = Math.toRadians(31);
+    /** How much each block is turned on the last; how long its pointed end is. */
+    private static final double TWIST = Math.toRadians(31), TIP = 0.6;
     private static final int RED = 0xFFFF1E2A, BARK = 0xFFFFFFFF, KNOT = 0xFF8A807C;
 
     private record Shown(WiltedVines.Vine vine, long start) {
@@ -82,7 +85,7 @@ public final class VinesRenderer {
         SHOWN.removeIf(s -> ticks - s.start - s.vine.delay() >= WiltedVines.LIFE);
         for (Shown s : SHOWN) {
             if (ticks - s.start - s.vine.delay() == WiltedVines.TELEGRAPH) {
-                Vec3 from = s.vine.from(), way = s.vine.to().subtract(from).normalize().scale(0.25);
+                Vec3 from = s.vine.from(), way = s.vine.shape().joints.get(1).subtract(from).normalize().scale(0.25);
                 for (int i = 0; i < 4; i++) {
                     mc.level.addParticle(ParticleTypes.SMOKE, from.x, from.y, from.z, way.x * (i + 1) * 0.3, way.y * (i + 1) * 0.3, way.z * (i + 1) * 0.3);
                 }
@@ -120,35 +123,44 @@ public final class VinesRenderer {
             // Blinking, faster just before it comes.
             int beat = age > WiltedVines.TELEGRAPH - 5 ? 2 : 4;
             if ((int) age % beat < beat / 2) {
-                // (Thinner where it goes by close to the eyes, so it never fills the screen.)
-                double thin = Mth.clamp(away(camera, s.vine.from(), s.vine.to()) / 2, 0.1, 1);
-                Shapes.beam(threads, pose, s.vine.from(), s.vine.to(), 0.02 * thin, 0, RED, light);
-                Vec3 aim = s.vine.to();
-                Shapes.beam(threads, pose, aim.add(0, -0.05 * thin, 0), aim.add(0, 0.05 * thin, 0), 0.05 * thin, 0, RED, light);
+                thread(threads, pose, s.vine.shape(), camera, light);
             }
         }
         buffers.endBatch(RenderType.entityTranslucentEmissive(WHITE));
 
-        VertexConsumer bark = buffers.getBuffer(RenderType.entityCutoutNoCull(VINE));
-        List<Vec3[]> out = new ArrayList<>();
+        List<Shown> out = new ArrayList<>();
+        List<Double> far = new ArrayList<>();
         for (Shown s : SHOWN) {
-            float age = ticks - s.start + partial - s.vine.delay();
-            Vec3 end = s.vine.end(age);
-            if (end != null) {
-                out.add(new Vec3[]{s.vine.from(), end});
+            double grown = s.vine.out(ticks - s.start + partial - s.vine.delay());
+            if (grown > 0.05) {
+                out.add(s);
+                far.add(grown);
             }
         }
-        for (Vec3[] vine : out) {
-            draw(bark, pose, vine[0], vine[1], light);
+        VertexConsumer bark = buffers.getBuffer(RenderType.entityCutoutNoCull(VINE));
+        for (int i = 0; i < out.size(); i++) {
+            draw(bark, pose, out.get(i).vine, far.get(i), light);
         }
         buffers.endBatch(RenderType.entityCutoutNoCull(VINE));
 
         VertexConsumer thorns = buffers.getBuffer(RenderType.entityCutoutNoCull(THORN));
-        for (Vec3[] vine : out) {
-            thorns(thorns, pose, vine[0], vine[1], light);
+        for (int i = 0; i < out.size(); i++) {
+            thorns(thorns, pose, out.get(i).vine, far.get(i), light);
         }
         buffers.endBatch(RenderType.entityCutoutNoCull(THORN));
         poseStack.popPose();
+    }
+
+    /** The red thread along where it will go, and a little bar where it ends: thinner where it passes close to the eyes. */
+    private static void thread(VertexConsumer threads, PoseStack.Pose pose, VineShape shape, Vec3 camera, int light) {
+        for (int k = 0; k + 1 < shape.joints.size(); k++) {
+            Vec3 a = shape.joints.get(k), b = shape.joints.get(k + 1);
+            double thin = Mth.clamp(away(camera, a, b) / 2, 0.1, 1);
+            Shapes.beam(threads, pose, a, b, 0.02 * thin, 0, RED, light);
+        }
+        Vec3 aim = shape.joints.get(shape.joints.size() - 1);
+        double thin = Mth.clamp(camera.distanceTo(aim) / 2, 0.1, 1);
+        Shapes.beam(threads, pose, aim.add(0, -0.05 * thin, 0), aim.add(0, 0.05 * thin, 0), 0.05 * thin, 0, RED, light);
     }
 
     /** How far {@code at} is from the line from {@code from} to {@code to}. */
@@ -158,46 +170,65 @@ public final class VinesRenderer {
         return at.distanceTo(from.add(along.scale(t)));
     }
 
-    private static void draw(VertexConsumer bark, PoseStack.Pose pose, Vec3 from, Vec3 end, int light) {
-        Vec3 along = end.subtract(from);
-        double length = along.length();
-        if (length < 0.05) {
-            return;
+    /** The vine as far as it is grown: the knot it comes out of, its blocks (its end pointed), knots and twigs. */
+    private static void draw(VertexConsumer bark, PoseStack.Pose pose, WiltedVines.Vine vine, double out, int light) {
+        VineShape shape = vine.shape();
+        double turned = Math.floorMod(vine.seed(), 7) * 0.45;
+        Vec3 from = shape.joints.get(0), way = shape.joints.get(1).subtract(from).normalize();
+        Shapes.beam(bark, pose, from.subtract(way.scale(0.14)), from.add(way.scale(0.16)), shape.half[0] * 1.7, turned + 0.4, KNOT, light);
+        for (int k = 0; k + 1 < shape.joints.size() && shape.along(k) < out; k++) {
+            double start = shape.along(k), end = Math.min(out, shape.along(k + 1));
+            // Cut where its point narrows, so that it narrows by steps.
+            double at = start;
+            for (double cut : new double[]{out - TIP, out - TIP * 0.66, out - TIP * 0.33, end}) {
+                if (cut <= at + 1e-4 || cut > end + 1e-4) {
+                    continue;
+                }
+                double point = Mth.clamp((out - (at + cut) / 2) / TIP, 0.16, 1);
+                Vec3 a = shape.at(at), b = shape.at(cut);
+                // (A little longer, so that no gap shows at the joints.)
+                if (cut < out - 0.05) {
+                    b = b.add(b.subtract(a).normalize().scale(0.04));
+                }
+                Shapes.beam(bark, pose, a, b, shape.half[k] * point, k * TWIST + turned, BARK, light);
+                at = cut;
+            }
+            if (k > 0 && shape.knot[k] && start < out - TIP) {
+                Vec3 joint = shape.joints.get(k), before = joint.subtract(shape.joints.get(k - 1)).normalize();
+                Shapes.beam(bark, pose, joint.subtract(before.scale(0.11)), joint.add(before.scale(0.09)), shape.half[k] * 1.45,
+                        k * TWIST + turned + 0.6, KNOT, light);
+            }
         }
-        Vec3 way = along.scale(1 / length);
-        // The knot it comes out of.
-        Shapes.beam(bark, pose, from.subtract(way.scale(0.12)), from.add(way.scale(0.14)), HALF * 1.6, 0.4, KNOT, light);
-        // Blocks of it, up to where its point begins.
-        double point = Math.min(length, 0.45);
-        int i = 0;
-        for (double at = 0; at < length - point - 1e-3; at += PIECE, i++) {
-            double next = Math.min(length - point, at + PIECE);
-            Shapes.beam(bark, pose, from.add(way.scale(at)), from.add(way.scale(next + 0.03)), HALF * (i % 2 == 0 ? 1 : 0.88), i * TWIST, BARK, light);
+        for (VineShape.Twig twig : shape.twigs) {
+            if (twig.at() >= out - 0.1) {
+                continue;
+            }
+            Vec3 end = twig.from().lerp(twig.to(), Mth.clamp((out - twig.at()) / 0.6, 0, 1));
+            Vec3 mid = twig.from().lerp(end, 0.65);
+            Shapes.beam(bark, pose, twig.from(), mid, 0.05, turned + 0.3, BARK, light);
+            Shapes.beam(bark, pose, mid, end, 0.025, turned + 0.9, BARK, light);
         }
-        // Its point.
-        Vec3 base = from.add(way.scale(length - point));
-        Shapes.beam(bark, pose, base, base.add(way.scale(point * 0.45)), HALF * 0.78, i * TWIST, BARK, light);
-        Shapes.beam(bark, pose, base.add(way.scale(point * 0.45)), base.add(way.scale(point * 0.75)), HALF * 0.46, i * TWIST + 0.5, BARK, light);
-        Shapes.beam(bark, pose, base.add(way.scale(point * 0.75)), end, HALF * 0.18, i * TWIST + 1, BARK, light);
     }
 
-    /** Thorns out of its sides, hooked back towards where it came from. */
-    private static void thorns(VertexConsumer out, PoseStack.Pose pose, Vec3 from, Vec3 end, int light) {
-        Vec3 along = end.subtract(from);
-        double length = along.length();
-        if (length < 0.4) {
-            return;
-        }
-        Vec3 way = along.scale(1 / length);
-        Vec3[] across = Shapes.across(way, 0);
-        int i = 0;
-        for (double at = 0.25; at < length - 0.35; at += PIECE * 0.62, i++) {
-            double angle = i * 2.1;
-            Vec3 out1 = across[0].scale(Math.cos(angle)).add(across[1].scale(Math.sin(angle)));
-            Vec3 foot = from.add(way.scale(at)).add(out1.scale(HALF * 0.8));
-            Vec3 base = way.scale(0.1);
-            Vec3 tip = out1.scale(0.24).subtract(way.scale(0.09));
-            Shapes.face(out, pose, foot.subtract(base).add(tip), foot.add(base).add(tip), foot.add(base), foot.subtract(base),
+    /**
+     * Thorns out of its sides, every way and of many sizes (the same ones every time, of its seed), hooked back towards
+     * where it came from; none on its point.
+     */
+    private static void thorns(VertexConsumer faces, PoseStack.Pose pose, WiltedVines.Vine vine, double out, int light) {
+        VineShape shape = vine.shape();
+        RandomSource random = RandomSource.create(vine.seed() * 31L + 7);
+        for (double at = 0.2 + random.nextDouble() * 0.25; at < shape.length - 0.35; at += 0.17 + random.nextDouble() * 0.3) {
+            double angle = random.nextDouble() * Math.PI * 2, size = 0.17 + random.nextDouble() * 0.18;
+            if (at > out - 0.35) {
+                continue;
+            }
+            Vec3 way = shape.at(at + 0.05).subtract(shape.at(at - 0.05)).normalize();
+            Vec3[] across = Shapes.across(way, 0);
+            Vec3 side = across[0].scale(Math.cos(angle)).add(across[1].scale(Math.sin(angle)));
+            Vec3 foot = shape.at(at).add(side.scale(shape.halfAt(at) * 0.8));
+            Vec3 base = way.scale(size * 0.42);
+            Vec3 tip = side.scale(size).subtract(way.scale(size * 0.38));
+            Shapes.sprite(faces, pose, foot.subtract(base).add(tip), foot.add(base).add(tip), foot.add(base), foot.subtract(base),
                     new float[]{0, 0, 1, 0, 1, 1, 0, 1}, 0xFFFFFFFF, light);
         }
     }

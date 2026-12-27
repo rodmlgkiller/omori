@@ -2611,3 +2611,43 @@ colours; how often each is called; the 2 s before it begins; no reward for beati
 cactus skin and spines: `tools/stranger/FightArt`, our own drawings, not OMORI's nor the Dreamer mod's).
 
 No downloads. Tests: `church_stranger`, `church_stranger_fight`, `config_screen` (126 checks, 0 failures).
+
+## STRANGER fights: crooked vines, GLADIUS and ROSE (2026-12-27)
+
+The user: "las vines se ven bien pero deberian ser bastante mas irregulares ya que son muy rectas ahora"; then two
+skills: GLADIUS ("apuñala el suelo y se marca un pasillo rojo hacia la direccion a la que esta apuntando [...] flores
+gladius rosas en modelo de cubos [...] incinadas hacia la direccion opuesta de stranger, como estacas de puas [...] un
+daño considerable que ignorara armadura [...] buen daño pero sin pasarse") and ROSE ("marcas rojas en el suelo [...]
+matas de rosas azules con espinas [...] si una de estas toca a un enemigo [...] se enrollara en su cuerpo [...] reducir
+ataque por 60 segundos y otro de velocidad [...] 15 segundos en los cuales cada vez que ataque [...] daño y 5 segundos de
+sangrado").
+
+Vines (`stranger/VineShape`): crooked, bending every 0.4 to 0.9 blocks, with knots and twigs; straight only over the last
+1.4 blocks before where they are aimed. The red thread follows the same path and they strike along it (twigs too). An
+OMORI that stands still has about 11 of a volley go through them.
+
+GLADIUS (`stranger/Gladius`, `client/stranger/GladiusRenderer`, `client/StrangerStabPose`):
+
+- First after about 6 s, then every 10 to 14 s, when OMORI is 2.5 to 14 blocks away.
+- STRANGER raises the shears in both hands and drives them into the boards, down on one knee.
+- A red corridor along where it points (to the boards' edge, 16 blocks at most, 2.8 wide); 0.7 s later pink gladioli
+  come out of it in a wave going away, scattered, leaning away from STRANGER; they stand 2.5 s and sink.
+- One hit a call: 18% of a level 45 OMORI's HEART (about 57 of 318), nothing of armor or DEFENSE taken off it.
+
+ROSE (`stranger/Roses`, `client/stranger/RosesRenderer`, `RoseGripClient`):
+
+- First after about 9 s, then every 13 to 18 s, when OMORI is within 8 blocks and not already wrapped.
+- 20 to 26 bushes of blue roses with thorns marked red on the boards within 6 blocks of STRANGER, some right about
+  OMORI; they come up in a wave outward, stay 0.8 s and go back.
+- One that reaches OMORI wraps them: ATTACK DOWN and SPEED DOWN one tier for 60 s; for 15 s a thorned stem with blue
+  roses wound round them (seen from outside) and a frame of thorns and roses round their view. Each attack of theirs
+  (a knife's blow or a skill) takes about 12 HEART after DEFENSE and gives BLEEDING for 5 s. Then it falls to petals
+  (also if OMORI is beaten, leaves the stage or the fight begins again).
+
+Decisions taken alone, to review: the shares and timings; that a swing at the air is no attack for the thorns; that
+STRANGER aims the corridor where OMORI is as it stabs (no leading); the bushes' size (knee to waist high); the art
+(gladioli, roses, their leaves and petals, the frame: `tools/stranger/FightArt`, our own drawings).
+
+No downloads. Sheet `docs/stranger/church_7_fight.png`. Tests: `church_stranger`, `church_stranger_fight` (138 checks).
+The flat sprites (petals, leaves, thorns, marks) are lit as facing up (`Shapes.sprite`), so they are not dark from some
+sides.

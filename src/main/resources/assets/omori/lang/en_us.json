@@ -221,6 +221,8 @@
   "death.attack.omori.skill": "%1$s was struck down by %2$s's skill",
   "death.attack.omori.wilted_vines": "%1$s was impaled by %2$s's wilted vines",
   "death.attack.omori.cactus": "%1$s was pricked to death by %2$s's cactus",
+  "death.attack.omori.gladius": "%1$s was run through by %2$s's gladioli",
+  "death.attack.omori.rose_thorns": "%1$s bled out in %2$s's thorns",
   "entity.omori.stranger_cactus": "Cactus",
   "death.attack.omori.skill.item": "%1$s was struck down by %2$s using %3$s",
   "message.omori.skill.busy": "Another skill is in use!",

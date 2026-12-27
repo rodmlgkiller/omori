@@ -20,6 +20,19 @@ final class Shapes {
         corner(out, pose, d, uv[6], uv[7], colour, light, normal);
     }
 
+    /**
+     * The same for a flat sprite (petals, leaves, thorns, marks on the boards): lit as facing up, as flowers are, not
+     * dark seen from some sides.
+     */
+    static void sprite(VertexConsumer out, PoseStack.Pose pose, Vec3 a, Vec3 b, Vec3 c, Vec3 d, float[] uv, int colour, int light) {
+        corner(out, pose, a, uv[0], uv[1], colour, light, UP);
+        corner(out, pose, b, uv[2], uv[3], colour, light, UP);
+        corner(out, pose, c, uv[4], uv[5], colour, light, UP);
+        corner(out, pose, d, uv[6], uv[7], colour, light, UP);
+    }
+
+    private static final Vec3 UP = new Vec3(0, 1, 0);
+
     private static void corner(VertexConsumer out, PoseStack.Pose pose, Vec3 at, float u, float v, int colour, int light, Vec3 normal) {
         out.addVertex(pose, (float) at.x, (float) at.y, (float) at.z).setColor(colour).setUv(u, v).setOverlay(OverlayTexture.NO_OVERLAY)
                 .setLight(light).setNormal(pose, (float) normal.x, (float) normal.y, (float) normal.z);

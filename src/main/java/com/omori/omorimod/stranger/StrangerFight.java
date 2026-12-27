@@ -26,6 +26,8 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundSource;
+import net.minecraft.world.damagesource.DamageSource;
+import net.minecraft.world.damagesource.DamageTypes;
 import net.minecraft.util.Mth;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.BossEvent;
@@ -38,6 +40,7 @@ import net.minecraft.world.phys.Vec3;
 import net.neoforged.bus.api.EventPriority;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.event.entity.living.LivingDamageEvent;
 import net.neoforged.neoforge.event.entity.living.LivingDeathEvent;
 import net.neoforged.neoforge.event.entity.living.LivingHealEvent;
 import net.neoforged.neoforge.event.entity.living.LivingIncomingDamageEvent;
@@ -68,9 +71,10 @@ public final class StrangerFight {
     public static final int LEVEL = 45;
     /**
      * Of the HEART of an OMORI of that level, what one hit takes from it: a cut of the shears, a vine (each way it goes),
-     * a cactus' prick (each times STRESSED OUT's ATTACK: 12%, 7%, 6%).
+     * a cactus' prick, a gladiolus (nothing taken off it), its roses' thorns (each attack of one they wrap) (each times
+     * STRESSED OUT's ATTACK: 12%, 7%, 6%, 18%, 5%).
      */
-    public static final float SHEARS = 0.10F, VINE = 0.06F, CACTUS = 0.05F;
+    public static final float SHEARS = 0.10F, VINE = 0.06F, CACTUS = 0.05F, GLADIUS = 0.15F, ROSE = 0.04F;
     /** How long one pricked or impaled bleeds (ticks: the user's 5 seconds). */
     public static final int BLEEDS = 100;
     /** Ticks: standing before it fights; with nobody there before it begins again; going to pieces once beaten. */
@@ -81,6 +85,8 @@ public final class StrangerFight {
 
     private static final WiltedVines VINES = new WiltedVines();
     private static final CactusField CACTI = new CactusField();
+    private static final Gladius GLADII = new Gladius();
+    private static final Roses ROSES = new Roses();
     @Nullable
     private static StrangerPlayer one;
     @Nullable
@@ -115,6 +121,14 @@ public final class StrangerFight {
 
     public static CactusField cacti() {
         return CACTI;
+    }
+
+    public static Gladius gladius() {
+        return GLADII;
+    }
+
+    public static Roses roses() {
+        return ROSES;
     }
 
     @Nullable
@@ -160,6 +174,12 @@ public final class StrangerFight {
             return OmoriFoe.through(share * mine.heart(), (float) mine.defense(), (float) OmoriArmor.uncappedArmor(target)) * times;
         }
         return share * 20 * times;
+    }
+
+    /** The same, nothing of DEFENSE or armor taken off it (its gladioli: "un daño considerable que ignorara armadura"). */
+    public static float hitThrough(LivingEntity target, float share) {
+        float times = (float) (StrangerConfig.damage() * EmotionEffects.of(Emotion.STRESSED_OUT).attack());
+        return share * (JuiceUtil.isOmori(target) ? (float) OmoriStats.forLevel(LEVEL).heart() : 20) * times;
     }
 
     /**
@@ -211,8 +231,31 @@ public final class StrangerFight {
                 stranger.setSprinting(false);
                 return;
             }
-            brain.tick(fighters(stranger.serverLevel()).stream().filter(p -> !p.isCreative()).toList(), VINES, CACTI, stage());
+            brain.tick(fighters(stranger.serverLevel()).stream().filter(p -> !p.isCreative()).toList(), stage());
         }
+    }
+
+    /** One wrapped in its roses attacks: their thorns dig in (an attack with the hand; a skill's hit, onSkill). */
+    @SubscribeEvent(priority = EventPriority.LOWEST)
+    public static void onGrippedAttack(AttackEntityEvent event) {
+        if (event.getEntity() instanceof ServerPlayer player && one != null && ROSES.gripped(player.getUUID())) {
+            ROSES.attacked(one, player);
+        }
+    }
+
+    /** The same for a hit of theirs that is no hand's (a skill's), once an attack with the above (Roses#attacked). */
+    @SubscribeEvent
+    public static void onSkill(LivingDamageEvent.Post event) {
+        if (event.getSource().getEntity() instanceof ServerPlayer player && player != event.getEntity() && one != null
+                && ROSES.gripped(player.getUUID()) && attacks(event.getSource())) {
+            ROSES.attacked(one, player);
+        }
+    }
+
+    /** Whether that damage is an attack of its causer's (not what goes on by itself after one). */
+    private static boolean attacks(DamageSource source) {
+        return source.is(DamageTypes.PLAYER_ATTACK) || source.getDirectEntity() != null && source.getDirectEntity() != source.getEntity()
+                || source.typeHolder().unwrapKey().filter(k -> k.location().getPath().startsWith("skill")).isPresent();
     }
 
     /** A cactus struck: how charged the attack is (gone by the time the hit comes). */
@@ -221,6 +264,24 @@ public final class StrangerFight {
         if (event.getTarget() instanceof StrangerCactus cactus) {
             cactus.charged(event.getEntity().getAttackStrengthScale(0.5F));
         }
+    }
+
+    /** For tests: its gladioli now; its roses now. */
+    public static void gladiusForTests() {
+        if (brain != null) {
+            brain.gladiusNow();
+        }
+    }
+
+    public static void rosesForTests() {
+        if (brain != null) {
+            brain.roseNow();
+        }
+    }
+
+    /** For tests: how many times it has called its vines, cacti, gladioli and roses up. */
+    public static int[] callsForTests() {
+        return brain == null ? new int[4] : new int[]{brain.casts(), brain.cactiCalls(), brain.gladiusCalls(), brain.roseCalls()};
     }
 
     /** For tests: the vines called up now. */
@@ -262,8 +323,15 @@ public final class StrangerFight {
         stranger.moveTo(spot.x, spot.y, spot.z, ChurchStranger.STRANGER_YAW, 0);
         stranger.setYHeadRot(ChurchStranger.STRANGER_YAW);
         over();
-        VINES.clear(stranger.serverLevel());
+        clearSkills(stranger.serverLevel());
         CACTI.clear();
+    }
+
+    /** What it called up and has no body of its own (the vines, the gladioli, the roses): gone. */
+    private static void clearSkills(ServerLevel level) {
+        VINES.clear(level);
+        GLADII.clear(level);
+        ROSES.clear(level);
     }
 
     /** The bar and what it does put away. */
@@ -289,7 +357,7 @@ public final class StrangerFight {
             }
         }
         over();
-        VINES.clear(level);
+        clearSkills(level);
         CACTI.sink();
         falling = FALLS;
         sound(stranger, "blackspace.se.se_bs_scare2", 1.0F, 0.8F);
@@ -322,7 +390,7 @@ public final class StrangerFight {
         if (stranger == null || stranger.isRemoved() || stranger != one) {
             if (one != null) {
                 over();
-                VINES.clear(one.serverLevel());
+                clearSkills(one.serverLevel());
                 CACTI.clear();
                 falling = 0;
             }
@@ -367,12 +435,18 @@ public final class StrangerFight {
             }
             there.forEach(bar::addPlayer);
         }
-        VINES.tick(one, there.stream().filter(p -> !p.isCreative()).toList());
+        List<ServerPlayer> struck = there.stream().filter(p -> !p.isCreative()).toList();
+        VINES.tick(one, struck);
+        GLADII.tick(one, struck);
+        ROSES.tick(one, struck);
     }
 
     @SubscribeEvent
     public static void onServerStopping(ServerStoppingEvent event) {
         over();
+        if (one != null) {
+            clearSkills(one.serverLevel());
+        }
         CACTI.clear();
         falling = 0;
         one = null;

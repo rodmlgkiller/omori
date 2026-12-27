@@ -1,0 +1,240 @@
+package com.omori.omorimod.client.stranger;
+
+import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.blaze3d.vertex.VertexConsumer;
+import com.omori.omorimod.OmoriMod;
+import com.omori.omorimod.client.StrangerStabPose;
+import com.omori.omorimod.network.GladiusPayload;
+import com.omori.omorimod.stranger.Gladius;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.renderer.LightTexture;
+import net.minecraft.client.renderer.MultiBufferSource;
+import net.minecraft.client.renderer.RenderType;
+import net.minecraft.core.particles.ParticleTypes;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.util.Mth;
+import net.minecraft.util.RandomSource;
+import net.minecraft.world.phys.Vec3;
+import net.neoforged.api.distmarker.Dist;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent;
+import net.neoforged.neoforge.client.event.ClientTickEvent;
+import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
+
+import java.util.ArrayList;
+import java.util.List;
+
+/**
+ * STRANGER's GLADIUS (stranger/Gladius) drawn from the same times as it does its harm: the red corridor on the boards,
+ * then pink gladioli (ours): a stem of green blocks leaning away from STRANGER, long blades of leaves (flat sprites),
+ * blossoms of a little block and flaring petals (flat sprites) up its upper side, a pointed bud at its end.
+ */
+@EventBusSubscriber(modid = OmoriMod.MOD_ID, value = Dist.CLIENT)
+public final class GladiusRenderer {
+
+    private static final ResourceLocation STEM = texture("gladius_stem"), LEAF = texture("gladius_leaf"), PETAL = texture("gladius_petal"),
+            BUD = texture("gladius_bud"), WHITE = texture("white");
+    private static final float[] WHOLE = {0, 0, 1, 0, 1, 1, 0, 1};
+
+    private record Shown(Gladius.Cast cast, long start) {
+    }
+
+    private static final List<Shown> SHOWN = new ArrayList<>();
+    private static long ticks;
+
+    static {
+        GladiusPayload.clientHandler = payload -> {
+            if (payload.cast().flowers().isEmpty()) {
+                SHOWN.clear();
+            } else {
+                SHOWN.add(new Shown(payload.cast(), ticks));
+                StrangerStabPose.stab();
+            }
+        };
+    }
+
+    private GladiusRenderer() {
+    }
+
+    private static ResourceLocation texture(String name) {
+        return ResourceLocation.fromNamespaceAndPath(OmoriMod.MOD_ID, "textures/effect/" + name + ".png");
+    }
+
+    /** For tests: how many calls are shown, and how many of their flowers are out. */
+    public static int shownForTests() {
+        return SHOWN.size();
+    }
+
+    public static int outForTests() {
+        return (int) SHOWN.stream().flatMap(s -> s.cast.flowers().stream().filter(f -> Gladius.grown(f, ticks - s.start) > 0)).count();
+    }
+
+    @SubscribeEvent
+    public static void onTick(ClientTickEvent.Post event) {
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.level == null) {
+            SHOWN.clear();
+            return;
+        }
+        if (mc.isPaused()) {
+            return;
+        }
+        ticks++;
+        SHOWN.removeIf(s -> ticks - s.start >= s.cast.life());
+        for (Shown s : SHOWN) {
+            long age = ticks - s.start;
+            for (Gladius.Flower flower : s.cast.flowers()) {
+                // A few petals shaken off as it opens, and as it goes back down.
+                long t = age - flower.delay();
+                if (t == Gladius.GROWS || t == Gladius.GROWS + Gladius.STANDS) {
+                    Vec3 top = flower.at().add(Gladius.lean(s.cast, flower).scale(Gladius.height(flower) * 0.7));
+                    for (int i = 0; i < 2; i++) {
+                        mc.level.addParticle(ParticleTypes.CHERRY_LEAVES, top.x + (mc.level.random.nextDouble() - 0.5) * 0.4, top.y,
+                                top.z + (mc.level.random.nextDouble() - 0.5) * 0.4, 0, 0, 0);
+                    }
+                }
+            }
+        }
+    }
+
+    @SubscribeEvent
+    public static void onLogout(ClientPlayerNetworkEvent.LoggingOut event) {
+        SHOWN.clear();
+    }
+
+    @SubscribeEvent
+    public static void onRender(RenderLevelStageEvent event) {
+        // (After the block entities: the stage's boards are drawn by one, and would cover the see-through mark.)
+        if (event.getStage() != RenderLevelStageEvent.Stage.AFTER_BLOCK_ENTITIES || SHOWN.isEmpty()) {
+            return;
+        }
+        Minecraft mc = Minecraft.getInstance();
+        float partial = event.getPartialTick().getGameTimeDeltaPartialTick(false);
+        PoseStack poseStack = event.getPoseStack();
+        Vec3 camera = event.getCamera().getPosition();
+        MultiBufferSource.BufferSource buffers = mc.renderBuffers().bufferSource();
+        poseStack.pushPose();
+        poseStack.translate(-camera.x, -camera.y, -camera.z);
+        PoseStack.Pose pose = poseStack.last();
+        int light = LightTexture.FULL_BRIGHT;
+
+        VertexConsumer marks = buffers.getBuffer(RenderType.entityTranslucentEmissive(WHITE));
+        for (Shown s : SHOWN) {
+            mark(marks, pose, s.cast, ticks - s.start + partial, light);
+        }
+        buffers.endBatch(RenderType.entityTranslucentEmissive(WHITE));
+
+        // One texture at a time, every flower's part of it.
+        for (ResourceLocation part : new ResourceLocation[]{STEM, LEAF, PETAL, BUD}) {
+            VertexConsumer faces = buffers.getBuffer(RenderType.entityCutoutNoCull(part));
+            for (Shown s : SHOWN) {
+                float age = ticks - s.start + partial;
+                for (Gladius.Flower flower : s.cast.flowers()) {
+                    double grown = Gladius.grown(flower, age);
+                    if (grown > 0.02) {
+                        flower(faces, pose, part, s.cast, flower, grown, light);
+                    }
+                }
+            }
+            buffers.endBatch(RenderType.entityCutoutNoCull(part));
+        }
+        poseStack.popPose();
+    }
+
+    /** The corridor on the boards: a red wash, its two edges, chevrons going away from STRANGER, blinking. */
+    private static void mark(VertexConsumer out, PoseStack.Pose pose, Gladius.Cast cast, float age, int light) {
+        float t = age - Gladius.STABS;
+        double last = Gladius.MARKED + cast.length() * 0.4 + Gladius.GROWS;
+        if (t < 0 || t > last) {
+            return;
+        }
+        // It runs out from the blade as it strikes, then beats.
+        double reach = cast.length() * Math.min(1, t / 4.0);
+        boolean bright = t > last - 6 ? (int) t % 2 == 0 : (int) (t / 4) % 2 == 0;
+        Vec3 start = cast.start().add(0, 0.012, 0), way = cast.way(), side = new Vec3(-way.z, 0, way.x).scale(Gladius.WIDTH / 2);
+        Vec3 end = start.add(way.scale(reach));
+        int wash = bright ? 0x66FF1E2A : 0x40C81420;
+        Shapes.sprite(out, pose, start.add(side), end.add(side), end.subtract(side), start.subtract(side), WHOLE, wash, light);
+        for (int way2 = -1; way2 <= 1; way2 += 2) {
+            Vec3 edge = side.scale(way2);
+            Shapes.beam(out, pose, start.add(edge), end.add(edge), 0.035, 0, 0xE0FF1E2A, light);
+        }
+        for (double at = 1.2; at < reach - 0.4; at += 1.8) {
+            Vec3 point = start.add(way.scale(at + 0.45)).add(0, 0.006, 0);
+            Vec3 back = start.add(way.scale(at)).add(0, 0.006, 0);
+            Shapes.beam(out, pose, back.add(side.scale(0.55)), point, 0.04, 0, 0xC0FF4050, light);
+            Shapes.beam(out, pose, back.subtract(side.scale(0.55)), point, 0.04, 0, 0xC0FF4050, light);
+        }
+    }
+
+    /** That part ({@code part}'s texture) of one gladiolus, as far out as it is. */
+    private static void flower(VertexConsumer out, PoseStack.Pose pose, ResourceLocation part, Gladius.Cast cast, Gladius.Flower flower,
+                               double grown, int light) {
+        Vec3 foot = flower.at(), way = Gladius.lean(cast, flower);
+        double tall = Gladius.height(flower) * grown, size = flower.size();
+        Vec3[] across = Shapes.across(way, 0);
+        // Its upper side: where the blossoms open.
+        Vec3 upper = new Vec3(0, 1, 0).subtract(way.scale(way.y));
+        upper = upper.lengthSqr() < 1e-4 ? across[0] : upper.normalize();
+        Vec3 beside = way.cross(upper).normalize();
+        RandomSource random = RandomSource.create(flower.seed() * 13L + 5);
+        double turn = random.nextDouble() * Math.PI;
+        if (part == STEM) {
+            Vec3 a = foot.add(way.scale(tall * 0.4)), b = foot.add(way.scale(tall * 0.75)), c = foot.add(way.scale(tall));
+            Shapes.beam(out, pose, foot, a, 0.07 * size, turn, 0xFFFFFFFF, light);
+            Shapes.beam(out, pose, a, b, 0.052 * size, turn + 0.4, 0xFFFFFFFF, light);
+            Shapes.beam(out, pose, b, c, 0.034 * size, turn + 0.8, 0xFFFFFFFF, light);
+        } else if (part == LEAF) {
+            for (int i = 0; i < 3; i++) {
+                double angle = turn + i * Math.PI * 2 / 3 + (random.nextDouble() - 0.5) * 0.6;
+                Vec3 out1 = across[0].scale(Math.cos(angle)).add(across[1].scale(Math.sin(angle)));
+                Vec3 root = foot.add(way.scale(tall * (0.04 + 0.08 * i))).add(out1.scale(0.05));
+                Vec3 blade = way.add(out1.scale(0.32 + random.nextDouble() * 0.22)).normalize()
+                        .scale(Math.max(0.05, tall * (0.55 + random.nextDouble() * 0.22)));
+                Vec3 half = out1.cross(way).normalize().scale(0.11 * size);
+                Shapes.sprite(out, pose, root.add(blade).subtract(half), root.add(blade).add(half), root.add(half), root.subtract(half),
+                        WHOLE, 0xFFFFFFFF, light);
+            }
+        } else {
+            for (int i = 0; i < 5; i++) {
+                double at = 0.44 + i * 0.1, open = Mth.clamp((grown - at * 0.55) / 0.35, 0, 1);
+                if (open <= 0) {
+                    continue;
+                }
+                double s = (0.24 - i * 0.02) * size * open;
+                double lean = (i % 2 == 0 ? 1 : -1) * (0.45 + random.nextDouble() * 0.3);
+                Vec3 face = upper.scale(Math.cos(lean)).add(beside.scale(Math.sin(lean)));
+                Vec3 on = foot.add(way.scale(tall * at)).add(face.scale(0.05 * size));
+                Vec3 throat = on.add(face.scale(s * 0.55)).add(way.scale(s * 0.25));
+                if (part == BUD) {
+                    Shapes.beam(out, pose, on, throat, s * 0.3, turn + i, 0xFFFFFFFF, light);
+                    continue;
+                }
+                // Its petals flaring from its throat: up along the stem, and to either side.
+                for (int p = 0; p < 4; p++) {
+                    double spread = p * Math.PI / 2 + 0.6;
+                    Vec3 flare = way.scale(Math.cos(spread)).add(face.cross(way).normalize().scale(Math.sin(spread)))
+                            .add(face.scale(0.7)).normalize();
+                    Vec3 across2 = face.cross(flare).normalize().scale(s * 0.55);
+                    Vec3 tip = throat.add(flare.scale(s));
+                    Shapes.sprite(out, pose, tip.subtract(across2), tip.add(across2), throat.add(across2.scale(0.6)),
+                            throat.subtract(across2.scale(0.6)), WHOLE, 0xFFFFFFFF, light);
+                }
+            }
+            if (part != BUD) {
+                return;
+            }
+            // The buds at its end.
+            Vec3 top = foot.add(way.scale(tall));
+            Shapes.beam(out, pose, top, top.add(way.scale(0.12 * size * grown)), 0.036 * size, turn + 0.7, 0xFFFFFFFF, light);
+            Shapes.beam(out, pose, top.add(way.scale(0.12 * size * grown)), top.add(way.scale(0.22 * size * grown)), 0.016 * size,
+                    turn + 1.1, 0xFFFFFFFF, light);
+            for (int i = 0; i < 2; i++) {
+                Vec3 on = foot.add(way.scale(tall * (0.9 + i * 0.05)));
+                Vec3 out1 = upper.scale(0.7).add(beside.scale(i == 0 ? 0.7 : -0.7)).add(way).normalize();
+                Shapes.beam(out, pose, on, on.add(out1.scale(0.12 * size * grown)), 0.028 * size, turn + i, 0xFFFFFFFF, light);
+            }
+        }
+    }
+}

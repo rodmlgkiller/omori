@@ -39,23 +39,29 @@ public final class WiltedVines {
     public static final int TELEGRAPH = 16, EXTEND = 3, HOLD = 8, RETRACT = 8, LIFE = TELEGRAPH + EXTEND + HOLD + RETRACT;
     /** As many at once, the user's: "saldran de 20-42 disparadas". */
     public static final int LEAST = 20, MOST = 42;
-    /** How near its line counts as struck (blocks, beyond the body's own box). */
+    /** How near its way counts as struck (blocks, beyond the body's own box). */
     private static final double THICK = 0.2;
     /** Past where it aims, so that it goes through (blocks). */
     private static final double THROUGH = 0.9;
 
-    /** One vine: out of {@code from} to {@code to}, {@code delay} ticks after the cast its thread shows. */
-    public record Vine(Vec3 from, Vec3 to, int delay) {
+    /**
+     * One vine: out of {@code from} to {@code to} the crooked way of its {@code seed} (VineShape), {@code delay} ticks
+     * after the cast its thread shows.
+     */
+    public record Vine(Vec3 from, Vec3 to, int delay, int seed, VineShape shape) {
 
-        /** Where its end is {@code age} ticks after its own start: null while only the thread shows, and once gone. */
-        @Nullable
-        public Vec3 end(float age) {
+        public Vine(Vec3 from, Vec3 to, int delay, int seed) {
+            this(from, to, delay, seed, VineShape.of(from, to, seed));
+        }
+
+        /** How many blocks of it are out {@code age} ticks after its own start: 0 while only the thread shows, and once gone. */
+        public double out(float age) {
             float t = age - TELEGRAPH;
             if (t < 0 || t >= EXTEND + HOLD + RETRACT) {
-                return null;
+                return 0;
             }
             float out = t < EXTEND ? (t + 1) / EXTEND : t < EXTEND + HOLD ? 1 : 1 - (t - EXTEND - HOLD + 1) / RETRACT;
-            return from.add(to.subtract(from).scale(Mth.clamp(out, 0, 1)));
+            return shape.length * Mth.clamp(out, 0, 1);
         }
     }
 
@@ -102,8 +108,8 @@ public final class WiltedVines {
             for (int i = 0; i < volley.vines.size(); i++) {
                 Vine vine = volley.vines.get(i);
                 long age = now - volley.start - vine.delay();
-                Vec3 end = vine.end(age);
-                if (end == null) {
+                double out = vine.out(age);
+                if (out <= 0) {
                     continue;
                 }
                 if (age == TELEGRAPH) {
@@ -113,7 +119,7 @@ public final class WiltedVines {
                 int phase = age - TELEGRAPH < EXTEND + HOLD ? 1 : 2;
                 for (ServerPlayer target : targets) {
                     int[] struck = volley.struck.computeIfAbsent(target.getUUID(), u -> new int[volley.vines.size()]);
-                    if ((struck[i] & phase) != 0 || !touches(target, vine.from(), end)) {
+                    if ((struck[i] & phase) != 0 || !touches(target, vine, out)) {
                         continue;
                     }
                     if (target.hurt(OmoriDamageTypes.wiltedVines(stranger), StrangerFight.hitOn(target, StrangerFight.VINE))) {
@@ -127,10 +133,10 @@ public final class WiltedVines {
         }
     }
 
-    /** Whether the line from {@code from} to {@code end} goes through {@code whom} (or starts inside). */
-    public static boolean touches(ServerPlayer whom, Vec3 from, Vec3 end) {
+    /** Whether {@code vine}, grown {@code out} blocks, goes through {@code whom} (VineShape#touches). */
+    public static boolean touches(ServerPlayer whom, Vine vine, double out) {
         AABB box = whom.getBoundingBox().inflate(THICK);
-        return box.contains(from) || box.clip(from, end).isPresent();
+        return vine.shape().touches(box, out);
     }
 
     /** All of them gone at once (the fight over, or begun again). */
@@ -182,7 +188,7 @@ public final class WiltedVines {
                 to = new Vec3(to.x, floor + 0.15, to.z);
             }
             int delay = after ? i * 22 / aimed + random.nextInt(3) : random.nextInt(20);
-            vines.add(new Vine(from, to, delay));
+            vines.add(new Vine(from, to, delay, random.nextInt()));
         }
         return vines;
     }

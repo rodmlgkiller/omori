@@ -1,0 +1,219 @@
+package com.omori.omorimod.stranger;
+
+import com.omori.omorimod.OmoriMod;
+import com.omori.omorimod.headspace.StrangerPlayer;
+import com.omori.omorimod.network.GladiusPayload;
+import com.omori.omorimod.skill.OmoriDamageTypes;
+import net.minecraft.core.particles.BlockParticleOption;
+import net.minecraft.core.particles.ParticleTypes;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.sounds.SoundEvent;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.sounds.SoundSource;
+import net.minecraft.util.Mth;
+import net.minecraft.util.RandomSource;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
+import net.neoforged.neoforge.network.PacketDistributor;
+
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Set;
+import java.util.UUID;
+
+/**
+ * STRANGER's GLADIUS (the user, 2026-12-27): "basil apuñala el suelo y se marca un pasillo rojo hacia la direccion a la
+ * que esta apuntando, rapidamente despues de eso salen creciendo del suelo en patrones irregulares y mas dispersos entre
+ * si flores gladius rosas en modelo de cubos [...] incinadas hacia la direccion opuesta de stranger, como estacas de puas,
+ * estas al golpear haran un daño considerable que ignorara armadura".
+ * <p>
+ * It raises the shears and drives them into the boards (STABS): a red corridor shows along where it looks; MARKED ticks
+ * after, pink gladioli come out of it in a wave going away from it, scattered, each leaning away from it; they stand a
+ * while as stakes and sink back. Each call strikes one once, whether as they come out or walked into afterwards, and
+ * nothing of armor or DEFENSE takes any of it away (StrangerFight#hitThrough).
+ * <p>
+ * The server keeps them and does their harm; each client draws them from the same times (client/stranger/GladiusRenderer).
+ */
+public final class Gladius {
+
+    /** Ticks: the shears raised; the corridor marked alone; a flower coming up; standing; going back down. */
+    public static final int STABS = 10, MARKED = 14, GROWS = 4, STANDS = 50, SINKS = 12;
+    /** Blocks: the corridor's length at most and its width. */
+    public static final double LENGTH = 16, WIDTH = 2.8;
+    /** How near its stem counts as struck (blocks, beyond the body's own box): its blossoms and leaves round it. */
+    private static final double THICK = 0.22;
+
+    /** One flower: its foot on the boards, when it comes up (ticks after the call), how big, its seed. */
+    public record Flower(Vec3 at, int delay, float size, int seed) {
+    }
+
+    /** One call: STRANGER's feet then, the way the corridor goes (flat), how long, its flowers. */
+    public record Cast(Vec3 feet, Vec3 way, double length, List<Flower> flowers) {
+
+        /** Where the corridor starts: a step before its feet. */
+        public Vec3 start() {
+            return feet.add(way.scale(0.8));
+        }
+
+        /** Ticks after the call by which all of them are gone. */
+        public int life() {
+            return flowers.stream().mapToInt(Flower::delay).max().orElse(STABS + MARKED) + GROWS + STANDS + SINKS;
+        }
+    }
+
+    private static final class Standing {
+        final long start;
+        final Cast cast;
+        final Set<UUID> struck = new HashSet<>();
+
+        Standing(long start, Cast cast) {
+            this.start = start;
+            this.cast = cast;
+        }
+    }
+
+    private final List<Standing> up = new ArrayList<>();
+
+    /** Whether any of a call's is still marked, out or sinking. */
+    public boolean any() {
+        return !up.isEmpty();
+    }
+
+    /** How far out a flower is {@code age} ticks after the call: 0 not up (or gone), 1 standing. */
+    public static double grown(Flower flower, float age) {
+        float t = age - flower.delay;
+        if (t <= 0 || t >= GROWS + STANDS + SINKS) {
+            return 0;
+        }
+        if (t < GROWS) {
+            return t / GROWS;
+        }
+        return t < GROWS + STANDS ? 1 : 1 - (t - GROWS - STANDS) / SINKS;
+    }
+
+    /** The way the stem of {@code flower} leans (from {@code cast}'s STRANGER: away from it, a little to a side). */
+    public static Vec3 lean(Cast cast, Flower flower) {
+        Vec3 away = flower.at.subtract(cast.feet).multiply(1, 0, 1);
+        away = away.lengthSqr() < 0.01 ? cast.way : away.normalize();
+        RandomSource random = RandomSource.create(flower.seed * 17L + 3);
+        double tilt = 0.55 + random.nextDouble() * 0.3, turn = (random.nextDouble() - 0.5) * 0.5;
+        double cos = Math.cos(turn), sin = Math.sin(turn);
+        Vec3 flat = new Vec3(away.x * cos - away.z * sin, 0, away.x * sin + away.z * cos);
+        return flat.scale(Math.sin(tilt)).add(0, Math.cos(tilt), 0);
+    }
+
+    /** How long its stem is (blocks). */
+    public static double height(Flower flower) {
+        return 1.75 * flower.size;
+    }
+
+    /** The call: from {@code feet} along {@code toward} (flattened), on the stage's boards ({@code stage}: minY). */
+    public static Cast aim(Vec3 feet, Vec3 toward, AABB stage, RandomSource random) {
+        Vec3 flat = new Vec3(toward.x, 0, toward.z);
+        Vec3 way = flat.lengthSqr() < 1e-4 ? new Vec3(0, 0, 1) : flat.normalize();
+        Vec3 foot = new Vec3(feet.x, stage.minY, feet.z), side = new Vec3(-way.z, 0, way.x);
+        Vec3 start = foot.add(way.scale(0.8));
+        // As long as the boards go that way, at most LENGTH.
+        double length = 0;
+        while (length < LENGTH && inside(start.add(way.scale(length + 0.5)), stage, 0.3)) {
+            length += 0.5;
+        }
+        length = Math.max(length, 2);
+        List<Flower> flowers = new ArrayList<>();
+        for (double far = 0.5; far < length; far += 0.7 + random.nextDouble() * 0.55) {
+            int here = random.nextFloat() < 0.4F ? 2 : 1;
+            for (int i = 0; i < here; i++) {
+                double off = (random.nextDouble() - 0.5) * (WIDTH - 0.6);
+                Vec3 at = start.add(way.scale(far + (random.nextDouble() - 0.5) * 0.5)).add(side.scale(off));
+                if (!inside(at, stage, 0.25) || flowers.stream().anyMatch(f -> f.at.distanceTo(at) < 0.8)) {
+                    continue;
+                }
+                flowers.add(new Flower(at, STABS + MARKED + (int) (far * 0.4) + random.nextInt(3), 0.8F + random.nextFloat() * 0.4F,
+                        random.nextInt()));
+            }
+        }
+        return new Cast(foot, way, length, flowers);
+    }
+
+    private static boolean inside(Vec3 at, AABB stage, double edge) {
+        return at.x > stage.minX + edge && at.x < stage.maxX - edge && at.z > stage.minZ + edge && at.z < stage.maxZ - edge;
+    }
+
+    /** The call made (and every client on the level told to draw it). */
+    public void cast(StrangerPlayer stranger, Cast cast) {
+        up.add(new Standing(stranger.level().getGameTime(), cast));
+        PacketDistributor.sendToPlayersInDimension(stranger.serverLevel(), new GladiusPayload(cast));
+    }
+
+    /** Every tick of the fight: the blade into the boards, the flowers out of them, and whom they strike. */
+    public void tick(StrangerPlayer stranger, List<ServerPlayer> targets) {
+        ServerLevel level = stranger.serverLevel();
+        long now = level.getGameTime();
+        up.removeIf(s -> now - s.start >= s.cast.life());
+        for (Standing s : up) {
+            long age = now - s.start;
+            if (age == STABS) {
+                Vec3 blade = s.cast.start();
+                play(level, blade, "skill.stab", 1.0F, 0.75F);
+                play(level, blade, "blackspace.se.se_impact2", 0.6F, 0.7F);
+                level.sendParticles(new BlockParticleOption(ParticleTypes.BLOCK, Blocks.ROOTED_DIRT.defaultBlockState()), blade.x,
+                        blade.y + 0.1, blade.z, 14, 0.2, 0.05, 0.2, 0.1);
+            }
+            for (int i = 0; i < s.cast.flowers.size(); i++) {
+                Flower flower = s.cast.flowers.get(i);
+                if (age == flower.delay) {
+                    Vec3 at = flower.at;
+                    if (i % 3 == 0) {
+                        level.playSound(null, at.x, at.y, at.z, SoundEvents.ROOTED_DIRT_BREAK, SoundSource.HOSTILE, 0.8F,
+                                0.6F + level.random.nextFloat() * 0.3F);
+                        play(level, at, "blackspace.se.se_tree_rustle", 0.35F, 1.3F);
+                    }
+                    level.sendParticles(new BlockParticleOption(ParticleTypes.BLOCK, Blocks.ROOTED_DIRT.defaultBlockState()), at.x,
+                            at.y + 0.1, at.z, 8, 0.15, 0.05, 0.15, 0.08);
+                }
+                double grown = grown(flower, age);
+                if (grown <= 0) {
+                    continue;
+                }
+                Vec3 tip = flower.at.add(lean(s.cast, flower).scale(height(flower) * grown));
+                for (ServerPlayer target : targets) {
+                    if (s.struck.contains(target.getUUID()) || !touches(target, flower.at, tip)) {
+                        continue;
+                    }
+                    if (target.hurt(OmoriDamageTypes.gladius(stranger), StrangerFight.hitThrough(target, StrangerFight.GLADIUS))) {
+                        s.struck.add(target.getUUID());
+                        level.playSound(null, target.getX(), target.getY() + 1, target.getZ(), SoundEvents.TRIDENT_HIT,
+                                SoundSource.HOSTILE, 0.9F, 0.8F);
+                        level.sendParticles(ParticleTypes.CHERRY_LEAVES, target.getX(), target.getY() + 1.2, target.getZ(), 12, 0.3, 0.4,
+                                0.3, 0.02);
+                    }
+                }
+            }
+        }
+    }
+
+    /** Whether the stem from {@code foot} to {@code tip} goes through {@code whom} (or starts inside it). */
+    public static boolean touches(ServerPlayer whom, Vec3 foot, Vec3 tip) {
+        AABB box = whom.getBoundingBox().inflate(THICK);
+        Vec3 up = foot.add(0, 0.05, 0);
+        return box.contains(up) || box.contains(tip) || box.clip(up, tip).isPresent();
+    }
+
+    /** All of them gone at once (the fight over, or begun again). */
+    public void clear(ServerLevel level) {
+        if (!up.isEmpty()) {
+            up.clear();
+            PacketDistributor.sendToPlayersInDimension(level, new GladiusPayload(new Cast(Vec3.ZERO, Vec3.ZERO, 0, List.of())));
+        }
+    }
+
+    private static void play(ServerLevel level, Vec3 at, String id, float volume, float pitch) {
+        level.playSound(null, at.x, at.y, at.z,
+                SoundEvent.createVariableRangeEvent(ResourceLocation.fromNamespaceAndPath(OmoriMod.MOD_ID, id)),
+                SoundSource.HOSTILE, volume, Mth.clamp(pitch, 0.5F, 2));
+    }
+}

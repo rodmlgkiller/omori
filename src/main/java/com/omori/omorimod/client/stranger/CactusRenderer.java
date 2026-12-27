@@ -231,7 +231,7 @@ public final class CactusRenderer extends EntityRenderer<StrangerCactus> {
     private static void tuft(VertexConsumer out, PoseStack.Pose pose, Vec3 foot, Vec3 way, int colour, int light) {
         Vec3 up = Math.abs(way.y) > 0.5 ? new Vec3(0, 0, 1) : new Vec3(0, 1, 0);
         Vec3 side = up.scale(0.065), tip = way.scale(0.13);
-        Shapes.face(out, pose, foot.subtract(side).add(tip), foot.add(side).add(tip), foot.add(side), foot.subtract(side),
+        Shapes.sprite(out, pose, foot.subtract(side).add(tip), foot.add(side).add(tip), foot.add(side), foot.subtract(side),
                 new float[]{0, 0, 1, 0, 1, 1, 0, 1}, colour, light);
     }
 }

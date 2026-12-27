@@ -55,6 +55,8 @@ import com.omori.omorimod.client.OmoriMenuScreen;
 import com.omori.omorimod.client.ObservedMarkers;
 import com.omori.omorimod.client.SkillTargeting;
 import com.omori.omorimod.headspace.ChurchStranger;
+import com.omori.omorimod.stranger.Gladius;
+import com.omori.omorimod.stranger.Roses;
 import com.omori.omorimod.stranger.StrangerCactus;
 import com.omori.omorimod.stranger.StrangerFight;
 import com.omori.omorimod.stranger.WiltedVines;
@@ -373,8 +375,8 @@ final class BlackSpaceFoesTests {
             vine[1] = StrangerFight.hitOn(player, StrangerFight.VINE);
             Vec3 chest = player.position().add(0, 1, 0);
             StrangerFight.vines().cast(ChurchStranger.standing(), java.util.List.of(
-                    new WiltedVines.Vine(chest.add(0, 0, -6), chest.add(0, 0, 0.9), 0),
-                    new WiltedVines.Vine(chest.add(0.25, 0.2, 6), chest.add(0.25, 0.2, -0.9), 0)));
+                    new WiltedVines.Vine(chest.add(0, 0, -6), chest.add(0, 0, 0.9), 0, 7),
+                    new WiltedVines.Vine(chest.add(0.25, 0.2, 6), chest.add(0.25, 0.2, -0.9), 0, 8)));
             LOGGER.info("[OMORITEST] a vine takes {} of a level 45 OMORI's {}", vine[1], player.getMaxHealth());
             return vine[1] > 0;
         });
@@ -425,6 +427,16 @@ final class BlackSpaceFoesTests {
             return true;
         });
         commands(5, "gamemode creative");
+        serverCheck(1, "standing still, a volley's aimed vines go through OMORI, crooked as they are", player -> {
+            var random = net.minecraft.util.RandomSource.create(5);
+            int total = 0;
+            for (int n = 0; n < 200; n++) {
+                total += (int) WiltedVines.volley(player.position(), Vec3.ZERO, StrangerFight.stage().minY, random).stream()
+                        .filter(v -> WiltedVines.touches(player, v, v.shape().length)).count();
+            }
+            LOGGER.info("[OMORITEST] of a volley's vines, {} on average go through a still OMORI", total / 200F);
+            return total / 200F >= 7;
+        });
         serverCheck(1, "(cast at it)", player -> {
             StrangerFight.vines().cast(ChurchStranger.standing(), WiltedVines.volley(player.position(), Vec3.ZERO,
                     StrangerFight.stage().minY, player.getRandom()));
@@ -545,6 +557,7 @@ final class BlackSpaceFoesTests {
         });
         step(12, () -> screenshot("omoritest_fight_cacti_sinking.png"));
         serverCheck(20, "...back into the boards, and gone", player -> !StrangerFight.cacti().any());
+        strangersFlowers(mc);
         // Beaten.
         serverCheck(1, "its last HEART gone: beaten, it goes to pieces, the bar gone", player -> {
             var stranger = ChurchStranger.standing();
@@ -575,6 +588,252 @@ final class BlackSpaceFoesTests {
             StrangerFight.holdForTests = false;
         });
         commands(1, "vastforest church reset", "blackspace @s reset", "effect clear @s");
+    }
+
+    /** Its GLADIUS and its ROSE (the user, 2026-12-27), in the middle of its fight. */
+    private static void strangersFlowers(Minecraft mc) {
+        // Its GLADIUS: the shears driven into the boards toward OMORI, the corridor marked red, the gladioli out of it.
+        serverCheck(20, "(whole; STRANGER stabs toward OMORI)", player -> {
+            player.setHealth(player.getMaxHealth());
+            player.removeAllEffects();
+            var stranger = ChurchStranger.standing();
+            stranger.setHealth(999);
+            Vec3 way = towardMiddle(stranger.position());
+            Vec3 at = stranger.position().add(way.scale(6));
+            player.connection.teleport(at.x, StrangerFight.stage().minY, at.z, yawTo(way.scale(-1)), 8);
+            StrangerFight.gladiusForTests();
+            StrangerFight.stillForTests = false;
+            return true;
+        });
+        serverCheck(2, "STRANGER stabs: a corridor of gladioli toward OMORI", player -> {
+            StrangerFight.stillForTests = true;
+            return StrangerFight.gladius().any();
+        });
+        step(2, () -> check("...seen (" + com.omori.omorimod.client.stranger.GladiusRenderer.shownForTests() + ")",
+                com.omori.omorimod.client.stranger.GladiusRenderer.shownForTests() == 1));
+        // (The camera in creative: nothing strikes it, and STRANGER goes on fighting with it there.)
+        commands(1, "gamemode creative");
+        step(1, () -> mc.options.hideGui = true);
+        serverCheck(1, "(its stab seen from its side)", player -> {
+            var stranger = ChurchStranger.standing();
+            Vec3 ahead = Vec3.directionFromRotation(0, stranger.getYRot()), side = new Vec3(-ahead.z, 0, ahead.x);
+            Vec3 at = stranger.position().add(side.scale(3.2)).add(ahead.scale(0.6));
+            flies(player, at.x, at.y + 0.1, at.z, yawTo(side.scale(-1)), 14);
+            return true;
+        });
+        step(5, () -> {
+            check("...its stab seen: the shears driven into the boards", com.omori.omorimod.client.StrangerStabPose.drivenForTests() > 0.9F);
+            screenshot("omoritest_fight_gladius_stab.png");
+        });
+        serverCheck(1, "(from over the corridor)", player -> {
+            var stranger = ChurchStranger.standing();
+            Vec3 ahead = Vec3.directionFromRotation(0, stranger.getYRot()), side = new Vec3(-ahead.z, 0, ahead.x);
+            Vec3 at = stranger.position().add(side.scale(6)).add(ahead.scale(-2.5));
+            flies(player, at.x, at.y + 4, at.z, yawTo(ahead.scale(5).subtract(side.scale(6).add(ahead.scale(-2.5)))), 28);
+            return true;
+        });
+        step(3, () -> screenshot("omoritest_fight_gladius_marked.png"));
+        step(14, () -> screenshot("omoritest_fight_gladius_growing.png"));
+        step(14, () -> {
+            check("...the gladioli out (" + com.omori.omorimod.client.stranger.GladiusRenderer.outForTests() + ")",
+                    com.omori.omorimod.client.stranger.GladiusRenderer.outForTests() >= 6);
+            screenshot("omoritest_fight_gladius.png");
+        });
+        serverCheck(1, "(close to them)", player -> {
+            var stranger = ChurchStranger.standing();
+            Vec3 ahead = Vec3.directionFromRotation(0, stranger.getYRot()), side = new Vec3(-ahead.z, 0, ahead.x);
+            Vec3 at = stranger.position().add(side.scale(3)).add(ahead.scale(7));
+            flies(player, at.x, at.y + 0.1, at.z, yawTo(side.scale(-3).add(ahead.scale(-3))), 16);
+            return true;
+        });
+        step(10, () -> screenshot("omoritest_fight_gladius_close.png"));
+        step(60, () -> {
+            check("...and back into the boards", com.omori.omorimod.client.stranger.GladiusRenderer.shownForTests() == 0);
+            screenshot("omoritest_fight_gladius_gone.png");
+        });
+        step(1, () -> mc.options.hideGui = false);
+        commands(1, "gamemode survival");
+        // What one takes: once a call, nothing of armor or DEFENSE off it; one off to the side reaches nobody.
+        float[] hit = new float[3];
+        serverCheck(5, "(OMORI in STRANGER's line, armored)", player -> {
+            player.setHealth(player.getMaxHealth());
+            player.removeAllEffects();
+            var stranger = ChurchStranger.standing();
+            Vec3 way = towardMiddle(stranger.position());
+            Vec3 at = stranger.position().add(way.scale(5));
+            player.connection.teleport(at.x, StrangerFight.stage().minY, at.z, yawTo(way.scale(-1)), 12);
+            check("(STRANGER fighting)", stranger.fights());
+            var armor = player.getAttribute(Attributes.ARMOR);
+            hit[2] = (float) armor.getBaseValue();
+            armor.setBaseValue(40);
+            return true;
+        });
+        serverCheck(2, "(two gladioli under OMORI, one off to the side)", player -> {
+            var stranger = ChurchStranger.standing();
+            double floor = StrangerFight.stage().minY;
+            Vec3 feet = new Vec3(stranger.getX(), floor, stranger.getZ()), under = new Vec3(player.getX(), floor, player.getZ());
+            Vec3 way = under.subtract(feet).normalize(), side = new Vec3(-way.z, 0, way.x);
+            StrangerFight.gladius().cast(ChurchStranger.standing(), new Gladius.Cast(feet, way, 8, java.util.List.of(
+                    new Gladius.Flower(under.subtract(way.scale(0.8)), 0, 1, 11),
+                    new Gladius.Flower(under.subtract(way.scale(0.7)).add(side.scale(0.15)), 0, 1, 12),
+                    new Gladius.Flower(under.add(side.scale(3)), 0, 1, 13))));
+            hit[0] = player.getHealth();
+            hit[1] = StrangerFight.hitThrough(player, StrangerFight.GLADIUS);
+            return true;
+        });
+        serverCheck(12, "a gladiolus takes its share once, nothing of armor or DEFENSE taken off it", player -> {
+            float lost = hit[0] - player.getHealth();
+            LOGGER.info("[OMORITEST] a gladiolus takes {} of a level 45 OMORI's {} (armored)", lost, player.getMaxHealth());
+            // (Once: two of them under it, one share; the combat's own variance, a fifth either way, on it.)
+            return hit[1] > 0.15F * player.getMaxHealth() && lost > 0.79F * hit[1] && lost < 1.21F * hit[1];
+        });
+        step(1, () -> screenshot("omoritest_fight_gladius_struck.png"));
+        serverCheck(1, "(armor back, gladioli gone)", player -> {
+            player.getAttribute(Attributes.ARMOR).setBaseValue(hit[2]);
+            StrangerFight.gladius().clear(player.serverLevel());
+            player.setHealth(player.getMaxHealth());
+            return true;
+        });
+        // Its ROSE: bushes of blue roses marked red all about it, up and back; one that reaches OMORI wraps them.
+        serverCheck(2, "(a bush beside OMORI, not reaching)", player -> {
+            var stranger = ChurchStranger.standing();
+            Vec3 way = towardMiddle(stranger.position());
+            Vec3 at = stranger.position().add(way.scale(3));
+            player.connection.teleport(at.x, StrangerFight.stage().minY, at.z, yawTo(way.scale(-1)), 10);
+            StrangerFight.roses().cast(ChurchStranger.standing(), java.util.List.of(
+                    new Roses.Bush(new Vec3(at.x, StrangerFight.stage().minY, at.z).add(1.4, 0, 0), 0, 3)));
+            return true;
+        });
+        serverCheck(40, "a bush beside OMORI catches nothing", player -> !StrangerFight.roses().gripped(player.getUUID())
+                && !StrangerFight.roses().any());
+        serverCheck(1, "(STRANGER calls its roses)", player -> {
+            player.setHealth(player.getMaxHealth());
+            player.removeAllEffects();
+            StrangerFight.rosesForTests();
+            StrangerFight.stillForTests = false;
+            return true;
+        });
+        serverCheck(2, "its roses marked all about it", player -> {
+            StrangerFight.stillForTests = true;
+            return StrangerFight.roses().any();
+        });
+        step(3, () -> {
+            check("...seen (" + com.omori.omorimod.client.stranger.RosesRenderer.shownForTests() + ")",
+                    com.omori.omorimod.client.stranger.RosesRenderer.shownForTests() >= 15);
+            screenshot("omoritest_fight_rose_marks.png");
+        });
+        serverUntil(40, "one wraps OMORI: ATTACK and SPEED down a tier for a minute", player -> {
+            var attack = player.getEffect(com.omori.omorimod.effect.ModEffects.ATTACK_DOWN);
+            var speed = player.getEffect(com.omori.omorimod.effect.ModEffects.SPEED_DOWN);
+            return StrangerFight.roses().gripped(player.getUUID()) && attack != null && speed != null && attack.getAmplifier() == 0
+                    && speed.getAmplifier() == 0 && attack.getDuration() > 1100 && speed.getDuration() > 1100;
+        });
+        step(12, () -> {
+            check("...seen wrapped", com.omori.omorimod.client.stranger.RoseGripClient.heldForTests(mc.player.getUUID()));
+            screenshot("omoritest_fight_rose_grip.png");
+        });
+        step(1, () -> mc.options.setCameraType(CameraType.THIRD_PERSON_BACK));
+        step(8, () -> screenshot("omoritest_fight_rose_grip_back.png"));
+        step(1, () -> mc.options.setCameraType(CameraType.FIRST_PERSON));
+        int[] dug = new int[1];
+        step(1, () -> dug[0] = com.omori.omorimod.client.stranger.RoseGripClient.squeezesForTests());
+        serverCheck(1, "OMORI attacks: the thorns dig in, and it bleeds", player -> {
+            player.setHealth(player.getMaxHealth());
+            player.removeEffect(com.omori.omorimod.effect.ModEffects.BLEEDING);
+            ChurchStranger.standing().setHealth(999);
+            float was = player.getHealth();
+            player.attack(ChurchStranger.standing());
+            float lost = was - player.getHealth();
+            var bleeding = player.getEffect(com.omori.omorimod.effect.ModEffects.BLEEDING);
+            LOGGER.info("[OMORITEST] the thorns take {} of a gripped OMORI's {} as it attacks", lost, player.getMaxHealth());
+            return lost > 0 && lost < 0.1F * player.getMaxHealth() && bleeding != null && bleeding.getDuration() <= 100;
+        });
+        step(3, () -> {
+            check("...seen digging in", com.omori.omorimod.client.stranger.RoseGripClient.squeezesForTests() > dug[0]);
+            screenshot("omoritest_fight_rose_squeeze.png");
+        });
+        serverUntil(330, "...and after 15 seconds they fall apart", player -> !StrangerFight.roses().gripped(player.getUUID()));
+        step(5, () -> {
+            check("...seen gone", !com.omori.omorimod.client.stranger.RoseGripClient.heldForTests(mc.player.getUUID()));
+            screenshot("omoritest_fight_rose_let_go.png");
+        });
+        commands(1, "gamemode spectator");
+        step(1, () -> mc.options.hideGui = true);
+        serverCheck(1, "(the roses about it, from over it)", player -> {
+            var stranger = ChurchStranger.standing();
+            Vec3 way = towardMiddle(stranger.position()), side = new Vec3(-way.z, 0, way.x);
+            Vec3 at = stranger.position().add(way.scale(6)).add(side.scale(2));
+            player.connection.teleport(at.x, at.y + 4.5, at.z, yawTo(way.scale(-6).subtract(side.scale(2))), 32);
+            StrangerFight.roses().cast(ChurchStranger.standing(), Roses.aim(stranger.position(), null, StrangerFight.stage(),
+                    net.minecraft.util.RandomSource.create(9)));
+            return true;
+        });
+        step(9, () -> screenshot("omoritest_fight_roses_marks_over.png"));
+        step(12, () -> screenshot("omoritest_fight_roses_over.png"));
+        serverCheck(1, "(close to a bush)", player -> {
+            var stranger = ChurchStranger.standing();
+            Vec3 way = towardMiddle(stranger.position());
+            Vec3 at = stranger.position().add(way.scale(3.5));
+            player.connection.teleport(at.x, at.y - 0.6, at.z, yawTo(way.scale(-1)), 24);
+            return true;
+        });
+        step(3, () -> screenshot("omoritest_fight_roses_close.png"));
+        step(1, () -> mc.options.hideGui = false);
+        commands(1, "gamemode survival");
+        // Left to itself against one who cannot be hurt, it uses all of them.
+        int[][] was = new int[1][];
+        serverCheck(1, "(OMORI unhurtable, away from it)", player -> {
+            StrangerFight.roses().clear(player.serverLevel());
+            player.removeAllEffects();
+            player.getAbilities().invulnerable = true;
+            player.onUpdateAbilities();
+            var stranger = ChurchStranger.standing();
+            Vec3 at = stranger.position().add(towardMiddle(stranger.position()).scale(6));
+            player.connection.teleport(at.x, StrangerFight.stage().minY, at.z, 0, 0);
+            was[0] = StrangerFight.callsForTests();
+            StrangerFight.stillForTests = false;
+            return true;
+        });
+        serverUntil(900, "left to itself it calls its vines, its cacti, its gladioli and its roses", player -> {
+            int[] now = StrangerFight.callsForTests();
+            boolean all = now[0] > was[0][0] && now[1] > was[0][1] && now[2] > was[0][2] && now[3] > was[0][3];
+            if (all) {
+                LOGGER.info("[OMORITEST] STRANGER left to itself has called: vines {}, cacti {}, gladioli {}, roses {}", now[0], now[1],
+                        now[2], now[3]);
+            }
+            return all;
+        });
+        step(30, () -> screenshot("omoritest_fight_all.png"));
+        serverCheck(1, "(hurtable again, all of it away)", player -> {
+            StrangerFight.stillForTests = true;
+            player.getAbilities().invulnerable = false;
+            player.onUpdateAbilities();
+            StrangerFight.vines().clear(player.serverLevel());
+            StrangerFight.gladius().clear(player.serverLevel());
+            StrangerFight.roses().clear(player.serverLevel());
+            StrangerFight.cacti().clear();
+            player.removeAllEffects();
+            player.setHealth(player.getMaxHealth());
+            return true;
+        });
+    }
+
+    /** The test camera (in creative) hovering there. */
+    private static void flies(net.minecraft.server.level.ServerPlayer player, double x, double y, double z, float yaw, float pitch) {
+        player.getAbilities().flying = true;
+        player.onUpdateAbilities();
+        player.connection.teleport(x, y, z, yaw, pitch);
+    }
+
+    /** Flat, from {@code at} toward the middle of the stage (or west from it). */
+    private static Vec3 towardMiddle(Vec3 at) {
+        Vec3 way = StrangerFight.stage().getCenter().subtract(at).multiply(1, 0, 1);
+        return way.lengthSqr() < 1 ? new Vec3(-1, 0, 0) : way.normalize();
+    }
+
+    /** The yaw that looks along {@code way}. */
+    private static float yawTo(Vec3 way) {
+        return (float) Math.toDegrees(Math.atan2(-way.x, way.z));
     }
 
     static void sectionsThree(Minecraft mc, int startingGuiScale) {

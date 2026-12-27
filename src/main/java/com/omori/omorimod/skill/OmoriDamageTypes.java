@@ -55,6 +55,10 @@ public final class OmoriDamageTypes {
     public static final ResourceKey<DamageType> WILTED_VINES = key("wilted_vines");
     /** A prick of STRANGER's cactus (stranger/StrangerCactus): after OMORI's DEFENSE already too. */
     public static final ResourceKey<DamageType> CACTUS = key("cactus");
+    /** One of STRANGER's gladioli (stranger/Gladius): nothing of armor or DEFENSE takes any of it away. */
+    public static final ResourceKey<DamageType> GLADIUS = key("gladius");
+    /** STRANGER's roses' thorns digging into one wrapped by them as they attack (stranger/Roses): after DEFENSE already. */
+    public static final ResourceKey<DamageType> ROSE_THORNS = key("rose_thorns");
     public static final TagKey<DamageType> IS_SKILL = tag("skill");
     /** Skill hits that are always critical ({@link #SKILL_CRITICAL}, {@link #SKILL_PIERCING}: STAB). */
     public static final TagKey<DamageType> ALWAYS_CRITICAL = tag("always_critical");
@@ -101,6 +105,18 @@ public final class OmoriDamageTypes {
     public static DamageSource cactus(Entity cactus, Entity stranger) {
         return new DamageSource(cactus.level().registryAccess().registryOrThrow(Registries.DAMAGE_TYPE).getHolderOrThrow(CACTUS),
                 cactus, stranger);
+    }
+
+    /** A gladiolus of {@code stranger}'s: credited to it, but no blow of its hand's. */
+    public static DamageSource gladius(Entity stranger) {
+        return new DamageSource(stranger.level().registryAccess().registryOrThrow(Registries.DAMAGE_TYPE).getHolderOrThrow(GLADIUS),
+                null, stranger);
+    }
+
+    /** The thorns of {@code stranger}'s roses, wrapped round whom they hurt. */
+    public static DamageSource roseThorns(Entity stranger) {
+        return new DamageSource(stranger.level().registryAccess().registryOrThrow(Registries.DAMAGE_TYPE).getHolderOrThrow(ROSE_THORNS),
+                null, stranger);
     }
 
     /** A glitch's damage (nobody's). */
