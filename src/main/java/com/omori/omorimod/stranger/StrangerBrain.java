@@ -1,6 +1,8 @@
 package com.omori.omorimod.stranger;
 
 import com.omori.omorimod.headspace.StrangerPlayer;
+import com.omori.omorimod.juice.Juice;
+import com.omori.omorimod.juice.JuiceUtil;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.util.Mth;
 import net.minecraft.util.RandomSource;
@@ -18,15 +20,16 @@ import java.util.UUID;
  * hurt by the server's own rules): after whoever of OMORI's is nearest, cutting with the GARDEN SHEARS up close, going
  * round; and every few seconds it stands and shoots its vines out of itself one after another at whom it is after
  * (WiltedVines). Now and then,
- * its cacti (CactusField): while its rings stand about it, it stays among them; its GLADIUS (Gladius), the shears driven
- * into the boards toward whom it is after, and held there; its roses (Roses) all about it, when they are near.
+ * its GLADIUS (Gladius), the shears driven into the boards toward whom it is after, and held there; its roses (Roses) all
+ * about it, when they are near. Each takes 50 of its JUICE; the last it can pay for is its cacti (CactusField), after
+ * which its knees give way (StrangerDuel). Its attack with the shears is seen coming (StrangerDuel#strike).
  */
 final class StrangerBrain {
 
     /** Ticks: before the first call of the vines; between one call's last vine back and the next call; between cuts. */
     static final int FIRST = 40, EVERY = 90, EVERY_MORE = 40, HITS = 20;
-    /** Ticks: standing as it calls the cacti up; before the first; after the last of them is gone till the next. */
-    static final int CACTI_CALLS = 30, CACTI_FIRST = 200, CACTI_AFTER = 200;
+    /** Ticks: standing as it calls the cacti up (not its last: StrangerDuel). */
+    static final int CACTI_CALLS = 30;
     /** Ticks: in its stab (client/StrangerStabPose) for its gladioli; before the first; between one and the next. */
     static final int GLADIUS_CALLS = 38, GLADIUS_FIRST = 120, GLADIUS_EVERY = 200, GLADIUS_EVERY_MORE = 80;
     /** Ticks: standing as it calls its roses up; before the first; between one call and the next. */
@@ -36,11 +39,14 @@ final class StrangerBrain {
     /** Blocks: how near and far the one it is after is, for its gladioli; how near, for its roses. */
     private static final double GLADIUS_FROM = 2.5, GLADIUS_TO = 14, ROSE_NEAR = 8;
     /** How near it cuts from (blocks, centre to centre), and nearer than which it steps back. */
-    private static final double REACH = 3.0, CLOSE = 1.8;
+    static final double REACH = 3.0;
+    private static final double CLOSE = 1.8;
     private static final float TURNS = 25;
 
     private final StrangerPlayer self;
-    private int casting, nextCast = FIRST, nextHit = HITS, side = 1, sideFor = 40, casts, nextCacti = CACTI_FIRST, cactiCalls;
+    private int casting, nextCast = FIRST, nextHit = HITS, side = 1, sideFor = 40, casts, cactiCalls;
+    /** For tests: its cacti asked for. */
+    private boolean cactiAsked;
     private int rest, nextGladius = GLADIUS_FIRST, nextRose = ROSE_FIRST, gladiusCalls, roseCalls;
     /** Of the vines of this call: how many are still to shoot, how many have, ticks till the next. */
     private int shots, shot, nextShot;
@@ -60,6 +66,14 @@ final class StrangerBrain {
         casting = rest = shots = 0;
     }
 
+    /** A tick at its attack with the shears (StrangerDuel): the time to its skills goes on. */
+    void waits() {
+        rest = Math.max(0, rest - 1);
+        nextCast--;
+        nextGladius--;
+        nextRose--;
+    }
+
     /** How many times it has called the vines up. */
     int casts() {
         return casts;
@@ -72,7 +86,7 @@ final class StrangerBrain {
 
     /** For tests: the cacti now; its gladioli; its roses. */
     void cactiNow() {
-        nextCacti = 0;
+        cactiAsked = true;
         casting = rest = 0;
     }
 
@@ -125,17 +139,27 @@ final class StrangerBrain {
         Vec3 to = target.position().subtract(self.position()).multiply(1, 0, 1);
         double far = to.horizontalDistance();
         if (rest == 0) {
-            if (!cacti.any() && --nextCacti <= 0) {
+            // (Its JUICE for one skill more: that one its cacti, and its knees give way.)
+            boolean last = JuiceUtil.get(self).current() < 2 * StrangerDuel.COST;
+            if (last || cactiAsked) {
                 self.swing(InteractionHand.MAIN_HAND, true);
+                cacti.sink();
                 cacti.call(self, stage, random());
                 cactiCalls++;
-                nextCacti = CACTI_AFTER;
-                called(CACTI_CALLS);
+                cactiAsked = false;
+                if (last) {
+                    spend();
+                    StrangerFight.duel().exhaust();
+                    rest = REST;
+                } else {
+                    called(CACTI_CALLS);
+                }
                 return;
             }
             if (nextRose <= 0 && !roses.any() && !roses.gripped(target.getUUID()) && far <= ROSE_NEAR) {
                 self.swing(InteractionHand.MAIN_HAND, true);
                 roses.cast(self, Roses.aim(self.position(), target.position(), stage, random()));
+                spend();
                 roseCalls++;
                 nextRose = ROSE_EVERY + random().nextInt(ROSE_EVERY_MORE);
                 called(ROSE_CALLS);
@@ -182,12 +206,16 @@ final class StrangerBrain {
         if (nextHit > 0) {
             nextHit--;
         }
-        if (far <= REACH && Math.abs(target.getY() - self.getY()) < 2 && nextHit == 0
-                && self.getAttackStrengthScale(0.5F) > 0.9F && facing(target)) {
-            self.swing(InteractionHand.MAIN_HAND, true);
-            self.attack(target);
-            nextHit = HITS;
+        if (far <= REACH && Math.abs(target.getY() - self.getY()) < 2 && nextHit == 0 && facing(target)
+                && StrangerFight.duel().strike(self, target)) {
+            nextHit = HITS - StrangerDuel.RECOVERS;
         }
+    }
+
+    /** What one of its skills takes of its JUICE. */
+    private void spend() {
+        Juice juice = JuiceUtil.get(self);
+        JuiceUtil.setAndSync(self, juice.withCurrent(Math.max(0, juice.current() - StrangerDuel.COST)));
     }
 
     /** It stands for {@code ticks} as it calls; and lets a moment go by before the next call. */
@@ -199,6 +227,7 @@ final class StrangerBrain {
     /** Its vines called up: it stands and shoots them out of itself one after another at whom it is after. */
     private void call(ServerPlayer target, WiltedVines vines, AABB stage) {
         vines.calls(self);
+        spend();
         shots = WiltedVines.LEAST + random().nextInt(WiltedVines.MOST - WiltedVines.LEAST + 1);
         shot = nextShot = 0;
         casts++;
@@ -228,6 +257,7 @@ final class StrangerBrain {
         looks(target.getEyePosition(), 180);
         self.setXRot(0);
         gladius.cast(self, Gladius.aim(self.position(), Vec3.directionFromRotation(0, self.getYRot()), stage, random()));
+        spend();
         gladiusCalls++;
         locked = true;
         nextGladius = GLADIUS_EVERY + random().nextInt(GLADIUS_EVERY_MORE);

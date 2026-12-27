@@ -4,7 +4,6 @@ import com.omori.omorimod.OmoriMod;
 import com.omori.omorimod.headspace.StrangerPlayer;
 import com.omori.omorimod.network.GladiusPayload;
 import com.omori.omorimod.skill.OmoriDamageTypes;
-import net.minecraft.core.particles.BlockParticleOption;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
@@ -14,7 +13,6 @@ import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.Mth;
 import net.minecraft.util.RandomSource;
-import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.network.PacketDistributor;
@@ -177,7 +175,7 @@ public final class Gladius {
                 Vec3 blade = s.cast.start();
                 play(level, blade, "skill.stab", 1.0F, 0.75F);
                 play(level, blade, "blackspace.se.se_impact2", 0.6F, 0.7F);
-                level.sendParticles(new BlockParticleOption(ParticleTypes.BLOCK, Blocks.ROOTED_DIRT.defaultBlockState()), blade.x,
+                level.sendParticles(com.omori.omorimod.effect.ModParticles.STAGE_DUST.get(), blade.x,
                         blade.y + 0.1, blade.z, 14, 0.2, 0.05, 0.2, 0.1);
             }
             for (int i = 0; i < s.cast.flowers.size(); i++) {
@@ -189,7 +187,7 @@ public final class Gladius {
                                 0.6F + level.random.nextFloat() * 0.3F);
                         play(level, at, "blackspace.se.se_tree_rustle", 0.35F, 1.3F);
                     }
-                    level.sendParticles(new BlockParticleOption(ParticleTypes.BLOCK, Blocks.ROOTED_DIRT.defaultBlockState()), at.x,
+                    level.sendParticles(com.omori.omorimod.effect.ModParticles.STAGE_DUST.get(), at.x,
                             at.y + 0.1, at.z, 8, 0.15, 0.05, 0.15, 0.08);
                 }
                 double grown = grown(flower, age);

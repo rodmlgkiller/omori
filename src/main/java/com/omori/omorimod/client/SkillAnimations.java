@@ -235,6 +235,27 @@ public final class SkillAnimations {
     private static final Animation STAT_DOWN = new Animation(OmoriSprites.rl("textures/effect/followup/stat_down.png"),
             217, 272, repeat(67, 13), true, 110, 145, 217 / 200F, 217 / 816F, true);
 
+    /**
+     * STRANGER's HERBAL REMEDY (the user, 2026-12-27: the DREAMER: PRELUDE's, without its speech bubble, darkened:
+     * tools/stranger/HerbalStrip): the leaf down to its mouth and eaten, a moment, the heal hearts.
+     */
+    private static final Animation HERBAL_REMEDY = new Animation(OmoriSprites.rl("textures/effect/herbal_remedy.png"),
+            123, 149, herbalTimes(), true, 61, 65, 0.85F, 0.3F);
+
+    private static long[] herbalTimes() {
+        long[] times = repeat(67, 21);
+        times[13] = 260;
+        for (int i = 14; i < times.length; i++) {
+            times[i] = 80;
+        }
+        return times;
+    }
+
+    /** STRANGER's HERBAL REMEDY over it (client/StrangerDuelClient). */
+    static void herbal(int entityId) {
+        ACTIVE.add(new Playing(HERBAL_REMEDY, entityId, Util.getMillis(), 0xFFFFFFFF));
+    }
+
     /** HACK AWAY's animations start this much ahead of the cast (see partsOf). */
     private static final long HACK_AWAY_LEAD_MS = 80;
 

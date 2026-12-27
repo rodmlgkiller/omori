@@ -13,7 +13,9 @@ import com.omori.omorimod.headspace.HsMap;
 import com.omori.omorimod.headspace.HsWorld;
 import com.omori.omorimod.headspace.StrangerPlayer;
 import com.omori.omorimod.foe.OmoriFoe;
+import com.omori.omorimod.juice.Juice;
 import com.omori.omorimod.juice.JuiceUtil;
+import com.omori.omorimod.network.StrangerDuelInputPayload;
 import com.omori.omorimod.skill.OmoriDamageTypes;
 import com.omori.omorimod.stats.EmotionEffects;
 import com.omori.omorimod.stats.OmoriArmor;
@@ -59,7 +61,7 @@ import java.util.UUID;
  * boss de nivel 45, tendra 999 de vida [...] ponle la skill de flower crown". STRANGER is the one standing there
  * (ChurchStranger's StrangerPlayer). It begins a moment after OMORI is there with it; with nobody there (dead, taken to
  * WHITE SPACE) it begins again from nothing; beaten, it is gone for whoever fought it (STRANGER_BEATEN, /vastforest
- * church reset).
+ * church reset). Its parries, its JUICE running out and the clash of knife and shears: {@link StrangerDuel}.
  * <p>
  * Its armor is OMORI's (its curve, OmoriArmor): the DEFENSE of an OMORI of level 45, as STRESSED OUT has it. Its hits
  * (the GARDEN SHEARS, each vine) take what {@link #hitOn} says, after the target's DEFENSE, as OMORI's foes' do.
@@ -87,6 +89,7 @@ public final class StrangerFight {
     private static final CactusField CACTI = new CactusField();
     private static final Gladius GLADII = new Gladius();
     private static final Roses ROSES = new Roses();
+    private static final StrangerDuel DUEL = new StrangerDuel();
     @Nullable
     private static StrangerPlayer one;
     @Nullable
@@ -129,6 +132,10 @@ public final class StrangerFight {
 
     public static Roses roses() {
         return ROSES;
+    }
+
+    public static StrangerDuel duel() {
+        return DUEL;
     }
 
     @Nullable
@@ -208,7 +215,8 @@ public final class StrangerFight {
     @SubscribeEvent(priority = EventPriority.HIGH)
     public static void onCut(LivingIncomingDamageEvent event) {
         if (event.getSource().getDirectEntity() instanceof StrangerPlayer stranger && stranger.fights()
-                && !event.getSource().is(OmoriDamageTypes.WILTED_VINES) && event.getEntity() instanceof Player player) {
+                && !event.getSource().is(OmoriDamageTypes.WILTED_VINES) && !event.getSource().is(OmoriDamageTypes.DUEL)
+                && event.getEntity() instanceof Player player) {
             event.setAmount(hitOn(player, SHEARS));
         }
     }
@@ -226,12 +234,37 @@ public final class StrangerFight {
     /** Its own tick (StrangerPlayer), while it fights: what it does now. */
     public static void think(StrangerPlayer stranger) {
         if (stranger == one && brain != null) {
+            DUEL.tick(stranger);
+            if (DUEL.busy()) {
+                // (At its attack, or thrown off it, the time to its skills goes on.)
+                if (DUEL.act() == StrangerDuel.Act.STRIKE || DUEL.act() == StrangerDuel.Act.REEL) {
+                    brain.waits();
+                }
+                return;
+            }
             if (stillForTests) {
                 stranger.zza = stranger.xxa = 0;
                 stranger.setSprinting(false);
                 return;
             }
             brain.tick(fighters(stranger.serverLevel()).stream().filter(p -> !p.isCreative()).toList(), stage());
+        }
+    }
+
+    /** A hit on it (StrangerPlayer#hurt): whether its shears turn it aside, or it starts their clash (StrangerDuel). */
+    public static boolean turnedAside(StrangerPlayer stranger, DamageSource source) {
+        return stranger == one && stranger.fights() && DUEL.turnedAside(stranger, source);
+    }
+
+    /** What a player of STRANGER's does against it (network/StrangerDuelInputPayload): its right click or a key of the clash. */
+    public static void input(ServerPlayer player, int input) {
+        if (one == null || !one.fights() || player.level() != one.level()) {
+            return;
+        }
+        if (input == StrangerDuelInputPayload.PARRY) {
+            DUEL.playerParry(one, player);
+        } else {
+            DUEL.key(player, input);
         }
     }
 
@@ -266,14 +299,21 @@ public final class StrangerFight {
         }
     }
 
+    /** (A call a test asks for: with JUICE enough for it, not its cacti instead as its last.) */
+    private static void fullForTests() {
+        juiceForTests(StrangerConfig.juice());
+    }
+
     /** For tests: its gladioli now; its roses now. */
     public static void gladiusForTests() {
+        fullForTests();
         if (brain != null) {
             brain.gladiusNow();
         }
     }
 
     public static void rosesForTests() {
+        fullForTests();
         if (brain != null) {
             brain.roseNow();
         }
@@ -286,6 +326,7 @@ public final class StrangerFight {
 
     /** For tests: the vines called up now. */
     public static void callForTests() {
+        fullForTests();
         if (brain != null) {
             brain.callNow();
         }
@@ -298,9 +339,27 @@ public final class StrangerFight {
 
     /** For tests: the cacti called up now. */
     public static void cactiForTests() {
+        fullForTests();
         if (brain != null) {
             brain.cactiNow();
         }
+    }
+
+    /** For tests: its JUICE made {@code current}. */
+    public static void juiceForTests(int current) {
+        if (one != null) {
+            JuiceUtil.setAndSync(one, JuiceUtil.get(one).withCurrent(current), false);
+        }
+    }
+
+    /** For tests: its attack with the shears at {@code target} now; whether it began. */
+    public static boolean strikeForTests(ServerPlayer target) {
+        return one != null && DUEL.strike(one, target);
+    }
+
+    /** For tests: its knees give way now. */
+    public static void exhaustForTests() {
+        DUEL.exhaust();
     }
 
     private static void start(StrangerPlayer stranger) {
@@ -309,6 +368,9 @@ public final class StrangerFight {
         stranger.setHealth(stranger.getMaxHealth());
         base(stranger, Attributes.ARMOR, defense());
         base(stranger, Attributes.KNOCKBACK_RESISTANCE, 0.7);
+        int juice = StrangerConfig.juice();
+        JuiceUtil.setAndSync(stranger, new Juice(juice, juice), false);
+        DUEL.clear();
         if (bar != null) {
             bar.removeAllPlayers();
         }
@@ -321,8 +383,11 @@ public final class StrangerFight {
 
     /** From nothing again: back where it stood, whole, its vines gone, waiting. */
     private static void again(StrangerPlayer stranger) {
+        DUEL.stop(stranger);
         stranger.fights(false);
         stranger.setHealth(stranger.getMaxHealth());
+        int juice = StrangerConfig.juice();
+        JuiceUtil.setAndSync(stranger, new Juice(juice, juice), false);
         Vec3 spot = ChurchStranger.onStage(ChurchStranger.STRANGER_X, ChurchStranger.FACE_Y);
         stranger.setDeltaMovement(Vec3.ZERO);
         stranger.moveTo(spot.x, spot.y, spot.z, ChurchStranger.STRANGER_YAW, 0);
@@ -333,7 +398,7 @@ public final class StrangerFight {
     }
 
     /** What it called up and has no body of its own (the vines, the gladioli, the roses): gone. */
-    private static void clearSkills(ServerLevel level) {
+    static void clearSkills(ServerLevel level) {
         VINES.clear(level);
         GLADII.clear(level);
         ROSES.clear(level);
@@ -352,6 +417,7 @@ public final class StrangerFight {
 
     /** Its last HEART gone: beaten, for all who fought it; it goes to pieces. */
     private static void beat(StrangerPlayer stranger) {
+        DUEL.stop(stranger);
         stranger.setHealth(1);
         stranger.fights(false);
         ServerLevel level = stranger.serverLevel();
@@ -394,6 +460,7 @@ public final class StrangerFight {
         StrangerPlayer stranger = ChurchStranger.standing();
         if (stranger == null || stranger.isRemoved() || stranger != one) {
             if (one != null) {
+                DUEL.stop(one);
                 over();
                 clearSkills(one.serverLevel());
                 CACTI.clear();
@@ -448,6 +515,7 @@ public final class StrangerFight {
 
     @SubscribeEvent
     public static void onServerStopping(ServerStoppingEvent event) {
+        DUEL.clear();
         over();
         if (one != null) {
             clearSkills(one.serverLevel());

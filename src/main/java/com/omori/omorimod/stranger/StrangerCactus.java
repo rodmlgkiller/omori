@@ -231,10 +231,10 @@ public final class StrangerCactus extends Entity {
         }
         boolean moving = age >= marked && age < marked + RISES || age >= sinks && age < sinks + SINKS;
         if (moving) {
-            BlockParticleOption dirt = new BlockParticleOption(ParticleTypes.BLOCK, Blocks.COARSE_DIRT.defaultBlockState());
+            var boards = com.omori.omorimod.effect.ModParticles.STAGE_DUST.get();
             for (int i = 0; i < 4; i++) {
                 double a = random.nextDouble() * Math.PI * 2, r = w * 0.45 + random.nextDouble() * 0.2;
-                level().addParticle(dirt, getX() + Math.cos(a) * r, getY() + 0.05, getZ() + Math.sin(a) * r,
+                level().addParticle(boards, getX() + Math.cos(a) * r, getY() + 0.05, getZ() + Math.sin(a) * r,
                         Math.cos(a) * 0.6, 1.2 + random.nextDouble(), Math.sin(a) * 0.6);
             }
         }

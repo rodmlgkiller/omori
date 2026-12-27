@@ -2708,3 +2708,60 @@ struck one's height; the damage of each vine is as before, so a call now does le
 Download: "Attack (Basil).gif", 28,824 bytes, from static.wikia.nocookie.net (the OMORI wiki). The wiki refuses
 automated downloads (a Cloudflare check), so it was opened in the app's own browser and saved from there.
 Sheet `docs/stranger/church_9_round.png`. Tests: `church_stranger`, `church_stranger_fight`, 145 checks passed.
+
+## STRANGER fights: the parries, its JUICE and HERBAL REMEDY, the clash of knife and shears (2026-12-27)
+
+The user: "vale, podrias hacer ahora que cuando el jugador golpea a stranger con un herramienta (en el caso de omori
+siempre ya que siempre pega con el cuchillo) basil tenga una possibilidad del 75% de hacer una animacion de parry con
+chispas con las tijeras y empujar ligeramente al atacante, en esta pelea el jugador omori le saldra un simbolo de click
+derecho mientras esta la animacion del ataque basico de stranger hacer click derecho antes de que se haga el daño de esa
+habilidad hara que omori haga un parry de la misma manera evitando el daño pero sin empujar a stranger, ahora mientras
+se muestra la animacion de ataque basica de stranger stranger hara una animacion de estar atacando similar al ataque si
+ese ataque es barreado se interrumpira esa animacion, todas las habilidades de stranger gastaran 50 de juice, cuando
+stranger solo le quede juice para tirar una habilidad mas esa habilidad sera los cactuses, al tirarla se caera de
+rodillas y se mostrara cansado durante 7 segundos, despues de eso hara la animacion de herbal remedy sobre si mismo pero
+sin burbuja de dialogo oscurecido (una habilidad de the dreamer prelude el mod de omori que tengo instalado)
+recuperando todo su juice y volviendo a ponerse de pie, si mientras esta tirado en el suelo recibe un ataque cuerpo a
+cuerpo de omori se enterraran los cactuses y se hara una animacion de clash entre el cuchillo de omori y stranger con sus
+tijeras, en esa animacion el jugador le apareceran las teclas a, s y d que se deberan pulsar en orden una y otra vez
+fallar en el orden restara puntos y hacertarlos los subira, en este clash habra una barra indicadora con el lado blanco
+con el cuchillo actual de omori a la izquierda y el lado negro con las tijeras de basil a la deracha, el cuchillo y las
+tijeras delimitaran el borde de esa barra y estaran chocando entre si temblando y soltando chispas, stranger ganara
+puntos para su barra de manera passiva y el jugador debera hacer el minijuego manualmente para superarlo, si gana omori
+en la animacion de clash omori empujara a stranger ligeramente y le hara un corte de izquierda a derecha en el abdomen
+haciendo de 50-75 de daño ingorando defensa y empujandolo considerablemente mientras stranger se toma el herbal remedy y
+se recupera el juice poniendose de pie, si stranger gana el clash apuñalara a omori con las tijeras y haciendole un 40%
+de su vida maxima como daño y lo empujara con una patada hacia atras usando herbal remedy, en ambos empujes ambos
+soltaran trails de particulas del suelo con sus pies (que las particulas del suelo del escenario sean oak wood sin
+saturacion y oscurecidas para tener el tono del suelo"
+
+- Its attack is seen coming: BASIL's attack over whom it strikes and its own body (arms wide, snapped shut); its hit at
+  16 ticks (0.8 s), as the burst lands. While it comes an OMORI is shown a mouse with its right button lit and the time
+  left; a right click then (nothing is used with it) turns it aside as DEFENSIVE RECOVERY's parry (before its own eyes
+  too): no harm, STRANGER thrown off it (its attack cut short).
+- A hit of a tool or a weapon on it (OMORI's always) it parries 75 in 100 with the shears (sparks, clang), pushing its
+  attacker off a little (also while it gestures its cacti up). Only melee: skills go through as before. Its attacks come
+  about every 1.8 s now, their wind-up counted (before: at once, every second).
+- JUICE 200 (`strangerJuice`, stranger-server toml): each skill (vines, gladioli, roses) takes 50; with less than 100 left
+  the next is its cacti, the last: its knees give way, it stays down 7 s, takes its HERBAL REMEDY (the Dreamer's
+  animation on itself without the speech bubble, darkened) and gets up, its JUICE whole.
+- A blow of OMORI's at it while down: its cacti sink and the clash begins (seen from beside them). A, S, D in order:
+  a right key +4.5% of the bar, a wrong one -5%; after 1 s STRANGER pushes (10% a second, more the longer). The bar:
+  white with the knife OMORI holds, black with the GARDEN SHEARS, crossed where they meet, trembling, sparks.
+- Won: OMORI shoves it and slashes it left to right across its belly (50-75, through its DEFENSE), thrown back 3.2
+  blocks; it takes its HERBAL REMEDY rising. Lost: it stabs OMORI (40% of its most HEART) and kicks it 3.5 blocks
+  back, taking its HERBAL REMEDY standing. Both skid: dust of the boards (oak planks' picture, its colour taken out,
+  dark) from their feet. Its player's keys do nothing through it.
+- The floor's bits are the boards' (oak planks' picture, its colour taken out, dark) wherever the stage breaks:
+  under the cacti, the gladioli and the roses too (they were brown dirt).
+- The ENERGY meter goes under STRANGER's red bar (it covered it).
+
+Decisions taken alone, to review: "stranger" and "basil" are the same one; "herbal remedy sin burbuja de dialogo
+oscurecido" read as the animation without its speech bubble, darkened; the JUICE of 200 (three skills and the cacti);
+the cacti only as the last skill; the clash's numbers (how much a key moves it, how hard it pushes); the camera beside
+them through the clash and what ends it, OMORI on the left; "las particulas del suelo" read as every bit broken off the
+stage, not only the trails; the leaf of the HERBAL REMEDY is the Dreamer mod's own art (`b_snack_time.png`), now in this
+public repository (the hearts are the mod's own).
+
+No downloads. Sheets `docs/stranger/church_10_parry.png` and `church_10_clash.png`. `tools/stranger/HerbalStrip.java`
+makes the HERBAL REMEDY strip from the installed Dreamer mod. Tests: `church_stranger`, `church_stranger_fight`.

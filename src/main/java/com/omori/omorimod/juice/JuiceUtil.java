@@ -3,6 +3,7 @@ package com.omori.omorimod.juice;
 import com.omori.omorimod.ModAttachments;
 import com.omori.omorimod.classes.ClassUtil;
 import com.omori.omorimod.classes.OmoriClassRules;
+import com.omori.omorimod.headspace.StrangerPlayer;
 import com.omori.omorimod.network.SyncJuicePayload;
 import com.omori.omorimod.popup.Popup;
 import com.omori.omorimod.popup.Popups;
@@ -15,7 +16,8 @@ import net.neoforged.neoforge.network.PacketDistributor;
 
 /**
  * Read/write access to the JUICE of any living entity. Omori players get theirs from the stats table and see it;
- * everyone else (mobs, players of other classes) has as much JUICE as max health, without seeing it. The client copy
+ * everyone else (mobs, players of other classes) has as much JUICE as max health, without seeing it, but STRANGER in
+ * its fight, which has its own (stranger/StrangerFight). The client copy
  * (own player only) is fed by {@link SyncJuicePayload}.
  */
 public final class JuiceUtil {
@@ -36,7 +38,8 @@ public final class JuiceUtil {
     public static Juice get(LivingEntity entity) {
         Juice juice = entity.getData(ModAttachments.JUICE);
         // Not omori: the maximum follows max health (health boosts, attribute changes, leaving the omori class...).
-        return isOmori(entity) ? juice : juice.withMax(maxFromHealth(entity));
+        // STRANGER keeps its own: what its skills spend in their fight (stranger/StrangerFight).
+        return isOmori(entity) || entity instanceof StrangerPlayer ? juice : juice.withMax(maxFromHealth(entity));
     }
 
     private static int maxFromHealth(LivingEntity entity) {

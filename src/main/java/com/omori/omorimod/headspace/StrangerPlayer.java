@@ -81,7 +81,8 @@ public final class StrangerPlayer extends TestPlayer {
 
     @Override
     public boolean hurt(net.minecraft.world.damagesource.DamageSource source, float amount) {
-        return fights && super.hurt(source, amount);
+        // (Its shears turn hits aside, and a blow of OMORI's knife as it is down starts their clash: StrangerDuel.)
+        return fights && !com.omori.omorimod.stranger.StrangerFight.turnedAside(this, source) && super.hurt(source, amount);
     }
 
     @Override

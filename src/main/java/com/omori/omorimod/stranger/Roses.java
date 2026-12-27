@@ -9,7 +9,6 @@ import com.omori.omorimod.headspace.StrangerPlayer;
 import com.omori.omorimod.network.RoseGripPayload;
 import com.omori.omorimod.network.RosePayload;
 import com.omori.omorimod.skill.OmoriDamageTypes;
-import net.minecraft.core.particles.BlockParticleOption;
 import net.minecraft.core.particles.DustParticleOptions;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.resources.ResourceLocation;
@@ -20,7 +19,6 @@ import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.Mth;
 import net.minecraft.util.RandomSource;
-import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.network.PacketDistributor;
@@ -149,7 +147,7 @@ public final class Roses {
             for (int i = 0; i < call.bushes.size(); i++) {
                 Bush bush = call.bushes.get(i);
                 if (age == bush.delay + MARKED) {
-                    level.sendParticles(new BlockParticleOption(ParticleTypes.BLOCK, Blocks.ROOTED_DIRT.defaultBlockState()),
+                    level.sendParticles(com.omori.omorimod.effect.ModParticles.STAGE_DUST.get(),
                             bush.at.x, bush.at.y + 0.1, bush.at.z, 6, 0.25, 0.05, 0.25, 0.08);
                     if (i % 4 == 0) {
                         play(level, bush.at, "blackspace.se.se_tree_rustle", 0.5F, 1.1F);

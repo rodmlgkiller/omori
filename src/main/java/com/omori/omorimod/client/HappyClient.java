@@ -1500,7 +1500,7 @@ public final class HappyClient {
         if (mine == null || !chased(mine) || me.isSpectator()) {
             // (Out of its head for an ANGRY OMORI's TERMINATE, or a SAD one's MEMENTO MORI: theirs to put back, client/AngryClient,
             // client/MementoClient.)
-            if (!AngryClient.chasing() && !MementoClient.chasing()) {
+            if (!AngryClient.chasing() && !MementoClient.chasing() && !StrangerDuelClient.chasing()) {
                 ChaseCamera.end();
             }
             return;

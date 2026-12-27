@@ -33,6 +33,13 @@ public final class ModParticles {
      */
     public static final DeferredHolder<ParticleType<?>, SimpleParticleType> SPARK = PARTICLES.register("spark", () -> new SimpleParticleType(false));
 
+    /**
+     * A bit of the RECITAL STAGE's boards (the user, 2026-12-27: "que las particulas del suelo del escenario sean oak wood
+     * sin saturacion y oscurecidas para tener el tono del suelo"): broken off where STRANGER's cacti, gladioli and roses
+     * come up through them (and from the feet skidding out of its clash) (client/StageDustParticle).
+     */
+    public static final DeferredHolder<ParticleType<?>, SimpleParticleType> STAGE_DUST = PARTICLES.register("stage_dust", () -> new SimpleParticleType(false));
+
     private ModParticles() {
     }
 }

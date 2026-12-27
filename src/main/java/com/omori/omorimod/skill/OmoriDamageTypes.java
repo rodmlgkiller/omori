@@ -59,6 +59,11 @@ public final class OmoriDamageTypes {
     public static final ResourceKey<DamageType> GLADIUS = key("gladius");
     /** STRANGER's roses' thorns digging into one wrapped by them as they attack (stranger/Roses): after DEFENSE already. */
     public static final ResourceKey<DamageType> ROSE_THORNS = key("rose_thorns");
+    /**
+     * A blow of the clash with STRANGER (stranger/StrangerDuel): OMORI's slash across it, or its shears' stab. Exactly what
+     * it says: no armor nor DEFENSE takes any of it away ({@link #EXACT}).
+     */
+    public static final ResourceKey<DamageType> DUEL = key("duel");
     public static final TagKey<DamageType> IS_SKILL = tag("skill");
     /** Skill hits that are always critical ({@link #SKILL_CRITICAL}, {@link #SKILL_PIERCING}: STAB). */
     public static final TagKey<DamageType> ALWAYS_CRITICAL = tag("always_critical");
@@ -117,6 +122,11 @@ public final class OmoriDamageTypes {
     public static DamageSource roseThorns(Entity stranger) {
         return new DamageSource(stranger.level().registryAccess().registryOrThrow(Registries.DAMAGE_TYPE).getHolderOrThrow(ROSE_THORNS),
                 null, stranger);
+    }
+
+    /** A blow of the clash, {@code from}'s (OMORI's slash, STRANGER's stab). */
+    public static DamageSource duel(Entity from) {
+        return new DamageSource(from.level().registryAccess().registryOrThrow(Registries.DAMAGE_TYPE).getHolderOrThrow(DUEL), from);
     }
 
     /** A glitch's damage (nobody's). */

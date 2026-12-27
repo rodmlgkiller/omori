@@ -77,11 +77,11 @@ public final class EnergyBar {
 
     /**
      * How far down it is (the screen's pixels): under the bar of the one fought, where there is one (WATERMELON's mimic, OMORI?,
-     * KING CRAWLER: the follow-ups are used against those).
+     * KING CRAWLER: the follow-ups are used against those; any of the red bars drawn just now, as STRANGER's).
      */
     private static double top() {
         boolean under = com.omori.omorimod.client.melon.MelonClient.fightNear() || com.omori.omorimod.client.twoside.BrokenMirrors.mirrorThere()
-                || com.omori.omorimod.client.crawler.CrawlerClient.fightNear();
+                || com.omori.omorimod.client.crawler.CrawlerClient.fightNear() || Util.getMillis() - FearBossBars.lastDrawn < 200;
         return MARGIN_PX + (under ? 20 * Minecraft.getInstance().getWindow().getGuiScale() : 0);
     }
 
