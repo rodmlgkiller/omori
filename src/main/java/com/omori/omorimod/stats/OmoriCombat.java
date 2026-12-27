@@ -237,19 +237,24 @@ public final class OmoriCombat {
 
     /**
      * Every knife swing at a living entity shows OMORI's slash on it (to everyone watching, and over the screen of a
-     * player that is hit). Hitting something that can't be hurt (invulnerable mob, creative player...) is a MISS.
+     * player that is hit), and so does every swing of STRANGER's GARDEN SHEARS, whoever's. Hitting something that can't
+     * be hurt (invulnerable mob, creative player...) is a MISS.
      */
     @SubscribeEvent
     public static void onAttack(AttackEntityEvent event) {
         ServerPlayer attacker = omoriPlayer(event.getEntity());
+        if (attacker == null && event.getEntity() instanceof ServerPlayer holder && com.omori.omorimod.item.GardenShearsItem.heldBy(holder)) {
+            attacker = holder;
+        }
         if (attacker == null || !(event.getTarget() instanceof LivingEntity target)) {
             return;
         }
-        // (Which knife it swings: the RED KNIFE's slash is red. A stab of a SAD OMORI's STABBING STANCE has its own cut, as it lands:
-        // followup/SadFollowUps.)
+        // (Which knife it swings: the RED KNIFE's slash is red; the shears', white as the SHINY KNIFE's. A stab of a SAD OMORI's
+        // STABBING STANCE has its own cut, as it lands: followup/SadFollowUps.)
         if (!com.omori.omorimod.followup.SadFollowUps.stabbing(attacker)) {
-            PacketDistributor.sendToPlayersTrackingEntityAndSelf(target,
-                    new SlashPayload(target.getId(), com.omori.omorimod.item.KnifeRules.kind(attacker).ordinal()));
+            com.omori.omorimod.item.KnifeKind kind = com.omori.omorimod.item.GardenShearsItem.heldBy(attacker)
+                    ? com.omori.omorimod.item.KnifeKind.SHINY : com.omori.omorimod.item.KnifeRules.kind(attacker);
+            PacketDistributor.sendToPlayersTrackingEntityAndSelf(target, new SlashPayload(target.getId(), kind.ordinal()));
         }
         if (target.isInvulnerableTo(attacker.damageSources().playerAttack(attacker))) {
             Popups.showAround(target, Popup.MISS, 0);
@@ -272,12 +277,16 @@ public final class OmoriCombat {
         }
         LivingEntity target = event.getEntity();
         ServerPlayer attacker = omoriPlayer(event.getSource().getEntity());
-        if ((attacker != null && attacker != target) || omoriPlayer(target) != null) {
+        // (A blow of the GARDEN SHEARS itself, not of a skill: shown and heard as a knife's.)
+        boolean shears = event.getSource().getEntity() instanceof LivingEntity swinger && swinger != target
+                && event.getSource().getDirectEntity() == swinger && !event.getSource().is(OmoriDamageTypes.IS_SKILL)
+                && com.omori.omorimod.item.GardenShearsItem.heldBy(swinger);
+        if ((attacker != null && attacker != target) || omoriPlayer(target) != null || shears) {
             // (A cut of the follow-up FINAL STRIKE its player did not time: in grey.)
             boolean critical = CRITICAL_HITS.remove(target);
             Popups.showAround(target, event.getSource().is(OmoriDamageTypes.SKILL_MISTIMED) ? Popup.HP_WEAK : critical ? Popup.HP_CRITICAL : Popup.HP_DAMAGE, shown);
         }
-        if (attacker != null && attacker != target && event.getSource().getDirectEntity() == attacker
+        if (shears || attacker != null && attacker != target && event.getSource().getDirectEntity() == attacker
                 && !event.getSource().is(OmoriDamageTypes.IS_SKILL)) {
             ModSounds.playAt(target, ModSounds.KNIFE_HIT);
         }

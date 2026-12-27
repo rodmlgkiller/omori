@@ -888,6 +888,8 @@ final class Inside {
         }
         d.sides(m);
         d.events(omori);
+        // (The red light over SOMETHING is not drawn: the wall behind it as it is. The user's.)
+        d.later.add(new int[]{10, 5});
         System.out.print(d.grid());
         d.write(assets, 256);
         mesh.write(assets, 456, 2048);

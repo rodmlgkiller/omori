@@ -31,9 +31,12 @@ public final class EmotionUtil {
 
     /**
      * OMORI is immune to the AFRAID family (afraid, stressed out); wearing PAPER BAG, to every emotion. "Mari?" and the
-     * SOMETHINGS feel none.
+     * SOMETHINGS feel none. STRANGER is STRESSED OUT for as long as it stands, whatever is done to it (the user).
      */
     public static boolean canFeel(Entity entity, Emotion emotion) {
+        if (entity instanceof Player stranger && com.omori.omorimod.headspace.StrangerPlayer.is(stranger.getUUID())) {
+            return emotion == Emotion.STRESSED_OUT;
+        }
         if (entity instanceof com.omori.omorimod.headspace.MariEntity || entity instanceof com.omori.omorimod.something.SomethingMob) {
             // "Mari?" feels nothing; nor do the SOMETHINGS.
             return emotion == Emotion.NEUTRAL;

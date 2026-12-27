@@ -36,6 +36,8 @@ public final class ModItems {
     public static final DeferredItem<ShinyKnifeItem> DULL_KNIFE = ITEMS.register("dull_knife", () -> new ShinyKnifeItem(KnifeKind.DULL));
     public static final DeferredItem<ShinyKnifeItem> RUSTY_KNIFE = ITEMS.register("rusty_knife", () -> new ShinyKnifeItem(KnifeKind.RUSTY));
     public static final DeferredItem<ShinyKnifeItem> RED_KNIFE = ITEMS.register("red_knife", () -> new ShinyKnifeItem(KnifeKind.RED));
+    /** STRANGER's weapon (GardenShearsItem). */
+    public static final DeferredItem<GardenShearsItem> GARDEN_SHEARS = ITEMS.register("garden_shears", GardenShearsItem::new);
     public static final DeferredItem<SnackItem> BREAD = ITEMS.register("bread", () -> new SnackItem(() -> PocketItem.BREAD));
     /** What the playground's RECYCLING MACHINE asks for first (recycle/RecycleMachine): glitching all over. */
     public static final DeferredItem<LostDataItem> LOST_DATA = ITEMS.register("lost_data", LostDataItem::new);

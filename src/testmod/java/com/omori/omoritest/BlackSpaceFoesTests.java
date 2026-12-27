@@ -143,6 +143,77 @@ final class BlackSpaceFoesTests {
     private BlackSpaceFoesTests() {
     }
 
+    /**
+     * STRANGER on the RECITAL STAGE (the user, 2026-12-27): STRESSED OUT and nothing else; the GARDEN SHEARS in its hand,
+     * and a cut of theirs looks and sounds as a knife's.
+     */
+    private static void strangersShears(Minecraft mc) {
+        var stressed = com.omori.omorimod.emotion.Emotion.STRESSED_OUT;
+        serverCheck(1, "STRANGER STRESSED OUT with the GARDEN SHEARS, and nothing makes it feel anything else", player -> {
+            var stranger = com.omori.omorimod.headspace.ChurchStranger.standing();
+            return stranger != null && com.omori.omorimod.item.GardenShearsItem.heldBy(stranger)
+                    && com.omori.omorimod.emotion.EmotionUtil.get(stranger) == stressed
+                    && !com.omori.omorimod.emotion.EmotionUtil.setAndSync(stranger, com.omori.omorimod.emotion.Emotion.HAPPY)
+                    && !com.omori.omorimod.emotion.EmotionUtil.setAndSync(stranger, com.omori.omorimod.emotion.Emotion.NEUTRAL)
+                    && com.omori.omorimod.emotion.EmotionUtil.get(stranger) == stressed;
+        });
+        step(5, () -> {
+            var seen = mc.level.getPlayerByUUID(com.omori.omorimod.headspace.StrangerPlayer.ID);
+            check("...and seen so: the shears in its hand, STRESSED OUT",
+                    seen != null && com.omori.omorimod.item.GardenShearsItem.heldBy(seen) && com.omori.omorimod.emotion.EmotionUtil.get(seen) == stressed);
+            screenshot("omoritest_stage_shears.png");
+        });
+        // The shears in its hand, close: from its right (where its hand is), and from before it.
+        commands(1, "gamemode spectator");
+        step(1, () -> mc.options.hideGui = true);
+        for (double[] view : new double[][]{{0, -2.2, 0}, {-2.0, -1.4, -55}}) {
+            serverCheck(1, "(STRANGER seen close)", player -> {
+                var stranger = com.omori.omorimod.headspace.ChurchStranger.standing();
+                player.connection.teleport(stranger.getX() + view[0], stranger.getY() - 0.2, stranger.getZ() + view[1], (float) view[2], 10);
+                return true;
+            });
+            step(40, () -> screenshot("omoritest_stage_shears_" + (int) -view[2] + ".png"));
+        }
+        step(1, () -> mc.options.hideGui = false);
+        commands(1, "gamemode survival");
+        serverCheck(1, "(OMORI back before it)", player -> {
+            Vec3 at = com.omori.omorimod.headspace.ChurchStranger.onStage(com.omori.omorimod.headspace.ChurchStranger.OMORI_X,
+                    com.omori.omorimod.headspace.ChurchStranger.FACE_Y);
+            player.connection.teleport(at.x, at.y, at.z, com.omori.omorimod.headspace.ChurchStranger.OMORI_YAW, 0);
+            return true;
+        });
+        int[] golem = new int[1];
+        java.util.List<String> heard = new java.util.concurrent.CopyOnWriteArrayList<>();
+        serverCheck(1, "(a golem beside STRANGER)", player -> {
+            var stranger = com.omori.omorimod.headspace.ChurchStranger.standing();
+            var made = net.minecraft.world.entity.EntityType.IRON_GOLEM.spawn(stranger.serverLevel(),
+                    stranger.blockPosition().offset(0, 0, 2), net.minecraft.world.entity.MobSpawnType.COMMAND);
+            made.setNoAi(true);
+            golem[0] = made.getId();
+            return true;
+        });
+        step(20, () -> net.neoforged.neoforge.common.NeoForge.EVENT_BUS.addListener(net.neoforged.neoforge.client.event.sound.PlaySoundEvent.class,
+                event -> heard.add(event.getOriginalSound().getLocation().toString())));
+        serverCheck(1, "STRANGER cuts it with the shears: it is hurt", player -> {
+            var stranger = com.omori.omorimod.headspace.ChurchStranger.standing();
+            var struck = (net.minecraft.world.entity.LivingEntity) stranger.level().getEntity(golem[0]);
+            stranger.swing(net.minecraft.world.InteractionHand.MAIN_HAND, true);
+            stranger.attack(struck);
+            return struck.getHealth() < struck.getMaxHealth();
+        });
+        step(3, () -> {
+            var tints = com.omori.omorimod.client.SlashEffects.tintsOn(golem[0]);
+            check("...OMORI's slash over it, white as the SHINY KNIFE's (" + tints + ")", tints.size() == 1 && tints.get(0) == 0xFFFFFFFF);
+            check("...and the knife's sound", heard.stream().anyMatch(name -> name.equals(
+                    com.omori.omorimod.sound.ModSounds.KNIFE_HIT.get().getLocation().toString())));
+            screenshot("omoritest_stage_shears_cut.png");
+        });
+        serverCheck(20, "(the golem gone)", player -> {
+            com.omori.omorimod.headspace.ChurchStranger.standing().level().getEntity(golem[0]).discard();
+            return true;
+        });
+    }
+
     static void sectionsThree(Minecraft mc, int startingGuiScale) {
         section("bs_sequence_6");
         // CAT DISSECTION (map 451): a closed room; the BUTLER standing, the table with MEWO on it; the BUTLER gives the
@@ -1836,9 +1907,9 @@ final class BlackSpaceFoesTests {
                     inside.built && model != null && model.ladders.size() == 1 && inside.onWall(10, 8) && !inside.onWall(10, 14));
             // (OMORI's own events' notes: SOMETHING drawn 64 px lower than its tile, the light 121; BASIL inside it and the
             // RED HANDS that come to be steps only later in its story.)
-            check("...what OMORI draws on that wall where OMORI draws it: SOMETHING four blocks down, its light, nothing of later",
-                    inside.shift(10, 8) != null && inside.shift(10, 8)[1] == 4 && inside.shift(10, 5) != null && inside.shift(10, 5)[1] == 121 / 16F
-                            && inside.later(11, 8) && inside.later(9, 8) && inside.later(12, 3) && !inside.later(10, 8) && !inside.later(10, 5));
+            check("...what OMORI draws on that wall where OMORI draws it: SOMETHING four blocks down, nothing of later, and not the red light over it (the user's)",
+                    inside.shift(10, 8) != null && inside.shift(10, 8)[1] == 4
+                            && inside.later(11, 8) && inside.later(9, 8) && inside.later(12, 3) && !inside.later(10, 8) && inside.later(10, 5));
         });
         step(20, com.omori.omorimod.client.BlackSpaceClient::hush);
         commands(1, "gamemode spectator");
@@ -2097,6 +2168,7 @@ final class BlackSpaceFoesTests {
         step(1, () -> mc.options.keyPlayerList.setDown(true));
         step(10, () -> screenshot("omoritest_stage_tab.png"));
         step(1, () -> mc.options.keyPlayerList.setDown(false));
+        strangersShears(mc);
         // The stage gone back and nothing on it: walked where the music stand was, and far back.
         for (double[] spot : new double[][]{{14.5, 10.5, 180}, {14.5, 1.7, 0}}) {
             serverCheck(1, "(on the boards at " + spot[0] + ", " + spot[1] + ")", player -> {

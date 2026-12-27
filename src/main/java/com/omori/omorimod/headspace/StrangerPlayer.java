@@ -1,11 +1,16 @@
 package com.omori.omorimod.headspace;
 
 import com.mojang.authlib.GameProfile;
+import com.omori.omorimod.ModAttachments;
 import com.omori.omorimod.OmoriMod;
+import com.omori.omorimod.emotion.Emotion;
+import com.omori.omorimod.item.ModItems;
 import com.omori.omorimod.testplayer.TestPlayer;
 import com.omori.omorimod.testplayer.TestPlayers;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.phys.Vec3;
 
@@ -15,7 +20,9 @@ import java.util.UUID;
 /**
  * STRANGER in the flesh, on the RECITAL STAGE (ChurchStranger): a player of the server's own with nobody behind it (as
  * testplayer/TestPlayer), BASIL's body with the user's skin (client: textures/entity/stranger_skin.png, his face in the
- * player list too), named STRANGER. It only stands there: nothing hurts it, nothing pushes it.
+ * player list too), named STRANGER, the GARDEN SHEARS in its hand (item/GardenShearsItem). STRESSED OUT, and nothing
+ * makes it feel anything else (emotion/EmotionUtil#canFeel). Its fight is not made yet: it only stands there, nothing
+ * hurts it, nothing pushes it.
  */
 public final class StrangerPlayer extends TestPlayer {
 
@@ -34,6 +41,9 @@ public final class StrangerPlayer extends TestPlayer {
     /** STRANGER standing there, turned that way (among the server's players: every client told). */
     static StrangerPlayer stand(ServerLevel level, Vec3 at, float yaw) {
         StrangerPlayer stranger = new StrangerPlayer(level, at, yaw);
+        // (Before it is anywhere: whoever sees it is told then.)
+        stranger.setData(ModAttachments.EMOTION, Emotion.STRESSED_OUT);
+        stranger.setItemSlot(EquipmentSlot.MAINHAND, new ItemStack(ModItems.GARDEN_SHEARS.get()));
         TestPlayers.join(stranger);
         return stranger;
     }

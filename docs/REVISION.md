@@ -2514,3 +2514,29 @@ jugador"; then "y que la animacion de stranger caminando la haga mas despacio pe
 - STRANGER as a boss at level 45: not made; the user's details of its skills to come.
 - Test section church_stranger (52 checks, 0 failures). The hall's chairs now show from a camera in the hall too.
   Sheet: docs/stranger/church_4_changes.png. No downloads.
+
+## STRANGER: STRESSED OUT, the garden shears; the red light over SOMETHING gone (2026-12-27)
+
+The user: "podrias quitar la luz roja encima de basil en la church, conservando el patron de los sprites de atras, ahora
+ya en el ecenario, stranger tendra durante toda la pelea la emocion stressed out y no se podra cambiar, usara como arma
+garden shears del juego original adaptalas lo mejor que puedas, similar al cuchillo de omori, tendra sus efectos visuales
+de daño y sonidos como el cuchillo de omori, me podrias mirar y hacer una lista con las skills de stranger del mod the
+dreamer prelude que tengo instalado en mi omori".
+
+- The red light over SOMETHING (map 456's event at 10,5) is not drawn: its tile is in `headspace/456.json`'s "later"
+  (`tools/church/Inside.java`). The wall behind it is as it was.
+- STRANGER is STRESSED OUT from when it stands on the stage, and nothing makes it feel anything else
+  (`EmotionUtil.canFeel`).
+- GARDEN SHEARS (`omori:garden_shears`, `item/GardenShearsItem`): the SHINY KNIFE's attack and speed, unbreakable, no
+  sweep; STRANGER holds them. A hit of theirs, whoever holds them, shows OMORI's slash (white) and the HEART taken over
+  the one hit and sounds as a knife's (`stats/OmoriCombat`).
+- Their picture is a drawing of our own (`tools/stranger/ShearsArt`: long hedge shears, steel blades, black grips, a
+  rivet), not OMORI's icon.
+- No fight yet: STRANGER does not attack. It comes with its skills, the user's to choose.
+- Decisions taken alone, to review: the shears' drawing; their strength (the SHINY KNIFE's); that anyone holding them
+  cuts so.
+- Downloads, to look the item up (none of them is in the mod): data/Weapons.json (47,392 B), data/Items.json
+  (348,028 B), data/Skills.json (692,298 B), languages/en/sidequest_farawaytown_missingshears.yaml (2,213 B),
+  img/system/itemImportant.png (270,358 B).
+- Test sections bs_church and church_stranger (102 checks, 0 failures; church_stranger again with close views of the
+  shears, 62 checks, 0 failures). Sheet: docs/stranger/church_5_shears.png.

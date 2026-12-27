@@ -288,7 +288,8 @@ the sections `bs_sequence_19`, `bs19_views` and `bs_church` (the church), `basil
 - The church's doors are open: walked into or used (right-clicked, anywhere on the two leaves as drawn: three blocks
   over the stoop), they lead inside. OMORI's own event there says "The door is locked." until the FLOWER CROWN is
   taken; here that is said only if the way is shut.
-- What OMORI puts on the back wall's tiles (SOMETHING, the red light over it) is drawn flat on the wall, where OMORI
-  draws it; SOMETHING is used from the ladder's top. What comes there later in OMORI's story is not drawn (above).
+- What OMORI puts on the back wall's tiles (SOMETHING) is drawn flat on the wall, where OMORI draws it; SOMETHING is
+  used from the ladder's top. The red light over it is not drawn (the user's): `later` holds its tile too. What
+  comes there later in OMORI's story is not drawn (above).
 - The FLOWER CROWN, which in OMORI is in the way until taken, is walked through (a block could not go with it).
 - The picnic basket of 455 is drawn, and does nothing (in OMORI it is where one saves).
