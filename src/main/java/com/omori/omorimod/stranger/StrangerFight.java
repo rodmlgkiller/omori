@@ -1,0 +1,380 @@
+package com.omori.omorimod.stranger;
+
+import com.omori.omorimod.ModAttachments;
+import com.omori.omorimod.OmoriMod;
+import com.omori.omorimod.battle.OmoriDefeat;
+import com.omori.omorimod.effect.Bleeding;
+import com.omori.omorimod.effect.ModEffects;
+import com.omori.omorimod.emotion.Emotion;
+import com.omori.omorimod.headspace.ChurchStranger;
+import com.omori.omorimod.headspace.ForestStory;
+import com.omori.omorimod.headspace.Headspace;
+import com.omori.omorimod.headspace.HsMap;
+import com.omori.omorimod.headspace.HsWorld;
+import com.omori.omorimod.headspace.StrangerPlayer;
+import com.omori.omorimod.foe.OmoriFoe;
+import com.omori.omorimod.juice.JuiceUtil;
+import com.omori.omorimod.skill.OmoriDamageTypes;
+import com.omori.omorimod.stats.EmotionEffects;
+import com.omori.omorimod.stats.OmoriArmor;
+import com.omori.omorimod.stats.OmoriStats;
+import net.minecraft.core.particles.ParticleTypes;
+import net.minecraft.network.chat.Component;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.level.ServerBossEvent;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.sounds.SoundEvent;
+import net.minecraft.sounds.SoundSource;
+import net.minecraft.util.Mth;
+import net.minecraft.world.effect.MobEffectInstance;
+import net.minecraft.world.BossEvent;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.ai.attributes.AttributeInstance;
+import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
+import net.neoforged.bus.api.EventPriority;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.event.entity.living.LivingDeathEvent;
+import net.neoforged.neoforge.event.entity.living.LivingHealEvent;
+import net.neoforged.neoforge.event.entity.living.LivingIncomingDamageEvent;
+import net.neoforged.neoforge.event.entity.player.AttackEntityEvent;
+import net.neoforged.neoforge.event.server.ServerStoppingEvent;
+import net.neoforged.neoforge.event.tick.ServerTickEvent;
+
+import javax.annotation.Nullable;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Set;
+import java.util.UUID;
+
+/**
+ * STRANGER's fight on the RECITAL STAGE (the user, 2026-12-27): "que tenga armadura como la de omori, pensado para un
+ * boss de nivel 45, tendra 999 de vida [...] ponle la skill de flower crown". STRANGER is the one standing there
+ * (ChurchStranger's StrangerPlayer). It begins a moment after OMORI is there with it; with nobody there (dead, taken to
+ * WHITE SPACE) it begins again from nothing; beaten, it is gone for whoever fought it (STRANGER_BEATEN, /vastforest
+ * church reset).
+ * <p>
+ * Its armor is OMORI's (its curve, OmoriArmor): the DEFENSE of an OMORI of level 45, as STRESSED OUT has it. Its hits
+ * (the GARDEN SHEARS, each vine) take what {@link #hitOn} says, after the target's DEFENSE, as OMORI's foes' do.
+ */
+@EventBusSubscriber(modid = OmoriMod.MOD_ID)
+public final class StrangerFight {
+
+    /** The level it is made for (the user's). */
+    public static final int LEVEL = 45;
+    /**
+     * Of the HEART of an OMORI of that level, what one hit takes from it: a cut of the shears, a vine (each way it goes),
+     * a cactus' prick (each times STRESSED OUT's ATTACK: 12%, 7%, 6%).
+     */
+    public static final float SHEARS = 0.10F, VINE = 0.06F, CACTUS = 0.05F;
+    /** How long one pricked or impaled bleeds (ticks: the user's 5 seconds). */
+    public static final int BLEEDS = 100;
+    /** Ticks: standing before it fights; with nobody there before it begins again; going to pieces once beaten. */
+    public static final int STANDS = 40, AWAY = 60, FALLS = 30;
+
+    /** For tests: it doesn't begin on its own; it stands where it is (no moving, cutting nor calling). */
+    public static boolean holdForTests, stillForTests;
+
+    private static final WiltedVines VINES = new WiltedVines();
+    private static final CactusField CACTI = new CactusField();
+    @Nullable
+    private static StrangerPlayer one;
+    @Nullable
+    private static StrangerBrain brain;
+    @Nullable
+    private static ServerBossEvent bar;
+    private static final Set<UUID> fought = new HashSet<>();
+    private static int waiting, away, falling;
+
+    private StrangerFight() {
+    }
+
+    // ---------------------------------------------------------------- whom, where
+
+    public static boolean beaten(ServerPlayer player) {
+        return player.getData(ModAttachments.STRANGER_BEATEN);
+    }
+
+    /** To fight it again (/vastforest church reset; tests). */
+    public static void reset(ServerPlayer player) {
+        player.setData(ModAttachments.STRANGER_BEATEN, false);
+    }
+
+    /** Going to pieces (beaten, not gone yet). */
+    public static boolean falling() {
+        return falling > 0;
+    }
+
+    public static WiltedVines vines() {
+        return VINES;
+    }
+
+    public static CactusField cacti() {
+        return CACTI;
+    }
+
+    @Nullable
+    public static ServerBossEvent bar() {
+        return bar;
+    }
+
+    /** Whom it fights: OMORI's on the stage (its scene over) who have not beaten it. */
+    public static List<ServerPlayer> fighters(ServerLevel level) {
+        return level.players().stream().filter(p -> !p.isFakePlayer() && p.isAlive() && !p.isSpectator()
+                && !OmoriDefeat.active(p) && !beaten(p) && !ChurchStranger.BEAT.equals(ForestStory.playing(p))
+                && Headspace.mapAt(p.getX(), p.getY(), p.getZ()) == Headspace.RECITAL_STAGE).toList();
+    }
+
+    /** The stage's boards (blocks: their top the floor, minY). */
+    public static AABB stage() {
+        HsMap map = Headspace.map(Headspace.RECITAL_STAGE);
+        HsWorld.Placement at = HsWorld.placement(Headspace.RECITAL_STAGE);
+        int x0 = map.width, y0 = map.height, x1 = -1, y1 = -1, level = 0;
+        for (int y = 0; y < map.height; y++) {
+            for (int x = 0; x < map.width; x++) {
+                if (map.cell(x, y) == '.') {
+                    x0 = Math.min(x0, x);
+                    y0 = Math.min(y0, y);
+                    x1 = Math.max(x1, x);
+                    y1 = Math.max(y1, y);
+                    level = map.level(x, y);
+                }
+            }
+        }
+        double floor = at.y() + 1 + 2 * level;
+        return new AABB(at.blockX(0) + 2 * x0, floor, at.blockZ(0) + 2 * y0, at.blockX(0) + 2 * (x1 + 1), floor + 8,
+                at.blockZ(0) + 2 * (y1 + 1));
+    }
+
+    // ---------------------------------------------------------------- its hits
+
+    /** What a hit of its of that {@code share} takes from that one, after its DEFENSE (OmoriFoe#through), STRESSED OUT's ATTACK counted. */
+    public static float hitOn(LivingEntity target, float share) {
+        float times = (float) (StrangerConfig.damage() * EmotionEffects.of(Emotion.STRESSED_OUT).attack());
+        if (JuiceUtil.isOmori(target)) {
+            OmoriStats mine = OmoriStats.forLevel(LEVEL);
+            return OmoriFoe.through(share * mine.heart(), (float) mine.defense(), (float) OmoriArmor.uncappedArmor(target)) * times;
+        }
+        return share * 20 * times;
+    }
+
+    /**
+     * BLEEDING for 5 seconds (effect/Bleeding) from what pricked or impaled it. Pricked again while it bleeds, it goes on
+     * to at least 5 seconds more, at the same beat: a new effect each time would never come to its first loss.
+     */
+    public static void bleed(LivingEntity target, @Nullable net.minecraft.world.entity.Entity from) {
+        MobEffectInstance has = target.getEffect(ModEffects.BLEEDING);
+        int ticks = BLEEDS;
+        if (has != null && !has.isInfiniteDuration()) {
+            int left = has.getDuration();
+            if (left >= ticks) {
+                return;
+            }
+            ticks = left + Bleeding.EVERY * Mth.ceil((BLEEDS - left) / (float) Bleeding.EVERY);
+        }
+        target.addEffect(new MobEffectInstance(ModEffects.BLEEDING, ticks, 0), from);
+    }
+
+    /** Its DEFENSE: an OMORI's of its level, as STRESSED OUT has it. */
+    public static double defense() {
+        return OmoriStats.forLevel(LEVEL).defense() * EmotionEffects.of(Emotion.STRESSED_OUT).defense();
+    }
+
+    /** Its GARDEN SHEARS' cut on a player: that much (after its DEFENSE already). */
+    @SubscribeEvent(priority = EventPriority.HIGH)
+    public static void onCut(LivingIncomingDamageEvent event) {
+        if (event.getSource().getDirectEntity() instanceof StrangerPlayer stranger && stranger.fights()
+                && !event.getSource().is(OmoriDamageTypes.WILTED_VINES) && event.getEntity() instanceof Player player) {
+            event.setAmount(hitOn(player, SHEARS));
+        }
+    }
+
+    /** It heals only by what it does, not as a player fed (nor on PEACEFUL). */
+    @SubscribeEvent
+    public static void onHeal(LivingHealEvent event) {
+        if (event.getEntity() instanceof StrangerPlayer stranger && stranger.fights()) {
+            event.setCanceled(true);
+        }
+    }
+
+    // ---------------------------------------------------------------- the fight
+
+    /** Its own tick (StrangerPlayer), while it fights: what it does now. */
+    public static void think(StrangerPlayer stranger) {
+        if (stranger == one && brain != null) {
+            if (stillForTests) {
+                stranger.zza = stranger.xxa = 0;
+                stranger.setSprinting(false);
+                return;
+            }
+            brain.tick(fighters(stranger.serverLevel()).stream().filter(p -> !p.isCreative()).toList(), VINES, CACTI, stage());
+        }
+    }
+
+    /** A cactus struck: how charged the attack is (gone by the time the hit comes). */
+    @SubscribeEvent
+    public static void onAttack(AttackEntityEvent event) {
+        if (event.getTarget() instanceof StrangerCactus cactus) {
+            cactus.charged(event.getEntity().getAttackStrengthScale(0.5F));
+        }
+    }
+
+    /** For tests: the vines called up now. */
+    public static void callForTests() {
+        if (brain != null) {
+            brain.callNow();
+        }
+    }
+
+    /** For tests: the cacti called up now. */
+    public static void cactiForTests() {
+        if (brain != null) {
+            brain.cactiNow();
+        }
+    }
+
+    private static void start(StrangerPlayer stranger) {
+        stranger.fights(true);
+        base(stranger, Attributes.MAX_HEALTH, StrangerConfig.heart());
+        stranger.setHealth(stranger.getMaxHealth());
+        base(stranger, Attributes.ARMOR, defense());
+        base(stranger, Attributes.KNOCKBACK_RESISTANCE, 0.7);
+        if (bar != null) {
+            bar.removeAllPlayers();
+        }
+        bar = new ServerBossEvent(Component.literal(StrangerPlayer.NAME), BossEvent.BossBarColor.PURPLE, BossEvent.BossBarOverlay.NOTCHED_12);
+        brain = new StrangerBrain(stranger);
+        fought.clear();
+        waiting = away = 0;
+        sound(stranger, "blackspace.se.se_bs_shocking", 1.0F, 1.0F);
+    }
+
+    /** From nothing again: back where it stood, whole, its vines gone, waiting. */
+    private static void again(StrangerPlayer stranger) {
+        stranger.fights(false);
+        stranger.setHealth(stranger.getMaxHealth());
+        Vec3 spot = ChurchStranger.onStage(ChurchStranger.STRANGER_X, ChurchStranger.FACE_Y);
+        stranger.setDeltaMovement(Vec3.ZERO);
+        stranger.moveTo(spot.x, spot.y, spot.z, ChurchStranger.STRANGER_YAW, 0);
+        stranger.setYHeadRot(ChurchStranger.STRANGER_YAW);
+        over();
+        VINES.clear(stranger.serverLevel());
+        CACTI.clear();
+    }
+
+    /** The bar and what it does put away. */
+    private static void over() {
+        if (bar != null) {
+            bar.removeAllPlayers();
+            bar = null;
+        }
+        brain = null;
+        fought.clear();
+        waiting = away = 0;
+    }
+
+    /** Its last HEART gone: beaten, for all who fought it; it goes to pieces. */
+    private static void beat(StrangerPlayer stranger) {
+        stranger.setHealth(1);
+        stranger.fights(false);
+        ServerLevel level = stranger.serverLevel();
+        for (UUID id : fought) {
+            ServerPlayer player = level.getServer().getPlayerList().getPlayer(id);
+            if (player != null) {
+                player.setData(ModAttachments.STRANGER_BEATEN, true);
+            }
+        }
+        over();
+        VINES.clear(level);
+        CACTI.sink();
+        falling = FALLS;
+        sound(stranger, "blackspace.se.se_bs_scare2", 1.0F, 0.8F);
+    }
+
+    private static void sound(StrangerPlayer at, String id, float volume, float pitch) {
+        at.level().playSound(null, at.getX(), at.getY() + 1, at.getZ(),
+                SoundEvent.createVariableRangeEvent(ResourceLocation.fromNamespaceAndPath(OmoriMod.MOD_ID, id)),
+                SoundSource.HOSTILE, volume, pitch);
+    }
+
+    private static void base(StrangerPlayer stranger, net.minecraft.core.Holder<net.minecraft.world.entity.ai.attributes.Attribute> attribute, double value) {
+        AttributeInstance instance = stranger.getAttribute(attribute);
+        if (instance != null) {
+            instance.setBaseValue(value);
+        }
+    }
+
+    @SubscribeEvent(priority = EventPriority.HIGHEST)
+    public static void onDeath(LivingDeathEvent event) {
+        if (event.getEntity() instanceof StrangerPlayer stranger && stranger.fights()) {
+            event.setCanceled(true);
+            beat(stranger);
+        }
+    }
+
+    @SubscribeEvent
+    public static void onServerTick(ServerTickEvent.Post event) {
+        StrangerPlayer stranger = ChurchStranger.standing();
+        if (stranger == null || stranger.isRemoved() || stranger != one) {
+            if (one != null) {
+                over();
+                VINES.clear(one.serverLevel());
+                CACTI.clear();
+                falling = 0;
+            }
+            one = stranger == null || stranger.isRemoved() ? null : stranger;
+            if (one == null) {
+                return;
+            }
+        }
+        ServerLevel level = one.serverLevel();
+        if (falling > 0) {
+            level.sendParticles(ParticleTypes.SQUID_INK, one.getX(), one.getY() + 1, one.getZ(), 12, 0.3, 0.7, 0.3, 0.04);
+            if (--falling == 0) {
+                ChurchStranger.beaten();
+                one = null;
+            }
+            return;
+        }
+        List<ServerPlayer> there = fighters(level);
+        if (!one.fights()) {
+            if (!holdForTests && there.stream().anyMatch(p -> !p.isCreative())) {
+                if (++waiting >= STANDS) {
+                    start(one);
+                }
+            } else {
+                waiting = 0;
+            }
+            return;
+        }
+        if (!there.isEmpty()) {
+            away = 0;
+        } else if (++away >= AWAY) {
+            again(one);
+            return;
+        }
+        there.forEach(p -> fought.add(p.getUUID()));
+        if (bar != null) {
+            bar.setProgress(Mth.clamp(one.getHealth() / one.getMaxHealth(), 0, 1));
+            for (ServerPlayer player : List.copyOf(bar.getPlayers())) {
+                if (!there.contains(player)) {
+                    bar.removePlayer(player);
+                }
+            }
+            there.forEach(bar::addPlayer);
+        }
+        VINES.tick(one, there.stream().filter(p -> !p.isCreative()).toList());
+    }
+
+    @SubscribeEvent
+    public static void onServerStopping(ServerStoppingEvent event) {
+        over();
+        CACTI.clear();
+        falling = 0;
+        one = null;
+    }
+}

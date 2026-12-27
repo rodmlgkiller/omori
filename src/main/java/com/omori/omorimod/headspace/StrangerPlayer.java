@@ -22,13 +22,16 @@ import java.util.UUID;
  * STRANGER in the flesh, on the RECITAL STAGE (ChurchStranger): a player of the server's own with nobody behind it (as
  * testplayer/TestPlayer), BASIL's body with the user's skin (client: textures/entity/stranger_skin.png, his face in the
  * player list too), named STRANGER, the GARDEN SHEARS in its left hand (item/GardenShearsItem). STRESSED OUT, and nothing
- * makes it feel anything else (emotion/EmotionUtil#canFeel). Its fight is not made yet: it only stands there, nothing
- * hurts it, nothing pushes it.
+ * makes it feel anything else (emotion/EmotionUtil#canFeel). It stands there, unhurt, until its fight begins
+ * (stranger/StrangerFight); nothing pushes it.
  */
 public final class StrangerPlayer extends TestPlayer {
 
     public static final String NAME = "STRANGER";
     public static final UUID ID = UUID.nameUUIDFromBytes((OmoriMod.MOD_ID + ":stranger").getBytes(StandardCharsets.UTF_8));
+
+    /** Whether it fights now (stranger/StrangerFight). */
+    private boolean fights;
 
     private StrangerPlayer(ServerLevel level, Vec3 at, float yaw) {
         super(level, new GameProfile(ID, NAME), 0, at, yaw, TestPlayers.HP, false);
@@ -51,6 +54,36 @@ public final class StrangerPlayer extends TestPlayer {
         return stranger;
     }
 
+    public boolean fights() {
+        return fights;
+    }
+
+    /** Its fight on or off: on, it is hurt and attacked as a player, and hurts. */
+    public void fights(boolean on) {
+        fights = on;
+        setInvulnerable(!on);
+        if (!on) {
+            zza = xxa = 0;
+            setSprinting(false);
+        }
+    }
+
+    @Override
+    public void tick() {
+        if (fights) {
+            com.omori.omorimod.stranger.StrangerFight.think(this);
+        }
+        super.tick();
+        // (Not fed up to heal by itself, as a player fed is.)
+        getFoodData().setFoodLevel(17);
+        getFoodData().setSaturation(0);
+    }
+
+    @Override
+    public boolean hurt(net.minecraft.world.damagesource.DamageSource source, float amount) {
+        return fights && super.hurt(source, amount);
+    }
+
     @Override
     public boolean isPushable() {
         return false;
@@ -62,11 +95,11 @@ public final class StrangerPlayer extends TestPlayer {
 
     @Override
     public boolean isAttackable() {
-        return false;
+        return fights;
     }
 
     @Override
     public boolean canHarmPlayer(Player other) {
-        return false;
+        return fights;
     }
 }

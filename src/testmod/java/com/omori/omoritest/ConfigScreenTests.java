@@ -134,7 +134,7 @@ final class ConfigScreenTests {
                 }
             });
             LOGGER.info("[OMORITEST] {} config files, {} entries, missing {}", configs().size(), count[0], missing);
-            check("every config entry has its names and its tooltip", configs().size() == 8 && count[0] > 90 && missing.isEmpty());
+            check("every config entry has its names and its tooltip", configs().size() == 9 && count[0] > 90 && missing.isEmpty());
         });
         language(mc, "es_es");
         step(5, () -> {

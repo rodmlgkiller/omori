@@ -1,6 +1,8 @@
 {
   "replace": false,
   "values": [
-    "omori:glitch"
+    "omori:glitch",
+    "omori:wilted_vines",
+    "omori:cactus"
   ]
 }

@@ -49,6 +49,7 @@ public class OmoriMod {
         com.omori.omorimod.faceless.FacelessEntities.ENTITY_TYPES.register(modBus);
         com.omori.omorimod.spider.SpiderEntities.ENTITY_TYPES.register(modBus);
         com.omori.omorimod.melon.boss.MelonEntities.ENTITY_TYPES.register(modBus);
+        com.omori.omorimod.stranger.StrangerEntities.ENTITY_TYPES.register(modBus);
         com.omori.omorimod.crawler.CrawlerEntities.ENTITY_TYPES.register(modBus);
         com.omori.omorimod.juice.JuiceEntities.ENTITY_TYPES.register(modBus);
         ModSounds.SOUNDS.register(modBus);
@@ -62,5 +63,6 @@ public class OmoriMod {
         container.registerConfig(ModConfig.Type.SERVER, com.omori.omorimod.glitch.GlitchConfig.SPEC, "omori-glitch-server.toml");
         container.registerConfig(ModConfig.Type.SERVER, com.omori.omorimod.stalker.StalkConfig.SPEC, "omori-something-server.toml");
         container.registerConfig(ModConfig.Type.SERVER, com.omori.omorimod.fear.FearConfig.SPEC, "omori-fears-server.toml");
+        container.registerConfig(ModConfig.Type.SERVER, com.omori.omorimod.stranger.StrangerConfig.SPEC, "omori-stranger-server.toml");
     }
 }

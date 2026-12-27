@@ -184,6 +184,13 @@ public final class ModAttachments {
                     .copyOnDeath()
                     .build());
 
+    /** STRANGER beaten on the RECITAL STAGE (stranger/StrangerFight). */
+    public static final Supplier<AttachmentType<Boolean>> STRANGER_BEATEN = ATTACHMENTS.register("stranger_beaten",
+            () -> AttachmentType.builder(() -> false)
+                    .serialize(Codec.BOOL, done -> done)
+                    .copyOnDeath()
+                    .build());
+
     /** omori:fears_overcome, players only: the Vast Forest's fears
  the player is no longer afraid of (bits of HsFear.Kind). */
     /** STRANGER in BASIL's house (headspace/Stranger): 0 not met yet, 1 met and still in the house that first time, 2 after. */

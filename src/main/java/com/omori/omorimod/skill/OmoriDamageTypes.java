@@ -48,6 +48,13 @@ public final class OmoriDamageTypes {
     public static final ResourceKey<DamageType> SKILL_FIXED_CERTAIN = key("skill_fixed_certain");
     /** A glitch's (TV GIRL's STRUCTURE CRACKER failing): exactly what it says, nothing in the way of it ({@link #EXACT}). */
     public static final ResourceKey<DamageType> GLITCH = key("glitch");
+    /**
+     * One of STRANGER's vines (stranger/WiltedVines): after OMORI's DEFENSE already (stats/OmoriArmor#formulaHit), and
+     * struck whatever the hurt cooldown (minecraft:bypasses_cooldown).
+     */
+    public static final ResourceKey<DamageType> WILTED_VINES = key("wilted_vines");
+    /** A prick of STRANGER's cactus (stranger/StrangerCactus): after OMORI's DEFENSE already too. */
+    public static final ResourceKey<DamageType> CACTUS = key("cactus");
     public static final TagKey<DamageType> IS_SKILL = tag("skill");
     /** Skill hits that are always critical ({@link #SKILL_CRITICAL}, {@link #SKILL_PIERCING}: STAB). */
     public static final TagKey<DamageType> ALWAYS_CRITICAL = tag("always_critical");
@@ -82,6 +89,18 @@ public final class OmoriDamageTypes {
     /** A skill hit by {@code caster} (credited to it, like a melee hit). */
     public static DamageSource source(Entity caster, ResourceKey<DamageType> type) {
         return new DamageSource(caster.level().registryAccess().registryOrThrow(Registries.DAMAGE_TYPE).getHolderOrThrow(type), caster);
+    }
+
+    /** A vine of {@code stranger}'s: credited to it, but no blow of its hand's (no GARDEN SHEARS' cut nor sound). */
+    public static DamageSource wiltedVines(Entity stranger) {
+        return new DamageSource(stranger.level().registryAccess().registryOrThrow(Registries.DAMAGE_TYPE).getHolderOrThrow(WILTED_VINES),
+                null, stranger);
+    }
+
+    /** A prick of {@code cactus}, {@code stranger}'s (null: nobody's any more). */
+    public static DamageSource cactus(Entity cactus, Entity stranger) {
+        return new DamageSource(cactus.level().registryAccess().registryOrThrow(Registries.DAMAGE_TYPE).getHolderOrThrow(CACTUS),
+                cactus, stranger);
     }
 
     /** A glitch's damage (nobody's). */

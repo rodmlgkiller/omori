@@ -26,18 +26,21 @@ public final class OmoriArmor {
     private OmoriArmor() {
     }
 
-    /** OMORI players, and OMORI's enemies that are armored as OMORI is (SOMETHING: OmoriFoe#omoriArmor). */
+    /** OMORI players, and OMORI's enemies that are armored as OMORI is (SOMETHING: OmoriFoe#omoriArmor; STRANGER). */
     public static boolean applies(LivingEntity entity) {
         return entity instanceof Player player && ClassUtil.hasClass(player, OmoriClassRules.OMORI)
-                || entity instanceof com.omori.omorimod.foe.OmoriFoe foe && foe.omoriArmor();
+                || entity instanceof com.omori.omorimod.foe.OmoriFoe foe && foe.omoriArmor()
+                || entity instanceof com.omori.omorimod.headspace.StrangerPlayer;
     }
 
     /**
-     * One of OMORI's enemies (OmoriFoe: glitches, SOMETHINGS) hitting an OMORI: its hit already is what OMORI's formula
+     * One of OMORI's enemies (OmoriFoe: glitches, SOMETHINGS; STRANGER) hitting an OMORI: its hit already is what OMORI's formula
      * takes after DEFENSE (OmoriFoe#damageTo), so the armor curve leaves it alone.
      */
     public static boolean formulaHit(LivingEntity entity, DamageSource source) {
-        return entity instanceof Player && source.getEntity() instanceof com.omori.omorimod.foe.OmoriFoe;
+        return entity instanceof Player && (source.getEntity() instanceof com.omori.omorimod.foe.OmoriFoe
+                // (STRANGER's too: stranger/StrangerFight#hitOn.)
+                || source.getEntity() instanceof com.omori.omorimod.headspace.StrangerPlayer);
     }
 
     /** Vanilla's CombatRules#getDamageAfterAbsorb with the omori cap and the uncapped armor value. */

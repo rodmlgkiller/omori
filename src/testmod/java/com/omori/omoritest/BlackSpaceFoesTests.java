@@ -54,6 +54,10 @@ import com.omori.omorimod.hangman.KeyEntity;
 import com.omori.omorimod.client.OmoriMenuScreen;
 import com.omori.omorimod.client.ObservedMarkers;
 import com.omori.omorimod.client.SkillTargeting;
+import com.omori.omorimod.headspace.ChurchStranger;
+import com.omori.omorimod.stranger.StrangerCactus;
+import com.omori.omorimod.stranger.StrangerFight;
+import com.omori.omorimod.stranger.WiltedVines;
 import com.omori.omorimod.client.SkillWheelScreen;
 import com.omori.omorimod.network.EquipSkillPayload;
 import com.omori.omorimod.effect.ModEffects;
@@ -221,6 +225,356 @@ final class BlackSpaceFoesTests {
             com.omori.omorimod.headspace.ChurchStranger.standing().level().getEntity(golem[0]).discard();
             return true;
         });
+    }
+
+    private static net.minecraft.world.entity.Entity cactusById(net.minecraft.server.level.ServerPlayer player, int id) {
+        return player.serverLevel().getEntity(id);
+    }
+
+    /** A cactus standing well away from STRANGER, not one of {@code not}. */
+    private static StrangerCactus farCactus(int... not) {
+        var stranger = ChurchStranger.standing();
+        return StrangerFight.cacti().cacti().stream().filter(c -> c.stands() && c.position().distanceTo(stranger.position()) > 6
+                && java.util.Arrays.stream(not).noneMatch(id -> id == c.getId())).findFirst().orElseThrow();
+    }
+
+    /**
+     * STRANGER's fight (the user, 2026-12-27): 999 HEART, a level 45 OMORI's armor, the red bar; its shears, its WILTED
+     * VINES (FLOWER CROWN) and its cacti, what each does and what OMORI does to them; beaten it is gone, and /vastforest church
+     * reset brings it back.
+     */
+    private static void strangersFight(Minecraft mc) {
+        section("church_stranger_fight");
+        commands(1, "class @s omori", "gamemode survival", "blackspace @s reset", "vastforest church reset",
+                "execute in minecraft:overworld run tp @s 1000.5 -60 1000.5 0 0");
+        step(1, () -> {
+            StrangerFight.holdForTests = true;
+            StrangerFight.stillForTests = false;
+        });
+        commands(20, "blackspace @s sequence 19");
+        serverCheck(40, "(in SNOWY HILL, an OMORI of level 45)", player -> {
+            com.omori.omorimod.exp.OmoriExp.setLevelAndSync(player, 45);
+            return com.omori.omorimod.headspace.Headspace.mapAt(player.getX(), player.getY(), player.getZ()) == 455;
+        });
+        commands(5, "difficulty normal", "omoriknife set shiny_knife", "charm @s equip none", "emotion @s neutral", "effect clear @s");
+        serverCheck(1, "(its scene seen already: on the church's landing)", player -> {
+            player.setData(ModAttachments.CHURCH_STRANGER, true);
+            com.omori.omorimod.headspace.Headspace.ensure(player.serverLevel(), 456);
+            var at = com.omori.omorimod.headspace.HsWorld.placement(456);
+            player.connection.teleport(at.blockX(10) + 1, floorY(456, 10, 18), at.blockZ(18) + 1, 180, 0);
+            return true;
+        });
+        serverUntil(100, "on the landing with STRANGER not beaten: straight to the stage again, STRANGER there, not fighting", player -> {
+            var stranger = ChurchStranger.standing();
+            return com.omori.omorimod.headspace.Headspace.mapAt(player.getX(), player.getY(), player.getZ())
+                    == com.omori.omorimod.headspace.Headspace.RECITAL_STAGE && stranger != null && !stranger.fights() && StrangerFight.bar() == null;
+        });
+        serverCheck(20, "...before it fights, nothing hurts it", player -> {
+            var stranger = ChurchStranger.standing();
+            float was = stranger.getHealth();
+            player.attack(stranger);
+            return stranger.getHealth() == was;
+        });
+        step(1, () -> {
+            StrangerFight.stillForTests = true;
+            StrangerFight.holdForTests = false;
+        });
+        serverUntil(80, "a moment later it fights: 999 HEART, a level 45 OMORI's DEFENSE as STRESSED OUT has it, the red bar", player -> {
+            var stranger = ChurchStranger.standing();
+            return stranger != null && stranger.fights() && stranger.getMaxHealth() == 999 && stranger.getHealth() == 999
+                    && Math.abs(com.omori.omorimod.stats.OmoriArmor.uncappedArmor(stranger) - StrangerFight.defense()) < 0.01
+                    && StrangerFight.bar() != null && StrangerFight.bar().getPlayers().contains(player);
+        });
+        step(10, () -> screenshot("omoritest_fight_bar.png"));
+        // It comes at OMORI and cuts it.
+        Vec3[] stood = new Vec3[1];
+        serverCheck(1, "(OMORI a few blocks from it)", player -> {
+            player.setHealth(player.getMaxHealth());
+            var stranger = ChurchStranger.standing();
+            Vec3 at = stranger.position().add(-3.5, 0, 0);
+            player.connection.teleport(at.x, at.y, at.z, -90, 5);
+            stood[0] = stranger.position();
+            StrangerFight.stillForTests = false;
+            return true;
+        });
+        step(24, () -> screenshot("omoritest_fight_cuts.png"));
+        serverCheck(6, "STRANGER comes at it and cuts it with the shears", player -> {
+            StrangerFight.stillForTests = true;
+            var stranger = ChurchStranger.standing();
+            float lost = player.getMaxHealth() - player.getHealth();
+            LOGGER.info("[OMORITEST] STRANGER moved {}, its shears took {} of {}", stranger.position().distanceTo(stood[0]), lost,
+                    player.getMaxHealth());
+            return lost > 0.08F * player.getMaxHealth() && stranger.position().distanceTo(stood[0]) > 0.4;
+        });
+        // What OMORI's knife and STAB take of its 999.
+        float[] took = new float[2];
+        serverCheck(1, "(OMORI before it)", player -> {
+            player.setHealth(player.getMaxHealth());
+            player.removeAllEffects();
+            var stranger = ChurchStranger.standing();
+            Vec3 at = stranger.position().add(-2.2, 0, 0);
+            player.connection.teleport(at.x, at.y, at.z, -90, 15);
+            return true;
+        });
+        serverCheck(30, "a level 45 OMORI's knife on it", player -> {
+            var stranger = ChurchStranger.standing();
+            stranger.setHealth(999);
+            stranger.invulnerableTime = 0;
+            player.attack(stranger);
+            took[0] = 999 - stranger.getHealth();
+            LOGGER.info("[OMORITEST] a level 45 OMORI's knife takes {} of STRANGER's 999", took[0]);
+            return took[0] > 0 && took[0] < 100;
+        });
+        step(1, () -> PacketDistributor.sendToServer(new EquipSkillPayload(1, "stab")));
+        serverCheck(20, "(STAB equipped, JUICE full)", player -> {
+            var juice = com.omori.omorimod.juice.JuiceUtil.get(player);
+            com.omori.omorimod.juice.JuiceUtil.setAndSync(player, juice.withCurrent(juice.max()));
+            ChurchStranger.standing().setHealth(999);
+            ChurchStranger.standing().invulnerableTime = 0;
+            return SkillUtil.get(player).skill(1) == Skill.STAB;
+        });
+        step(2, () -> mc.setScreen(new SkillWheelScreen()));
+        step(1, () -> press(org.lwjgl.glfw.GLFW.GLFW_KEY_2));
+        step(3, () -> net.minecraft.client.KeyMapping.click(mc.options.keyAttack.getKey()));
+        step(14, () -> screenshot("omoritest_fight_stab.png"));
+        serverCheck(20, "STAB on it", player -> {
+            took[1] = 999 - ChurchStranger.standing().getHealth();
+            LOGGER.info("[OMORITEST] a level 45 OMORI's STAB takes {} of STRANGER's 999", took[1]);
+            return took[1] > took[0];
+        });
+        commands(1, "emotion @s sad");
+        step(70, () -> mc.setScreen(new SkillWheelScreen()));
+        serverCheck(1, "(whole again)", player -> {
+            ChurchStranger.standing().setHealth(999);
+            ChurchStranger.standing().invulnerableTime = 0;
+            return true;
+        });
+        step(1, () -> press(org.lwjgl.glfw.GLFW.GLFW_KEY_2));
+        step(3, () -> net.minecraft.client.KeyMapping.click(mc.options.keyAttack.getKey()));
+        serverCheck(20, "...while SAD, STAB goes through its DEFENSE", player -> {
+            float through = 999 - ChurchStranger.standing().getHealth();
+            LOGGER.info("[OMORITEST] a level 45 OMORI's STAB while SAD takes {} of STRANGER's 999", through);
+            return through > 10;
+        });
+        commands(1, "emotion @s neutral");
+        // Its vines: two at once both strike (no hurt cooldown keeps them off), and each again on its way back.
+        float[] vine = new float[2];
+        serverCheck(1, "(OMORI away from it)", player -> {
+            player.setHealth(player.getMaxHealth());
+            player.removeAllEffects();
+            ChurchStranger.standing().setHealth(999);
+            Vec3 at = ChurchStranger.onStage(12.5, 5.5);
+            player.connection.teleport(at.x, at.y, at.z, -30, 10);
+            return true;
+        });
+        serverCheck(20, "(two vines at it at once)", player -> {
+            player.setHealth(player.getMaxHealth());
+            vine[0] = player.getHealth();
+            vine[1] = StrangerFight.hitOn(player, StrangerFight.VINE);
+            Vec3 chest = player.position().add(0, 1, 0);
+            StrangerFight.vines().cast(ChurchStranger.standing(), java.util.List.of(
+                    new WiltedVines.Vine(chest.add(0, 0, -6), chest.add(0, 0, 0.9), 0),
+                    new WiltedVines.Vine(chest.add(0.25, 0.2, 6), chest.add(0.25, 0.2, -0.9), 0)));
+            LOGGER.info("[OMORITEST] a vine takes {} of a level 45 OMORI's {}", vine[1], player.getMaxHealth());
+            return vine[1] > 0;
+        });
+        serverCheck(23, "both vines strike at once, and it bleeds", player -> {
+            float lost = vine[0] - player.getHealth();
+            LOGGER.info("[OMORITEST] two vines out: {} lost ({} a hit)", lost, vine[1]);
+            return lost > 1.5F * vine[1] && lost < 2.5F * vine[1] && player.hasEffect(com.omori.omorimod.effect.ModEffects.BLEEDING);
+        });
+        serverUntil(30, "...and each again as it is drawn back", player -> vine[0] - player.getHealth() > 3.2F * vine[1]);
+        // Its own call: 20 to 42 of them, the threads first; seen from a corner of the stage.
+        serverCheck(20, "(whole again; STRANGER calls its vines)", player -> {
+            player.setHealth(player.getMaxHealth());
+            player.removeAllEffects();
+            StrangerFight.vines().clear(player.serverLevel());
+            StrangerFight.callForTests();
+            StrangerFight.stillForTests = false;
+            return true;
+        });
+        serverCheck(3, "(its vines called)", player -> {
+            StrangerFight.stillForTests = true;
+            return StrangerFight.vines().any();
+        });
+        step(1, () -> check("20 to 42 vines, their threads first (" + com.omori.omorimod.client.stranger.VinesRenderer.shownForTests()
+                + ")", com.omori.omorimod.client.stranger.VinesRenderer.shownForTests() >= 20
+                && com.omori.omorimod.client.stranger.VinesRenderer.shownForTests() <= 42
+                && com.omori.omorimod.client.stranger.VinesRenderer.markedForTests() > 0));
+        commands(1, "gamemode spectator");
+        step(1, () -> mc.options.hideGui = true);
+        serverCheck(1, "(seen from a corner)", player -> {
+            Vec3 at = ChurchStranger.onStage(9.8, 1.5);
+            player.connection.teleport(at.x, at.y + 5, at.z, -34, 28);
+            return true;
+        });
+        step(2, () -> screenshot("omoritest_fight_vines_0.png"));
+        step(4, () -> screenshot("omoritest_fight_vines_1.png"));
+        step(8, () -> screenshot("omoritest_fight_vines_2.png"));
+        step(8, () -> screenshot("omoritest_fight_vines_3.png"));
+        step(8, () -> screenshot("omoritest_fight_vines_4.png"));
+        step(1, () -> mc.options.hideGui = false);
+        commands(1, "gamemode survival");
+        // Close, from within one (in creative: nothing hurts it).
+        serverCheck(1, "(a volley about it)", player -> {
+            StrangerFight.vines().clear(player.serverLevel());
+            player.setHealth(player.getMaxHealth());
+            player.removeAllEffects();
+            Vec3 at = ChurchStranger.onStage(13.5, 7.5);
+            player.connection.teleport(at.x, at.y, at.z, -50, 8);
+            return true;
+        });
+        commands(5, "gamemode creative");
+        serverCheck(1, "(cast at it)", player -> {
+            StrangerFight.vines().cast(ChurchStranger.standing(), WiltedVines.volley(player.position(), Vec3.ZERO,
+                    StrangerFight.stage().minY, player.getRandom()));
+            return true;
+        });
+        step(10, () -> screenshot("omoritest_fight_vines_close_0.png"));
+        step(14, () -> screenshot("omoritest_fight_vines_close_1.png"));
+        commands(1, "gamemode survival");
+        // Its cacti: marked red, up out of the boards with dirt, about it most of all.
+        serverCheck(30, "(whole; STRANGER calls its cacti)", player -> {
+            StrangerFight.vines().clear(player.serverLevel());
+            player.setHealth(player.getMaxHealth());
+            player.removeAllEffects();
+            Vec3 at = ChurchStranger.onStage(12.5, 3.5);
+            player.connection.teleport(at.x, at.y, at.z, -31, 15);
+            StrangerFight.cactiForTests();
+            StrangerFight.stillForTests = false;
+            return true;
+        });
+        serverCheck(3, "its cacti marked on the boards, about it and over the stage, to stand 20 to 30 seconds", player -> {
+            StrangerFight.stillForTests = true;
+            var cacti = StrangerFight.cacti().cacti();
+            LOGGER.info("[OMORITEST] {} cacti, {} about STRANGER", cacti.size(), StrangerFight.cacti().about());
+            return cacti.size() >= 45 && StrangerFight.cacti().about() >= 10 && cacti.stream().noneMatch(StrangerCactus::stands)
+                    && cacti.stream().allMatch(c -> c.sinksAt() - c.marked() - StrangerCactus.RISES >= 400
+                    && c.sinksAt() - c.marked() - StrangerCactus.RISES <= 600);
+        });
+        step(8, () -> screenshot("omoritest_fight_cacti_marks.png"));
+        step(24, () -> screenshot("omoritest_fight_cacti_rising.png"));
+        step(40, () -> screenshot("omoritest_fight_cacti.png"));
+        serverCheck(1, "...all of them up", player -> StrangerFight.cacti().cacti().stream().allMatch(StrangerCactus::stands));
+        commands(1, "gamemode spectator");
+        step(1, () -> mc.options.hideGui = true);
+        serverCheck(1, "(from over the stage)", player -> {
+            Vec3 at = ChurchStranger.onStage(14.5, 1.3);
+            player.connection.teleport(at.x, at.y + 9, at.z, 0, 35);
+            return true;
+        });
+        step(20, () -> screenshot("omoritest_fight_cacti_over.png"));
+        serverCheck(1, "(close to STRANGER's)", player -> {
+            var stranger = ChurchStranger.standing();
+            player.connection.teleport(stranger.getX() - 5, stranger.getY() + 0.8, stranger.getZ() - 3, -60, 18);
+            return true;
+        });
+        step(20, () -> screenshot("omoritest_fight_cacti_close.png"));
+        step(1, () -> mc.options.hideGui = false);
+        commands(1, "gamemode survival");
+        // A prick.
+        int[] cactus = new int[3];
+        serverCheck(5, "(OMORI into a cactus)", player -> {
+            player.setHealth(player.getMaxHealth());
+            player.removeAllEffects();
+            var into = farCactus();
+            cactus[0] = into.getId();
+            player.connection.teleport(into.getX() + 0.25, into.getY(), into.getZ(), -90, 0);
+            return true;
+        });
+        step(1, () -> screenshot("omoritest_fight_prick.png"));
+        serverCheck(8, "a prick: HEART taken, bleeding 5 seconds, pushed off", player -> {
+            var into = cactusById(player, cactus[0]);
+            float lost = player.getMaxHealth() - player.getHealth();
+            var bleeding = player.getEffect(com.omori.omorimod.effect.ModEffects.BLEEDING);
+            double off = into == null ? -1 : player.position().subtract(into.position()).horizontalDistance();
+            LOGGER.info("[OMORITEST] a prick takes {} (bleeding {}, {} off)", lost, bleeding == null ? 0 : bleeding.getDuration(), off);
+            return lost > 0 && lost < 0.1F * player.getMaxHealth() && bleeding != null && bleeding.getDuration() <= 100 && off > 0.4;
+        });
+        // Three charged cuts break one.
+        serverCheck(1, "(before another cactus)", player -> {
+            player.setHealth(player.getMaxHealth());
+            player.removeAllEffects();
+            var one = farCactus(cactus[0]);
+            cactus[1] = one.getId();
+            player.connection.teleport(one.getX() - 1.3, one.getY(), one.getZ(), -90, 30);
+            return true;
+        });
+        serverCheck(30, "a charged cut takes a third of it", player -> {
+            var one = (StrangerCactus) cactusById(player, cactus[1]);
+            player.attack(one);
+            return !one.isRemoved() && Math.abs(one.cut() - 1) < 0.01F;
+        });
+        step(2, () -> screenshot("omoritest_fight_cactus_cut.png"));
+        serverCheck(30, "...a second, two thirds", player -> {
+            var one = (StrangerCactus) cactusById(player, cactus[1]);
+            player.attack(one);
+            return !one.isRemoved() && Math.abs(one.cut() - 2) < 0.01F;
+        });
+        serverCheck(30, "...and the third breaks it", player -> {
+            var one = (StrangerCactus) cactusById(player, cactus[1]);
+            player.attack(one);
+            return one.isRemoved();
+        });
+        step(3, () -> screenshot("omoritest_fight_cactus_broken.png"));
+        serverCheck(1, "(before a third cactus)", player -> {
+            var one = farCactus(cactus[0], cactus[1]);
+            cactus[2] = one.getId();
+            player.connection.teleport(one.getX() - 1.5, one.getY(), one.getZ(), -90, 30);
+            return true;
+        });
+        step(20, () -> {
+            var one = mc.level.getEntity(cactus[2]);
+            mc.player.lookAt(net.minecraft.commands.arguments.EntityAnchorArgument.Anchor.EYES, one.position().add(0, one.getBbHeight() * 0.5, 0));
+        });
+        step(10, () -> net.minecraft.client.KeyMapping.click(mc.options.keyAttack.getKey()));
+        serverCheck(5, "a left click on it cuts it, as charged as the knife was", player -> {
+            var one = (StrangerCactus) cactusById(player, cactus[2]);
+            return one.cut() > 0.9F;
+        });
+        serverCheck(1, "a blow straight after one cuts little", player -> {
+            var one = (StrangerCactus) cactusById(player, cactus[2]);
+            float was = one.cut();
+            player.attack(one);
+            LOGGER.info("[OMORITEST] a blow straight after another cuts {}", one.cut() - was);
+            return one.cut() - was < 0.9F;
+        });
+        serverCheck(1, "(they sink)", player -> {
+            StrangerFight.cacti().sink();
+            return true;
+        });
+        step(12, () -> screenshot("omoritest_fight_cacti_sinking.png"));
+        serverCheck(20, "...back into the boards, and gone", player -> !StrangerFight.cacti().any());
+        // Beaten.
+        serverCheck(1, "its last HEART gone: beaten, it goes to pieces, the bar gone", player -> {
+            var stranger = ChurchStranger.standing();
+            stranger.setHealth(1);
+            stranger.invulnerableTime = 0;
+            stranger.hurt(player.damageSources().playerAttack(player), 10000);
+            return StrangerFight.beaten(player) && StrangerFight.falling() && StrangerFight.bar() == null;
+        });
+        step(10, () -> screenshot("omoritest_fight_beaten.png"));
+        serverUntil(60, "...and is gone", player -> ChurchStranger.standing() == null);
+        serverCheck(40, "...for good for this OMORI", player -> ChurchStranger.standing() == null && StrangerFight.bar() == null);
+        commands(1, "vastforest church reset");
+        serverCheck(1, "(reset: to fight it again, on the stage)", player -> {
+            player.setData(ModAttachments.CHURCH_STRANGER, true);
+            player.setHealth(player.getMaxHealth());
+            Vec3 at = ChurchStranger.onStage(ChurchStranger.OMORI_X, ChurchStranger.FACE_Y);
+            player.connection.teleport(at.x, at.y, at.z, ChurchStranger.OMORI_YAW, 0);
+            return !StrangerFight.beaten(player);
+        });
+        serverUntil(120, "...there again and fighting, whole", player -> {
+            var stranger = ChurchStranger.standing();
+            return stranger != null && stranger.fights() && stranger.getHealth() == 999;
+        });
+        commands(1, "execute in minecraft:overworld run tp @s 1000.5 -60 1000.5 0 0");
+        serverUntil(60, "with nobody there, it is gone, and its bar", player -> ChurchStranger.standing() == null && StrangerFight.bar() == null);
+        step(1, () -> {
+            StrangerFight.stillForTests = false;
+            StrangerFight.holdForTests = false;
+        });
+        commands(1, "vastforest church reset", "blackspace @s reset", "effect clear @s");
     }
 
     static void sectionsThree(Minecraft mc, int startingGuiScale) {
@@ -1960,8 +2314,9 @@ final class BlackSpaceFoesTests {
         });
         step(1, () -> mc.options.hideGui = false);
         // (STRANGER's scene on the landing has its own part, church_stranger: not on this walk up.)
-        serverCheck(1, "(STRANGER's scene seen)", player -> {
+        serverCheck(1, "(STRANGER's scene seen, and STRANGER beaten)", player -> {
             player.setData(com.omori.omorimod.ModAttachments.CHURCH_STRANGER, true);
+            player.setData(com.omori.omorimod.ModAttachments.STRANGER_BEATEN, true);
             return true;
         });
         commands(1, "gamemode survival");
@@ -2038,6 +2393,8 @@ final class BlackSpaceFoesTests {
         commands(1, "gamemode survival", "blackspace @s reset", "execute in minecraft:overworld run tp @s 1000.5 -60 1000.5 0 0");
 
         section("church_stranger");
+        // (Its fight has its own part, church_stranger_fight: not on this one.)
+        step(1, () -> com.omori.omorimod.stranger.StrangerFight.holdForTests = true);
         // STRANGER in the CHURCH OF SOMETHING (the user, 2026-12-27): OMORI walks up onto the landing; the door, and STRANGER
         // in it, "You are finally here."; he walks to the stairs, up them, close; OMORI's knife goes through him (FURIOUS);
         // BASIL comes up out of his SOMETHING and STRANGER goes through OMORI up into him; BASIL shakes, falls, and is a
@@ -2205,8 +2562,9 @@ final class BlackSpaceFoesTests {
         }
         step(1, () -> mc.options.hideGui = false);
         commands(1, "gamemode survival");
-        // Once: back on the church's landing, nothing.
-        serverCheck(1, "(back on the church's landing)", player -> {
+        // Once: back on the church's landing with STRANGER beaten, nothing (not beaten: church_stranger_fight).
+        serverCheck(1, "(back on the church's landing, STRANGER beaten)", player -> {
+            player.setData(com.omori.omorimod.ModAttachments.STRANGER_BEATEN, true);
             var at = com.omori.omorimod.headspace.HsWorld.placement(456);
             player.connection.teleport(at.blockX(10) + 1, floorY(456, 10, 18), at.blockZ(18) + 1, 180, 0);
             return true;
@@ -2220,6 +2578,9 @@ final class BlackSpaceFoesTests {
             return true;
         });
         commands(1, "gamemode survival", "blackspace @s reset", "execute in minecraft:overworld run tp @s 1000.5 -60 1000.5 0 0");
+        step(1, () -> com.omori.omorimod.stranger.StrangerFight.holdForTests = false);
+
+        strangersFight(mc);
 
         section("headspace_decor");
         // The Vast Forest's grass and flowers stand up (two crossed pictures each), walked through; the hand-painted

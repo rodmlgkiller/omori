@@ -26,7 +26,8 @@ import java.util.UUID;
  * STRANGER in the CHURCH OF SOMETHING (the user, 2026-12-27): an OMORI come to the landing at the head of the stairs, he is
  * there (the client's scene: ChurchScenes); OMORI's knife goes through him (FURIOUS), BASIL comes up out of his SOMETHING
  * and falls as a body with the user's skin, and OMORI is on the RECITAL STAGE face to face with it (StrangerPlayer, named
- * STRANGER). Once for each OMORI (/vastforest church reset: again).
+ * STRANGER). Once for each OMORI (/vastforest church reset: again). Then its fight (stranger/StrangerFight): till it is
+ * beaten, OMORI back on the landing is taken straight to the stage again.
  */
 @EventBusSubscriber(modid = OmoriMod.MOD_ID)
 public final class ChurchStranger {
@@ -54,6 +55,7 @@ public final class ChurchStranger {
     /** To happen again (/vastforest church reset; tests). */
     public static void reset(ServerPlayer player) {
         player.setData(ModAttachments.CHURCH_STRANGER, false);
+        com.omori.omorimod.stranger.StrangerFight.reset(player);
     }
 
     /** On the stage at that tile (feet on its boards). */
@@ -78,9 +80,14 @@ public final class ChurchStranger {
         if (!(event.getEntity() instanceof ServerPlayer player) || player.tickCount % 4 != 0) {
             return;
         }
-        if (onLanding(player) && JuiceUtil.isOmori(player) && !player.isSpectator() && player.isAlive() && !done(player)
+        if (onLanding(player) && JuiceUtil.isOmori(player) && !player.isSpectator() && player.isAlive()
                 && !ForestStory.busy(player) && !OmoriDefeat.active(player)) {
-            ForestStory.beat(player, BEAT);
+            if (!done(player)) {
+                ForestStory.beat(player, BEAT);
+            } else if (!com.omori.omorimod.stranger.StrangerFight.beaten(player)) {
+                // (Seen already, STRANGER not beaten: straight to it again.)
+                arrive(player);
+            }
         }
     }
 
@@ -134,8 +141,11 @@ public final class ChurchStranger {
         stand(level);
     }
 
-    /** STRANGER there, if not already. */
+    /** STRANGER there, if not already (while it fights, wherever it has got to). */
     private static void stand(ServerLevel level) {
+        if (standing != null && !standing.isRemoved() && standing.level() == level && standing.fights()) {
+            return;
+        }
         if (standing == null || standing.isRemoved() || standing.level() != level
                 || standing.position().distanceToSqr(onStage(STRANGER_X, FACE_Y)) > 1) {
             gone();
@@ -143,10 +153,15 @@ public final class ChurchStranger {
         }
     }
 
-    /** Whether anyone (not a fake player) is on the RECITAL STAGE ({@code level}: the sequences' dimension). */
+    /** Whether anyone (not a fake player) who has not beaten it is on the RECITAL STAGE ({@code level}: the sequences' dimension). */
     private static boolean anyoneOnStage(ServerLevel level) {
-        return level.players().stream().anyMatch(p -> !p.isFakePlayer()
+        return level.players().stream().anyMatch(p -> !p.isFakePlayer() && !com.omori.omorimod.stranger.StrangerFight.beaten(p)
                 && Headspace.mapAt(p.getX(), p.getY(), p.getZ()) == Headspace.RECITAL_STAGE);
+    }
+
+    /** Beaten, and gone to pieces (stranger/StrangerFight). */
+    public static void beaten() {
+        gone();
     }
 
     private static void gone() {
@@ -168,6 +183,10 @@ public final class ChurchStranger {
     public static void onServerTick(ServerTickEvent.Post event) {
         MinecraftServer server = event.getServer();
         if (server.getTickCount() % 20 != 0) {
+            return;
+        }
+        // (Going to pieces: StrangerFight takes it away once it has.)
+        if (com.omori.omorimod.stranger.StrangerFight.falling()) {
             return;
         }
         ServerLevel level = server.getLevel(Headspace.levelOf(Headspace.RECITAL_STAGE));
