@@ -1,9 +1,11 @@
 package com.omori.omorimod.stranger;
 
 import com.omori.omorimod.abyss.TheAbyss;
+import com.omori.omorimod.battle.OmoriBattle;
 import com.omori.omorimod.effect.ModParticles;
 import com.omori.omorimod.followup.SadFollowUps;
 import com.omori.omorimod.headspace.StrangerPlayer;
+import com.omori.omorimod.battle.OmoriBattle;
 import com.omori.omorimod.juice.Juice;
 import com.omori.omorimod.juice.JuiceUtil;
 import com.omori.omorimod.network.StrangerDuelPayload;
@@ -50,9 +52,10 @@ public final class StrangerDuel {
     public static final int STRIKE = 16, RECOVERS = 8;
     /**
      * The user (2026-12-27): "que cada parry a un ataque basico de basil le gaste 5 de juice y los parrys se hagan
-     * progresivamente mas dificiles y rapidos cuantos mas aciertos de parry hayan habido en la pelea". JUICE each of
-     * OMORI's parries of its attack takes; the fastest its attack comes; the narrowest the moment a right click turns it
-     * aside (ticks before its hit); ticks its hit waits past that, for a click sent in time to get to it.
+     * progresivamente mas dificiles y rapidos cuantos mas aciertos de parry hayan habido en la pelea". JUICE each parry
+     * takes of it, OMORI's of its attack or its own of OMORI's hit (the user too: "que stranger cada vez que parrea a
+     * omori pierda 5 de juice"); the fastest its attack comes; the narrowest the moment a right click turns it aside
+     * (ticks before its hit); ticks its hit waits past that, for a click sent in time to get to it.
      */
     public static final int PARRY_JUICE = 5, FASTEST = 8, NARROWEST = 4, LATE = 2;
 
@@ -201,8 +204,8 @@ public final class StrangerDuel {
         }
         turns++;
         parried++;
-        Juice juice = JuiceUtil.get(self);
-        JuiceUtil.setAndSync(self, juice.withCurrent(Math.max(0, juice.current() - PARRY_JUICE)));
+        parryCost(self);
+        OmoriBattle.goesOn(player);
         send(self, StrangerDuelPayload.TURNED, player, 0, 0);
         clang(self, contact(self, player), 16);
         act = Act.REEL;
@@ -236,6 +239,7 @@ public final class StrangerDuel {
 
     private void parry(StrangerPlayer self, ServerPlayer player) {
         parries++;
+        parryCost(self);
         send(self, StrangerDuelPayload.PARRIED, player, 0, 0);
         clang(self, contact(self, player), 14);
         // (Pushed off a little.)
@@ -243,6 +247,12 @@ public final class StrangerDuel {
         away = away.lengthSqr() < 1e-4 ? Vec3.directionFromRotation(0, self.getYRot()) : away.normalize();
         player.knockback(0.35, -away.x, -away.z);
         player.hurtMarked = true;
+    }
+
+    /** A parry, either way, takes of its JUICE. */
+    private static void parryCost(StrangerPlayer self) {
+        Juice juice = JuiceUtil.get(self);
+        JuiceUtil.setAndSync(self, juice.withCurrent(Math.max(0, juice.current() - PARRY_JUICE)));
     }
 
     /** Where their blades meet. */

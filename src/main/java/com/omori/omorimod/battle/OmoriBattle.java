@@ -9,16 +9,21 @@ import com.omori.omorimod.classes.ClassUtil;
 import com.omori.omorimod.classes.OmoriClassRules;
 import com.omori.omorimod.emotion.Emotion;
 import com.omori.omorimod.emotion.EmotionUtil;
+import com.omori.omorimod.friends.KelBall;
 import com.omori.omorimod.network.SyncBattlePayload;
 import com.omori.omorimod.skill.Skill;
 import com.omori.omorimod.stats.OmoriStatsApplier;
+import com.omori.omorimod.stranger.StrangerCactus;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.decoration.ArmorStand;
 import net.minecraft.world.entity.player.Player;
+import net.neoforged.bus.api.EventPriority;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.entity.living.LivingDamageEvent;
+import net.neoforged.neoforge.event.entity.player.AttackEntityEvent;
 import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 import net.neoforged.neoforge.event.server.ServerStoppedEvent;
 import net.neoforged.neoforge.event.tick.PlayerTickEvent;
@@ -30,7 +35,8 @@ import java.util.UUID;
 
 /**
  * OMORI's battles, Minecraft style: an omori player is "in combat" from the moment it hurts or is hurt by another
- * living entity, until {@link #COMBAT_TIMEOUT_TICKS} pass without that happening. Meanwhile:
+ * living entity, until {@link #COMBAT_TIMEOUT_TICKS} pass without that happening, nor its attacking or parrying
+ * ({@link #goesOn}). Meanwhile:
  * <ul>
  *     <li>ENERGY (0-10, like OMORI's party ENERGY) goes up by 1 when the player is hurt, like in OMORI (not when it
  *     hurts), at most once every {@link #ENERGY_COOLDOWN_TICKS}; it empties when the combat ends. The ENERGY charms
@@ -42,8 +48,11 @@ import java.util.UUID;
 @EventBusSubscriber(modid = OmoriMod.MOD_ID)
 public final class OmoriBattle {
 
-    /** 10 seconds without hitting or being hit ends the combat. */
-    public static final int COMBAT_TIMEOUT_TICKS = 200;
+    /**
+     * 20 seconds without hitting or being hit, attacking or parrying ends the combat (10 more than before, the user,
+     * 2026-12-27: "que tengan que pasar 10 segundos mas antes de que desaparezca").
+     */
+    public static final int COMBAT_TIMEOUT_TICKS = 400;
     /** ENERGY goes up at most once every 5 seconds (the user's choice). */
     public static final int ENERGY_COOLDOWN_TICKS = 100;
 
@@ -108,6 +117,36 @@ public final class OmoriBattle {
 
     private static boolean isOmori(Entity entity) {
         return entity instanceof ServerPlayer player && ClassUtil.hasClass(player, OmoriClassRules.OMORI);
+    }
+
+    /**
+     * An attack of an omori player's that may do no harm (missed, parried, into the hurt cooldown, at one it can't hurt, at
+     * a cactus of STRANGER's), or a parry of its own: the fight it is in goes on from now, none begun by it (the user,
+     * 2026-12-27: "que parrear y atacar reinicien la duracion de la energia de la energy bar").
+     */
+    public static void goesOn(ServerPlayer player) {
+        if (get(player).inCombat()) {
+            LAST_HIT.put(player.getUUID(), (long) player.server.getTickCount());
+        }
+    }
+
+    /**
+     * Its attack at something that fights (not an armor stand, a picture, a boat). Held back ones too: a follow-up that
+     * takes the click for a blow of its own.
+     */
+    @SubscribeEvent(priority = EventPriority.LOWEST, receiveCanceled = true)
+    public static void onAttack(AttackEntityEvent event) {
+        Entity target = event.getTarget();
+        if (event.getEntity() instanceof ServerPlayer player && isOmori(player)
+                && (target instanceof LivingEntity && !(target instanceof ArmorStand)
+                || target instanceof StrangerCactus || target instanceof KelBall)) {
+            goesOn(player);
+        }
+    }
+
+    /** Its last blow that long ago (tests). */
+    public static void agoForTests(ServerPlayer player, int ticks) {
+        LAST_HIT.put(player.getUUID(), (long) player.server.getTickCount() - ticks);
     }
 
     /** Every hit between an omori player and another living entity counts, both ways. */

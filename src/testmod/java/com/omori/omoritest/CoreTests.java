@@ -1135,7 +1135,7 @@ final class CoreTests {
         String foe = "summon minecraft:husk 1000.5 -60 1004.5 {NoAI:1b,Rotation:[180f,0f],Tags:[\"foe\"]," + husk100 + "}";
         commands(1, "tp @s 1000 -60 1000 0 0", "omoriexp @s level 20", "emotion @s neutral", "kill @e[type=husk,distance=..40]",
                 "clams @s set 0", "charm @s give all", "charm @s equip none", foe);
-        commands(220, "damage @e[tag=foe,limit=1] 1000 minecraft:player_attack by @s"); // out of any earlier combat first
+        commands(420, "damage @e[tag=foe,limit=1] 1000 minecraft:player_attack by @s"); // out of any earlier combat first
         serverCheck(3, "a foe with 100 max health gives 50 CLAMS", player -> ClamsUtil.get(player) == 50);
         commands(1, "charm @s equip clam_coin", foe);
         commands(2, "damage @e[tag=foe,limit=1] 1000 minecraft:player_attack by @s");
@@ -1143,9 +1143,9 @@ final class CoreTests {
         step(1, OmoriMenuScreen::open);
         step(5, () -> screenshot("omoritest_menu_clams.png"));
         step(1, () -> mc.setScreen(null));
-        // Combat: the first hit starts it (DAISY: HAPPY); only being hit adds ENERGY, at most once every 5 s; 10 s of
-        // calm end it.
-        commands(220, "charm @s equip daisy", "emotion @s neutral", foe);
+        // Combat: the first hit starts it (DAISY: HAPPY); only being hit adds ENERGY, at most once every 5 s; 20 s of
+        // calm (no attack of its own either) end it.
+        commands(420, "charm @s equip daisy", "emotion @s neutral", foe);
         serverCheck(1, "out of combat: no ENERGY", player -> !OmoriBattle.get(player).inCombat() && OmoriBattle.energy(player) == 0);
         commands(1, "damage @e[tag=foe,limit=1] 1 minecraft:player_attack by @s");
         serverCheck(2, "DAISY: hitting starts the combat, OMORI HAPPY; hitting gives no ENERGY", player ->
@@ -1158,11 +1158,37 @@ final class CoreTests {
         // FOX TAIL: SPEED = ENERGY x 3 + 5 (NEUTRAL, so no emotion multiplier).
         commands(1, "charm @s equip fox_tail", "emotion @s neutral");
         serverCheck(2, "FOX TAIL at 2 ENERGY: SPEED +11", player -> Math.abs(OmoriStats.current(player).speed()
-                - OmoriStats.forLevel(20).speed() - 11) < 1e-6);
+                - OmoriStats.forLevel(20).speed() - com.omori.omorimod.item.KnifeRules.kind(player).speed() - 11) < 1e-6);
         step(2, () -> check("the client knows its ENERGY (2)", OmoriBattle.energy(mc.player) == 2));
         step(1, () -> screenshot("omoritest_energy_bar.png"));
-        serverCheck(215, "10 s without hits: the combat ends, ENERGY 0", player -> !OmoriBattle.get(player).inCombat()
+        // The user's (2026-12-27): 10 s more before the ENERGY bar goes, and an attack starts that time anew.
+        serverCheck(215, "10 s without hits: the combat still on (20 s now), ENERGY 2", player -> OmoriBattle.get(player).inCombat()
+                && OmoriBattle.energy(player) == 2);
+        serverCheck(1, "(its time nearly out: a swing at one it cannot hurt)", player -> {
+            // (By its tag, wherever the blows knocked OMORI to.)
+            Husk husk = player.serverLevel().getEntitiesOfClass(Husk.class, player.getBoundingBox().inflate(32),
+                    found -> found.getTags().contains("foe")).get(0);
+            husk.setInvulnerable(true);
+            OmoriBattle.agoForTests(player, OmoriBattle.COMBAT_TIMEOUT_TICKS - 10);
+            float before = husk.getHealth();
+            player.attack(husk);
+            return husk.getHealth() == before;
+        });
+        serverCheck(30, "...that swing, harmless, starts it anew: the battle and its ENERGY kept",
+                player -> OmoriBattle.get(player).inCombat() && OmoriBattle.energy(player) == 2);
+        step(2, () -> screenshot("omoritest_energy_bar_kept.png"));
+        serverCheck(1, "(its time nearly out again)", player -> {
+            OmoriBattle.agoForTests(player, OmoriBattle.COMBAT_TIMEOUT_TICKS - 10);
+            return true;
+        });
+        serverCheck(30, "20 s without hits nor attacks: the combat ends, ENERGY 0", player -> !OmoriBattle.get(player).inCombat()
                 && OmoriBattle.energy(player) == 0);
+        serverCheck(1, "(a swing out of any fight)", player -> {
+            player.attack(player.serverLevel().getEntitiesOfClass(Husk.class, player.getBoundingBox().inflate(32),
+                    found -> found.getTags().contains("foe")).get(0));
+            return true;
+        });
+        serverCheck(5, "...begins none", player -> !OmoriBattle.get(player).inCombat());
         // SALES TAG: the first skill of a combat costs half (STAB: 13 -> 6).
         commands(1, "charm @s equip sales_tag", "juice @s set 50", "kill @e[type=husk,distance=..40]", foe);
         step(1, () -> PacketDistributor.sendToServer(new EquipSkillPayload(0, "stab")));

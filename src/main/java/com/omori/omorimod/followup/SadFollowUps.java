@@ -473,6 +473,7 @@ public final class SadFollowUps {
 
     /** That one's blow turned aside: seen and heard (sparks and metal on metal if it holds a tool or a weapon), and its knife's answer {@link #PARRY_CUT} ticks on. */
     private static void parried(ServerPlayer player, Going going, LivingEntity attacker) {
+        com.omori.omorimod.battle.OmoriBattle.goesOn(player);
         boolean metal = armed(attacker);
         going.parries++;
         float[] last = LAST_RECOVERY.get(player.getUUID());

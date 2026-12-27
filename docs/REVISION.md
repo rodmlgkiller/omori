@@ -2838,3 +2838,29 @@ soon loses that parry; the least applies to every OMORI basic hit on anything (n
 as before.
 
 No downloads. Sheets `docs/stranger/church_12_attack.png` and `church_12_parry.png`. Tests: `church_stranger_fight`.
+
+## The battle lasts longer (attacks and parries start its time anew), STRANGER pays for its parries (2026-12-27)
+
+The user's: "haz que parrear y atacar reinicien la duracion de la energia de la energy bar para que no desaparezca tan
+facilmente, tambien haz que tengan que pasar 10 segundos mas antes de que desaparezca"; and, while it was being done: "y
+que stranger cada vez que parrea a omori pierda 5 de juice".
+
+- The battle, and its ENERGY bar with it, ends after 20 s without a hit dealt or taken, an attack or a parry
+  (`OmoriBattle.COMBAT_TIMEOUT_TICKS`, 200 -> 400).
+- What starts those 20 s anew in a battle already on, harm done or not (`OmoriBattle.goesOn`):
+  - an attack (left click) at anything alive, one of STRANGER's cacti or KEL's ball, even missed, parried, inside a hurt
+    cooldown or at one that can't be hurt (and a follow-up that takes the click for a blow of its own);
+  - a skill used on others (not one on itself);
+  - a parry: OMORI's right click against STRANGER's attack, and DEFENSIVE RECOVERY's.
+  None of these begins a battle: only a hit that does harm (either way) does, as before.
+- STRANGER loses 5 of its JUICE each time it parries OMORI's hit, as when OMORI parries its attack.
+
+What goes with it, as it hangs from the battle: STAB is back in the menu 10 s later (its 40 s are counted from the
+battle's end), PLOT ARMOR starts coming back 10 s later, "Mari?" is back next to OMORI 10 s later, and after a fight
+between players HECTOR and sitting down stay shut 20 s.
+
+Decisions taken alone, to review: the whole battle lasts longer, not only its bar (the bar is the battle's, and its
+ENERGY ends with it); a skill on others counts as attacking; STRANGER's own parries now take its JUICE too, so its cacti,
+its knees and its HERBAL REMEDY come sooner.
+
+No downloads. Tests: `charm_effects`, `church_stranger_fight`, `mari_fade`, `mari_toast`, `mari_wait_hit`, `plot_armor`.

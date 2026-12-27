@@ -105,6 +105,9 @@ public final class SkillUtil {
         }
         JuiceUtil.setAndSync(caster, juice.withCurrent(juice.current() - OmoriBattle.skillCost(caster, skill)));
         OmoriBattle.skillCast(caster);
+        if (!skill.targetsSelf()) {
+            OmoriBattle.goesOn(caster);
+        }
         SkillTimers.started(caster, skill);
         if (skill == Skill.EXPLOIT) {
             // Its animation and sound depend on the foe's emotion (see SkillEffects#exploit).

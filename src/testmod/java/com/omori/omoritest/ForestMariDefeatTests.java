@@ -1825,7 +1825,7 @@ final class ForestMariDefeatTests {
             fadeFoe[0].discard();
             return true;
         });
-        step(215, () -> { });
+        step(415, () -> { });
         serverCheck(1, "the fight over: back next to OMORI", player -> {
             var mari = maris(player).get(0);
             LOGGER.info("[OMORITEST] back {} at {} (OMORI at {})", !mari.vanished(), mari.position(), player.position());
@@ -1881,7 +1881,7 @@ final class ForestMariDefeatTests {
             toastFoe[0].discard();
             return true;
         });
-        step(215, () -> { });
+        step(415, () -> { });
         serverCheck(1, "the fight over: TOAST back next to OMORI", player -> !maris(player).get(0).vanished() && maris(player).get(0).isToast());
         step(5, () -> {
             Component said = OmoriMessageBox.currentText();
@@ -2017,7 +2017,7 @@ final class ForestMariDefeatTests {
             waitFoe[0].discard();
             return true;
         });
-        step(215, () -> { });
+        step(415, () -> { });
         serverCheck(1, "the fight over: back next to OMORI, following it", player -> {
             var mari = maris(player).get(0);
             return !mari.vanished() && player.getUUID().equals(mari.owner()) && mari.distanceTo(player) < 4;
@@ -2109,6 +2109,7 @@ final class ForestMariDefeatTests {
                 "execute in minecraft:overworld run tp @s 1000.5 -60 1000.5 0 0", "kill @e[type=item,distance=..30]",
                 "kill @e[type=experience_orb,distance=..30]");
         serverCheck(20, "(config: back after 2 s, half the EXP and things, door open 8 s)", player -> {
+            com.omori.omorimod.battle.OmoriBattle.endCombatForTests(player);
             com.omori.omorimod.battle.DefeatConfig.setForTests(2, "50%", "50%", 8);
             com.omori.omorimod.battle.DefeatConfig.setRecoveryForTests(50, 50);
             com.omori.omorimod.battle.PlotArmor.restore(player);
@@ -2235,7 +2236,8 @@ final class ForestMariDefeatTests {
             double d = doors.get(0).position().distanceTo(WhiteSpace.SPAWN);
             Vec3 to = doors.get(0).position().subtract(player.position());
             player.connection.teleport(player.getX(), player.getY(), player.getZ(), (float) Math.toDegrees(Math.atan2(-to.x, to.z)), 5);
-            return d >= 3.9 && d <= 10.1;
+            // (Set at 4 to 10 blocks, then on its block's middle: up to 0.71 more or less.)
+            return d >= 3.25 && d <= 10.75;
         });
         step(20, () -> screenshot("omoritest_defeat_8_way_back.png"));
         serverCheck(1, "(walking into it)", player -> {

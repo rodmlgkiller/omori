@@ -835,11 +835,16 @@ final class BlackSpaceFoesTests {
             facing(player, 2.2);
             return true;
         });
+        // (In a battle whose time is nearly out: the attack, parried and harmless, starts it anew. And the user's "que
+        // stranger cada vez que parrea a omori pierda 5 de juice".)
         serverCheck(20, "OMORI's hit on it is parried: nothing taken", player -> {
             var stranger = ChurchStranger.standing();
             count[0] = StrangerFight.duel().parries();
+            count[2] = JuiceUtil.get(stranger).current();
             from[0] = player.position();
             stranger.invulnerableTime = 0;
+            com.omori.omorimod.battle.OmoriBattle.setEnergyForTests(player, 3);
+            com.omori.omorimod.battle.OmoriBattle.agoForTests(player, com.omori.omorimod.battle.OmoriBattle.COMBAT_TIMEOUT_TICKS - 10);
             player.attack(stranger);
             return stranger.getHealth() == 999 && StrangerFight.duel().parries() == count[0] + 1;
         });
@@ -847,7 +852,10 @@ final class BlackSpaceFoesTests {
             check("...seen: the shears up into it", "parry".equals(com.omori.omorimod.client.StrangerDuelClient.overForTests(strangerId(mc))));
             screenshot("omoritest_duel_parry.png");
         });
+        serverCheck(1, "...its parry takes 5 of STRANGER's JUICE", player -> JuiceUtil.get(ChurchStranger.standing()).current() == count[2] - 5);
         serverCheck(8, "...and OMORI pushed off a little", player -> player.position().distanceTo(from[0]) > 0.2);
+        serverCheck(20, "...OMORI's attack at it kept the battle on, its ENERGY with it", player ->
+                com.omori.omorimod.battle.OmoriBattle.get(player).inCombat() && com.omori.omorimod.battle.OmoriBattle.energy(player) >= 3);
         // The user's (2026-12-27): "que los golpes basicos de omori hagan como minimo 3 de daño". (Its parry off; OMORI's
         // blow uncharged, a fraction of 1 past its armor; again if it misses.)
         float[] least = new float[1];
@@ -872,9 +880,11 @@ final class BlackSpaceFoesTests {
             facing(player, 2.2);
             return true;
         });
-        serverCheck(10, "(its attack at OMORI)", player -> {
+        serverCheck(10, "(its attack at OMORI, the battle's time nearly out)", player -> {
             count[1] = StrangerFight.duel().turns();
             count[2] = JuiceUtil.get(ChurchStranger.standing()).current();
+            com.omori.omorimod.battle.OmoriBattle.setEnergyForTests(player, 3);
+            com.omori.omorimod.battle.OmoriBattle.agoForTests(player, com.omori.omorimod.battle.OmoriBattle.COMBAT_TIMEOUT_TICKS - 10);
             return StrangerFight.strikeForTests(player);
         });
         step(6, () -> {
@@ -896,6 +906,7 @@ final class BlackSpaceFoesTests {
                 && StrangerFight.duel().parried() == 1);
         serverCheck(30, "...and no harm done", player -> player.getHealth() == player.getMaxHealth()
                 && StrangerFight.duel().act() == com.omori.omorimod.stranger.StrangerDuel.Act.NONE);
+        serverCheck(1, "...OMORI's parry kept the battle on", player -> com.omori.omorimod.battle.OmoriBattle.get(player).inCombat());
         step(1, () -> mc.options.setCameraType(net.minecraft.client.CameraType.THIRD_PERSON_BACK));
         serverCheck(10, "(its attack again)", player -> StrangerFight.strikeForTests(player));
         step(9, () -> com.omori.omorimod.client.StrangerDuelClient.rightClickForTests());
