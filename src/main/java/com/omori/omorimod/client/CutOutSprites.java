@@ -85,7 +85,7 @@ public final class CutOutSprites {
     }
 
     /** Whether that pixel of a texture is there (half opaque or more). */
-    static boolean opaque(ResourceLocation texture, int x, int y) {
+    public static boolean opaque(ResourceLocation texture, int x, int y) {
         return MASKS.computeIfAbsent(texture, CutOutSprites::read).at(x, y);
     }
 

@@ -2,7 +2,10 @@ package com.omori.omorimod.client;
 
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
+import com.mojang.math.Axis;
 import com.omori.omorimod.OmoriMod;
+import com.omori.omorimod.client.something.BasilSomethingRound;
+
 import com.omori.omorimod.headspace.StrangerPlayer;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.model.HumanoidModel;
@@ -33,8 +36,8 @@ import org.joml.Vector4f;
  * destrozado del avatar no solo en sprite si no que tambien en el modelo, ahora ese lado que estara agujereado goteara
  * un liquido negro": its head drawn voxel by voxel, a jagged hole where its right eye and the side of it were, torn and
  * black inside, pieces of it hanging, black strands running out, its left eye still lit. And "saldra el something de
- * basil envuelto en su torso por el resto de la pelea": BASIL's SOMETHING ({@link StrangerSomething}), OMORI's own
- * drawing of it given thickness, its mouth round STRANGER's hips. Its head in cubes, as the rest of the mod.
+ * basil envuelto en su torso por el resto de la pelea": BASIL's SOMETHING, the creature of the mod
+ * ({@link BasilSomethingRound}), its mouth round STRANGER's hips. Its head in cubes, as the rest of the mod.
 
  * <p>
  * Also says where its right eye is (for the camera of the fight's end and where OMORI's STAB goes into the black) and
@@ -45,8 +48,8 @@ public final class StrangerWounds {
 
     private static final ResourceLocation WHITE = OmoriSprites.rl("textures/effect/white.png");
     private static final ResourceLocation SKIN = OmoriSprites.rl("textures/entity/stranger_skin_broken.png");
-    /** BASIL's SOMETHING's pictures (tools/stranger/FloatArt). */
-    private static final ResourceLocation FLOAT = OmoriSprites.rl("textures/blackspace/characters/bs_stranger_float.png");
+    /** How far down STRANGER's body (its model's pixels) the middle of its hips is. */
+    private static final float HIPS = 11.4F;
     private static final RenderType EYE = RenderType.eyes(OmoriSprites.rl("textures/entity/stranger_eyes.png"));
     /**
      * How deep the hole goes into its head (pixels from its front) on its face's front, row by row from its top, column
@@ -120,16 +123,11 @@ public final class StrangerWounds {
                 wrapAt = net.minecraft.Util.getMillis();
                 pose.pushPose();
                 getParentModel().body.translateAndRotate(pose);
-                VertexConsumer out = buffers.getBuffer(RenderType.entityCutoutNoCull(FLOAT));
-                // (Its own light: black-blue on the stage's black, it would be lost.)
-                StrangerSomething.draw((a, b, c, d, normal, u0, v0, u1, v1, colour) -> {
-                    float tu0 = u0 / StrangerSomething.ATLAS_W, tv0 = v0 / StrangerSomething.ATLAS_H;
-                    float tu1 = u1 / StrangerSomething.ATLAS_W, tv1 = v1 / StrangerSomething.ATLAS_H;
-                    vertex(out, pose, a, normal, tu0, tv0, colour, LightTexture.FULL_BRIGHT, OverlayTexture.NO_OVERLAY);
-                    vertex(out, pose, b, normal, tu0, tv1, colour, LightTexture.FULL_BRIGHT, OverlayTexture.NO_OVERLAY);
-                    vertex(out, pose, c, normal, tu1, tv1, colour, LightTexture.FULL_BRIGHT, OverlayTexture.NO_OVERLAY);
-                    vertex(out, pose, d, normal, tu1, tv0, colour, LightTexture.FULL_BRIGHT, OverlayTexture.NO_OVERLAY);
-                }, (x, y) -> CutOutSprites.opaque(FLOAT, x, y), time, wrapped);
+                // (The creature's frame: x STRANGER's left, y up from its hips, z before it; in the drawing's pixels.)
+                pose.translate(0, HIPS / 16, 0);
+                pose.mulPose(Axis.XP.rotationDegrees(180));
+                pose.scale(BasilSomethingRound.SCALE / 16, BasilSomethingRound.SCALE / 16, BasilSomethingRound.SCALE / 16);
+                BasilSomethingRound.draw(buffers, pose, time, 0, wrapped);
                 pose.popPose();
             }
         }

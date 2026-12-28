@@ -35,10 +35,10 @@ final class BasilSomethingModel {
     /** The drawing's column at its middle, and its row standing at its feet. */
     static final float MIDDLE = 240, FOOT = 176;
 
-    private static final int MASS = 0x161642, MASS_DARK = 0x0C0C26, KNOT = 0x10102F, GUM = 0x08081C, INSIDE = 0x030309;
-    private static final int LIMB = 0x14143E, LIMB_DARK = 0x0E0E2C, LIMB_TIP = 0x2C2C72;
+    static final int MASS = 0x161642, MASS_DARK = 0x0C0C26, KNOT = 0x10102F, GUM = 0x08081C, INSIDE = 0x030309;
+    static final int LIMB = 0x14143E, LIMB_DARK = 0x0E0E2C, LIMB_TIP = 0x2C2C72;
     /** The teeth and the eyes stand this far before what they are on. */
-    private static final float PIECE = 2;
+    static final float PIECE = 2;
 
     /** Its mouth's hinge (the drawing's), where its rows of teeth meet. */
     private static final float HINGE_X = 288, HINGE_Y = 133;
@@ -48,9 +48,11 @@ final class BasilSomethingModel {
     private final float time;
     private final int seed;
     /** How far its lower jaw hangs open now (radians about the hinge; less than 0 shut). */
-    private final float open;
+    final float open;
+    /** The ground's row (no tendril goes under it), and how much of each tendril is out (all of it: 1). */
+    float ground = FOOT - 3, reach = 1;
     /** What is being drawn: its cubes, then the pieces of the drawing (one buffer at a time: taking one ends the other). */
-    private VertexConsumer cubes, sprites;
+    VertexConsumer cubes, sprites;
 
     /** To draw at {@code time} (ticks); {@code seed} tells one from another. */
     BasilSomethingModel(MultiBufferSource buffers, PoseStack pose, float time, int seed) {
@@ -168,7 +170,7 @@ final class BasilSomethingModel {
     }
 
     /** 1 open, 0 shut: a blink of 6 ticks every {@code every}, from {@code at}. */
-    private float blink(int every, int at) {
+    float blink(int every, int at) {
         float in = (time + at + seed * 13) % every;
         return in < 6 ? Math.max(0.08F, Math.abs(in - 3) / 3) : 1;
     }
@@ -217,14 +219,17 @@ final class BasilSomethingModel {
     }
 
     /** A tendril along {@code way} (the drawing's), {@code thick} at its root, tapering, writhing; forking towards its end. */
-    private void tendril(float[][] way, float thick, int seed, boolean forks) {
+    void tendril(float[][] way, float thick, int seed, boolean forks) {
         Vector3f last = null, lastDir = null;
         for (int i = 0; i <= PARTS; i++) {
             float u = i / (float) PARTS;
+            if (u > reach) {
+                break;
+            }
             Vector3f at = along(way, u);
             at.add(writhe(u, seed, 0), writhe(u, seed, 1), writhe(u, seed, 2));
             // (Never under the ground it stands on: a tip that dived through it would show as a loose piece.)
-            at.y = Math.min(at.y, FOOT - 3);
+            at.y = Math.min(at.y, ground);
             if (last != null) {
                 float t0 = thick * (1 - 0.78F * (i - 1F) / PARTS), t1 = thick * (1 - 0.78F * u);
                 stick(last, at, t0, t1, u > 0.72F ? LIMB_TIP : i % 4 == 2 ? LIMB_DARK : LIMB);
@@ -260,12 +265,13 @@ final class BasilSomethingModel {
     // ---------------------------------------------------------------- how it is drawn
 
     /** A cuboid of the drawing's: from its near low left corner to its far high right one, 0xRRGGBB. */
-    private void box(float x0, float y0, float z0, float x1, float y1, float z1, int rgb) {
+    void box(float x0, float y0, float z0, float x1, float y1, float z1, int rgb) {
         Cubes.box(cubes, pose, x0 - MIDDLE, FOOT - y1, z0, x1 - MIDDLE, FOOT - y0, z1, rgb);
     }
 
     /** A square stick from {@code a} to {@code b} (the drawing's), {@code ta} across at {@code a}, {@code tb} at {@code b}. */
-    private void stick(Vector3f a, Vector3f b, float ta, float tb, int rgb) {
+    void stick(Vector3f a, Vector3f b, float ta, float tb, int rgb) {
+
         Vector3f from = new Vector3f(a.x - MIDDLE, FOOT - a.y, a.z), to = new Vector3f(b.x - MIDDLE, FOOT - b.y, b.z);
         Vector3f d = new Vector3f(to).sub(from);
         if (d.lengthSquared() < 1e-6F) {

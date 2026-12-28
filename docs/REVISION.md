@@ -3011,3 +3011,24 @@ Decisions taken alone, to review:
 - No downloads: the GROW sheet (808,347 B) downloaded with the user's permission for STRANGER's round today, reused.
 
 Test: `basil_something`, 0 failures (14 views). Sheet: docs/something/12_basil_something_modelo.png.
+
+## STRANGER's SOMETHING is the mod's creature, round its hips (2026-12-28)
+
+The user: "Puedes leer mi chat de modelo de criatura para Minecraft y copiar ese diseño de something y utilizarlo?"
+
+- `client/something/BasilSomethingRound` lays that chat's creature (`omori:basil_something`, `BasilSomethingModel`)
+  round STRANGER's hips, reusing its helpers and its atlas: lumps and knots behind, its forking tendrils out of the
+  sides, back and down to the floor, its mouth opened round the body (upper jaw behind, lower before, meeting in two
+  corners, the big eye's longer and higher), its teeth cut into slices round the lips (the lower ones turned point up),
+  both eyes and the fang. A drawing pixel is 0.34 of STRANGER's model pixels.
+- Coming out: tendrils and mass grow, the jaws close round and snap, the eyes open; then it chews and blinks as the
+  creature does.
+- The extruded-sprite one of the round before (`StrangerSomething`, `tools/stranger/FloatArt`,
+  `bs_stranger_float.png`) is deleted. The creature itself is unchanged (its helpers opened to the package).
+
+Decisions taken alone, to review:
+- The mouth lies flat round the hips (the creature's face is upright): the user's "alrededor da la cadera".
+- 17 tendrils, shorter than the creature's 28, and the mass only behind, so STRANGER shows through from the front.
+- Its size; the gape a little wider than at first (teeth apart enough to read).
+
+Test: `church_stranger_phase2`, 0 failures (76 checks). Sheet: docs/stranger/church_15_something.png.
