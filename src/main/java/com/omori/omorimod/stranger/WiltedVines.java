@@ -3,6 +3,8 @@ package com.omori.omorimod.stranger;
 import com.omori.omorimod.headspace.StrangerPlayer;
 import com.omori.omorimod.network.WiltedVinesPayload;
 import com.omori.omorimod.skill.OmoriDamageTypes;
+import net.minecraft.core.particles.BlockParticleOption;
+import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvent;
@@ -10,6 +12,7 @@ import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.Mth;
 import net.minecraft.util.RandomSource;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.network.PacketDistributor;
@@ -35,6 +38,10 @@ import java.util.UUID;
  * (TELEGRAPH), it shoots out (SPEED), stays stuck (HOLD) and is drawn back into where it came from (BACK). Each hurts
  * someone once on its way out and once more on its way back, but, the user's ("mejor que las vines no ignoren
  * iframes"), never one in their hurt cooldown: it hurts them once that is over, if it is still on them then.
+ * <p>
+ * Dry ({@link Vine#dry}; its second phase, the user, 2026-12-28: "una version con las plantas secas [...] mas difficiles
+ * y desordenados"): more of them, in bursts, some out of the boards about OMORI; a shorter thread, a faster shot; and,
+ * instead of drawing back, each one snaps where it ends after a moment, its splinters hurting whom they are by.
  */
 public final class WiltedVines {
 
@@ -44,48 +51,78 @@ public final class WiltedVines {
     public static final double SPEED = 0.75, BACK = 1.0;
     /** As many a call; ticks from one to the next: APART and up to APART_MORE - 1 more. */
     public static final int LEAST = 9, MOST = 14, APART = 3, APART_MORE = 6;
+    /** Dry: the thread; stuck before it snaps; ticks it is seen crumbling after. */
+    public static final int TELEGRAPH_DRY = 11, HOLD_DRY = 9, CRUMBLES = 8;
+    public static final double SPEED_DRY = 1.05;
+    /** Dry: as many a call. */
+    public static final int LEAST_DRY = 14, MOST_DRY = 20;
+    /** Dry: how near the end of one that snaps its splinters reach (blocks), and of a vine's hit what they take. */
+    public static final double SNAP_REACH = 1.1;
+    public static final float SNAP_SHARE = 0.75F;
     /** How near its way counts as struck (blocks, beyond the body's own box). */
     private static final double THICK = 0.2;
     /** Past where it aims, so that it goes through (blocks). */
     private static final double THROUGH = 0.9;
     /** How far off where it aims (a spread, blocks): sideways; up and down. */
-    private static final double OFF = 0.35, OFF_UP = 0.3;
+    private static final double OFF = 0.35, OFF_UP = 0.3, OFF_DRY = 0.55;
     /** Of the ones that lead OMORI: by as far as it goes while the thread shows, at most this far (blocks). */
     private static final double LEAD_FAR = 2.5;
 
     /**
      * One vine: out of {@code from} to {@code to} the crooked way of its {@code seed} (VineShape), {@code delay} ticks
-     * after it is called its thread shows.
+     * after it is called its thread shows; {@code dry}: of its second phase.
      */
-    public record Vine(Vec3 from, Vec3 to, int delay, int seed, VineShape shape) {
+    public record Vine(Vec3 from, Vec3 to, int delay, int seed, boolean dry, VineShape shape) {
 
         public Vine(Vec3 from, Vec3 to, int delay, int seed) {
-            this(from, to, delay, seed, VineShape.of(from, to, seed));
+            this(from, to, delay, seed, false);
+        }
+
+        public Vine(Vec3 from, Vec3 to, int delay, int seed, boolean dry) {
+            this(from, to, delay, seed, dry, VineShape.of(from, to, seed, dry));
+        }
+
+        /** Ticks the thread alone shows. */
+        public int telegraph() {
+            return dry ? TELEGRAPH_DRY : TELEGRAPH;
         }
 
         /** Ticks it takes shooting out. */
         public int extend() {
-            return Math.max(2, Mth.ceil(shape.length / SPEED));
+            return Math.max(2, Mth.ceil(shape.length / (dry ? SPEED_DRY : SPEED)));
         }
 
-        /** Ticks it takes being drawn back. */
+        /** Ticks it stays stuck. */
+        public int hold() {
+            return dry ? HOLD_DRY : HOLD;
+        }
+
+        /** Ticks it takes being drawn back (a dry one: crumbling after it snaps). */
         public int retract() {
-            return Math.max(2, Mth.ceil(shape.length / BACK));
+            return dry ? CRUMBLES : Math.max(2, Mth.ceil(shape.length / BACK));
         }
 
         /** Ticks from its thread showing to its end. */
         public int life() {
-            return TELEGRAPH + extend() + HOLD + retract();
+            return telegraph() + extend() + hold() + retract();
         }
 
-        /** How many blocks of it are out {@code age} ticks after its own start: 0 while only the thread shows, and once gone. */
+        /** Ticks from its thread showing to its snapping (a dry one). */
+        public int snapsAt() {
+            return telegraph() + extend() + hold();
+        }
+
+        /**
+         * How many blocks of it are out {@code age} ticks after its own start: 0 while only the thread shows, and once
+         * gone (a dry one gone as it snaps: its pieces only seen).
+         */
         public double out(float age) {
-            float t = age - TELEGRAPH;
-            int extend = extend(), retract = retract();
-            if (t < 0 || t >= extend + HOLD + retract) {
+            float t = age - telegraph();
+            int extend = extend(), hold = hold(), back = dry ? 0 : retract();
+            if (t < 0 || t >= extend + hold + back) {
                 return 0;
             }
-            float out = t < extend ? (t + 1) / extend : t < extend + HOLD ? 1 : 1 - (t - extend - HOLD + 1) / retract;
+            float out = t < extend ? (t + 1) / extend : t < extend + hold ? 1 : 1 - (t - extend - hold + 1) / back;
             return shape.length * Mth.clamp(out, 0, 1);
         }
     }
@@ -93,7 +130,7 @@ public final class WiltedVines {
     private static final class Volley {
         final long start;
         final List<Vine> vines;
-        /** Whom each has struck: bit 0 on the way out, bit 1 on the way back. */
+        /** Whom each has struck: bit 0 on the way out, bit 1 on the way back, bit 2 its splinters. */
         final Map<UUID, int[]> struck = new HashMap<>();
 
         Volley(long start, List<Vine> vines) {
@@ -138,15 +175,23 @@ public final class WiltedVines {
             for (int i = 0; i < volley.vines.size(); i++) {
                 Vine vine = volley.vines.get(i);
                 long age = now - volley.start - vine.delay();
+                if (vine.dry() && age == vine.snapsAt()) {
+                    snap(stranger, targets, volley, i, vine);
+                    continue;
+                }
                 double out = vine.out(age);
                 if (out <= 0) {
                     continue;
                 }
-                if (age == TELEGRAPH) {
+                if (age == vine.telegraph()) {
                     level.playSound(null, vine.from().x, vine.from().y, vine.from().z, SoundEvents.TRIDENT_THROW.value(),
                             SoundSource.HOSTILE, 0.35F, 0.55F + level.random.nextFloat() * 0.2F);
+                    if (vine.dry()) {
+                        level.playSound(null, vine.from().x, vine.from().y, vine.from().z, SoundEvents.BAMBOO_BREAK,
+                                SoundSource.HOSTILE, 0.5F, 0.55F + level.random.nextFloat() * 0.2F);
+                    }
                 }
-                int phase = age - TELEGRAPH < vine.extend() + HOLD ? 1 : 2;
+                int phase = age - vine.telegraph() < vine.extend() + vine.hold() ? 1 : 2;
                 for (ServerPlayer target : targets) {
                     int[] struck = volley.struck.computeIfAbsent(target.getUUID(), u -> new int[volley.vines.size()]);
                     if ((struck[i] & phase) != 0 || !touches(target, vine, out)) {
@@ -159,6 +204,27 @@ public final class WiltedVines {
                                 SoundSource.HOSTILE, 0.8F, 0.6F);
                     }
                 }
+            }
+        }
+    }
+
+    /** A dry one breaks where it ends: its splinters into whom they are by. */
+    private void snap(StrangerPlayer stranger, List<ServerPlayer> targets, Volley volley, int i, Vine vine) {
+        ServerLevel level = stranger.serverLevel();
+        Vec3 tip = vine.to();
+        level.sendParticles(new BlockParticleOption(ParticleTypes.BLOCK, Blocks.DEAD_BUSH.defaultBlockState()), tip.x, tip.y, tip.z,
+                28, 0.4, 0.3, 0.4, 0.12);
+        level.playSound(null, tip.x, tip.y, tip.z, SoundEvents.BONE_BLOCK_BREAK, SoundSource.HOSTILE, 0.7F,
+                1.3F + level.random.nextFloat() * 0.4F);
+        level.playSound(null, tip.x, tip.y, tip.z, SoundEvents.BAMBOO_BREAK, SoundSource.HOSTILE, 0.8F, 0.7F);
+        for (ServerPlayer target : targets) {
+            int[] struck = volley.struck.computeIfAbsent(target.getUUID(), u -> new int[volley.vines.size()]);
+            if ((struck[i] & 4) != 0 || target.getBoundingBox().distanceToSqr(tip) > SNAP_REACH * SNAP_REACH) {
+                continue;
+            }
+            if (target.hurt(OmoriDamageTypes.wiltedVines(stranger), StrangerFight.hitOn(target, StrangerFight.VINE * SNAP_SHARE))) {
+                struck[i] |= 4;
+                StrangerFight.bleed(target, stranger);
             }
         }
     }
@@ -183,17 +249,48 @@ public final class WiltedVines {
      * a little off, and on past it; never into the boards at {@code floor}.
      */
     public static Vine aimed(Vec3 body, Vec3 feet, Vec3 going, boolean leads, double floor, RandomSource random) {
+        Vec3 from = out(body, random);
+        Vec3 to = through(from, feet, going, leads, floor, TELEGRAPH, OFF, random);
+        return new Vine(from, to, 0, random.nextInt());
+    }
+
+    /** A dry one: the same, or, {@code rooted}, out of the boards a few blocks about that one (the arena's ground). */
+    public static Vine aimedDry(Vec3 body, Vec3 feet, Vec3 going, boolean leads, boolean rooted, double floor, StrangerArena arena,
+                                RandomSource random) {
+        Vec3 from = null;
+        for (int tries = 0; rooted && from == null && tries < 6; tries++) {
+            double angle = random.nextDouble() * Math.PI * 2, far = 2.2 + random.nextDouble() * 2.6;
+            double x = feet.x + Math.cos(angle) * far, z = feet.z + Math.sin(angle) * far;
+            double ground = arena.holds(x, z, 0.4) ? arena.ground(x, z, feet.y) : Double.NaN;
+            if (!Double.isNaN(ground) && Math.abs(ground - feet.y) < 2) {
+                from = new Vec3(x, ground + 0.05, z);
+            }
+        }
+        if (from == null) {
+            from = out(body, random);
+        }
+        Vec3 to = through(from, feet, going, leads, floor, TELEGRAPH_DRY, OFF_DRY, random);
+        return new Vine(from, to, 0, random.nextInt(), true);
+    }
+
+    /** A spot on STRANGER's body it comes out of. */
+    private static Vec3 out(Vec3 body, RandomSource random) {
         double angle = random.nextDouble() * Math.PI * 2, r = 0.2 + random.nextDouble() * 0.25;
-        Vec3 from = body.add(Math.cos(angle) * r, 0.6 + random.nextDouble(), Math.sin(angle) * r);
-        Vec3 ahead = leads ? new Vec3(going.x, 0, going.z).scale(TELEGRAPH) : Vec3.ZERO;
+        return body.add(Math.cos(angle) * r, 0.6 + random.nextDouble(), Math.sin(angle) * r);
+    }
+
+    /** Where it goes: through the middle of the one it is after, a little off, never into the boards. */
+    private static Vec3 through(Vec3 from, Vec3 feet, Vec3 going, boolean leads, double floor, int thread, double off,
+                                RandomSource random) {
+        Vec3 ahead = leads ? new Vec3(going.x, 0, going.z).scale(thread) : Vec3.ZERO;
         if (ahead.length() > LEAD_FAR) {
             ahead = ahead.normalize().scale(LEAD_FAR);
         }
-        Vec3 at = feet.add(ahead).add(random.nextGaussian() * OFF, 0.95 + random.nextGaussian() * OFF_UP, random.nextGaussian() * OFF);
+        Vec3 at = feet.add(ahead).add(random.nextGaussian() * off, 0.95 + random.nextGaussian() * OFF_UP, random.nextGaussian() * off);
         Vec3 to = at.add(at.subtract(from).normalize().scale(THROUGH));
         if (to.y < floor + 0.15) {
             to = new Vec3(to.x, floor + 0.15, to.z);
         }
-        return new Vine(from, to, 0, random.nextInt());
+        return to;
     }
 }

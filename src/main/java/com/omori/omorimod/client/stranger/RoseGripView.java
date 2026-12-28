@@ -83,7 +83,7 @@ public final class RoseGripView {
         // (Less of the hands' swaying as one looks about: the stems are all round the view.)
         pose.mulPose(Axis.YP.rotationDegrees(-(me.getViewYRot(partial) - Mth.lerp(partial, me.yBobO, me.yBob)) * 0.06F));
         pose.mulPose(Axis.XP.rotationDegrees(-(me.getViewXRot(partial) - Mth.lerp(partial, me.xBobO, me.xBob)) * 0.06F));
-        RoseSprigs round = new RoseSprigs();
+        RoseSprigs round = new RoseSprigs(RoseGripClient.dry(me.getUUID()));
         frame(round, (double) mc.getWindow().getWidth() / mc.getWindow().getHeight(), held[0], held[1], seed);
         round.draw(buffers, pose.last(), RoseGripClient.tint(held[1]), LightTexture.FULL_BRIGHT);
         pose.popPose();
@@ -221,7 +221,7 @@ public final class RoseGripView {
         }
         boolean slim = me.getSkin().model() == PlayerSkin.Model.SLIM;
         Vector3f sky = new Matrix3f(m).transpose().transform(new Vector3f(0, 1, 0)).normalize();
-        RoseSprigs coil = new RoseSprigs();
+        RoseSprigs coil = new RoseSprigs(RoseGripClient.dry(me.getUUID()));
         coil.arm(right ? slim ? -2 : -3 : -1, right ? 1 : slim ? 2 : 3, grown, digs, seed + (right ? 1 : 2), new Vec3(sky.x, sky.y, sky.z));
         coil.draw(buffers, pose.last(), RoseGripClient.tint(digs), LightTexture.FULL_BRIGHT);
         pose.popPose();

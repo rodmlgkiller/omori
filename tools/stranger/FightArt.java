@@ -8,6 +8,8 @@ import java.util.Random;
  * spines, and a white square (the red thread and marks, tinted); the GLADIUS's pink gladioli, the ROSE's blue roses
  * and their stems. Run from the repository's root:
  * java tools/stranger/FightArt.java
+ * <p>
+ * And the second phase's: all of it dried up.
  */
 public class FightArt {
 
@@ -36,7 +38,211 @@ public class FightArt {
         write(tulipStem(), "effect/tulip_stem.png");
         write(tulipLeaf(), "effect/tulip_leaf.png");
         write(tulipPetal(), "effect/tulip_petal.png");
+
+        // STRANGER's second phase: the same, dried up.
+        write(dryVine(), "effect/dry_vine.png");
+        write(dryThorn(), "effect/dry_thorn.png");
+        write(dryLeaf(), "effect/dry_leaf.png");
+        write(dryCactus(), "entity/stranger_cactus_dry.png");
+        write(drySpine(), "entity/stranger_cactus_spine_dry.png");
+        write(dried(gladiusStem(), STRAW, 3, 0, 0), "effect/dry_gladius_stem.png");
+        write(dried(gladiusLeaf(), BROWN, 4, 3, 0.3), "effect/dry_gladius_leaf.png");
+        write(dried(gladiusPetal(), MAUVE, 5, 2, 0.45), "effect/dry_gladius_petal.png");
+        write(dried(gladiusBud(), MAUVE, 6, 0, 0), "effect/dry_gladius_bud.png");
+        write(dried(roseStem(), STRAW, 7, 0, 0), "effect/dry_rose_stem.png");
+
+        write(dried(roseHead(), SLATE, 8, 5, 0.4), "effect/dry_rose_head.png");
+        write(dried(rosePetal(), SLATE, 9, 2, 0.5), "effect/dry_rose_petal.png");
+        write(dried(tulipStem(), STRAW, 10, 0, 0), "effect/dry_tulip_stem.png");
+        write(dried(tulipLeaf(), BROWN, 11, 3, 0.2), "effect/dry_tulip_leaf.png");
+        write(dried(tulipPetal(), IVORY, 12, 2, 0.35), "effect/dry_tulip_petal.png");
     }
+
+    // ---------------------------------------------------------------- DRY (the second phase: all of it withered)
+
+    /** Colours of dead things, darkest first. */
+    static final int[] STRAW = {0xFF2E2416, 0xFF5A482A, 0xFF84693C, 0xFFA8905C, 0xFFC8B47E},
+            BROWN = {0xFF241A12, 0xFF452E1C, 0xFF65452A, 0xFF86603A, 0xFFA8835A},
+            MAUVE = {0xFF1C1010, 0xFF33201E, 0xFF52332F, 0xFF6C473B, 0xFF8A6448},
+            BARK = {0xFF1E1812, 0xFF3A2E22, 0xFF55432F, 0xFF6B5540, 0xFF94816A},
+            SLATE = {0xFF161821, 0xFF2B3045, 0xFF4A5270, 0xFF6B6F80, 0xFF8F7F66},
+            IVORY = {0xFF2C2418, 0xFF5C4C30, 0xFF8D7A52, 0xFFB9A77F, 0xFFD8CCA8};
+
+    /**
+     * A drawing of ours dried: its lights and darks in {@code ramp}'s colours, flecked, {@code holes} eaten out of it and
+     * its edges ragged ({@code torn}: how much). Its black lines stay.
+     */
+    static BufferedImage dried(BufferedImage source, int[] ramp, long seed, int holes, double torn) {
+        int w = source.getWidth(), h = source.getHeight();
+        BufferedImage picture = new BufferedImage(w, h, BufferedImage.TYPE_INT_ARGB);
+        Random random = new Random(seed);
+        for (int y = 0; y < h; y++) {
+            for (int x = 0; x < w; x++) {
+                int colour = source.getRGB(x, y);
+                if (colour >>> 24 == 0) {
+                    continue;
+                }
+                int light = ((colour >> 16 & 255) * 3 + (colour >> 8 & 255) * 6 + (colour & 255)) / 10;
+                if (light < 16) {
+                    picture.setRGB(x, y, colour);
+                    continue;
+                }
+                int step = Math.min(ramp.length - 1, light * ramp.length / 210);
+                int roll = random.nextInt(14);
+                if (roll == 0) {
+                    step = Math.max(0, step - 1);
+                } else if (roll == 1) {
+                    step = Math.min(ramp.length - 1, step + 1);
+                } else if (roll == 2) {
+                    step = 1;
+                }
+                picture.setRGB(x, y, ramp[step]);
+            }
+        }
+        // Ragged at its edges.
+        boolean[][] edge = new boolean[h][w];
+        for (int y = 0; y < h; y++) {
+            for (int x = 0; x < w; x++) {
+                edge[y][x] = picture.getRGB(x, y) >>> 24 != 0 && (x > 0 && picture.getRGB(x - 1, y) >>> 24 == 0
+                        || x < w - 1 && picture.getRGB(x + 1, y) >>> 24 == 0 || y > 0 && picture.getRGB(x, y - 1) >>> 24 == 0);
+            }
+        }
+        for (int y = 0; y < h; y++) {
+            for (int x = 0; x < w; x++) {
+                if (edge[y][x] && random.nextDouble() < torn) {
+                    picture.setRGB(x, y, 0);
+                }
+            }
+        }
+        // Holes eaten out of it, ringed darker.
+        for (int i = 0; i < holes; i++) {
+            int cx = 3 + random.nextInt(Math.max(1, w - 6)), cy = 3 + random.nextInt(Math.max(1, h - 6));
+            double r = 0.8 + random.nextDouble();
+            for (int y = 0; y < h; y++) {
+                for (int x = 0; x < w; x++) {
+                    double far = Math.hypot(x - cx, y - cy);
+                    if (far <= r) {
+                        picture.setRGB(x, y, 0);
+                    } else if (far <= r + 1 && picture.getRGB(x, y) >>> 24 != 0) {
+                        picture.setRGB(x, y, ramp[0]);
+                    }
+                }
+            }
+        }
+        return picture;
+    }
+
+    /** A vine dried: pale fibres split by dark cracks, a strip peeling here and there. */
+    static BufferedImage dryVine() {
+        BufferedImage picture = new BufferedImage(16, 16, BufferedImage.TYPE_INT_ARGB);
+        Random random = new Random(41);
+        for (int y = 0; y < 16; y++) {
+            for (int x = 0; x < 16; x++) {
+                int colour = x % 5 == 0 ? rgb(92, 74, 56) : x % 5 == 2 ? rgb(168, 148, 112) : rgb(132, 112, 84);
+                int roll = random.nextInt(16);
+                if (roll == 0) {
+                    colour = rgb(196, 180, 146);
+                } else if (roll < 3) {
+                    colour = rgb(112, 90, 66);
+                }
+                picture.setRGB(x, y, colour);
+            }
+        }
+        // Cracks going along it, zigzag.
+        for (int c = 0; c < 4; c++) {
+            int x = 1 + c * 4;
+            for (int y = 0; y < 16; y++) {
+                picture.setRGB(Math.floorMod(x, 16), y, rgb(44, 32, 24));
+                if (random.nextInt(3) == 0) {
+                    x += random.nextBoolean() ? 1 : -1;
+                }
+            }
+        }
+        return picture;
+    }
+
+    /** A thorn dried: longer and thinner, bone all but its foot. */
+    static BufferedImage dryThorn() {
+        String[] shape = {
+                "...#....",
+                "...#....",
+                "...#o...",
+                "..#oo#..",
+                "..#oo#..",
+                "..#o+#..",
+                ".#o++m#.",
+                "#mmmmmm#"};
+        return drawn(shape, new char[]{'#', 'o', '+', 'm'}, new int[]{rgb(58, 46, 34), rgb(244, 238, 220), rgb(206, 194, 164),
+                rgb(128, 108, 82)});
+    }
+
+    /** A leaf dried: curled and torn, holed, its veins pale. */
+    static BufferedImage dryLeaf() {
+        String[] shape = {
+                ".......##.......",
+                "......#oo#......",
+                ".....#ooo#......",
+                "....#oo|oo#.#...",
+                "...#o..|oooo#...",
+                "..#oo\\.|o/o#....",
+                "...#oo\\|/..#....",
+                "..#oooo|o..o#...",
+                "...#o.\\|o/ooo#..",
+                "....#o\\|/oo##...",
+                "..##ooo|oooo#...",
+                "...#ooo|o.##....",
+                "....#oo|oo#.....",
+                ".....#.|##......",
+                ".......|........",
+                "......|........."};
+        return drawn(shape, new char[]{'#', 'o', '|', '\\', '/'}, new int[]{rgb(52, 34, 20), rgb(134, 96, 54), rgb(190, 160, 104),
+                rgb(166, 132, 82), rgb(166, 132, 82)});
+    }
+
+    /** A cactus dried: its husk tan and split, ribs sunken dark, grey tufts, rot here and there. */
+    static BufferedImage dryCactus() {
+        BufferedImage picture = new BufferedImage(16, 16, BufferedImage.TYPE_INT_ARGB);
+        Random random = new Random(52);
+        for (int y = 0; y < 16; y++) {
+            for (int x = 0; x < 16; x++) {
+                int k = x % 4;
+                int colour = k == 0 ? rgb(68, 50, 32) : k == 1 ? rgb(170, 144, 96) : k == 2 ? rgb(142, 116, 76) : rgb(108, 86, 56);
+                if (random.nextInt(7) == 0) {
+                    colour = shade(colour, 0.72);
+                }
+                if (k == 1 && (y + x / 4 * 2) % 5 == 1) {
+                    colour = rgb(214, 208, 190);
+                }
+                picture.setRGB(x, y, colour);
+            }
+        }
+        // Splits across it.
+        for (int c = 0; c < 3; c++) {
+            int y = 2 + c * 5 + random.nextInt(2);
+            for (int x = random.nextInt(6), end = x + 5 + random.nextInt(6); x < end && x < 16; x++) {
+                picture.setRGB(x, y, rgb(40, 28, 18));
+                if (random.nextInt(3) == 0) {
+                    y = Math.max(0, Math.min(15, y + (random.nextBoolean() ? 1 : -1)));
+                }
+            }
+        }
+        return picture;
+    }
+
+    /** Its needles dried: long, bone white, brittle. */
+    static BufferedImage drySpine() {
+        String[] shape = {
+                "#...#..#",
+                "#..#...#",
+                ".#.#..#.",
+                ".#.#.#..",
+                "..##.#..",
+                "...o#...",
+                "...oo...",
+                "..mmmm.."};
+        return drawn(shape, new char[]{'#', 'o', 'm'}, new int[]{rgb(246, 242, 228), rgb(214, 200, 168), rgb(116, 96, 68)});
+    }
+
 
     // ---------------------------------------------------------------- TULIP (the white tulips)
 

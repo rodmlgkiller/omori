@@ -32,6 +32,9 @@ public final class RosesRenderer {
 
     static final ResourceLocation STEM = texture("rose_stem"), LEAF = texture("rose_leaf"), ROSE = texture("rose_head"),
             PETAL = texture("rose_petal"), THORN = texture("wilted_thorn"), WHITE = texture("white");
+    /** Dry ones' (its second phase's). */
+    static final ResourceLocation DRY_STEM = texture("dry_rose_stem"), DRY_LEAF = texture("dry_leaf"), DRY_ROSE = texture("dry_rose_head"),
+            DRY_PETAL = texture("dry_rose_petal"), DRY_THORN = texture("dry_thorn");
     static final float[] WHOLE = {0, 0, 1, 0, 1, 1, 0, 1};
 
     private static final class Shown {
@@ -78,6 +81,11 @@ public final class RosesRenderer {
         return (int) SHOWN.stream().filter(s -> s.bush.up(ticks - s.start) > 0).count();
     }
 
+    public static int rollingForTests() {
+        return (int) SHOWN.stream().filter(s -> s.bush.dry() && !s.bush.path().isEmpty() && s.bush.rolled(ticks - s.start) > 0
+                && s.bush.up(ticks - s.start) > 0).count();
+    }
+
     @SubscribeEvent
     public static void onTick(ClientTickEvent.Post event) {
         if (Minecraft.getInstance().level == null) {
@@ -88,7 +96,7 @@ public final class RosesRenderer {
             return;
         }
         ticks++;
-        SHOWN.removeIf(s -> ticks - s.start >= s.bush.delay() + Roses.MARKED + Roses.GROWS + Roses.STAYS + Roses.SINKS);
+        SHOWN.removeIf(s -> ticks - s.start >= s.bush.life());
     }
 
     @SubscribeEvent
@@ -121,15 +129,25 @@ public final class RosesRenderer {
         }
         buffers.endBatch(RenderType.entityTranslucentEmissive(WHITE));
 
-        RoseSprigs sprigs = new RoseSprigs();
+        RoseSprigs sprigs = new RoseSprigs(), dry = new RoseSprigs(true);
         for (Shown s : SHOWN) {
-            double up = s.bush.up(ticks - s.start + partial);
-            if (up > 0.02) {
-                bush(sprigs, s.bush, up);
+            float age = ticks - s.start + partial;
+            double up = s.bush.up(age);
+            if (up <= 0.02) {
+                continue;
+            }
+            if (s.bush.dry() && !s.bush.path().isEmpty() && s.bush.rolled(age) > 0) {
+                tumbleweed(dry, s.bush, age, up);
+            } else {
+                bush(s.bush.dry() ? dry : sprigs, s.bush, up);
             }
         }
         sprigs.draw(buffers, pose, 0xFFFFFFFF, light);
         for (ResourceLocation part : new ResourceLocation[]{STEM, THORN, LEAF, ROSE, PETAL}) {
+            buffers.endBatch(RenderType.entityCutoutNoCull(part));
+        }
+        dry.draw(buffers, pose, 0xFFFFFFFF, light);
+        for (ResourceLocation part : new ResourceLocation[]{DRY_STEM, DRY_THORN, DRY_LEAF, DRY_ROSE, DRY_PETAL}) {
             buffers.endBatch(RenderType.entityCutoutNoCull(part));
         }
         poseStack.popPose();
@@ -158,7 +176,47 @@ public final class RosesRenderer {
         };
     }
 
+    /** A dry one torn loose, rolling: a ball of dead twigs and thorns turning as it goes, bouncing, a withered rose or two. */
+    private static void tumbleweed(RoseSprigs sprigs, Roses.Bush bush, float age, double up) {
+        float t = bush.rolled(age);
+        Vec3 foot = bush.where(age);
+        double hop = Math.abs(Math.sin(t * Math.PI / 9)) * 0.3, radius = 0.44 * Math.min(1, up + 0.2);
+        Vec3 centre = foot.add(0, radius + hop * up, 0);
+        Vec3 ahead = bush.where(age + 1).subtract(bush.where(age - 1)).multiply(1, 0, 1);
+        ahead = ahead.lengthSqr() < 1e-6 ? new Vec3(1, 0, 0) : ahead.normalize();
+        Vec3 axis = new Vec3(-ahead.z, 0, ahead.x);
+        double turned = -t * Roses.ROLL_SPEED / radius;
+        RandomSource random = RandomSource.create(bush.seed() * 13L + 5);
+        for (int i = 0; i < 16; i++) {
+            Vec3 a = turn(point(random).scale(radius), axis, turned), b = turn(point(random).scale(radius), axis, turned);
+            Vec3 mid = turn(point(random).scale(radius * 0.55), axis, turned);
+            sprigs.stem(centre.add(a), centre.add(mid), 0.024, i, 0);
+            sprigs.stem(centre.add(mid), centre.add(b), 0.018, i + 0.5, a.distanceTo(mid));
+            Vec3 out = a.normalize().scale(0.14);
+            sprigs.thorn(centre.add(a), mid.subtract(a).normalize().scale(0.045), out, new Vec3(0, 1, 0));
+            if (i % 5 == 1) {
+                sprigs.bloom(centre.add(b.scale(1.05)), b.normalize(), 0.16, i, new Vec3(0, 1, 0));
+            }
+            if (i % 3 == 0) {
+                sprigs.leaf(centre.add(b), b.normalize().scale(0.13), axis.scale(0.05), new Vec3(0, 1, 0));
+            }
+        }
+    }
+
+    /** A point of a ball (its radius 1). */
+    private static Vec3 point(RandomSource random) {
+        double y = random.nextDouble() * 2 - 1, a = random.nextDouble() * Math.PI * 2, r = Math.sqrt(1 - y * y);
+        return new Vec3(Math.cos(a) * r, y, Math.sin(a) * r);
+    }
+
+    /** {@code v} turned {@code angle} about {@code axis} (Rodrigues). */
+    private static Vec3 turn(Vec3 v, Vec3 axis, double angle) {
+        double cos = Math.cos(angle), sin = Math.sin(angle);
+        return v.scale(cos).add(axis.cross(v).scale(sin)).add(axis.scale(axis.dot(v) * (1 - cos)));
+    }
+
     /** A bush so far up: the same bush every time, of its seed. */
+
     private static void bush(RoseSprigs sprigs, Roses.Bush bush, double up) {
         RandomSource random = RandomSource.create(bush.seed() * 7L + 1);
         Vec3 foot = bush.at(), sky = new Vec3(0, 1, 0);
@@ -169,7 +227,8 @@ public final class RosesRenderer {
             Vec3 flat = new Vec3(Math.cos(angle), 0, Math.sin(angle));
             Vec3 root = foot.add(flat.scale(0.06));
             Vec3 mid = foot.add(flat.scale(out * 0.75)).add((random.nextDouble() - 0.5) * 0.12, tall * 0.55, (random.nextDouble() - 0.5) * 0.12);
-            Vec3 top = foot.add(flat.scale(out)).add(0, tall, 0);
+            // (A dry one's sagging: out further, not as high.)
+            Vec3 top = foot.add(flat.scale(bush.dry() ? out * 1.6 : out)).add(0, bush.dry() ? tall * 0.8 : tall, 0);
             double turn = random.nextDouble() * Math.PI, petals = random.nextDouble() * Math.PI;
             double head = 0.3 + random.nextDouble() * 0.12;
             sprigs.stem(root, mid, 0.046, turn, 0);
@@ -184,9 +243,12 @@ public final class RosesRenderer {
             }
             Vec3 leaf = flat.scale(0.7).add(0, 0.25, 0).normalize().scale(0.22 * up);
             sprigs.leaf(root.lerp(mid, 0.8), leaf, new Vec3(-flat.z, 0, flat.x).scale(0.09 * up), sky);
-            if (i % 3 != 2 && up > 0.5) {
-                sprigs.bloom(top, flat.scale(0.45).add(0, 1, 0), head * Math.min(1, (up - 0.5) * 2), petals, sky);
+            if (i % (bush.dry() ? 2 : 3) != (bush.dry() ? 1 : 2) && up > 0.5) {
+                // (Its withered heads hanging.)
+                sprigs.bloom(top, bush.dry() ? flat.scale(0.9).add(0, -0.45, 0) : flat.scale(0.45).add(0, 1, 0),
+                        head * (bush.dry() ? 0.8 : 1) * Math.min(1, (up - 0.5) * 2), petals, sky);
             }
+
         }
     }
 }

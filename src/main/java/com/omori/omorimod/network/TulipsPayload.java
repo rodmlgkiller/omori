@@ -36,6 +36,7 @@ public record TulipsPayload(Tulips.Cast cast) implements CustomPacketPayload {
                     buf.writeVarInt(row.tulips().size());
                     row.tulips().forEach(buf::writeVec3);
                 }
+                buf.writeBoolean(cast.dry());
             },
             buf -> {
                 Vec3 way = buf.readVec3();
@@ -49,8 +50,9 @@ public record TulipsPayload(Tulips.Cast cast) implements CustomPacketPayload {
                     }
                     rows.add(new Tulips.Row(at, tulips));
                 }
-                return new TulipsPayload(new Tulips.Cast(way, seed, rows));
+                return new TulipsPayload(new Tulips.Cast(way, seed, rows, buf.readBoolean()));
             });
+
 
     /** Set by the client (client/stranger/TulipsRenderer). */
     public static Consumer<TulipsPayload> clientHandler = payload -> {

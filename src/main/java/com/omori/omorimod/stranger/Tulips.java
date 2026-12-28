@@ -40,6 +40,9 @@ import java.util.UUID;
  * over it, or letting it go by, is safe.
  * <p>
  * The server keeps them and does their harm; each client draws them from the same times (client/stranger/TulipsRenderer).
+ * <p>
+ * Dry (its second phase, the user, 2026-12-28: harder and more disorderly): two calls crossing each other, their rows
+ * jumping at uneven times and lengths, now and then back, with a hole or two in them that moves from row to row.
  */
 public final class Tulips {
 
@@ -56,13 +59,21 @@ public final class Tulips {
     public static final double NEAR = 0.6, OVER = 0.75;
     /** How far in from its field's edges the first and last rows are, and the ends of each. */
     private static final double IN = 0.5;
+    /** Dry: ticks from one row to the next, at least and that much more; blocks from one to the next, and back. */
+    public static final int EVERY_DRY = 8, EVERY_DRY_MORE = 10;
+    private static final double HOP_DRY = 1.3, HOP_DRY_MORE = 1.6, BACK = 0.9, BACK_MORE = 0.9;
+    private static final float BACKS = 0.22F;
 
     /** One row: the age (ticks after the call) it comes up at, its tulips' feet. */
     public record Row(int at, List<Vec3> tulips) {
     }
 
-    /** One call: the way the rows go (flat, along x or z), a seed for their look, the rows in turn. */
-    public record Cast(Vec3 way, int seed, List<Row> rows) {
+    /** One call: the way the rows go (flat, along x or z), a seed for their look, the rows in turn; dry ones. */
+    public record Cast(Vec3 way, int seed, List<Row> rows, boolean dry) {
+
+        public Cast(Vec3 way, int seed, List<Row> rows) {
+            this(way, seed, rows, false);
+        }
 
         /** Ticks after the call by which the last is gone. */
         public int life() {
@@ -100,8 +111,14 @@ public final class Tulips {
         return up.isEmpty() ? null : up.getLast().cast;
     }
 
+    /** For tests: the calls standing. */
+    public List<Cast> standingForTests() {
+        return up.stream().map(s -> s.cast).toList();
+    }
+
     /** For tests: how many ticks old the last call is. */
     public long age(ServerLevel level) {
+
         return up.isEmpty() ? -1 : level.getGameTime() - up.getLast().start;
     }
 
@@ -141,6 +158,51 @@ public final class Tulips {
         for (int i = 0; i < hops; i++) {
             far[i + 1] = far[i] + hop[i] * length / sum;
         }
+        int[] comes = new int[far.length];
+        for (int k = 0; k < far.length; k++) {
+            comes[k] = MARKS + k * EVERY;
+        }
+        return new Cast(way, random.nextInt(), rows(middle, field, alongX, forward, far, comes, false, arena, random));
+    }
+
+    /**
+     * Its second phase's: the same along x or z (as said), from either side, but its rows at uneven times and lengths,
+     * now and then back, with holes; the first marked {@code delay} ticks later.
+     */
+    public static Cast aimDry(Vec3 stranger, Vec3 target, StrangerArena arena, RandomSource random, boolean alongX, int delay) {
+        double floor = arena.ground(stranger.x, stranger.z, stranger.y);
+        Vec3 middle = new Vec3(stranger.x, Double.isNaN(floor) ? stranger.y : floor, stranger.z);
+        AABB field = arena.field(middle, target.subtract(stranger).horizontalDistance() + 4);
+        boolean forward = random.nextBoolean();
+        Vec3 way = alongX ? new Vec3(forward ? 1 : -1, 0, 0) : new Vec3(0, 0, forward ? 1 : -1);
+        double length = (alongX ? field.getXsize() : field.getZsize()) - 2 * IN;
+        List<Double> alongs = new ArrayList<>(List.of(0.0));
+        double on = 0;
+        boolean back = true;
+        while (on < length - 0.6 && alongs.size() < 24) {
+            if (!back && on > 2.2 && random.nextFloat() < BACKS) {
+                on -= BACK + random.nextDouble() * BACK_MORE;
+                back = true;
+            } else {
+                on += HOP_DRY + random.nextDouble() * HOP_DRY_MORE;
+                back = false;
+            }
+            alongs.add(Math.min(on, length));
+        }
+        double[] far = alongs.stream().mapToDouble(Double::doubleValue).toArray();
+        int[] comes = new int[far.length];
+        comes[0] = MARKS + delay;
+        for (int k = 1; k < far.length; k++) {
+            comes[k] = comes[k - 1] + EVERY_DRY + random.nextInt(EVERY_DRY_MORE + 1);
+        }
+        return new Cast(way, random.nextInt(), rows(middle, field, alongX, forward, far, comes, true, arena, random), true);
+    }
+
+    /** The rows over {@code field}: row {@code k} {@code far[k]} along it, coming up at {@code comes[k]}; holes in dry ones. */
+    private static List<Row> rows(Vec3 middle, AABB field, boolean alongX, boolean forward, double[] far, int[] comes, boolean holes,
+                                  StrangerArena arena, RandomSource random) {
+        double sign = forward ? 1 : -1;
+        double length = (alongX ? field.getXsize() : field.getZsize()) - 2 * IN, width = (alongX ? field.getZsize() : field.getXsize()) - 2 * IN;
         // The tulips' places: across the width, a little out of line, none past the edges.
         int lanes = Math.max(2, (int) Math.ceil(width / APART) + 1);
         double start = alongX ? (forward ? field.minX + IN : field.maxX - IN) : (forward ? field.minZ + IN : field.maxZ - IN);
@@ -175,15 +237,21 @@ public final class Tulips {
         }
         List<Row> rows = new ArrayList<>(far.length);
         for (int k = 0; k < far.length; k++) {
+            // (A dry row's hole or two: two lanes wide each, somewhere else from one row to the next.)
+            java.util.BitSet missing = new java.util.BitSet();
+            for (int hole = holes && lanes > 6 ? random.nextInt(3) : 0; hole > 0; hole--) {
+                int lane = random.nextInt(lanes - 1);
+                missing.set(lane, lane + 2);
+            }
             List<Vec3> tulips = new ArrayList<>(lanes);
-            for (Vec3 tulip : at[k]) {
-                if (tulip != null) {
-                    tulips.add(tulip);
+            for (int j = 0; j < lanes; j++) {
+                if (at[k][j] != null && !missing.get(j)) {
+                    tulips.add(at[k][j]);
                 }
             }
-            rows.add(new Row(MARKS + k * EVERY, tulips));
+            rows.add(new Row(comes[k], tulips));
         }
-        return new Cast(way, random.nextInt(), rows);
+        return rows;
     }
 
     /** A tulip of lane {@code j} at (x, z) on the ground there about {@code height}, if any; the height to go on from. */
@@ -200,7 +268,10 @@ public final class Tulips {
     public void cast(StrangerPlayer stranger, Cast cast) {
         up.add(new Standing(stranger.level().getGameTime(), cast));
         PacketDistributor.sendToPlayersInDimension(stranger.serverLevel(), new TulipsPayload(cast));
-        play(stranger.serverLevel(), stranger.position(), "blackspace.se.se_tree_rustle", 0.8F, 0.6F);
+        play(stranger.serverLevel(), stranger.position(), "blackspace.se.se_tree_rustle", 0.8F, cast.dry ? 0.5F : 0.6F);
+        if (cast.dry) {
+            play(stranger.serverLevel(), stranger.position(), "whitespace.mess_paper", 1.0F, 0.8F);
+        }
     }
 
     /** Whether feet at {@code feet} are under a tulip of {@code row}: near its stem, not clear over it. */
@@ -249,8 +320,10 @@ public final class Tulips {
                         target.hurtMarked = true;
                         level.playSound(null, target.getX(), target.getY() + 1, target.getZ(), SoundEvents.AZALEA_LEAVES_BREAK,
                                 SoundSource.HOSTILE, 1.0F, 0.8F);
-                        level.sendParticles(new DustParticleOptions(new Vector3f(0.94F, 0.93F, 0.9F), 1.3F), target.getX(), target.getY() + 0.5,
+                        Vector3f petals = s.cast.dry ? new Vector3f(0.55F, 0.42F, 0.24F) : new Vector3f(0.94F, 0.93F, 0.9F);
+                        level.sendParticles(new DustParticleOptions(petals, 1.3F), target.getX(), target.getY() + 0.5,
                                 target.getZ(), 12, 0.35, 0.3, 0.35, 0.05);
+
                     }
                 }
             }

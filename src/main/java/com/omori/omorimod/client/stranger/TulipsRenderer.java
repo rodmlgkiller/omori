@@ -44,6 +44,9 @@ public final class TulipsRenderer {
 
     private static final ResourceLocation STEM = texture("tulip_stem"), LEAF = texture("tulip_leaf"), PETAL = texture("tulip_petal"),
             WHITE = texture("white");
+    /** A dry one's (its second phase). */
+    private static final ResourceLocation DRY_STEM = texture("dry_tulip_stem"), DRY_LEAF = texture("dry_tulip_leaf"),
+            DRY_PETAL = texture("dry_tulip_petal");
     private static final float[] LOWER_HALF = {0, 0.5F, 1, 0.5F, 1, 1, 0, 1}, UPPER_HALF = {0, 0, 1, 0, 1, 0.5F, 0, 0.5F};
     private static final DustParticleOptions RED = new DustParticleOptions(new Vector3f(0.85F, 0.05F, 0.08F), 1.0F);
 
@@ -126,6 +129,12 @@ public final class TulipsRenderer {
         List<Tulips.Row> rows = cast.rows();
         for (int k = 0; k < rows.size(); k++) {
             Tulips.Row row = rows.get(k);
+            // (Dry ones shed: a withered petal or two while they stand.)
+            if (cast.dry() && Tulips.grown(row, age) > 0.5F && !row.tulips().isEmpty() && age % 3 == 0) {
+                Vec3 at = row.tulips().get(random.nextInt(row.tulips().size()));
+                level.addParticle(new DustParticleOptions(new Vector3f(0.56F, 0.43F, 0.24F), 0.8F), at.x + (random.nextDouble() - 0.5) * 0.3,
+                        at.y + 0.7 + random.nextDouble() * 0.2, at.z + (random.nextDouble() - 0.5) * 0.3, 0, -0.05, 0);
+            }
             if (marked(cast, k, age)) {
                 // Red motes over the marks, a few at a time.
                 for (int i = (int) (age % 6); i < row.tulips().size(); i += 6) {
@@ -200,24 +209,30 @@ public final class TulipsRenderer {
         buffers.endBatch(RenderType.entityTranslucentEmissive(WHITE));
 
         // One texture at a time, every tulip's part of it (their hearts plain white).
-        for (ResourceLocation part : new ResourceLocation[]{STEM, LEAF, PETAL, WHITE}) {
-            VertexConsumer faces = buffers.getBuffer(RenderType.entityCutoutNoCull(part));
-            for (Shown s : SHOWN) {
-                float age = ticks - s.start + partial;
-                for (int k = 0; k < s.cast.rows().size(); k++) {
-                    Tulips.Row row = s.cast.rows().get(k);
-                    float grown = Tulips.grown(row, age);
-                    if (grown <= 0) {
+        for (boolean dry : new boolean[]{false, true}) {
+            for (ResourceLocation part : new ResourceLocation[]{STEM, LEAF, PETAL, WHITE}) {
+                ResourceLocation skin = !dry ? part : part == STEM ? DRY_STEM : part == LEAF ? DRY_LEAF : part == PETAL ? DRY_PETAL : WHITE;
+                VertexConsumer faces = buffers.getBuffer(RenderType.entityCutoutNoCull(skin));
+                for (Shown s : SHOWN) {
+                    if (s.cast.dry() != dry) {
                         continue;
                     }
-                    // The cup opens as it stands, and shuts as it goes under.
-                    float open = Mth.clamp((age - row.at() - 2) / 5, 0, 1) * grown;
-                    for (int i = 0; i < row.tulips().size(); i++) {
-                        tulip(faces, pose, part, s.cast, k * 101 + i, row.tulips().get(i), grown, open, light);
+                    float age = ticks - s.start + partial;
+                    for (int k = 0; k < s.cast.rows().size(); k++) {
+                        Tulips.Row row = s.cast.rows().get(k);
+                        float grown = Tulips.grown(row, age);
+                        if (grown <= 0) {
+                            continue;
+                        }
+                        // The cup opens as it stands, and shuts as it goes under.
+                        float open = Mth.clamp((age - row.at() - 2) / 5, 0, 1) * grown;
+                        for (int i = 0; i < row.tulips().size(); i++) {
+                            tulip(faces, pose, part, s.cast, k * 101 + i, row.tulips().get(i), grown, open, light);
+                        }
                     }
                 }
+                buffers.endBatch(RenderType.entityCutoutNoCull(skin));
             }
-            buffers.endBatch(RenderType.entityCutoutNoCull(part));
         }
         poseStack.popPose();
     }
@@ -232,6 +247,12 @@ public final class TulipsRenderer {
                 cast.way().z * lean + (random.nextDouble() - 0.5) * 0.12).normalize();
         // All of it coming up out of the ground together.
         Vec3 foot = at.add(0, -(1 - grown) * (tall + 0.36 * size), 0), top = foot.add(axis.scale(tall));
+        // (A dry one's head hung over, its stem weak under it.)
+        Vec3 head = axis;
+        if (cast.dry()) {
+            double hung = random.nextDouble() * Math.PI * 2;
+            head = axis.add(Math.cos(hung) * 1.3, -1.1 - random.nextDouble() * 0.5, Math.sin(hung) * 1.3).normalize();
+        }
         if (part == STEM) {
             Shapes.stem(out, pose, foot, top, 0.03 * size, turn, 0.5, 0, 0xFFFFFFFF, light);
         } else if (part == LEAF) {
@@ -246,15 +267,19 @@ public final class TulipsRenderer {
                 Shapes.sprite(out, pose, tip.subtract(half), tip.add(half), mid.add(half), mid.subtract(half), UPPER_HALF, 0xFFFFFFFF, light);
             }
         } else if (part == PETAL) {
-            Vec3[] across = Shapes.across(axis, turn);
+            Vec3[] across = Shapes.across(head, turn);
             for (int petal = 0; petal < 6; petal++) {
+                // (Some of a dry one's already dropped.)
+                if (cast.dry() && petal % 2 == 1 && random.nextBoolean()) {
+                    continue;
+                }
                 boolean outer = petal % 2 == 0;
                 double a = petal * Math.PI / 3, spread = outer ? 1 : 0.78;
                 Vec3 dir = across[0].scale(Math.cos(a)).add(across[1].scale(Math.sin(a)));
-                Vec3 width = axis.cross(dir).normalize().scale((outer ? 0.095 : 0.082) * size);
+                Vec3 width = head.cross(dir).normalize().scale((outer ? 0.095 : 0.082) * size * (cast.dry() ? 0.8 : 1));
                 Vec3 low = top.add(dir.scale(0.025 * size));
-                Vec3 belly = top.add(dir.scale((0.09 + 0.025 * open) * size * spread)).add(axis.scale(0.11 * size));
-                Vec3 tip = top.add(dir.scale((0.035 + 0.09 * open) * size * spread)).add(axis.scale((outer ? 0.29 : 0.25) * size));
+                Vec3 belly = top.add(dir.scale((0.09 + 0.025 * open) * size * spread)).add(head.scale(0.11 * size));
+                Vec3 tip = top.add(dir.scale((0.035 + 0.09 * open) * size * spread)).add(head.scale((outer ? 0.29 : 0.25) * size));
                 Shapes.sprite(out, pose, belly.subtract(width), belly.add(width), low.add(width.scale(0.55)), low.subtract(width.scale(0.55)),
                         LOWER_HALF, 0xFFFFFFFF, light);
                 Shapes.sprite(out, pose, tip.subtract(width), tip.add(width), belly.add(width), belly.subtract(width), UPPER_HALF,

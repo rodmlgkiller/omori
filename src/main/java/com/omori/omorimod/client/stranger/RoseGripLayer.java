@@ -58,7 +58,7 @@ public final class RoseGripLayer {
             float grown = held[0], digs = held[1];
             long seed = player.getUUID().getLeastSignificantBits();
             int tint = RoseGripClient.tint(digs);
-            RoseSprigs body = new RoseSprigs();
+            RoseSprigs body = new RoseSprigs(RoseGripClient.dry(player.getUUID()));
             body.body(grown, digs, seed);
             body.draw(buffers, pose.last(), tint, LightTexture.FULL_BRIGHT);
             boolean slim = player.getSkin().model() == PlayerSkin.Model.SLIM;
@@ -66,7 +66,7 @@ public final class RoseGripLayer {
             for (boolean right : new boolean[]{true, false}) {
                 pose.pushPose();
                 (right ? getParentModel().rightArm : getParentModel().leftArm).translateAndRotate(pose);
-                RoseSprigs arm = new RoseSprigs();
+                RoseSprigs arm = new RoseSprigs(RoseGripClient.dry(player.getUUID()));
                 arm.arm(right ? (slim ? -2 : -3) : -1, right ? 1 : (slim ? 2 : 3), grown, digs, seed + (right ? 1 : 2), up);
                 arm.draw(buffers, pose.last(), tint, LightTexture.FULL_BRIGHT);
                 pose.popPose();

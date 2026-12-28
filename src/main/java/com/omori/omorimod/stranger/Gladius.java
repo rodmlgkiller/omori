@@ -37,6 +37,10 @@ import java.util.UUID;
  * nothing of armor or DEFENSE takes any of it away (StrangerFight#hitThrough).
  * <p>
  * The server keeps them and does their harm; each client draws them from the same times (client/stranger/GladiusRenderer).
+ * <p>
+ * Dry (its second phase, the user, 2026-12-28: harder and more disorderly): the blade splits the floor into three jagged
+ * cracks and their branches, marked red; dead gladioli out of them in no order; after a while each one snaps over and
+ * falls flat some way, sweeping the floor, before it crumbles.
  */
 public final class Gladius {
 
@@ -45,6 +49,8 @@ public final class Gladius {
      * (2026-12-27): "que el ataque de las gladius sea un 25% mas rapido": from 10, 14 and 4, and a wave of 0.4 a block.
      */
     public static final int STABS = 8, MARKED = 11, GROWS = 3, STANDS = 50, SINKS = 12;
+    /** Dry: the cracks marked alone; standing; toppling; lying before they crumble. */
+    public static final int MARKED_DRY = 10, STANDS_DRY = 22, TOPPLES = 6, LIES = 10;
     /** Ticks a block along the corridor its wave takes; how much each flower may lag behind it. */
     public static final double WAVE = 0.32;
     private static final int LAG = 6;
@@ -59,8 +65,12 @@ public final class Gladius {
     public record Flower(Vec3 at, int delay, float size, int seed) {
     }
 
-    /** One call: STRANGER's feet then, the way the corridor goes (flat), how long, its flowers. */
-    public record Cast(Vec3 feet, Vec3 way, double length, List<Flower> flowers) {
+    /** One call: STRANGER's feet then, the way the corridor goes (flat), how long, its flowers; dry: its cracks too. */
+    public record Cast(Vec3 feet, Vec3 way, double length, List<Flower> flowers, boolean dry, List<List<Vec3>> cracks) {
+
+        public Cast(Vec3 feet, Vec3 way, double length, List<Flower> flowers) {
+            this(feet, way, length, flowers, false, List.of());
+        }
 
         /** Where the corridor starts: a step before its feet. */
         public Vec3 start() {
@@ -69,7 +79,8 @@ public final class Gladius {
 
         /** Ticks after the call by which all of them are gone. */
         public int life() {
-            return flowers.stream().mapToInt(Flower::delay).max().orElse(STABS + MARKED) + GROWS + STANDS + SINKS;
+            return flowers.stream().mapToInt(Flower::delay).max().orElse(STABS + MARKED) + GROWS
+                    + (dry ? STANDS_DRY + TOPPLES + LIES : STANDS + SINKS);
         }
     }
 
@@ -91,6 +102,17 @@ public final class Gladius {
         return !up.isEmpty();
     }
 
+    /** For tests: the last call's, or null with none standing; how many ticks old it is. */
+    @javax.annotation.Nullable
+    public Cast lastForTests() {
+        return up.isEmpty() ? null : up.get(up.size() - 1).cast;
+    }
+
+    public long ageForTests(ServerLevel level) {
+        return up.isEmpty() ? -1 : level.getGameTime() - up.get(up.size() - 1).start;
+    }
+
+
     /** How far out a flower is {@code age} ticks after the call: 0 not up (or gone), 1 standing. */
     public static double grown(Flower flower, float age) {
         float t = age - flower.delay;
@@ -101,6 +123,29 @@ public final class Gladius {
             return t / GROWS;
         }
         return t < GROWS + STANDS ? 1 : 1 - (t - GROWS - STANDS) / SINKS;
+    }
+
+    /** The same for one of {@code cast}'s (a dry one stays whole till it crumbles). */
+    public static double grown(Cast cast, Flower flower, float age) {
+        if (!cast.dry) {
+            return grown(flower, age);
+        }
+        float t = age - flower.delay;
+        return t <= 0 || t >= GROWS + STANDS_DRY + TOPPLES + LIES ? 0 : Math.min(1, t / GROWS);
+    }
+
+    /** The way its stem leans {@code age} ticks after the call: a dry one toppling over at its end, some way of its own. */
+    public static Vec3 lean(Cast cast, Flower flower, float age) {
+        Vec3 lean = lean(cast, flower);
+        float t = age - flower.delay - GROWS - STANDS_DRY;
+        if (!cast.dry || t <= 0) {
+            return lean;
+        }
+        double k = Math.min(1, t / TOPPLES);
+        k *= k;
+        double angle = RandomSource.create(flower.seed * 29L + 7).nextDouble() * Math.PI * 2;
+        Vec3 down = new Vec3(Math.cos(angle), 0.08, Math.sin(angle)).normalize();
+        return lean.scale(1 - k).add(down.scale(k)).normalize();
     }
 
     /** The way the stem of {@code flower} leans (from {@code cast}'s STRANGER: away from it, a little to a side). */
@@ -175,6 +220,80 @@ public final class Gladius {
                 0.7F + random.nextFloat() * 0.65F, random.nextInt()));
     }
 
+    /**
+     * Its second phase's: from {@code feet} toward {@code toward}, three jagged cracks fanned out (and a branch or two off
+     * them), dead gladioli along them coming up in no order.
+     */
+    public static Cast aimDry(Vec3 feet, Vec3 toward, StrangerArena arena, RandomSource random) {
+        Vec3 flat = new Vec3(toward.x, 0, toward.z);
+        Vec3 way = flat.lengthSqr() < 1e-4 ? new Vec3(0, 0, 1) : flat.normalize();
+        double floor = arena.ground(feet.x, feet.z, feet.y);
+        Vec3 foot = new Vec3(feet.x, Double.isNaN(floor) ? feet.y : floor, feet.z), start = foot.add(way.scale(0.8));
+        List<List<Vec3>> cracks = new ArrayList<>();
+        for (double base : new double[]{-0.62, 0, 0.62}) {
+            List<Vec3> crack = crack(start, way, base + (random.nextDouble() - 0.5) * 0.3, 11 + random.nextDouble() * 2.5, arena, random);
+            if (crack.size() > 1) {
+                cracks.add(crack);
+            }
+        }
+        for (List<Vec3> crack : List.copyOf(cracks)) {
+            if (crack.size() > 3 && random.nextBoolean()) {
+                Vec3 from = crack.get(crack.size() / 2 - 1), to = from.subtract(start);
+                double angle = Math.atan2(way.x * to.z - way.z * to.x, way.x * to.x + way.z * to.z)
+                        + (random.nextBoolean() ? 1 : -1) * (0.8 + random.nextDouble() * 0.4);
+                List<Vec3> branch = crack(from, way, angle, 3 + random.nextDouble() * 3, arena, random);
+                if (branch.size() > 1) {
+                    cracks.add(branch);
+                }
+            }
+        }
+        List<Flower> flowers = new ArrayList<>();
+        double longest = 2;
+        for (List<Vec3> crack : cracks) {
+            double along = 0, next = 0.4 + random.nextDouble() * 0.5;
+            for (int i = 1; i < crack.size(); i++) {
+                Vec3 a = crack.get(i - 1), b = crack.get(i);
+                double piece = Math.hypot(b.x - a.x, b.z - a.z);
+                while (next <= along + piece) {
+                    Vec3 on = a.lerp(b, (next - along) / piece);
+                    double x = on.x + random.nextGaussian() * 0.25, z = on.z + random.nextGaussian() * 0.25;
+                    double far = Math.hypot(x - start.x, z - start.z);
+                    double ground = arena.holds(x, z, 0.25) ? arena.ground(x, z, on.y) : Double.NaN;
+                    if (!Double.isNaN(ground) && Math.hypot(x - foot.x, z - foot.z) >= 1.1
+                            && flowers.stream().noneMatch(f -> Math.hypot(f.at.x - x, f.at.z - z) < APART * 0.9)) {
+                        flowers.add(new Flower(new Vec3(x, ground, z), STABS + MARKED_DRY + (int) (far * 0.2) + random.nextInt(18),
+                                0.6F + random.nextFloat() * 0.65F, random.nextInt()));
+                    }
+                    next += 0.55 + random.nextDouble() * 0.6;
+                }
+                along += piece;
+            }
+            longest = Math.max(longest, along);
+        }
+        return new Cast(foot, way, longest, flowers, true, cracks);
+    }
+
+    /** A jagged crack on the floor from {@code from}, going about {@code angle} off {@code way}, {@code length} long at most. */
+    private static List<Vec3> crack(Vec3 from, Vec3 way, double angle, double length, StrangerArena arena, RandomSource random) {
+        List<Vec3> points = new ArrayList<>(List.of(from));
+        Vec3 at = from;
+        int zig = random.nextBoolean() ? 1 : -1;
+        for (double gone = 0; gone < length; ) {
+            double piece = 0.9 + random.nextDouble(), turned = angle + zig * (0.3 + random.nextDouble() * 0.5);
+            zig = -zig;
+            double cos = Math.cos(turned), sin = Math.sin(turned);
+            Vec3 next = at.add((way.x * cos - way.z * sin) * piece, 0, (way.x * sin + way.z * cos) * piece);
+            double ground = arena.holds(next.x, next.z, 0.3) ? arena.ground(next.x, next.z, at.y) : Double.NaN;
+            if (Double.isNaN(ground)) {
+                break;
+            }
+            at = new Vec3(next.x, ground, next.z);
+            points.add(at);
+            gone += piece;
+        }
+        return points;
+    }
+
     /** The call made (and every client on the level told to draw it). */
     public void cast(StrangerPlayer stranger, Cast cast) {
         up.add(new Standing(stranger.level().getGameTime(), cast));
@@ -192,6 +311,9 @@ public final class Gladius {
                 Vec3 blade = s.cast.start();
                 play(level, blade, "skill.stab", 1.0F, 0.75F);
                 play(level, blade, "blackspace.se.se_impact2", 0.6F, 0.7F);
+                if (s.cast.dry) {
+                    play(level, blade, "angry.crunch", 0.9F, 0.7F);
+                }
                 level.sendParticles(com.omori.omorimod.effect.ModParticles.STAGE_DUST.get(), blade.x,
                         blade.y + 0.1, blade.z, 14, 0.2, 0.05, 0.2, 0.1);
             }
@@ -207,11 +329,15 @@ public final class Gladius {
                     level.sendParticles(com.omori.omorimod.effect.ModParticles.STAGE_DUST.get(), at.x,
                             at.y + 0.1, at.z, 8, 0.15, 0.05, 0.15, 0.08);
                 }
-                double grown = grown(flower, age);
+                if (s.cast.dry && age == flower.delay + GROWS + STANDS_DRY && i % 2 == 0) {
+                    level.playSound(null, flower.at.x, flower.at.y, flower.at.z, SoundEvents.BAMBOO_BREAK, SoundSource.HOSTILE, 0.7F,
+                            0.6F + level.random.nextFloat() * 0.4F);
+                }
+                double grown = grown(s.cast, flower, age);
                 if (grown <= 0) {
                     continue;
                 }
-                Vec3 tip = flower.at.add(lean(s.cast, flower).scale(height(flower) * grown));
+                Vec3 tip = flower.at.add(lean(s.cast, flower, age).scale(height(flower) * grown));
                 for (ServerPlayer target : targets) {
                     if (s.struck.contains(target.getUUID()) || !touches(target, flower.at, tip)) {
                         continue;

@@ -5,6 +5,8 @@ import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.math.Axis;
 import com.omori.omorimod.OmoriMod;
 import com.omori.omorimod.stranger.StrangerCactus;
+import net.minecraft.client.renderer.LightTexture;
+import net.minecraft.util.RandomSource;
 import net.minecraft.client.Minecraft;
 import net.minecraft.world.entity.Entity;
 import net.neoforged.api.distmarker.Dist;
@@ -34,6 +36,12 @@ public final class CactusRenderer extends EntityRenderer<StrangerCactus> {
     private static final ResourceLocation SKIN = ResourceLocation.fromNamespaceAndPath(OmoriMod.MOD_ID, "textures/entity/stranger_cactus.png");
     private static final ResourceLocation SPINE = ResourceLocation.fromNamespaceAndPath(OmoriMod.MOD_ID, "textures/entity/stranger_cactus_spine.png");
     private static final ResourceLocation WHITE = ResourceLocation.fromNamespaceAndPath(OmoriMod.MOD_ID, "textures/effect/white.png");
+    /** A dry one's (its second phase): its husk, its bone needles. */
+    private static final ResourceLocation DRY_SKIN = ResourceLocation.fromNamespaceAndPath(OmoriMod.MOD_ID, "textures/entity/stranger_cactus_dry.png");
+    private static final ResourceLocation DRY_SPINE = ResourceLocation.fromNamespaceAndPath(OmoriMod.MOD_ID,
+            "textures/entity/stranger_cactus_spine_dry.png");
+    /** For tests: how many dry ones have been drawn bursting. */
+    private static int bursts;
 
     /** A part of it: x0, y0, z0, x1, y1, z1 (blocks, at size 1). */
     private record Part(double x0, double y0, double z0, double x1, double y1, double z1) {
@@ -45,7 +53,17 @@ public final class CactusRenderer extends EntityRenderer<StrangerCactus> {
 
     @Override
     public ResourceLocation getTextureLocation(StrangerCactus cactus) {
-        return SKIN;
+        return cactus.dry() ? DRY_SKIN : SKIN;
+    }
+
+    public static int burstsForTests() {
+        return bursts;
+    }
+
+    /** (Its spines flying further than its box: drawn whenever it bursts.) */
+    @Override
+    public boolean shouldRender(StrangerCactus cactus, net.minecraft.client.renderer.culling.Frustum frustum, double x, double y, double z) {
+        return cactus.bursting() || super.shouldRender(cactus, frustum, x, y, z);
     }
 
     @Override
@@ -57,6 +75,14 @@ public final class CactusRenderer extends EntityRenderer<StrangerCactus> {
         }
         float size = cactus.size();
         double height = cactus.getBbHeight() + 0.15;
+        if (cactus.bursting()) {
+            burst(cactus, age - cactus.fuse(), poseStack.last(), buffers, light);
+            super.render(cactus, yaw, partial, poseStack, buffers, light);
+            return;
+        }
+        boolean dry = cactus.dry();
+        // (A dry one's fuse lit: how far to its burst, 0 to 1.)
+        float lit = dry ? Mth.clamp(1 - (cactus.fuse() - age) / StrangerCactus.WARNS, 0, 1) : 0;
         poseStack.pushPose();
         poseStack.translate(0, -(1 - out) * height, 0);
         poseStack.mulPose(Axis.YP.rotationDegrees(-cactus.getYRot()));
@@ -64,14 +90,22 @@ public final class CactusRenderer extends EntityRenderer<StrangerCactus> {
         if (since >= 0 && since < 10) {
             poseStack.mulPose(Axis.ZP.rotationDegrees(Mth.sin(since * 2.3F) * 9 * (1 - since / 10)));
         }
+        if (lit > 0) {
+            poseStack.translate(Mth.sin(age * 4.9F) * 0.03 * lit, 0, Mth.cos(age * 6.1F) * 0.03 * lit);
+            poseStack.mulPose(Axis.ZP.rotationDegrees(Mth.sin(age * 3.7F) * 7 * lit));
+            float swell = 1 + 0.12F * lit * (0.6F + 0.4F * Mth.sin(age * 2.6F));
+            poseStack.scale(swell, 1, swell);
+        }
         poseStack.scale(size, size, size);
         PoseStack.Pose pose = poseStack.last();
         // (Darker the more it is cut: nearly half by the time it breaks.)
         float dark = 1 - 0.42F * Math.min(cactus.cut(), StrangerCactus.BREAKS) / StrangerCactus.BREAKS;
-        int skin = FastColor.ARGB32.colorFromFloat(1, dark, dark, dark);
+        // (Lit: flashing red.)
+        float flash = lit > 0 && (int) (age * (1 + lit)) % 4 < 2 ? 0.55F * lit : 0;
+        int skin = FastColor.ARGB32.colorFromFloat(1, dark, dark * (1 - flash), dark * (1 - flash));
         List<Part> parts = parts(cactus.shape());
 
-        VertexConsumer body = buffers.getBuffer(RenderType.entityCutoutNoCull(SKIN));
+        VertexConsumer body = buffers.getBuffer(RenderType.entityCutoutNoCull(dry ? DRY_SKIN : SKIN));
         for (Part p : parts) {
             Shapes.box(body, pose, p.x0, p.y0, p.z0, p.x1, p.y1, p.z1, skin, light);
             // Ridges down the middle of its wider sides.
@@ -83,15 +117,20 @@ public final class CactusRenderer extends EntityRenderer<StrangerCactus> {
                 Shapes.box(body, pose, p.x1, p.y0, mz - 0.025, p.x1 + 0.025, p.y1 - 0.03, mz + 0.025, skin, light);
             }
         }
-        VertexConsumer spines = buffers.getBuffer(RenderType.entityCutoutNoCull(SPINE));
+        VertexConsumer spines = buffers.getBuffer(RenderType.entityCutoutNoCull(dry ? DRY_SPINE : SPINE));
         int spine = FastColor.ARGB32.colorFromFloat(1, dark, dark, dark);
         for (Part p : parts) {
             spines(spines, pose, p, spine, light);
         }
         if (cactus.flower() > 0) {
             VertexConsumer petals = buffers.getBuffer(RenderType.entityCutoutNoCull(WHITE));
+            Vector3f colour = StrangerCactus.petal(cactus.flower());
+            if (dry) {
+                // (Withered: its colour browned.)
+                colour = new Vector3f(colour.x * 0.35F + 0.26F, colour.y * 0.3F + 0.17F, colour.z * 0.3F + 0.1F);
+            }
             for (Vec3 at : flowers(cactus.shape())) {
-                flower(petals, pose, at, StrangerCactus.petal(cactus.flower()), light);
+                flower(petals, pose, at, colour, light);
             }
         }
         poseStack.popPose();
@@ -114,10 +153,22 @@ public final class CactusRenderer extends EntityRenderer<StrangerCactus> {
         MultiBufferSource.BufferSource buffers = mc.renderBuffers().bufferSource();
         boolean any = false;
         for (Entity entity : mc.level.entitiesForRendering()) {
-            if (entity instanceof StrangerCactus cactus && cactus.tickCount + partial < cactus.marked() + StrangerCactus.RISES * 0.6F) {
+            if (entity instanceof StrangerCactus cactus) {
+                float age = cactus.tickCount + partial;
+                boolean comes = age < cactus.marked() + StrangerCactus.RISES * 0.6F;
+                boolean warns = cactus.dry() && !cactus.bursting() && cactus.fuse() - age <= StrangerCactus.WARNS;
+                if (!comes && !warns) {
+                    continue;
+                }
                 poseStack.pushPose();
                 poseStack.translate(cactus.getX() - camera.x, cactus.getY() - camera.y, cactus.getZ() - camera.z);
-                mark(cactus, cactus.tickCount + partial, poseStack, buffers);
+                if (comes) {
+                    mark(cactus, age, poseStack, buffers);
+                }
+                if (warns) {
+                    ring(buffers.getBuffer(RenderType.entityTranslucentEmissive(WHITE)), poseStack.last(),
+                            1 - (cactus.fuse() - age) / StrangerCactus.WARNS, age);
+                }
                 poseStack.popPose();
                 any = true;
             }
@@ -127,7 +178,43 @@ public final class CactusRenderer extends EntityRenderer<StrangerCactus> {
         }
     }
 
+    /** Where a lit one's spines will reach: a ragged red ring on the floor, beating faster as it is about to burst. */
+    private static void ring(VertexConsumer out, PoseStack.Pose pose, float lit, float age) {
+        int colour = (int) (age * (1 + 2 * lit)) % 5 < 3 ? 0xE0FF1E2A : 0x80C81420;
+        double r = StrangerCactus.BLAST;
+        int pieces = 22;
+        for (int i = 0; i < pieces; i++) {
+            if (i % 2 == 1 && lit < 0.6F) {
+                continue;
+            }
+            double a = i * Math.PI * 2 / pieces, b = (i + 0.8) * Math.PI * 2 / pieces;
+            Shapes.beam(out, pose, new Vec3(Math.cos(a) * r, 0.02, Math.sin(a) * r), new Vec3(Math.cos(b) * r, 0.02, Math.sin(b) * r),
+                    0.02 + 0.02 * lit, 0, colour, LightTexture.FULL_BRIGHT);
+        }
+    }
+
+    /** Bursting: needles flying out from where it stood, every way, falling as they go. */
+    private static void burst(StrangerCactus cactus, float t, PoseStack.Pose pose, MultiBufferSource buffers, int light) {
+        if (t < 0 || t >= StrangerCactus.BURSTS) {
+            return;
+        }
+        bursts++;
+        VertexConsumer out = buffers.getBuffer(RenderType.entityCutoutNoCull(DRY_SPINE));
+        RandomSource random = RandomSource.create(cactus.getId() * 31L + 9);
+        double reach = StrangerCactus.BLAST * Math.min(1, (t + 1) / 6);
+        for (int i = 0; i < 44; i++) {
+            double a = random.nextDouble() * Math.PI * 2, up = random.nextDouble() * 1.1 - 0.25, far = 0.55 + random.nextDouble() * 0.45;
+            Vec3 way = new Vec3(Math.cos(a), up, Math.sin(a)).normalize();
+            Vec3 foot = way.scale(reach * far).add(0, cactus.getBbHeight() * 0.5 - 0.012 * t * t, 0);
+            Vec3 side = way.cross(new Vec3(0, 1, 0)).normalize().scale(0.07);
+            Vec3 tip = foot.add(way.scale(0.34 * (1 - t / (StrangerCactus.BURSTS * 1.4))));
+            Shapes.sprite(out, pose, tip.subtract(side), tip.add(side), foot.add(side), foot.subtract(side),
+                    new float[]{0, 0, 1, 0, 1, 1, 0, 1}, 0xFFFFFFFF, LightTexture.FULL_BRIGHT);
+        }
+    }
+
     /** The red mark on the boards where it comes up, beating. */
+
     private static void mark(StrangerCactus cactus, float age, PoseStack poseStack, MultiBufferSource buffers) {
         Shapes.mark(buffers.getBuffer(RenderType.entityTranslucentEmissive(WHITE)), poseStack.last(), Vec3.ZERO,
                 cactus.getBbWidth() / 2 + 0.1, Shapes.beating(age));

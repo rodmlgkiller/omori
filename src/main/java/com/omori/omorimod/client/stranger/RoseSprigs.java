@@ -30,6 +30,16 @@ final class RoseSprigs {
     private final List<Stem> stems = new ArrayList<>();
     private final List<Flat> thorns = new ArrayList<>(), leaves = new ArrayList<>();
     private final List<Bloom> blooms = new ArrayList<>();
+    /** Dry ones (its second phase's): their dead wood, leaves and withered roses. */
+    private final boolean dry;
+
+    RoseSprigs() {
+        this(false);
+    }
+
+    RoseSprigs(boolean dry) {
+        this.dry = dry;
+    }
 
     /** One piece of stem, {@code half} wide each way; {@code along}: how far along its whole stem it starts. */
     void stem(Vec3 from, Vec3 to, double half, double twist, double along) {
@@ -65,7 +75,7 @@ final class RoseSprigs {
 
     /** All of it, a picture at a time, at the pose's place, tinted {@code tint}. */
     void draw(MultiBufferSource buffers, PoseStack.Pose pose, int tint, int light) {
-        VertexConsumer out = buffers.getBuffer(RenderType.entityCutoutNoCull(RosesRenderer.STEM));
+        VertexConsumer out = buffers.getBuffer(RenderType.entityCutoutNoCull(dry ? RosesRenderer.DRY_STEM : RosesRenderer.STEM));
         for (Stem s : stems) {
             // (Its picture square: a face's whole width of 8 pixels, four times as long as that.)
             Shapes.stem(out, pose, s.from, s.to, s.half, s.twist, s.half * 8, s.along, tint, light);
@@ -75,16 +85,17 @@ final class RoseSprigs {
             Shapes.stem(out, pose, b.at.subtract(b.face.scale(b.size * 0.1)), b.at.add(b.face.scale(b.size * 0.14)), b.size * 0.2, b.turn,
                     b.size * 1.6, 0, tint, light);
         }
-        flat(buffers, pose, RosesRenderer.THORN, thorns, tint, light);
-        flat(buffers, pose, RosesRenderer.LEAF, leaves, tint, light);
-        out = buffers.getBuffer(RenderType.entityCutoutNoCull(RosesRenderer.ROSE));
+        flat(buffers, pose, dry ? RosesRenderer.DRY_THORN : RosesRenderer.THORN, thorns, tint, light);
+        flat(buffers, pose, dry ? RosesRenderer.DRY_LEAF : RosesRenderer.LEAF, leaves, tint, light);
+        out = buffers.getBuffer(RenderType.entityCutoutNoCull(dry ? RosesRenderer.DRY_ROSE : RosesRenderer.ROSE));
         for (Bloom b : blooms) {
             Vec3[] across = Shapes.across(b.face, b.turn);
             Vec3 a = across[0].scale(b.size / 2), c = across[1].scale(b.size / 2), mid = b.at.add(b.face.scale(b.size * 0.15));
             Shapes.sprite(out, pose, mid.subtract(a).subtract(c), mid.add(a).subtract(c), mid.add(a).add(c), mid.subtract(a).add(c),
                     RosesRenderer.WHOLE, tint, light, b.up);
         }
-        out = buffers.getBuffer(RenderType.entityCutoutNoCull(RosesRenderer.PETAL));
+        out = buffers.getBuffer(RenderType.entityCutoutNoCull(dry ? RosesRenderer.DRY_PETAL : RosesRenderer.PETAL));
+
         for (Bloom b : blooms) {
             Vec3[] across = Shapes.across(b.face, b.turn);
             for (int p = 0; p < 4; p++) {

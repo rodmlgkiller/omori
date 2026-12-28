@@ -38,6 +38,12 @@ public record GladiusPayload(Gladius.Cast cast) implements CustomPacketPayload {
                     buf.writeFloat(flower.size());
                     buf.writeInt(flower.seed());
                 }
+                buf.writeBoolean(cast.dry());
+                buf.writeVarInt(cast.cracks().size());
+                for (List<Vec3> crack : cast.cracks()) {
+                    buf.writeVarInt(crack.size());
+                    crack.forEach(buf::writeVec3);
+                }
             },
             buf -> {
                 Vec3 feet = buf.readVec3(), way = buf.readVec3();
@@ -50,8 +56,20 @@ public record GladiusPayload(Gladius.Cast cast) implements CustomPacketPayload {
                     float size = buf.readFloat();
                     flowers.add(new Gladius.Flower(at, delay, size, buf.readInt()));
                 }
-                return new GladiusPayload(new Gladius.Cast(feet, way, length, flowers));
+                boolean dry = buf.readBoolean();
+                int of = Math.min(buf.readVarInt(), 32);
+                List<List<Vec3>> cracks = new ArrayList<>(of);
+                for (int i = 0; i < of; i++) {
+                    int points = Math.min(buf.readVarInt(), 64);
+                    List<Vec3> crack = new ArrayList<>(points);
+                    for (int k = 0; k < points; k++) {
+                        crack.add(buf.readVec3());
+                    }
+                    cracks.add(crack);
+                }
+                return new GladiusPayload(new Gladius.Cast(feet, way, length, flowers, dry, cracks));
             });
+
 
     /** Set by the client (client/stranger/GladiusRenderer). */
     public static Consumer<GladiusPayload> clientHandler = payload -> {

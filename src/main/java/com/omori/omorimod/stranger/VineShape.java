@@ -34,7 +34,7 @@ public final class VineShape {
     public final List<Twig> twigs;
     public final double length;
 
-    private VineShape(List<Vec3> joints, RandomSource random, double floor, boolean shortOne) {
+    private VineShape(List<Vec3> joints, RandomSource random, double floor, boolean shortOne, boolean dry) {
         this.joints = List.copyOf(joints);
         this.along = new double[joints.size()];
         for (int i = 1; i < joints.size(); i++) {
@@ -46,11 +46,13 @@ public final class VineShape {
         List<Twig> twigs = new ArrayList<>();
         for (int k = 0; k < half.length; k++) {
             double t = length < 1e-4 ? 0 : along[k] / length;
-            half[k] = Mth.lerp(t, 0.15, 0.085) * (0.78 + random.nextDouble() * 0.45);
+            // (A dry one shrivelled: thinner, more uneven.)
+            half[k] = dry ? Mth.lerp(t, 0.11, 0.06) * (0.6 + random.nextDouble() * 0.85)
+                    : Mth.lerp(t, 0.15, 0.085) * (0.78 + random.nextDouble() * 0.45);
         }
         for (int k = 1; k + 1 < joints.size(); k++) {
-            knot[k] = random.nextFloat() < 0.3F;
-            if (shortOne || along[k] > length - STRAIGHT - 0.3 || random.nextFloat() >= 0.36F) {
+            knot[k] = random.nextFloat() < (dry ? 0.5F : 0.3F);
+            if (shortOne || along[k] > length - STRAIGHT - 0.3 || random.nextFloat() >= (dry ? 0.55F : 0.36F)) {
                 continue;
             }
             Vec3 way = joints.get(k + 1).subtract(joints.get(k - 1)).normalize();
@@ -58,7 +60,8 @@ public final class VineShape {
             double angle = random.nextDouble() * Math.PI * 2;
             Vec3 out = side[0].scale(Math.cos(angle)).add(side[1].scale(Math.sin(angle)))
                     .add(way.scale(0.25 + random.nextDouble() * 0.6)).normalize();
-            Vec3 from = joints.get(k), to = from.add(out.scale(0.28 + random.nextDouble() * 0.34));
+            // (Its dead branches long: a wider thing to get past.)
+            Vec3 from = joints.get(k), to = from.add(out.scale(dry ? 0.42 + random.nextDouble() * 0.5 : 0.28 + random.nextDouble() * 0.34));
             if (to.y < floor) {
                 to = new Vec3(to.x, floor, to.z);
             }
@@ -67,8 +70,11 @@ public final class VineShape {
         this.twigs = List.copyOf(twigs);
     }
 
-    /** The vine from {@code from} to {@code to} of that {@code seed}. */
-    public static VineShape of(Vec3 from, Vec3 to, int seed) {
+    /**
+     * The vine from {@code from} to {@code to} of that {@code seed}; a {@code dry} one (its second phase) kinked harder,
+     * thinner, with longer dead branches.
+     */
+    public static VineShape of(Vec3 from, Vec3 to, int seed, boolean dry) {
         RandomSource random = RandomSource.create(seed);
         Vec3 line = to.subtract(from);
         double straight = Math.max(1e-4, line.length());
@@ -77,13 +83,17 @@ public final class VineShape {
         // Out of the floor it is too short to wander much: it must still go through what it is aimed at.
         boolean shortOne = straight < 3.5;
         double wander = shortOne ? 0.2 : Math.min(0.62, straight * 0.075), jags = shortOne ? 0.07 : 0.2;
+        if (dry) {
+            wander *= 1.15;
+            jags *= 1.9;
+        }
         double phase = random.nextDouble() * Math.PI * 2, turn = (random.nextBoolean() ? 1 : -1) * (0.7 + random.nextDouble() * 0.9);
         // (Never lower than the lower of its ends: not into the boards.)
         double floor = Math.min(from.y, to.y);
         List<Vec3> joints = new ArrayList<>();
         joints.add(from);
         for (double at = 0; ; ) {
-            at += 0.42 + random.nextDouble() * 0.5;
+            at += dry ? 0.3 + random.nextDouble() * 0.45 : 0.42 + random.nextDouble() * 0.5;
             if (at >= straight - 0.25) {
                 break;
             }
@@ -101,7 +111,7 @@ public final class VineShape {
             joints.add(joint);
         }
         joints.add(to);
-        return new VineShape(joints, random, floor, shortOne);
+        return new VineShape(joints, random, floor, shortOne, dry);
     }
 
     /** Two directions square to {@code way} and each other. */

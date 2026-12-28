@@ -1,5 +1,6 @@
 package com.omori.omorimod.stranger;
 
+import com.omori.omorimod.OmoriMod;
 import com.omori.omorimod.headspace.StrangerPlayer;
 import com.omori.omorimod.skill.OmoriDamageTypes;
 import net.minecraft.core.particles.BlockParticleOption;
@@ -9,8 +10,10 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.EntityDataSerializers;
 import net.minecraft.network.syncher.SynchedEntityData;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.Mth;
@@ -51,6 +54,12 @@ public final class StrangerCactus extends Entity {
     public static final float BREAKS = 2;
     /** How long a push from it lasts before another (ticks). */
     private static final int PUSH_EVERY = 8;
+    /** A dry one (its second phase): ticks it rattles before it bursts, and is seen bursting; its spines' reach (blocks). */
+    public static final int WARNS = 16, BURSTS = 8;
+    public static final double BLAST = 2.2;
+    /** How near a burst lights another (blocks), and how often it does. */
+    private static final double CHAIN = 1.9;
+    private static final float CHAINS = 0.4F;
 
     /** Its shapes (which of them: CactusRenderer). */
     public static final int COLUMN = 0, ARM = 1, ARMS = 2, BARREL = 3, CLUSTER = 4, SHAPES = 5;
@@ -65,6 +74,9 @@ public final class StrangerCactus extends Entity {
     private static final EntityDataAccessor<Integer> SINKS_AT = SynchedEntityData.defineId(StrangerCactus.class, EntityDataSerializers.INT);
     /** Hits it has taken, out of {@link #BREAKS}. */
     private static final EntityDataAccessor<Float> CUT = SynchedEntityData.defineId(StrangerCactus.class, EntityDataSerializers.FLOAT);
+    /** Dry, and the age it bursts at (MAX_VALUE: not lit). */
+    private static final EntityDataAccessor<Boolean> DRY = SynchedEntityData.defineId(StrangerCactus.class, EntityDataSerializers.BOOLEAN);
+    private static final EntityDataAccessor<Integer> FUSE = SynchedEntityData.defineId(StrangerCactus.class, EntityDataSerializers.INT);
 
     /** Whose it is (its hits are STRANGER's). */
     @Nullable
@@ -100,6 +112,34 @@ public final class StrangerCactus extends Entity {
         return cactus;
     }
 
+    /** A dry one there: the same, bursting on its own at {@code fuse} ticks old. */
+    public static StrangerCactus dryAt(StrangerPlayer owner, Vec3 at, int marked, int stands, int fuse) {
+        StrangerCactus cactus = at(owner, at, marked, stands);
+        cactus.entityData.set(DRY, true);
+        cactus.entityData.set(FUSE, fuse);
+        return cactus;
+    }
+
+    public boolean dry() {
+        return entityData.get(DRY);
+    }
+
+    public int fuse() {
+        return entityData.get(FUSE);
+    }
+
+    /** Burst: its spines flying, nothing of it left. */
+    public boolean bursting() {
+        return dry() && tickCount >= fuse();
+    }
+
+    /** Its fuse: it bursts at {@code at} ticks old, if not sooner already (never before the next tick). */
+    public void light(int at) {
+        if (dry() && at < fuse()) {
+            entityData.set(FUSE, Math.max(tickCount + 1, at));
+        }
+    }
+
     @Override
     protected void defineSynchedData(SynchedEntityData.Builder builder) {
         builder.define(SHAPE, COLUMN);
@@ -108,6 +148,8 @@ public final class StrangerCactus extends Entity {
         builder.define(MARKED, 20);
         builder.define(SINKS_AT, 400);
         builder.define(CUT, 0F);
+        builder.define(DRY, false);
+        builder.define(FUSE, Integer.MAX_VALUE);
     }
 
     public int shape() {
@@ -143,7 +185,7 @@ public final class StrangerCactus extends Entity {
 
     /** Whether it is out enough to prick and be struck. */
     public boolean stands() {
-        return out(0) > 0.4F;
+        return out(0) > 0.4F && !bursting();
     }
 
     /** Going back into the floor now (the fight over). */
@@ -192,6 +234,20 @@ public final class StrangerCactus extends Entity {
                 discard();
                 return;
             }
+            int fuse = fuse();
+            if (dry() && fuse != Integer.MAX_VALUE) {
+                if (tickCount >= fuse - WARNS && tickCount < fuse && (fuse - tickCount) % 4 == 0) {
+                    level.playSound(null, getX(), getY() + 0.5, getZ(), SoundEvents.SKELETON_STEP, SoundSource.HOSTILE, 0.9F,
+                            0.8F + 0.6F * (1 - (fuse - tickCount) / (float) WARNS));
+                }
+                if (tickCount == fuse) {
+                    burst(level);
+                }
+                if (tickCount >= fuse + BURSTS) {
+                    discard();
+                    return;
+                }
+            }
             if (stands()) {
                 for (ServerPlayer player : level.players()) {
                     if (!player.isFakePlayer() && player.isAlive() && !player.isSpectator() && player.getBoundingBox().intersects(getBoundingBox().inflate(0.05))) {
@@ -221,6 +277,36 @@ public final class StrangerCactus extends Entity {
         }
     }
 
+    /** A dry one bursting: its spines into whom they reach, and, now and then, its fuse to another by it. */
+    private void burst(ServerLevel level) {
+        Vec3 middle = position().add(0, getBbHeight() * 0.5, 0);
+        for (ServerPlayer player : level.players()) {
+            if (player.isFakePlayer() || !player.isAlive() || player.isSpectator()
+                    || player.getBoundingBox().distanceToSqr(middle) > BLAST * BLAST) {
+                continue;
+            }
+            Vec3 away = player.position().subtract(position()).multiply(1, 0, 1);
+            away = away.lengthSqr() < 1e-4 ? Vec3.directionFromRotation(0, random.nextInt(360)) : away.normalize();
+            if (player.hurt(OmoriDamageTypes.cactus(this, owner), StrangerFight.hitOn(player, StrangerFight.CACTUS))) {
+                player.setDeltaMovement(away.x * 0.45, 0.22, away.z * 0.45);
+                player.hurtMarked = true;
+                StrangerFight.bleed(player, owner);
+            }
+        }
+        level.sendParticles(new BlockParticleOption(ParticleTypes.BLOCK, Blocks.DEAD_BUSH.defaultBlockState()), middle.x, middle.y,
+                middle.z, 40, 0.25, 0.35, 0.25, 0.2);
+        level.sendParticles(ParticleTypes.SMOKE, middle.x, middle.y, middle.z, 8, 0.25, 0.3, 0.25, 0.02);
+        level.playSound(null, getX(), getY() + 0.5, getZ(), SoundEvents.BONE_BLOCK_BREAK, SoundSource.HOSTILE, 1.2F, 0.6F);
+        level.playSound(null, getX(), getY() + 0.5, getZ(), SoundEvent.createVariableRangeEvent(
+                        ResourceLocation.fromNamespaceAndPath(OmoriMod.MOD_ID, "blackspace.se.ba_scatter")), SoundSource.HOSTILE, 0.8F,
+                1.1F + random.nextFloat() * 0.3F);
+        for (StrangerCactus other : level.getEntitiesOfClass(StrangerCactus.class, getBoundingBox().inflate(CHAIN))) {
+            if (other != this && other.dry() && other.stands() && random.nextFloat() < CHAINS) {
+                other.light(other.tickCount + WARNS + random.nextInt(8));
+            }
+        }
+    }
+
     /** Client: dirt thrown up as it comes out and goes back; red over where it will come. */
     private void particles() {
         int age = tickCount, marked = marked(), sinks = sinksAt();
@@ -228,6 +314,10 @@ public final class StrangerCactus extends Entity {
         if (age < marked && age % 3 == 0) {
             level().addParticle(new DustParticleOptions(new Vector3f(0.85F, 0.05F, 0.08F), 1.1F),
                     getX() + (random.nextDouble() - 0.5) * w, getY() + 0.1, getZ() + (random.nextDouble() - 0.5) * w, 0, 0.02, 0);
+        }
+        if (dry() && !bursting() && fuse() - age <= WARNS && age % 2 == 0) {
+            level().addParticle(ParticleTypes.SMOKE, getX() + (random.nextDouble() - 0.5) * w, getY() + 0.3 + random.nextDouble(),
+                    getZ() + (random.nextDouble() - 0.5) * w, 0, 0.03, 0);
         }
         boolean moving = age >= marked && age < marked + RISES || age >= sinks && age < sinks + SINKS;
         if (moving) {
@@ -272,9 +362,16 @@ public final class StrangerCactus extends Entity {
         }
         float hit = charge >= 0.95F ? 1 : Mth.clamp(charge, 0, 1);
         charge = 1;
+        if (dry()) {
+            // (Brittle: any blow sets it off, a moment to step back from it.)
+            light(tickCount + (hit >= 0.95F ? 10 : WARNS));
+            level.playSound(null, getX(), getY() + 0.5, getZ(), SoundEvents.BAMBOO_BREAK, SoundSource.HOSTILE, 1.0F, 0.6F);
+            return true;
+        }
         cut(level, hit);
         return true;
     }
+
 
     /** {@code hit} hits' worth taken: broken once it has had {@link #BREAKS}. */
     public void cut(ServerLevel level, float hit) {

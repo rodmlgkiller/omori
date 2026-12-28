@@ -21,6 +21,8 @@ import com.omori.omorimod.skill.OmoriDamageTypes;
 import com.omori.omorimod.stats.EmotionEffects;
 import com.omori.omorimod.stats.OmoriArmor;
 import com.omori.omorimod.stats.OmoriStats;
+import net.minecraft.core.particles.BlockParticleOption;
+import net.minecraft.core.particles.DustParticleOptions;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
@@ -38,6 +40,7 @@ import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.ai.attributes.AttributeInstance;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.bus.api.EventPriority;
@@ -45,6 +48,8 @@ import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.entity.living.LivingDamageEvent;
 import net.neoforged.neoforge.event.entity.living.LivingDeathEvent;
+import net.neoforged.neoforge.event.entity.living.LivingEvent;
+import org.joml.Vector3f;
 import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 import net.neoforged.neoforge.event.entity.living.LivingHealEvent;
 import net.neoforged.neoforge.event.entity.living.LivingIncomingDamageEvent;
@@ -240,7 +245,44 @@ public final class StrangerFight {
         target.addEffect(new MobEffectInstance(ModEffects.BLEEDING, ticks, 0), from);
     }
 
+    /** Its second phase (BASIL's SOMETHING round it: StrangerDuel): everything of its dried up, harder and disordered. */
+    public static boolean dry() {
+        return DUEL.wrapped();
+    }
+
+    /** Its second phase begins (StrangerDuel, its clash won and BASIL's SOMETHING round it): its plants wither. */
+    static void withers(StrangerPlayer stranger) {
+        if (brain != null) {
+            brain.withers();
+        }
+        ServerLevel level = stranger.serverLevel();
+        level.sendParticles(new DustParticleOptions(new Vector3f(0.45F, 0.33F, 0.18F), 1.4F), stranger.getX(), stranger.getY() + 1,
+                stranger.getZ(), 90, 2.4, 1.1, 2.4, 0.02);
+        level.sendParticles(new BlockParticleOption(ParticleTypes.BLOCK, Blocks.DEAD_BUSH.defaultBlockState()), stranger.getX(),
+                stranger.getY() + 1.2, stranger.getZ(), 60, 1.2, 0.8, 1.2, 0.15);
+        sound(stranger, "blackspace.se.se_tree_rustle", 1.2F, 0.5F);
+        sound(stranger, "blackspace.se.ft_sand", 1.0F, 0.7F);
+        sound(stranger, "whitespace.mess_paper", 1.0F, 0.6F);
+    }
+
+    /** One wrapped in dry roses jumps: their thorns dig in too (the second phase's). */
+    @SubscribeEvent
+    public static void onJump(LivingEvent.LivingJumpEvent event) {
+        if (event.getEntity() instanceof ServerPlayer player && one != null && ROSES.dryGripped(player.getUUID())) {
+            ROSES.attacked(one, player);
+        }
+    }
+
+    /** For tests: its second phase at once. */
+    public static void dryForTests() {
+        if (one != null && one.fights()) {
+            DUEL.wrapForTests(one);
+            withers(one);
+        }
+    }
+
     /** Its DEFENSE: an OMORI's of its level, as STRESSED OUT has it. */
+
     public static double defense() {
         return OmoriStats.forLevel(LEVEL).defense() * EmotionEffects.of(Emotion.STRESSED_OUT).defense();
     }

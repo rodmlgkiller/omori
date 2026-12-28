@@ -231,6 +231,13 @@ public final class StrangerDuel {
         return wrapped;
     }
 
+    /** For tests: its head broken open and BASIL's SOMETHING round it at once, no clashes. */
+    void wrapForTests(StrangerPlayer self) {
+        broken = wrapped = true;
+        tellState(self);
+    }
+
+
     /** The finale's line said now (0: none yet). */
     public int line() {
         return line;
@@ -775,6 +782,8 @@ public final class StrangerDuel {
             JuiceUtil.setAndSync(self, JuiceUtil.get(self).withCurrent(StrangerConfig.juice()));
             release(player, self);
             done();
+            // (Its second phase: everything of its dried up.)
+            StrangerFight.withers(self);
         }
     }
 

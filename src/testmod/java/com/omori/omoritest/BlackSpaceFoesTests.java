@@ -1510,9 +1510,507 @@ final class BlackSpaceFoesTests {
     }
 
     /**
+     * Its second phase's skills (the user, 2026-12-28: its plants dried, harder and more disorderly), a part of its own
+     * (-Psections=church_stranger_dry).
+     */
+    private static void strangersDry(Minecraft mc) {
+        section("church_stranger_dry");
+        onItsStage();
+        serverCheck(20, "(its second phase at once: its head broken open, BASIL's SOMETHING round it)", player -> {
+            player.setHealth(player.getMaxHealth());
+            player.removeAllEffects();
+            var stranger = ChurchStranger.standing();
+            AABB stage = StrangerFight.stage();
+            stranger.moveTo(stage.getCenter().x, stage.minY, stage.getCenter().z, 180, 0);
+            player.connection.teleport(stage.getCenter().x, stage.minY, stage.getCenter().z - 6, 0, 10);
+            StrangerFight.dryForTests();
+            return StrangerFight.dry();
+        });
+        step(40, () -> check("...seen: dead leaves drifting about it ("
+                + com.omori.omorimod.client.stranger.DryAirRenderer.drawnForTests() + ")",
+                com.omori.omorimod.client.stranger.DryAirRenderer.drawnForTests() >= 30));
+        step(1, () -> screenshot("omoritest_dry_phase.png"));
+
+        // Its vines: more, in bursts, some out of the boards about OMORI; they snap off instead of drawing back.
+        java.util.Set<WiltedVines.Vine> vines = new java.util.LinkedHashSet<>();
+        serverCheck(1, "(OMORI hurtable, resistant; its dry vines)", player -> {
+            player.setHealth(player.getMaxHealth());
+            player.addEffect(new net.minecraft.world.effect.MobEffectInstance(net.minecraft.world.effect.MobEffects.DAMAGE_RESISTANCE,
+                    600, 4, false, false));
+            StrangerFight.callForTests();
+            StrangerFight.stillForTests = false;
+            return true;
+        });
+        serverUntil(200, "a burst of dry vines, " + WiltedVines.LEAST_DRY + " to " + WiltedVines.MOST_DRY, player -> {
+            vines.addAll(StrangerFight.vines().liveForTests().keySet());
+            int[] shots = StrangerFight.shotsForTests();
+            boolean done = shots[1] == 0 && shots[0] >= WiltedVines.LEAST_DRY && shots[0] <= WiltedVines.MOST_DRY;
+            if (done) {
+                StrangerFight.stillForTests = true;
+            }
+            return done;
+        });
+        serverCheck(1, "...all dry, some up out of the boards away from it", player -> {
+            var stranger = ChurchStranger.standing();
+            long rooted = vines.stream().filter(v -> v.from().y < stranger.getY() + 0.6
+                    && v.from().subtract(stranger.position()).horizontalDistance() > 1.5).count();
+            LOGGER.info("[OMORITEST] {} dry vines seen, {} from the boards", vines.size(), rooted);
+            return vines.size() >= 12 && vines.stream().allMatch(WiltedVines.Vine::dry) && rooted >= 2;
+        });
+        float[] was = new float[2];
+        serverCheck(20, "(a dry vine just over OMORI's head)", player -> {
+            StrangerFight.vines().clear(player.serverLevel());
+            player.removeAllEffects();
+            player.setHealth(player.getMaxHealth());
+            player.invulnerableTime = 0;
+            was[0] = player.getHealth();
+            was[1] = StrangerFight.hitOn(player, StrangerFight.VINE);
+            Vec3 feet = player.position();
+            StrangerFight.vines().cast(ChurchStranger.standing(), java.util.List.of(
+                    new WiltedVines.Vine(feet.add(0, 4, -5), feet.add(0, 2.5, 0), 0, 3, true)));
+            return true;
+        });
+        serverUntil(60, "...it snaps off there: splinters into OMORI, bleeding", player -> {
+            float lost = was[0] - player.getHealth();
+            return lost > 0.5F * was[1] && lost < was[1] && player.hasEffect(com.omori.omorimod.effect.ModEffects.BLEEDING);
+        });
+        step(2, () -> check("...seen breaking to pieces (" + com.omori.omorimod.client.stranger.VinesRenderer.snappedForTests() + ")",
+                com.omori.omorimod.client.stranger.VinesRenderer.snappedForTests() > 0));
+        // (Its pictures: a volley like its own, from over the stage, the camera in creative.)
+        commands(1, "gamemode creative");
+        step(1, () -> mc.options.hideGui = true);
+        serverCheck(1, "(a dry volley, seen from its side)", player -> {
+            player.removeAllEffects();
+            StrangerFight.vines().clear(player.serverLevel());
+            var stranger = ChurchStranger.standing();
+            AABB stage = StrangerFight.stage();
+            Vec3 mid = stranger.position().add(0, 0, -3);
+            flies(player, mid.x + 8, stage.minY + 4.5, mid.z, 90, 28);
+            return true;
+        });
+        serverCheck(15, "(its volley: at a few spots, as if OMORI moved)", player -> {
+            var stranger = ChurchStranger.standing();
+            var random = net.minecraft.util.RandomSource.create(11);
+            java.util.List<WiltedVines.Vine> volley = new java.util.ArrayList<>();
+            int delay = 0;
+            for (int i = 0; i < 16; i++) {
+                Vec3 feet = stranger.position().add((random.nextDouble() - 0.5) * 7, 0, -4 - random.nextDouble() * 3);
+                var vine = WiltedVines.aimedDry(stranger.position(), feet, Vec3.ZERO, i % 2 == 1, i % 2 == 0,
+                        StrangerFight.stage().minY, StrangerFight.arena(), random);
+                volley.add(new WiltedVines.Vine(vine.from(), vine.to(), delay, vine.seed(), true));
+                delay += i % 5 == 4 ? 10 : 2;
+            }
+            StrangerFight.vines().cast(stranger, volley);
+            return true;
+        });
+        for (int i = 0; i < 26; i++) {
+            int frame = i;
+            step(3, () -> screenshot(String.format("omoritest_dry_vines_%02d.png", frame)));
+        }
+
+        // Its cacti: broken rings, over the stage, and right under OMORI; they burst.
+        commands(1, "gamemode survival");
+        step(1, () -> mc.options.hideGui = false);
+        int[] bursts = new int[1];
+        serverCheck(20, "(its dry cacti)", player -> {
+            player.getAbilities().flying = false;
+            player.onUpdateAbilities();
+            StrangerFight.vines().clear(player.serverLevel());
+            player.setHealth(player.getMaxHealth());
+            player.removeAllEffects();
+            var stranger = ChurchStranger.standing();
+            AABB stage = StrangerFight.stage();
+            stranger.moveTo(stage.getCenter().x, stage.minY, stage.getCenter().z, 180, 0);
+            player.connection.teleport(stage.getCenter().x, stage.minY, stage.getCenter().z - 6, 0, 25);
+            bursts[0] = com.omori.omorimod.client.stranger.CactusRenderer.burstsForTests();
+            StrangerFight.cactiForTests();
+            StrangerFight.stillForTests = false;
+            return true;
+        });
+        serverCheck(3, "its dry cacti: broken rings, over the stage and right where OMORI stands", player -> {
+            StrangerFight.stillForTests = true;
+            var cacti = StrangerFight.cacti().cacti();
+            long under = cacti.stream().filter(c -> c.distanceTo(player) < 2.3).count();
+            LOGGER.info("[OMORITEST] {} dry cacti, {} by OMORI", cacti.size(), under);
+            return cacti.size() >= 30 && under >= 2 && cacti.stream().allMatch(StrangerCactus::dry)
+                    && cacti.stream().allMatch(c -> c.fuse() < Integer.MAX_VALUE);
+        });
+        step(10, () -> screenshot("omoritest_dry_cacti_marks.png"));
+        serverUntil(150, "...about OMORI: struck", player -> player.getHealth() < player.getMaxHealth() - 1);
+        until(200, "...and they burst, seen", () -> com.omori.omorimod.client.stranger.CactusRenderer.burstsForTests() > bursts[0]);
+        StrangerCactus[] struck = new StrangerCactus[1];
+        serverCheck(1, "(one far off, standing, not about to burst)", player -> {
+            player.setHealth(player.getMaxHealth());
+            struck[0] = StrangerFight.cacti().cacti().stream().filter(c -> !c.isRemoved() && c.stands() && c.fuse() - c.tickCount > 40)
+                    .findFirst().orElse(null);
+            return struck[0] != null;
+        });
+        serverCheck(1, "a blow lights its fuse: it will burst at once", player -> {
+            player.attack(struck[0]);
+            return struck[0].fuse() - struck[0].tickCount <= StrangerCactus.WARNS;
+        });
+        // (Its pictures.)
+        commands(1, "gamemode creative");
+        step(1, () -> mc.options.hideGui = true);
+        serverCheck(1, "(another field, seen from over the stage)", player -> {
+            player.removeAllEffects();
+            StrangerFight.cacti().clear();
+            dryCamera(player, ChurchStranger.standing().position());
+            return true;
+        });
+        serverCheck(15, "(its call)", player -> {
+            StrangerFight.cacti().callDry(ChurchStranger.standing(), StrangerFight.arena(), net.minecraft.util.RandomSource.create(3),
+                    java.util.List.of());
+            return true;
+        });
+        for (int i = 0; i < 30; i++) {
+            int frame = i;
+            step(4, () -> screenshot(String.format("omoritest_dry_cacti_%02d.png", frame)));
+        }
+
+        // Its gladioli: the floor split into jagged cracks; dead ones out of them, toppling over.
+        commands(1, "gamemode survival");
+        step(1, () -> mc.options.hideGui = false);
+        com.omori.omorimod.stranger.Gladius.Cast[] cracked = new com.omori.omorimod.stranger.Gladius.Cast[1];
+        serverCheck(20, "(its dry gladioli)", player -> {
+            player.getAbilities().flying = false;
+            player.onUpdateAbilities();
+            StrangerFight.cacti().clear();
+            player.setHealth(player.getMaxHealth());
+            player.removeAllEffects();
+            var stranger = ChurchStranger.standing();
+            AABB stage = StrangerFight.stage();
+            stranger.moveTo(stage.getCenter().x, stage.minY, stage.getCenter().z, 180, 0);
+            player.connection.teleport(stage.getCenter().x, stage.minY, stage.getCenter().z - 7, 0, 20);
+            StrangerFight.gladiusForTests();
+            StrangerFight.stillForTests = false;
+            return true;
+        });
+        serverCheck(2, "its blade splits the boards into jagged cracks, dead gladioli along them", player -> {
+            StrangerFight.stillForTests = true;
+            var cast = StrangerFight.gladius().lastForTests();
+            cracked[0] = cast;
+            if (cast == null) {
+                return false;
+            }
+            LOGGER.info("[OMORITEST] {} cracks, {} gladioli, {} ticks", cast.cracks().size(), cast.flowers().size(), cast.life());
+            return cast.dry() && cast.cracks().size() >= 3 && cast.flowers().size() >= 15;
+        });
+        serverCheck(1, "...at their end they fall flat", player -> cracked[0].flowers().stream().allMatch(f ->
+                com.omori.omorimod.stranger.Gladius.lean(cracked[0], f, f.delay() + com.omori.omorimod.stranger.Gladius.GROWS
+                        + com.omori.omorimod.stranger.Gladius.STANDS_DRY + com.omori.omorimod.stranger.Gladius.TOPPLES).y < 0.2));
+        commands(1, "gamemode creative");
+        step(1, () -> mc.options.hideGui = true);
+        serverCheck(1, "(seen from over the stage)", player -> {
+            player.removeAllEffects();
+            StrangerFight.gladius().clear(player.serverLevel());
+            dryCamera(player, ChurchStranger.standing().position().add(0, 0, -3));
+            return true;
+        });
+        serverCheck(15, "(its cracks again)", player -> {
+            var stranger = ChurchStranger.standing();
+            StrangerFight.gladius().cast(stranger, com.omori.omorimod.stranger.Gladius.aimDry(stranger.position(), new Vec3(0, 0, -1),
+                    StrangerFight.arena(), net.minecraft.util.RandomSource.create(21)));
+            return true;
+        });
+        for (int i = 0; i < 26; i++) {
+            int frame = i;
+            step(3, () -> screenshot(String.format("omoritest_dry_gladius_%02d.png", frame)));
+        }
+
+        // Its roses: more, wider; some tear loose and roll; thorns that dig in at a jump.
+        commands(1, "gamemode survival");
+        step(1, () -> mc.options.hideGui = false);
+        serverCheck(20, "(its dry roses)", player -> {
+            player.getAbilities().flying = false;
+            player.getAbilities().invulnerable = true;
+            player.onUpdateAbilities();
+            player.setHealth(player.getMaxHealth());
+            player.removeAllEffects();
+            var stranger = ChurchStranger.standing();
+            AABB stage = StrangerFight.stage();
+            stranger.moveTo(stage.getCenter().x, stage.minY, stage.getCenter().z, 180, 0);
+            player.connection.teleport(stage.getCenter().x, stage.minY, stage.getCenter().z - 5, 0, 20);
+            StrangerFight.rosesForTests();
+            StrangerFight.stillForTests = false;
+            return true;
+        });
+        serverCheck(2, "more of them and wider, some to tear loose and roll", player -> {
+            StrangerFight.stillForTests = true;
+            var bushes = StrangerFight.roses().lastForTests();
+            long rollers = bushes.stream().filter(b -> !b.path().isEmpty()).count();
+            LOGGER.info("[OMORITEST] {} dry bushes, {} rolling", bushes.size(), rollers);
+            return bushes.size() >= 24 && bushes.stream().allMatch(com.omori.omorimod.stranger.Roses.Bush::dry) && rollers >= 3;
+        });
+        commands(1, "gamemode creative");
+        step(1, () -> mc.options.hideGui = true);
+        serverCheck(1, "(seen from over the stage)", player -> {
+            player.removeAllEffects();
+            StrangerFight.roses().clear(player.serverLevel());
+            var at = ChurchStranger.standing().position();
+            dryCamera(player, at.add(0, 0, -1));
+            return true;
+        });
+        serverCheck(15, "(its roses again)", player -> {
+            var stranger = ChurchStranger.standing();
+            StrangerFight.roses().cast(stranger, com.omori.omorimod.stranger.Roses.aimDry(stranger.position(),
+                    stranger.position().add(0, 0, -5), StrangerFight.arena(), net.minecraft.util.RandomSource.create(13)));
+            return true;
+        });
+        for (int i = 0; i < 14; i++) {
+            int frame = i;
+            step(3, () -> screenshot(String.format("omoritest_dry_roses_%02d.png", frame)));
+        }
+        step(1, () -> check("...seen rolling (" + com.omori.omorimod.client.stranger.RosesRenderer.rollingForTests() + ")",
+                com.omori.omorimod.client.stranger.RosesRenderer.rollingForTests() > 0));
+        for (int i = 14; i < 34; i++) {
+            int frame = i;
+            step(3, () -> screenshot(String.format("omoritest_dry_roses_%02d.png", frame)));
+        }
+        commands(1, "gamemode survival");
+        step(1, () -> mc.options.hideGui = false);
+        Vec3[] bush = new Vec3[1];
+        serverCheck(20, "(OMORI by where one comes up; another call)", player -> {
+            player.getAbilities().flying = false;
+            player.getAbilities().invulnerable = false;
+            player.onUpdateAbilities();
+            player.setHealth(player.getMaxHealth());
+            player.removeAllEffects();
+            StrangerFight.roses().clear(player.serverLevel());
+            var stranger = ChurchStranger.standing();
+            var bushes = com.omori.omorimod.stranger.Roses.aimDry(stranger.position(), null, StrangerFight.arena(),
+                    net.minecraft.util.RandomSource.create(8));
+            var still = bushes.stream().filter(b -> b.path().isEmpty()).findFirst().orElseThrow();
+            bush[0] = still.at();
+            StrangerFight.roses().cast(stranger, bushes);
+            return true;
+        });
+        serverCheck(1, "(OMORI in it)", player -> {
+            player.connection.teleport(bush[0].x, bush[0].y, bush[0].z, 0, 30);
+            return true;
+        });
+        serverUntil(80, "its dry thorns take OMORI", player -> StrangerFight.roses().dryGripped(player.getUUID()));
+        step(10, () -> screenshot("omoritest_dry_roses_held.png"));
+        float[] held = new float[1];
+        serverCheck(1, "(whole)", player -> {
+            player.setHealth(player.getMaxHealth());
+            player.invulnerableTime = 0;
+            held[0] = player.getHealth();
+            return true;
+        });
+        step(2, () -> mc.options.keyJump.setDown(true));
+        step(3, () -> mc.options.keyJump.setDown(false));
+        serverUntil(30, "...and dig in at a jump", player -> player.getHealth() < held[0] - 0.5F);
+        serverUntil(260, "...then let go", player -> !StrangerFight.roses().gripped(player.getUUID()));
+
+        // Its tulips: two sweeps crossing, uneven, with holes.
+        serverCheck(20, "(its dry tulips)", player -> {
+            StrangerFight.roses().clear(player.serverLevel());
+            player.getAbilities().invulnerable = true;
+            player.onUpdateAbilities();
+            player.setHealth(player.getMaxHealth());
+            player.removeAllEffects();
+            var stranger = ChurchStranger.standing();
+            AABB stage = StrangerFight.stage();
+            stranger.moveTo(stage.getCenter().x, stage.minY, stage.getCenter().z, 180, 0);
+            player.connection.teleport(stage.getCenter().x, stage.minY, stage.getCenter().z - 6, 0, 12);
+            StrangerFight.tulipsForTests();
+            StrangerFight.stillForTests = false;
+            return true;
+        });
+        serverCheck(2, "two sweeps crossing, uneven in time, with holes", player -> {
+            StrangerFight.stillForTests = true;
+            var casts = StrangerFight.tulips().standingForTests();
+            if (casts.size() != 2) {
+                return false;
+            }
+            var a = casts.get(0);
+            var b = casts.get(1);
+            var waits = new java.util.HashSet<Integer>();
+            var sizes = new java.util.HashSet<Integer>();
+            int back = 0;
+            for (var cast : casts) {
+                for (int k = 0; k < cast.rows().size(); k++) {
+                    sizes.add(cast.rows().get(k).tulips().size());
+                    if (k > 0) {
+                        waits.add(cast.rows().get(k).at() - cast.rows().get(k - 1).at());
+                        Vec3 step = dryRow(cast.rows().get(k)).subtract(dryRow(cast.rows().get(k - 1)));
+                        back += step.dot(cast.way()) < -0.3 ? 1 : 0;
+                    }
+                }
+            }
+            LOGGER.info("[OMORITEST] sweeps of {} and {} rows, waits {}, row sizes {}, {} steps back", a.rows().size(), b.rows().size(),
+                    waits, sizes, back);
+            return a.dry() && b.dry() && Math.abs(a.way().dot(b.way())) < 0.01 && waits.size() >= 4 && sizes.size() >= 2;
+        });
+        commands(1, "gamemode creative");
+        step(1, () -> mc.options.hideGui = true);
+        serverCheck(1, "(seen from over the stage)", player -> {
+            player.removeAllEffects();
+            StrangerFight.tulips().clear(player.serverLevel());
+            dryCamera(player, ChurchStranger.standing().position());
+            return true;
+        });
+        serverCheck(15, "(its two sweeps again)", player -> {
+            var stranger = ChurchStranger.standing();
+            var random = net.minecraft.util.RandomSource.create(17);
+            Vec3 at = stranger.position().add(0, 0, -6);
+            StrangerFight.tulips().cast(stranger, com.omori.omorimod.stranger.Tulips.aimDry(stranger.position(), at,
+                    StrangerFight.arena(), random, false, 0));
+            StrangerFight.tulips().cast(stranger, com.omori.omorimod.stranger.Tulips.aimDry(stranger.position(), at,
+                    StrangerFight.arena(), random, true, 16));
+            return true;
+        });
+        for (int i = 0; i < 44; i++) {
+
+            int frame = i;
+            step(3, () -> screenshot(String.format("omoritest_dry_tulips_%02d.png", frame)));
+        }
+
+        // Left to itself: its skills in no order, one on the heels of another.
+        commands(1, "gamemode survival");
+        step(1, () -> mc.options.hideGui = false);
+        int[] calls = new int[5];
+        serverCheck(20, "(left to itself)", player -> {
+            StrangerFight.tulips().clear(player.serverLevel());
+            player.getAbilities().flying = false;
+            player.getAbilities().invulnerable = true;
+            player.onUpdateAbilities();
+            player.setHealth(player.getMaxHealth());
+            var stranger = ChurchStranger.standing();
+            AABB stage = StrangerFight.stage();
+            stranger.moveTo(stage.getCenter().x, stage.minY, stage.getCenter().z, 180, 0);
+            player.connection.teleport(stage.getCenter().x, stage.minY, stage.getCenter().z - 6, 0, 12);
+            StrangerFight.freshForTests();
+            StrangerFight.dryForTests();
+            System.arraycopy(StrangerFight.callsForTests(), 0, calls, 0, 5);
+            StrangerFight.juiceForTests(999);
+            StrangerFight.stillForTests = false;
+            return true;
+        });
+        step(120, () -> screenshot("omoritest_dry_fight_0.png"));
+        step(80, () -> screenshot("omoritest_dry_fight_1.png"));
+        step(120, () -> screenshot("omoritest_dry_fight_2.png"));
+        step(120, () -> screenshot("omoritest_dry_fight_3.png"));
+        serverCheck(200, "its skills come one after another, in no order", player -> {
+            StrangerFight.stillForTests = true;
+            int[] now = StrangerFight.callsForTests();
+            int total = 0, kinds = 0;
+            StringBuilder made = new StringBuilder();
+            for (int i = 0; i < 5; i++) {
+                int of = now[i] - calls[i];
+                total += of;
+                kinds += of > 0 ? 1 : 0;
+                made.append(of).append(' ');
+            }
+            LOGGER.info("[OMORITEST] in 640 ticks of its second phase, vines cacti gladioli roses tulips: {}", made);
+            return kinds >= 4 && total >= 7;
+        });
+
+        // Out of its egg too.
+        commands(1, "vastforest church reset", "blackspace @s reset", "gamemode survival",
+                "execute in minecraft:overworld run tp @s 1000.5 -60 1000.5 -90 10");
+        serverUntil(120, "(its stage left)", player -> {
+            StrangerFight.stillForTests = true;
+            return ChurchStranger.standing() == null && com.omori.omorimod.headspace.LooseStranger.standing() == null;
+        });
+        serverCheck(1, "(its egg on the grass)", player -> {
+            var egg = new ItemStack(ModItems.STRANGER_SPAWN_EGG.get());
+            player.setItemInHand(InteractionHand.MAIN_HAND, egg);
+            var hit = new BlockHitResult(new Vec3(1003.5, -60, 1000.5), Direction.UP, new BlockPos(1003, -61, 1000), false);
+            var result = player.gameMode.useItemOn(player, player.serverLevel(), egg, InteractionHand.MAIN_HAND, hit);
+            return result.consumesAction() && com.omori.omorimod.headspace.LooseStranger.standing() != null;
+        });
+        serverUntil(80, "...it fights", player -> com.omori.omorimod.headspace.LooseStranger.standing() != null
+                && com.omori.omorimod.headspace.LooseStranger.standing().fights());
+        serverCheck(20, "(its second phase out there; its cacti)", player -> {
+            player.getAbilities().invulnerable = true;
+            player.onUpdateAbilities();
+            com.omori.omorimod.headspace.LooseStranger.standing().moveTo(1003.5, -60, 1000.5);
+            player.connection.teleport(1010.5, -60, 1000.5, 90, 20);
+            StrangerFight.dryForTests();
+            StrangerFight.cactiForTests();
+            StrangerFight.stillForTests = false;
+            return true;
+        });
+        serverCheck(3, "out of the stage, dry too: its cacti", player -> {
+            StrangerFight.stillForTests = true;
+            var cacti = StrangerFight.cacti().cacti();
+            LOGGER.info("[OMORITEST] {} dry cacti out of the stage", cacti.size());
+            return cacti.size() >= 25 && cacti.stream().allMatch(StrangerCactus::dry);
+        });
+        serverCheck(20, "(its tulips)", player -> {
+            StrangerFight.cacti().clear();
+            StrangerFight.tulipsForTests();
+            StrangerFight.stillForTests = false;
+            return true;
+        });
+        serverCheck(3, "...its two sweeps", player -> {
+            StrangerFight.stillForTests = true;
+            return StrangerFight.tulips().standingForTests().size() == 2;
+        });
+        serverCheck(20, "(its roses)", player -> {
+            StrangerFight.tulips().clear(player.serverLevel());
+            player.connection.teleport(1006.5, -60, 1000.5, 90, 20);
+            StrangerFight.rosesForTests();
+            StrangerFight.stillForTests = false;
+            return true;
+        });
+        serverCheck(3, "...its bushes, some rolling", player -> {
+            StrangerFight.stillForTests = true;
+            var bushes = StrangerFight.roses().lastForTests();
+            return bushes.size() >= 20 && bushes.stream().anyMatch(b -> !b.path().isEmpty());
+        });
+        serverCheck(20, "(its gladioli)", player -> {
+            StrangerFight.roses().clear(player.serverLevel());
+            StrangerFight.gladiusForTests();
+            StrangerFight.stillForTests = false;
+            return true;
+        });
+        serverCheck(3, "...its cracks", player -> {
+            StrangerFight.stillForTests = true;
+            var cast = StrangerFight.gladius().lastForTests();
+            return cast != null && cast.dry() && cast.cracks().size() >= 2;
+        });
+        serverCheck(20, "(its knees: beaten)", player -> {
+            player.getAbilities().invulnerable = false;
+            player.onUpdateAbilities();
+            var stranger = com.omori.omorimod.headspace.LooseStranger.standing();
+            stranger.setHealth(1);
+            stranger.invulnerableTime = 0;
+            stranger.hurt(player.damageSources().playerAttack(player), 10000);
+            return StrangerFight.falling();
+        });
+        serverUntil(60, "the egg's beaten goes", player -> com.omori.omorimod.headspace.LooseStranger.standing() == null);
+        step(1, () -> {
+            mc.options.hideGui = false;
+            com.omori.omorimod.stranger.StrangerDuel.chanceForTests = -1;
+            StrangerFight.stillForTests = false;
+            StrangerFight.holdForTests = false;
+        });
+        commands(1, "blackspace @s reset", "effect clear @s");
+    }
+
+    /** The test camera over the stage, south of {@code of}, looking down at it. */
+    private static void dryCamera(net.minecraft.server.level.ServerPlayer player, Vec3 of) {
+        AABB stage = StrangerFight.stage();
+        flies(player, of.x, stage.minY + 7.5, of.z - 9, 0, 40);
+    }
+
+    /** A row's middle. */
+    private static Vec3 dryRow(com.omori.omorimod.stranger.Tulips.Row row) {
+        Vec3 sum = Vec3.ZERO;
+        for (Vec3 tulip : row.tulips()) {
+            sum = sum.add(tulip);
+        }
+        return sum.scale(1.0 / Math.max(1, row.tulips().size()));
+    }
+
+    /**
      * Under half its HEART (the user, 2026-12-28), a part of its own (-Psections=church_stranger_phase2): see
      * {@link #strangersSecondHalf}.
      */
+
     private static void strangersPhaseTwo(Minecraft mc) {
         section("church_stranger_phase2");
         onItsStage();
@@ -4207,9 +4705,11 @@ final class BlackSpaceFoesTests {
         strangersFight(mc);
         strangersPhaseTwo(mc);
         strangersTulips(mc);
+        strangersDry(mc);
 
 
         section("headspace_decor");
+
         // The Vast Forest's grass and flowers stand up (two crossed pictures each), walked through; the hand-painted
         // grounds (FOREST PLAYGROUND's) no longer show them flat under them.
         commands(1, "fear @s spiders overcome");

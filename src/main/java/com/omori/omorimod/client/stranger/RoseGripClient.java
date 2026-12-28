@@ -29,11 +29,13 @@ public final class RoseGripClient {
 
     private static final class Held {
         final long since, until;
+        final boolean dry;
         long squeezed = -100;
 
-        Held(long since, long until) {
+        Held(long since, long until, boolean dry) {
             this.since = since;
             this.until = until;
+            this.dry = dry;
         }
     }
 
@@ -45,8 +47,9 @@ public final class RoseGripClient {
     static {
         RoseGripPayload.clientHandler = payload -> {
             if (payload.ticks() <= 0) {
-                if (HELD.remove(payload.player()) != null) {
-                    petals(payload.player());
+                Held gone = HELD.remove(payload.player());
+                if (gone != null) {
+                    petals(payload.player(), gone.dry);
                 }
             } else if (payload.squeeze()) {
                 Held held = HELD.get(payload.player());
@@ -55,7 +58,7 @@ public final class RoseGripClient {
                     squeezes++;
                 }
             } else {
-                HELD.put(payload.player(), new Held(ticks, ticks + payload.ticks()));
+                HELD.put(payload.player(), new Held(ticks, ticks + payload.ticks(), payload.dry()));
                 RosesRenderer.taken(payload.from());
             }
         };
@@ -77,6 +80,12 @@ public final class RoseGripClient {
         return new float[]{Mth.clamp(Math.min(t / 10, left / 8), 0, 1), Math.max(0, 1 - (ticks - held.squeezed + partial) / 8), t};
     }
 
+    /** Whether dry ones hold that one (its second phase's). */
+    static boolean dry(UUID id) {
+        Held held = HELD.get(id);
+        return held != null && held.dry;
+    }
+
     /** The stems' colour as they dig in: reddened. */
     static int tint(float digs) {
         int other = 255 - Math.round(115 * digs);
@@ -92,7 +101,8 @@ public final class RoseGripClient {
     }
 
     /** Blue petals thrown off the one let go. */
-    private static void petals(UUID id) {
+    private static void petals(UUID id, boolean dry) {
+
         Minecraft mc = Minecraft.getInstance();
         Player player = mc.level == null ? null : mc.level.getPlayerByUUID(id);
         if (player == null) {
@@ -102,7 +112,10 @@ public final class RoseGripClient {
         for (int i = 0; i < 40; i++) {
             double y = player.getY() + random.nextDouble() * 1.7;
             double angle = random.nextDouble() * Math.PI * 2;
-            mc.level.addParticle(new DustParticleOptions(new Vector3f(0.25F, 0.45F + random.nextFloat() * 0.3F, 0.95F), 1.2F),
+            // (Dry ones crumble to brown.)
+            Vector3f colour = dry ? new Vector3f(0.45F + random.nextFloat() * 0.15F, 0.32F, 0.16F)
+                    : new Vector3f(0.25F, 0.45F + random.nextFloat() * 0.3F, 0.95F);
+            mc.level.addParticle(new DustParticleOptions(colour, 1.2F),
                     player.getX() + Math.cos(angle) * 0.45, y, player.getZ() + Math.sin(angle) * 0.45, Math.cos(angle) * 0.05, -0.02,
                     Math.sin(angle) * 0.05);
         }

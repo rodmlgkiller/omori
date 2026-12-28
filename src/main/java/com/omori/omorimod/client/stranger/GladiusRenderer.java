@@ -11,11 +11,13 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.LightTexture;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.RenderType;
+import net.minecraft.core.particles.BlockParticleOption;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
@@ -37,6 +39,9 @@ public final class GladiusRenderer {
 
     private static final ResourceLocation STEM = texture("gladius_stem"), LEAF = texture("gladius_leaf"), PETAL = texture("gladius_petal"),
             BUD = texture("gladius_bud"), WHITE = texture("white");
+    /** A dry one's (its second phase). */
+    private static final ResourceLocation DRY_STEM = texture("dry_gladius_stem"), DRY_LEAF = texture("dry_gladius_leaf"),
+            DRY_PETAL = texture("dry_gladius_petal"), DRY_BUD = texture("dry_gladius_bud");
     private static final float[] WHOLE = {0, 0, 1, 0, 1, 1, 0, 1};
 
     private record Shown(Gladius.Cast cast, long start) {
@@ -69,7 +74,8 @@ public final class GladiusRenderer {
     }
 
     public static int outForTests() {
-        return (int) SHOWN.stream().flatMap(s -> s.cast.flowers().stream().filter(f -> Gladius.grown(f, ticks - s.start) > 0)).count();
+        return (int) SHOWN.stream().flatMap(s -> s.cast.flowers().stream().filter(f -> Gladius.grown(s.cast, f, ticks - s.start) > 0))
+                .count();
     }
 
     @SubscribeEvent
@@ -87,8 +93,20 @@ public final class GladiusRenderer {
         for (Shown s : SHOWN) {
             long age = ticks - s.start;
             for (Gladius.Flower flower : s.cast.flowers()) {
-                // A few petals shaken off as it opens, and as it goes back down.
                 long t = age - flower.delay();
+                if (s.cast.dry()) {
+                    // Bits of it as it comes out, and as it strikes the floor falling over.
+                    if (t == 1 || t == Gladius.GROWS + Gladius.STANDS_DRY + Gladius.TOPPLES) {
+                        Vec3 top = flower.at().add(Gladius.lean(s.cast, flower, age).scale(Gladius.height(flower) * (t == 1 ? 0.1 : 0.7)));
+                        for (int i = 0; i < 3; i++) {
+                            mc.level.addParticle(new BlockParticleOption(ParticleTypes.BLOCK, Blocks.DEAD_BUSH.defaultBlockState()),
+                                    top.x, top.y + 0.1, top.z, (mc.level.random.nextDouble() - 0.5) * 2, 0.6,
+                                    (mc.level.random.nextDouble() - 0.5) * 2);
+                        }
+                    }
+                    continue;
+                }
+                // A few petals shaken off as it opens, and as it goes back down.
                 if (t == Gladius.GROWS || t == Gladius.GROWS + Gladius.STANDS) {
                     Vec3 top = flower.at().add(Gladius.lean(s.cast, flower).scale(Gladius.height(flower) * 0.7));
                     for (int i = 0; i < 2; i++) {
@@ -123,23 +141,37 @@ public final class GladiusRenderer {
 
         VertexConsumer marks = buffers.getBuffer(RenderType.entityTranslucentEmissive(WHITE));
         for (Shown s : SHOWN) {
-            mark(marks, pose, s.cast, ticks - s.start + partial, light, mc.level);
+            if (s.cast.dry()) {
+                cracks(marks, pose, s.cast, ticks - s.start + partial, light);
+            } else {
+                mark(marks, pose, s.cast, ticks - s.start + partial, light, mc.level);
+            }
         }
         buffers.endBatch(RenderType.entityTranslucentEmissive(WHITE));
 
         // One texture at a time, every flower's part of it.
-        for (ResourceLocation part : new ResourceLocation[]{STEM, LEAF, PETAL, BUD}) {
-            VertexConsumer faces = buffers.getBuffer(RenderType.entityCutoutNoCull(part));
-            for (Shown s : SHOWN) {
-                float age = ticks - s.start + partial;
-                for (Gladius.Flower flower : s.cast.flowers()) {
-                    double grown = Gladius.grown(flower, age);
-                    if (grown > 0.02) {
-                        flower(faces, pose, part, s.cast, flower, grown, light);
+        for (boolean dry : new boolean[]{false, true}) {
+            for (ResourceLocation part : new ResourceLocation[]{STEM, LEAF, PETAL, BUD}) {
+                ResourceLocation skin = !dry ? part : part == STEM ? DRY_STEM : part == LEAF ? DRY_LEAF : part == PETAL ? DRY_PETAL : DRY_BUD;
+                VertexConsumer faces = buffers.getBuffer(RenderType.entityCutoutNoCull(skin));
+                for (Shown s : SHOWN) {
+                    if (s.cast.dry() != dry) {
+                        continue;
+                    }
+                    float age = ticks - s.start + partial;
+                    for (Gladius.Flower flower : s.cast.flowers()) {
+                        double grown = Gladius.grown(s.cast, flower, age);
+                        if (grown > 0.02) {
+                            // (A dry one crumbling: shrinking at its very end.)
+                            double left = dry ? Math.max(0, Math.min(1, (flower.delay() + Gladius.GROWS + Gladius.STANDS_DRY
+                                    + Gladius.TOPPLES + Gladius.LIES - age) / 4)) : 1;
+                            flower(faces, pose, part, s.cast, flower, grown * (0.35 + 0.65 * left),
+                                    Gladius.lean(s.cast, flower, age), light);
+                        }
                     }
                 }
+                buffers.endBatch(RenderType.entityCutoutNoCull(skin));
             }
-            buffers.endBatch(RenderType.entityCutoutNoCull(part));
         }
         poseStack.popPose();
     }
@@ -170,6 +202,33 @@ public final class GladiusRenderer {
             Vec3 back = on(line, at).add(0, 0.006, 0);
             Shapes.beam(out, pose, back.add(side.scale(0.55)), point, 0.04, 0, 0xC0FF4050, light);
             Shapes.beam(out, pose, back.subtract(side.scale(0.55)), point, 0.04, 0, 0xC0FF4050, light);
+        }
+    }
+
+    /** A dry call's cracks on the floor: running out from the blade, a red line along each, flickering. */
+    private static void cracks(VertexConsumer out, PoseStack.Pose pose, Gladius.Cast cast, float age, int light) {
+        float t = age - Gladius.STABS;
+        double last = Gladius.MARKED_DRY + cast.length() * 0.2 + 18 + Gladius.GROWS;
+        if (t < 0 || t > last) {
+            return;
+        }
+        double reach = cast.length() * Math.min(1, t / 5.0);
+        int colour = Math.floorMod((int) (age * 1.9F), 7) < 4 ? 0xF0FF1E2A : 0x90C81420;
+        for (int c = 0; c < cast.cracks().size(); c++) {
+            List<Vec3> crack = cast.cracks().get(c);
+            double along = 0;
+            for (int i = 1; i < crack.size() && along < reach; i++) {
+                Vec3 a = crack.get(i - 1), b = crack.get(i);
+                double piece = Math.hypot(b.x - a.x, b.z - a.z);
+                if (along + piece > reach) {
+                    b = a.lerp(b, (reach - along) / piece);
+                }
+                Vec3 from = a.add(0, 0.014, 0), to = b.add(0, 0.014, 0);
+                Vec3 side = new Vec3(-(to.z - from.z), 0, to.x - from.x).normalize().scale(0.32);
+                Shapes.sprite(out, pose, from.add(side), to.add(side), to.subtract(side), from.subtract(side), WHOLE, 0x38FF1E2A, light);
+                Shapes.beam(out, pose, from, to, 0.045, 0, colour, light);
+                along += piece;
+            }
         }
     }
 
@@ -208,8 +267,9 @@ public final class GladiusRenderer {
 
     /** That part ({@code part}'s texture) of one gladiolus, as far out as it is. */
     private static void flower(VertexConsumer out, PoseStack.Pose pose, ResourceLocation part, Gladius.Cast cast, Gladius.Flower flower,
-                               double grown, int light) {
-        Vec3 foot = flower.at(), way = Gladius.lean(cast, flower);
+                               double grown, Vec3 way, int light) {
+        Vec3 foot = flower.at();
+
         double tall = Gladius.height(flower) * grown, size = flower.size();
         Vec3[] across = Shapes.across(way, 0);
         // Its upper side: where the blossoms open.

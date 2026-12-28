@@ -1,6 +1,7 @@
 package com.omori.omorimod.stranger;
 
 import com.omori.omorimod.headspace.StrangerPlayer;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
@@ -80,7 +81,68 @@ public final class CactusField {
         }
     }
 
+    /**
+     * Its second phase's (dry, the user, 2026-12-28: harder and more disorderly): broken rings about it, the rest over the
+     * stage, and some right where each of {@code targets} stands (marked red long enough to step away), all coming up
+     * when they will; each bursting on its own after a while, or at a blow.
+     */
+    public void callDry(StrangerPlayer stranger, StrangerArena arena, RandomSource random, List<ServerPlayer> targets) {
+        double floor = arena.ground(stranger.getX(), stranger.getZ(), stranger.getY());
+        middle = new Vec3(stranger.getX(), Double.isNaN(floor) ? stranger.getY() : floor, stranger.getZ());
+        List<Vec3> spots = new ArrayList<>();
+        // (The wait before each comes up, and how long it stands before it bursts.)
+        List<int[]> times = new ArrayList<>();
+        for (ServerPlayer target : targets) {
+            Vec3 feet = target.position();
+            for (int i = 0; i < 3; i++) {
+                double angle = random.nextDouble() * Math.PI * 2, far = i == 0 ? 0 : 1.3 + random.nextDouble() * 0.7;
+                dry(spots, times, feet.x + Math.cos(angle) * far, feet.z + Math.sin(angle) * far, arena, 10, 26 + random.nextInt(50));
+            }
+        }
+        for (int ring = 0; ring < 2; ring++) {
+            int count = ring == 0 ? 13 : 17;
+            double far = ring == 0 ? 1.7 : 3.4, turned = random.nextDouble();
+            for (int i = 0; i < count; i++) {
+                double angle = turned + i * Math.PI * 2 / count, out = far + (random.nextDouble() - 0.5) * (ring == 0 ? 0.4 : 1.1);
+                if (random.nextInt(ring == 0 ? 4 : 3) == 0) {
+                    continue;
+                }
+                dry(spots, times, middle.x + Math.cos(angle) * out, middle.z + Math.sin(angle) * out, arena, random.nextInt(24),
+                        160 + random.nextInt(240));
+            }
+        }
+        AABB box = arena.scatter(middle);
+        for (int tries = 0, added = 0; tries < 700 && added < 40; tries++) {
+            double x = box.minX + 0.7 + random.nextDouble() * (box.getXsize() - 1.4),
+                    z = box.minZ + 0.7 + random.nextDouble() * (box.getZsize() - 1.4);
+            if (Math.hypot(x - middle.x, z - middle.z) < 4.2 || spots.stream().anyMatch(s -> Math.hypot(s.x - x, s.z - z) < 1.8)) {
+                continue;
+            }
+            if (dry(spots, times, x, z, arena, random.nextInt(40), 30 + random.nextInt(200))) {
+                added++;
+            }
+        }
+        for (int i = 0; i < spots.size(); i++) {
+            int marked = MARKS + times.get(i)[0];
+            cacti.add(StrangerCactus.dryAt(stranger, spots.get(i), marked, STANDS + random.nextInt(STANDS_MORE + 1),
+                    marked + StrangerCactus.RISES + times.get(i)[1]));
+        }
+    }
+
+    /** A dry one's spot at (x, z), if there is ground there and no other too near. */
+    private boolean dry(List<Vec3> spots, List<int[]> times, double x, double z, StrangerArena arena, int wait, int stands) {
+        double y = arena.holds(x, z, 0.4) ? arena.ground(x, z, middle.y) : Double.NaN;
+        if (Double.isNaN(y) || Math.hypot(x - middle.x, z - middle.z) < 0.9
+                || spots.stream().anyMatch(s -> Math.hypot(s.x - x, s.z - z) < 0.85)) {
+            return false;
+        }
+        spots.add(new Vec3(x, y, z));
+        times.add(new int[]{wait, stands});
+        return true;
+    }
+
     /** A ring of up to {@code count} at {@code far} about the middle, {@code gaps} of them left out; on the ground only. */
+
     private void ring(List<Vec3> spots, List<Integer> waits, int count, double far, double turned, int gaps, StrangerArena arena,
                       RandomSource random, int wait) {
         int first = random.nextInt(count);

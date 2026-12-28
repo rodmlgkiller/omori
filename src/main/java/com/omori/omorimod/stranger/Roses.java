@@ -39,6 +39,10 @@ import java.util.UUID;
  * <p>
  * The server keeps the bushes and the grips and does their harm; each client draws them (client/stranger/RosesRenderer,
  * RoseGripClient).
+ * <p>
+ * Dry (its second phase, the user, 2026-12-28: harder and more disorderly): more of them, wider, coming up when they
+ * will; some tear loose and roll about the floor like tumbleweeds, bouncing off the stage's edges, toward whom they are
+ * after. A dry one holds for less, but its thorns dig in at a jump too, not only at an attack.
  */
 public final class Roses {
 
@@ -50,20 +54,69 @@ public final class Roses {
     public static final double RADIUS = 6.2, REACH = 0.45, TALL = 0.95;
     /** Between two punishments of one gripped (ticks): one attack is punished once. */
     private static final int ONCE = 8;
+    /** Dry: ticks up before it rolls; up if it stays; between two points of its way; crumbling; how long its grip holds. */
+    public static final int STAYS_DRY = 10, STILL_DRY = 26, ROLLS_EVERY = 5, CRUMBLES = 8, GRIPS_DRY = 200;
+    /** Dry: blocks about STRANGER; as many rolling a call at most; blocks a tick they roll; how near one catches. */
+    public static final double RADIUS_DRY = 8, ROLL_SPEED = 0.24, ROLL_REACH = 0.55;
+    private static final int ROLLERS = 9, ROLL_POINTS = 11;
 
-    /** One bush: on the boards at {@code at}, marked {@code delay} ticks after the call, its seed. */
-    public record Bush(Vec3 at, int delay, int seed) {
+    /**
+     * One bush: on the boards at {@code at}, marked {@code delay} ticks after the call, its seed; dry ones their way as
+     * they roll ({@code path}: a point every ROLLS_EVERY ticks; none: it stays).
+     */
+    public record Bush(Vec3 at, int delay, int seed, boolean dry, List<Vec3> path) {
+
+        public Bush(Vec3 at, int delay, int seed) {
+            this(at, delay, seed, false, List.of());
+        }
 
         /** How far up it is {@code age} ticks after the call (0..1). */
         public double up(float age) {
             float t = age - delay - MARKED;
-            if (t <= 0 || t >= GROWS + STAYS + SINKS) {
+            if (t <= 0 || t >= ends()) {
                 return 0;
             }
             if (t < GROWS) {
                 return t / GROWS;
             }
-            return t < GROWS + STAYS ? 1 : 1 - (t - GROWS - STAYS) / SINKS;
+            if (dry && !path.isEmpty()) {
+                float rolls = GROWS + STAYS_DRY + rollTicks();
+                return t < rolls ? 1 : 1 - (t - rolls) / CRUMBLES;
+            }
+            float stays = dry ? STILL_DRY : STAYS;
+            return t < GROWS + stays ? 1 : 1 - (t - GROWS - stays) / SINKS;
+        }
+
+        /** Ticks from the end of its mark's wait till it is gone. */
+        private int ends() {
+            return GROWS + (!dry ? STAYS + SINKS : path.isEmpty() ? STILL_DRY + SINKS : STAYS_DRY + rollTicks() + CRUMBLES);
+
+        }
+
+        /** Ticks after the call by which it is gone. */
+        public int life() {
+            return delay + MARKED + ends();
+        }
+
+        /** Ticks it rolls. */
+        public int rollTicks() {
+            return path.isEmpty() ? 0 : (path.size() - 1) * ROLLS_EVERY;
+        }
+
+        /** Ticks it has been rolling {@code age} ticks after the call (under 0: not yet). */
+        public float rolled(float age) {
+            return age - delay - MARKED - GROWS - STAYS_DRY;
+        }
+
+        /** Where it is {@code age} ticks after the call. */
+        public Vec3 where(float age) {
+            float t = rolled(age);
+            if (path.isEmpty() || t <= 0) {
+                return at;
+            }
+            int i = (int) (t / ROLLS_EVERY);
+            return i >= path.size() - 1 ? path.get(path.size() - 1)
+                    : path.get(i).lerp(path.get(i + 1), (t - i * ROLLS_EVERY) / ROLLS_EVERY);
         }
     }
 
@@ -83,6 +136,7 @@ public final class Roses {
     private static final class Grip {
         long until;
         long punished;
+        boolean dry;
     }
 
     private final List<Call> calls = new ArrayList<>();
@@ -96,6 +150,22 @@ public final class Roses {
     /** Whether {@code player} is wrapped. */
     public boolean gripped(UUID player) {
         return grips.containsKey(player);
+    }
+
+    /** Whether dry ones hold {@code player}. */
+    public boolean dryGripped(UUID player) {
+        Grip grip = grips.get(player);
+        return grip != null && grip.dry;
+    }
+
+    /** For tests: the bushes of the last call still standing. */
+    public List<Bush> lastForTests() {
+        return calls.isEmpty() ? List.of() : calls.get(calls.size() - 1).bushes;
+    }
+
+    /** For tests: how many ticks old the last call is. */
+    public long ageForTests(ServerLevel level) {
+        return calls.isEmpty() ? -1 : level.getGameTime() - calls.get(calls.size() - 1).start;
     }
 
     /**
@@ -119,6 +189,62 @@ public final class Roses {
         return bushes;
     }
 
+    /**
+     * Its second phase's: marked all about {@code middle}, wider, when they will, and about whom it is after; some of
+     * them rolling off toward {@code toward} (their feet, or null: the middle) as they come up.
+     */
+    public static List<Bush> aimDry(Vec3 middle, Vec3 toward, StrangerArena arena, RandomSource random) {
+        List<Bush> marked = new ArrayList<>();
+        if (toward != null && toward.distanceTo(middle) < RADIUS_DRY + 0.5) {
+            add(marked, toward.x, toward.z, toward.y, middle, arena, random);
+            for (int tries = 0; tries < 30 && marked.size() < 4; tries++) {
+                double angle = random.nextDouble() * Math.PI * 2, far = 1.1 + random.nextDouble() * 1.4;
+                add(marked, toward.x + Math.cos(angle) * far, toward.z + Math.sin(angle) * far, toward.y, middle, arena, random);
+            }
+        }
+        int near = marked.size(), wanted = 30 + random.nextInt(8);
+        for (int tries = 0; tries < 500 && marked.size() < wanted; tries++) {
+            double angle = random.nextDouble() * Math.PI * 2, far = 1.2 + Math.sqrt(random.nextDouble()) * (RADIUS_DRY - 1.2);
+            add(marked, middle.x + Math.cos(angle) * far, middle.z + Math.sin(angle) * far, middle.y, middle, arena, random);
+        }
+        List<Bush> bushes = new ArrayList<>(marked.size());
+        int rollers = 0;
+        Vec3 after = toward == null ? middle : toward;
+        for (int i = 0; i < marked.size(); i++) {
+            Bush bush = marked.get(i);
+            List<Vec3> path = List.of();
+            if (i >= near && rollers < ROLLERS && random.nextInt(3) == 0) {
+                path = roll(bush.at, after, arena, random);
+                rollers += path.isEmpty() ? 0 : 1;
+            }
+            bushes.add(new Bush(bush.at, random.nextInt(36), bush.seed, true, path));
+        }
+        return bushes;
+    }
+
+    /** One's way as it rolls from {@code from} about toward {@code after}, turned back at the edges; empty: nowhere to. */
+    private static List<Vec3> roll(Vec3 from, Vec3 after, StrangerArena arena, RandomSource random) {
+        List<Vec3> path = new ArrayList<>(List.of(from));
+        double heading = Math.atan2(after.z - from.z, after.x - from.x) + (random.nextDouble() - 0.5) * 2.0;
+        Vec3 at = from;
+        for (int i = 1; i < ROLL_POINTS; i++) {
+            double step = ROLL_SPEED * ROLLS_EVERY;
+            Vec3 next = at.add(Math.cos(heading) * step, 0, Math.sin(heading) * step);
+            if (!arena.holds(next.x, next.z, 0.6)) {
+                heading += Math.PI + (random.nextDouble() - 0.5) * 1.2;
+                next = at.add(Math.cos(heading) * step, 0, Math.sin(heading) * step);
+            }
+            double ground = arena.holds(next.x, next.z, 0.6) ? arena.ground(next.x, next.z, at.y) : Double.NaN;
+            if (Double.isNaN(ground) || Math.abs(ground - at.y) > 1.05) {
+                break;
+            }
+            at = new Vec3(next.x, ground, next.z);
+            path.add(at);
+            heading += (random.nextDouble() - 0.5) * 0.8;
+        }
+        return path.size() < 3 ? List.of() : path;
+    }
+
     /** One more bush at (x, z) on the ground about height {@code near}, if on it and not on another's. */
     private static void add(List<Bush> bushes, double x, double z, double near, Vec3 middle, StrangerArena arena, RandomSource random) {
         if (!arena.holds(x, z, 0.4) || bushes.stream().anyMatch(b -> Math.hypot(b.at.x - x, b.at.z - z) < 1.05)) {
@@ -138,14 +264,18 @@ public final class Roses {
         calls.add(new Call(stranger.level().getGameTime(), bushes));
         ServerLevel level = stranger.serverLevel();
         PacketDistributor.sendToPlayersInDimension(level, new RosePayload(bushes));
-        play(level, stranger.position(), "something.se.se_bs_popping", 0.8F, 0.7F);
+        boolean dry = !bushes.isEmpty() && bushes.get(0).dry;
+        play(level, stranger.position(), "something.se.se_bs_popping", 0.8F, dry ? 0.5F : 0.7F);
+        if (dry) {
+            play(level, stranger.position(), "whitespace.mess_paper", 1.0F, 0.6F);
+        }
     }
 
     /** Every tick of the fight: the bushes up and whom they catch; the grips' time. */
     public void tick(StrangerPlayer stranger, List<ServerPlayer> targets) {
         ServerLevel level = stranger.serverLevel();
         long now = level.getGameTime();
-        calls.removeIf(call -> call.bushes.stream().allMatch(b -> now - call.start >= b.delay + MARKED + GROWS + STAYS + SINKS));
+        calls.removeIf(call -> call.bushes.stream().allMatch(b -> now - call.start >= b.life()));
         for (Call call : calls) {
             float age = now - call.start;
             for (int i = 0; i < call.bushes.size(); i++) {
@@ -160,8 +290,18 @@ public final class Roses {
                 if (call.taken[i] || bush.up(age) <= 0.3) {
                     continue;
                 }
+                if (bush.dry && !bush.path.isEmpty() && bush.rolled(age) > 0 && bush.rolled(age) < bush.rollTicks()) {
+                    Vec3 at = bush.where(age);
+                    if (now % 3 == 0) {
+                        level.sendParticles(com.omori.omorimod.effect.ModParticles.STAGE_DUST.get(), at.x, at.y + 0.08, at.z, 3, 0.15,
+                                0.02, 0.15, 0.04);
+                    }
+                    if ((now + i * 3) % 16 == 0) {
+                        play(level, at, "whitespace.mess_paper", 0.35F, 1.3F);
+                    }
+                }
                 for (ServerPlayer target : targets) {
-                    if (!grips.containsKey(target.getUUID()) && touches(target, bush, bush.up(age))) {
+                    if (!grips.containsKey(target.getUUID()) && touches(target, bush, age)) {
                         call.taken[i] = true;
                         grip(stranger, target, bush);
                         break;
@@ -182,22 +322,25 @@ public final class Roses {
         }
     }
 
-    /** Whether a bush so far up reaches {@code whom}. */
-    public static boolean touches(ServerPlayer whom, Bush bush, double up) {
+    /** Whether a bush reaches {@code whom} {@code age} ticks after its call (a rolling one where it is then). */
+    public static boolean touches(ServerPlayer whom, Bush bush, float age) {
         AABB box = whom.getBoundingBox().inflate(0.05);
-        return box.intersects(new AABB(bush.at.x - REACH, bush.at.y, bush.at.z - REACH, bush.at.x + REACH, bush.at.y + TALL * up,
-                bush.at.z + REACH));
+        Vec3 at = bush.where(age);
+        double reach = bush.dry && bush.rolled(age) > 0 && !bush.path.isEmpty() ? ROLL_REACH : REACH;
+        return box.intersects(new AABB(at.x - reach, at.y, at.z - reach, at.x + reach, at.y + TALL * bush.up(age), at.z + reach));
     }
 
     /** It wraps {@code target}: ATTACK and SPEED one tier down for a minute; held for 15 seconds. */
     private void grip(StrangerPlayer stranger, ServerPlayer target, Bush bush) {
         ServerLevel level = stranger.serverLevel();
         Grip grip = new Grip();
-        grip.until = level.getGameTime() + GRIPS;
+        grip.dry = bush.dry;
+        int holds = grip.dry ? GRIPS_DRY : GRIPS;
+        grip.until = level.getGameTime() + holds;
         grips.put(target.getUUID(), grip);
         StatDowns.lower(target, ModEffects.ATTACK_DOWN, 1, stranger);
         StatDowns.lower(target, ModEffects.SPEED_DOWN, 1, stranger, false);
-        PacketDistributor.sendToPlayersInDimension(level, new RoseGripPayload(target.getUUID(), GRIPS, false, bush.at));
+        PacketDistributor.sendToPlayersInDimension(level, new RoseGripPayload(target.getUUID(), holds, false, bush.at, grip.dry));
         play(level, target.position(), "blackspace.se.se_red_hands", 0.9F, 1.2F);
         level.playSound(null, target.getX(), target.getY(), target.getZ(), SoundEvents.SWEET_BERRY_BUSH_PICK_BERRIES,
                 SoundSource.HOSTILE, 1.0F, 0.7F);
@@ -215,7 +358,7 @@ public final class Roses {
         if (player.hurt(OmoriDamageTypes.roseThorns(stranger), StrangerFight.hitOn(player, StrangerFight.ROSE))) {
             StrangerFight.bleed(player, stranger);
             PacketDistributor.sendToPlayersInDimension(level,
-                    new RoseGripPayload(player.getUUID(), (int) (grip.until - now), true, player.position()));
+                    new RoseGripPayload(player.getUUID(), (int) (grip.until - now), true, player.position(), grip.dry));
             level.playSound(null, player.getX(), player.getY() + 1, player.getZ(), SoundEvents.SWEET_BERRY_BUSH_PICK_BERRIES,
                     SoundSource.HOSTILE, 0.9F, 0.55F);
             level.sendParticles(ParticleTypes.DAMAGE_INDICATOR, player.getX(), player.getY() + 1, player.getZ(), 4, 0.25, 0.3, 0.25, 0.1);
@@ -224,7 +367,8 @@ public final class Roses {
 
     private void release(ServerLevel level, UUID id, ServerPlayer player) {
         grips.remove(id);
-        PacketDistributor.sendToPlayersInDimension(level, new RoseGripPayload(id, 0, false, Vec3.ZERO));
+        PacketDistributor.sendToPlayersInDimension(level, new RoseGripPayload(id, 0, false, Vec3.ZERO, false));
+
         if (player != null) {
             play(level, player.position(), "blackspace.se.se_tree_rustle", 0.6F, 1.6F);
         }

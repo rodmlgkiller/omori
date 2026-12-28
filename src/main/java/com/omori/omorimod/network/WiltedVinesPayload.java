@@ -33,6 +33,7 @@ public record WiltedVinesPayload(List<WiltedVines.Vine> vines) implements Custom
                     buf.writeVec3(vine.to());
                     buf.writeVarInt(vine.delay());
                     buf.writeInt(vine.seed());
+                    buf.writeBoolean(vine.dry());
                 }
             },
             buf -> {
@@ -40,8 +41,8 @@ public record WiltedVinesPayload(List<WiltedVines.Vine> vines) implements Custom
                 List<WiltedVines.Vine> vines = new ArrayList<>(count);
                 for (int i = 0; i < count; i++) {
                     Vec3 from = buf.readVec3(), to = buf.readVec3();
-                    int delay = buf.readVarInt();
-                    vines.add(new WiltedVines.Vine(from, to, delay, buf.readInt()));
+                    int delay = buf.readVarInt(), seed = buf.readInt();
+                    vines.add(new WiltedVines.Vine(from, to, delay, seed, buf.readBoolean()));
                 }
                 return new WiltedVinesPayload(vines);
             });

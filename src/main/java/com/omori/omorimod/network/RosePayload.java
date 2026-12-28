@@ -32,6 +32,9 @@ public record RosePayload(List<Roses.Bush> bushes) implements CustomPacketPayloa
                     buf.writeVec3(bush.at());
                     buf.writeVarInt(bush.delay());
                     buf.writeInt(bush.seed());
+                    buf.writeBoolean(bush.dry());
+                    buf.writeVarInt(bush.path().size());
+                    bush.path().forEach(buf::writeVec3);
                 }
             },
             buf -> {
@@ -39,11 +42,18 @@ public record RosePayload(List<Roses.Bush> bushes) implements CustomPacketPayloa
                 List<Roses.Bush> bushes = new ArrayList<>(count);
                 for (int i = 0; i < count; i++) {
                     Vec3 at = buf.readVec3();
-                    int delay = buf.readVarInt();
-                    bushes.add(new Roses.Bush(at, delay, buf.readInt()));
+                    int delay = buf.readVarInt(), seed = buf.readInt();
+                    boolean dry = buf.readBoolean();
+                    int points = Math.min(buf.readVarInt(), 32);
+                    List<Vec3> path = new ArrayList<>(points);
+                    for (int k = 0; k < points; k++) {
+                        path.add(buf.readVec3());
+                    }
+                    bushes.add(new Roses.Bush(at, delay, seed, dry, path));
                 }
                 return new RosePayload(bushes);
             });
+
 
     /** Set by the client (client/stranger/RosesRenderer). */
     public static Consumer<RosePayload> clientHandler = payload -> {

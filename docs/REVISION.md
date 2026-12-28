@@ -3117,3 +3117,39 @@ Test: `church_stranger_tulips` (new), and `church_stranger_fight`: its "left to 
 starts from the fight's first timers (`freshForTests`), for the cacti were not always reached in its 90 s.
 Sheet: docs/stranger/church_18_tulips.png.
 
+## STRANGER's second phase: its plants dried, harder and disordered (2026-12-28)
+
+The user: "ahora en la fase 2 que comenzara cuando stranger tenga el seomthing despues de la animacion de los 3 clases,
+podrias hacer una version con las plantas secas lo que cambiara el funcionamiento de las habilidades para hacerlos mas
+difficiles y desordenados, te dejo a tu criterio efectos sonidos y patrones que consideres"
+
+- It begins as the SOMETHING comes out round its hips (the end of the STAB scene; `StrangerFight.dry()` = its duel's
+  `wrapped`): brown dust and dead twigs off it, rustling; dead leaves drifting about it from then on
+  (`client/stranger/DryAirRenderer`). It lasts the rest of the fight; a fight begun again starts fresh.
+- Its pace (`StrangerBrain.dryCall`): any skill that is ready, at random (no fixed order), each back 35 % sooner, a
+  shorter pause, and 30 % of the time another right on its heels. Same harm a hit, same JUICE (50 each), its cacti
+  still its last.
+- **Vines** (dry_vine/thorn/leaf textures): 14 to 20 in bursts (was 9 to 14), quicker (their thread 0.55 s, was 0.8),
+  almost half out of the boards a few blocks about OMORI, half leading where it goes. They do not draw back: after a
+  moment they snap, splinters flying, and hurt about the tip (75 % of a vine).
+- **Cacti**: broken rings with gaps, more scattered, three right where OMORI stands (marked 1.5 s, and the soonest to
+  burst); each bursts on its own (a red ring and a rattle 0.8 s before), its needles 2.2 blocks, at times lighting the
+  next; a blow lights one (0.5 s after a charged one, 0.8 s after another): they cannot be cut down.
+- **Gladioli**: the blade splits the boards into three jagged cracks and their branches; dead gladioli along them, in no
+  order, stand 1.1 s, then snap over and lie where they fall before they crumble.
+- **Roses**: about one and a half times as many, over 8 blocks; some tear loose after half a second and roll about like
+  tumbleweeds up to 2.5 s, turned back at the edges; the rest stay 1.3 s. The grip is shorter (10 s, was 15) but the
+  thorns dig in at a jump too, not only at an attack.
+- **Tulips**: two sweeps crossing (one along the stage, one across, 0.8 s apart), their rows at uneven times and hops,
+  now and then one back, with holes that move from row to row; heads hung and petals gone.
+- Out of its egg all of it works the same over the ground.
+
+Decisions taken alone, to review:
+- Harm a hit as in the first phase: harder by pattern and pace only.
+- Its GARDEN SHEARS and parries unchanged.
+- The dry grip shorter because the jump now counts.
+- Dry cacti cannot be broken (a blow only sets them off sooner).
+- The skills' numbers (pace, counts, how long) are mine.
+
+Test: `church_stranger_dry` (new), and `church_stranger_fight`, `church_stranger_phase2`, `church_stranger_tulips` run
+again. Sheet: docs/stranger/church_19_dry.png.
