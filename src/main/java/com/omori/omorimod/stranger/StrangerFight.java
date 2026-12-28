@@ -83,9 +83,11 @@ public final class StrangerFight {
     /**
      * Of the HEART of an OMORI of that level, what one hit takes from it: a cut of the shears, a vine (each way it goes),
      * a cactus' prick, a gladiolus (nothing taken off it), its roses' thorns (each attack of one they wrap), a row of its
-     * tulips coming up under one (each times STRESSED OUT's ATTACK: 12%, 7%, 6%, 18%, 5%, 8%).
+     * tulips coming up under one (each times STRESSED OUT's ATTACK: 12%, 7%, 6%, 18%, 5%, 8%); a petal of its sunflowers
+     * (5%).
      */
-    public static final float SHEARS = 0.10F, VINE = 0.06F, CACTUS = 0.05F, GLADIUS = 0.15F, ROSE = 0.04F, TULIPS = 0.07F;
+    public static final float SHEARS = 0.10F, VINE = 0.06F, CACTUS = 0.05F, GLADIUS = 0.15F, ROSE = 0.04F, TULIPS = 0.07F,
+            PETAL = 0.04F;
     /** How long one pricked or impaled bleeds (ticks: the user's 5 seconds). */
     public static final int BLEEDS = 100;
     /** Ticks: standing before it fights; with nobody there before it begins again; going to pieces once beaten. */
@@ -101,6 +103,7 @@ public final class StrangerFight {
     private static final Gladius GLADII = new Gladius();
     private static final Roses ROSES = new Roses();
     private static final Tulips TULIP_ROWS = new Tulips();
+    private static final SunflowerPatch SUNFLOWERS = new SunflowerPatch();
     private static final StrangerDuel DUEL = new StrangerDuel();
     @Nullable
     private static StrangerPlayer one;
@@ -148,6 +151,10 @@ public final class StrangerFight {
 
     public static Tulips tulips() {
         return TULIP_ROWS;
+    }
+
+    public static SunflowerPatch sunflowers() {
+        return SUNFLOWERS;
     }
 
     public static StrangerDuel duel() {
@@ -381,11 +388,13 @@ public final class StrangerFight {
                 || source.typeHolder().unwrapKey().filter(k -> k.location().getPath().startsWith("skill")).isPresent();
     }
 
-    /** A cactus struck: how charged the attack is (gone by the time the hit comes). */
+    /** A cactus or a sunflower struck: how charged the attack is (gone by the time the hit comes). */
     @SubscribeEvent
     public static void onAttack(AttackEntityEvent event) {
         if (event.getTarget() instanceof StrangerCactus cactus) {
             cactus.charged(event.getEntity().getAttackStrengthScale(0.5F));
+        } else if (event.getTarget() instanceof StrangerSunflower flower) {
+            flower.charged(event.getEntity().getAttackStrengthScale(0.5F));
         }
     }
 
@@ -409,10 +418,18 @@ public final class StrangerFight {
         }
     }
 
-    /** For tests: how many times it has called its vines, cacti, gladioli, roses and tulips up. */
+    /** For tests: how many times it has called its vines, cacti, gladioli, roses, tulips and sunflowers up. */
     public static int[] callsForTests() {
-        return brain == null ? new int[5]
-                : new int[]{brain.casts(), brain.cactiCalls(), brain.gladiusCalls(), brain.roseCalls(), brain.tulipCalls()};
+        return brain == null ? new int[6] : new int[]{brain.casts(), brain.cactiCalls(), brain.gladiusCalls(), brain.roseCalls(),
+                brain.tulipCalls(), brain.sunflowerCalls()};
+    }
+
+    /** For tests: its sunflowers now. */
+    public static void sunflowersForTests() {
+        fullForTests();
+        if (brain != null) {
+            brain.sunflowersNow();
+        }
     }
 
     /** For tests: its skills' timers as at the fight's start. */
@@ -509,14 +526,19 @@ public final class StrangerFight {
         over();
         clearSkills(stranger.serverLevel());
         CACTI.clear();
+        SUNFLOWERS.clear(stranger.serverLevel());
     }
 
-    /** What it called up and has no body of its own (the vines, the gladioli, the roses, the tulips): gone. */
+    /**
+     * What it called up and has no body of its own (the vines, the gladioli, the roses, the tulips): gone; its sunflowers
+     * back into the floor, their petals and little ones gone.
+     */
     static void clearSkills(ServerLevel level) {
         VINES.clear(level);
         GLADII.clear(level);
         ROSES.clear(level);
         TULIP_ROWS.clear(level);
+        SUNFLOWERS.sink(level);
     }
 
     /** The bar and what it does put away. */
@@ -573,6 +595,8 @@ public final class StrangerFight {
 
     @SubscribeEvent
     public static void onServerTick(ServerTickEvent.Post event) {
+        // (Its sunflowers go on by themselves until they are gone: sinking once it is beaten too.)
+        SUNFLOWERS.tick();
         StrangerPlayer stranger = ChurchStranger.standing() != null ? ChurchStranger.standing() : LooseStranger.standing();
         if (stranger == null || stranger.isRemoved() || stranger != one) {
             if (one != null) {
@@ -580,6 +604,7 @@ public final class StrangerFight {
                 over();
                 clearSkills(one.serverLevel());
                 CACTI.clear();
+                SUNFLOWERS.clear(one.serverLevel());
                 falling = 0;
             }
             one = stranger == null || stranger.isRemoved() ? null : stranger;
@@ -640,6 +665,7 @@ public final class StrangerFight {
         over();
         if (one != null) {
             clearSkills(one.serverLevel());
+            SUNFLOWERS.clear(one.serverLevel());
         }
         CACTI.clear();
         falling = 0;

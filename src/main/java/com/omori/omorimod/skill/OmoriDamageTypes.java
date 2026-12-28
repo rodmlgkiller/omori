@@ -55,6 +55,8 @@ public final class OmoriDamageTypes {
     public static final ResourceKey<DamageType> WILTED_VINES = key("wilted_vines");
     /** A prick of STRANGER's cactus (stranger/StrangerCactus): after OMORI's DEFENSE already too. */
     public static final ResourceKey<DamageType> CACTUS = key("cactus");
+    /** A petal of STRANGER's sunflowers (stranger/StrangerPetal): after OMORI's DEFENSE already. */
+    public static final ResourceKey<DamageType> PETAL = key("petal");
     /** One of STRANGER's gladioli (stranger/Gladius): nothing of armor or DEFENSE takes any of it away. */
     public static final ResourceKey<DamageType> GLADIUS = key("gladius");
     /** A row of STRANGER's tulips coming up under one (stranger/Tulips): after OMORI's DEFENSE already. */
@@ -112,6 +114,12 @@ public final class OmoriDamageTypes {
     public static DamageSource cactus(Entity cactus, Entity stranger) {
         return new DamageSource(cactus.level().registryAccess().registryOrThrow(Registries.DAMAGE_TYPE).getHolderOrThrow(CACTUS),
                 cactus, stranger);
+    }
+
+    /** A petal of {@code stranger}'s sunflowers ({@code stranger} null: nobody's any more). */
+    public static DamageSource petal(Entity petal, Entity stranger) {
+        return new DamageSource(petal.level().registryAccess().registryOrThrow(Registries.DAMAGE_TYPE).getHolderOrThrow(PETAL),
+                petal, stranger);
     }
 
     /** A gladiolus of {@code stranger}'s: credited to it, but no blow of its hand's. */

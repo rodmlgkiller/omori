@@ -19,6 +19,9 @@ public final class StrangerFightClient {
     @SubscribeEvent
     public static void renderers(EntityRenderersEvent.RegisterRenderers event) {
         event.registerEntityRenderer(StrangerEntities.CACTUS.get(), CactusRenderer::new);
+        event.registerEntityRenderer(StrangerEntities.SUNFLOWER.get(), SunflowerRenderer::new);
+        event.registerEntityRenderer(StrangerEntities.PETAL.get(), PetalRenderer::new);
+        event.registerEntityRenderer(StrangerEntities.LITTLE_ONE.get(), LittleOneRenderer::new);
     }
 
     /** (Under everything on the screen: the frame of thorns round the view, not over its bars.) */

@@ -56,6 +56,16 @@ public class FightArt {
         write(dried(tulipStem(), STRAW, 10, 0, 0), "effect/dry_tulip_stem.png");
         write(dried(tulipLeaf(), BROWN, 11, 3, 0.2), "effect/dry_tulip_leaf.png");
         write(dried(tulipPetal(), IVORY, 12, 2, 0.35), "effect/dry_tulip_petal.png");
+
+        // Its SUNFLOWERS, and the same dried: black.
+        write(sunflowerStem(), "effect/sunflower_stem.png");
+        write(sunflowerLeaf(), "effect/sunflower_leaf.png");
+        write(sunflowerPetal(), "effect/sunflower_petal.png");
+        write(sunflowerSeeds(), "effect/sunflower_seeds.png");
+        write(dried(sunflowerStem(), BLACKSTEM, 13, 0, 0), "effect/dry_sunflower_stem.png");
+        write(dried(sunflowerLeaf(), BLACKLEAF, 14, 4, 0.35), "effect/dry_sunflower_leaf.png");
+        write(dried(sunflowerPetal(), BLACKPETAL, 15, 1, 0.4), "effect/dry_sunflower_petal.png");
+        write(dried(sunflowerSeeds(), BLACKSEEDS, 16, 0, 0), "effect/dry_sunflower_seeds.png");
     }
 
     // ---------------------------------------------------------------- DRY (the second phase: all of it withered)
@@ -66,7 +76,12 @@ public class FightArt {
             MAUVE = {0xFF1C1010, 0xFF33201E, 0xFF52332F, 0xFF6C473B, 0xFF8A6448},
             BARK = {0xFF1E1812, 0xFF3A2E22, 0xFF55432F, 0xFF6B5540, 0xFF94816A},
             SLATE = {0xFF161821, 0xFF2B3045, 0xFF4A5270, 0xFF6B6F80, 0xFF8F7F66},
-            IVORY = {0xFF2C2418, 0xFF5C4C30, 0xFF8D7A52, 0xFFB9A77F, 0xFFD8CCA8};
+            IVORY = {0xFF2C2418, 0xFF5C4C30, 0xFF8D7A52, 0xFFB9A77F, 0xFFD8CCA8},
+            // (Its sunflowers', black (the user's "seran negros"), a grey left in their lights so they read on the stage.)
+            BLACKSTEM = {0xFF030303, 0xFF0B0B0C, 0xFF141416, 0xFF202023, 0xFF2F2F33},
+            BLACKLEAF = {0xFF030303, 0xFF09090A, 0xFF111113, 0xFF1B1B1E, 0xFF29292D},
+            BLACKPETAL = {0xFF040404, 0xFF0C0C0D, 0xFF161618, 0xFF242427, 0xFF38383E},
+            BLACKSEEDS = {0xFF000000, 0xFF060606, 0xFF0C0C0D, 0xFF151517, 0xFF232326};
 
     /**
      * A drawing of ours dried: its lights and darks in {@code ramp}'s colours, flecked, {@code holes} eaten out of it and
@@ -241,6 +256,106 @@ public class FightArt {
                 "...oo...",
                 "..mmmm.."};
         return drawn(shape, new char[]{'#', 'o', 'm'}, new int[]{rgb(246, 242, 228), rgb(214, 200, 168), rgb(116, 96, 68)});
+    }
+
+
+    // ---------------------------------------------------------------- SUNFLOWER
+
+    /** A sunflower's stem: a rough green, darker at its edges, flecked with its hairs. */
+    static BufferedImage sunflowerStem() {
+        BufferedImage picture = new BufferedImage(8, 16, BufferedImage.TYPE_INT_ARGB);
+        int[] column = {rgb(20, 44, 16), rgb(56, 104, 36), rgb(86, 142, 48), rgb(112, 166, 62), rgb(92, 148, 52), rgb(74, 126, 42),
+                rgb(54, 100, 34), rgb(20, 44, 16)};
+        Random random = new Random(61);
+        for (int y = 0; y < 16; y++) {
+            for (int x = 0; x < 8; x++) {
+                int colour = column[x];
+                if (x > 0 && x < 7 && random.nextInt(8) == 0) {
+                    colour = random.nextBoolean() ? rgb(150, 190, 110) : shade(colour, 0.7);
+                }
+                picture.setRGB(x, y, colour);
+            }
+        }
+        return picture;
+    }
+
+    /** A broad heart of a leaf, its point up: its midrib and side veins pale, lined. */
+    static BufferedImage sunflowerLeaf() {
+        int w = 20, h = 24;
+        boolean[][] in = new boolean[h][w];
+        for (int y = 0; y < h; y++) {
+            double up = 1 - (y + 0.5) / h;
+            // (Two lobes at its foot, broad a third up, drawn out to its point.)
+            double half = up < 0.3 ? 6.0 + 3.6 * Math.sin(up / 0.3 * Math.PI / 2) : 9.6 * (1 - Math.pow((up - 0.3) / 0.7, 1.7));
+            for (int x = 0; x < w; x++) {
+                double off = Math.abs(x + 0.5 - 10);
+                in[y][x] = off <= half && !(up < 0.1 && off < 1.6);
+            }
+        }
+        return lined(in, (x, y) -> {
+            double up = 1 - (y + 0.5) / h, off = x + 0.5 - 10;
+            if (Math.abs(off) < 0.7 && up > 0.08 && up < 0.86) {
+                return rgb(150, 190, 96);
+            }
+            // (Side veins going up and out from the midrib.)
+            double vein = up * 24 - Math.abs(off) * 0.8;
+            if (Math.abs(off) < 7 && up < 0.72 && Math.floorMod((int) Math.floor(vein), 5) == 0) {
+                return rgb(120, 164, 70);
+            }
+            return off < 0 ? rgb(78, 136, 44) : rgb(62, 114, 36);
+        });
+    }
+
+    /** One of its long petals, its point up: yellow, deeper gold at its foot, a crease down it, lined. */
+    static BufferedImage sunflowerPetal() {
+        int w = 10, h = 24;
+        boolean[][] in = new boolean[h][w];
+        for (int y = 0; y < h; y++) {
+            double up = 1 - (y + 0.5) / h;
+            double half = up < 0.5 ? 2.2 + 2.6 * Math.sin(up / 0.5 * Math.PI / 2) : 4.8 * (1 - Math.pow((up - 0.5) / 0.5, 1.4));
+            for (int x = 0; x < w; x++) {
+                in[y][x] = Math.abs(x + 0.5 - 5) <= half + 0.01;
+            }
+        }
+        return lined(in, (x, y) -> {
+            double up = 1 - (y + 0.5) / h, off = x + 0.5 - 5;
+            if (Math.abs(off - 0.5) < 0.6 && up < 0.7) {
+                return rgb(214, 148, 24);
+            }
+            return up < 0.2 ? rgb(206, 128, 18) : up < 0.45 ? rgb(240, 180, 28) : off < 0 ? rgb(252, 214, 50) : rgb(244, 196, 36);
+        });
+    }
+
+    /**
+     * Its round head of seeds: brown, darkest at its middle, each seed a fleck along a spiral, small gold florets round
+     * it, lined; nothing outside the round.
+     */
+    static BufferedImage sunflowerSeeds() {
+        int n = 32;
+        BufferedImage picture = new BufferedImage(n, n, BufferedImage.TYPE_INT_ARGB);
+        double c = n / 2.0;
+        for (int y = 0; y < n; y++) {
+            for (int x = 0; x < n; x++) {
+                double r = Math.hypot(x + 0.5 - c, y + 0.5 - c);
+                if (r > c) {
+                    continue;
+                }
+                int colour = r > c - 1.2 ? rgb(14, 10, 8) : r > c - 3.6 ? ((x + y * 3) % 4 < 2 ? rgb(214, 144, 20) : rgb(170, 100, 14))
+                        : r > 5.5 ? rgb(92, 56, 26) : rgb(58, 34, 18);
+                picture.setRGB(x, y, colour);
+            }
+        }
+        for (int i = 1; i < 120; i++) {
+            double a = i * 2.39996323, r = 1.05 * Math.sqrt(i);
+            int x = (int) Math.floor(c + Math.cos(a) * r), y = (int) Math.floor(c + Math.sin(a) * r);
+            if (r < c - 4 && x >= 0 && y >= 0 && x < n && y < n) {
+                picture.setRGB(x, y, r < 5.5 ? rgb(108, 70, 34) : rgb(150, 100, 46));
+                if (x + 1 < n) {
+                    picture.setRGB(x + 1, y, rgb(34, 20, 10));
+                }
+            }
+        }
+        return picture;
     }
 
 

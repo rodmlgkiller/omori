@@ -3153,3 +3153,51 @@ Decisions taken alone, to review:
 
 Test: `church_stranger_dry` (new), and `church_stranger_fight`, `church_stranger_phase2`, `church_stranger_tulips` run
 again. Sheet: docs/stranger/church_19_dry.png.
+
+## STRANGER's SUNFLOWERS and the LITTLE ONES (2026-12-28)
+
+The user: "Ahora puedes hacer un ataque de girasoles, que generara 1-3 girasoles alejados entre si que apuntaran al
+objetivo y le dispararan ocasionalmente petalos, duraran 40 segundos antes de enterrarse de nuevo, y un golpe cargado los
+cortara rompiendolos, la version seca de estos estara mas oscurecida y lo que hara es que cada 3 segundos se agitara
+dejando caer little ones, una nueva criatura con el sprite extruido de el juego original que buscara moverse hacia
+stranger y al tocarlo stranger recuperara 20 de vida y 50 de juice y desaparecera"
+
+- A new skill of STRANGER's (`stranger/SunflowerPatch`, `StrangerSunflower`): one to three sunflowers come up out of the
+  floor, at least 8 blocks apart where there is room (4 if not), away from it and from whom it fights. Their heads follow
+  the nearest OMORI. It costs 50 of its JUICE like its other skills; first some 8 s into the fight, then every 45 to 60 s,
+  never while one of them is still up.
+- **Petals** (`StrangerPetal`): every 3.5 to 5 s each draws its head back (0.7 s, the warning) and shoots three at it, one
+  after another. 4 % of OMORI's HEART each, after DEFENSE (as a rose's thorn); iframes respected; no parry.
+- They stand 40 s and go back into the floor. A **charged** blow (the attack at 90 % or more) cuts one: its head falls, the
+  stump stays a moment. A weaker blow only sways it.
+- **Dried** (the second phase): black, their leaves and petals hanging and holed; they shoot nothing. Every 3 s each
+  shakes, and one or two LITTLE ONES drop out of its head (at most 8 about at once).
+- **The LITTLE ONES** (`StrangerLittleOne`): OMORI's own picture of one (the "Lil Basil" of its BLACK SPACE, the black
+  mound with an eye: `img/characters/BS_BASIL.png`, the fifth character, walking left), extruded into blocks and stepping
+  through its frames. They crawl to STRANGER; on touching it, STRANGER gets back 20 HEART and 50 JUICE and it is gone. Any
+  blow finishes one.
+- The clash, its knees giving way or the fight over take them all back (the flowers into the floor).
+- Out of its egg, over the ground, the same.
+- The user, the same day: "los little ones no daran nada al matarlos y seran un 50% mas pequeños, y los girasoles secos
+  seran negros". A LITTLE ONE is now 0.45 by 0.3 blocks (drawn at half), and killing one gives nothing: no CLAMS, no
+  message, no experience, no drops (`ClamsUtil.onDeath`, `shouldDropExperience` / `shouldDropLoot`). The dried
+  sunflowers are black, stem to petals, with a little dark grey left in their lights so their shape reads against the
+  black stage; their bits and the petals knocked off a cut one are black too.
+- The sunflowers and their petals are moved on the server by the fight's own tick (`SunflowerPatch.tick`), not by the
+  game's ticking of entities: in one test run the server did not tick what stood in one corner of the stage, and petals
+  hung in the air there. The LITTLE ONES are creatures and still use the game's own.
+
+Art: our own sunflower (`tools/stranger/FightArt.java`); the little one cut out of OMORI's sheet
+(`tools/stranger/LittleOneArt.java`, from the downloaded BS_BASIL.png, 97,452 bytes).
+
+Decisions taken alone, to review:
+- The LITTLE ONES are OMORI's "little ones" of BLACK SPACE (the Lil Basil of THE ABYSS), not another of its creatures.
+- Dried sunflowers only shake and drop: they shoot no petals.
+- One or two little ones a shake, eight at most.
+- Petals: three a shot, every 3.5 to 5 s, 4 % each.
+- A charged blow: 90 % of the attack's cooldown or more.
+- A little one dies of any blow.
+- How often the skill comes (45 to 60 s; sooner in the second phase).
+
+Test: `church_stranger_sunflowers` (new), and `church_stranger_fight`, `church_stranger_phase2`,
+`church_stranger_tulips`, `church_stranger_dry` run again. Sheet: docs/stranger/church_20_sunflowers.png.

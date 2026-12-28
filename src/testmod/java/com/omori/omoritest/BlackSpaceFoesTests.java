@@ -58,6 +58,9 @@ import com.omori.omorimod.headspace.ChurchStranger;
 import com.omori.omorimod.stranger.Gladius;
 import com.omori.omorimod.stranger.Roses;
 import com.omori.omorimod.stranger.StrangerCactus;
+import com.omori.omorimod.stranger.StrangerLittleOne;
+import com.omori.omorimod.stranger.StrangerSunflower;
+import com.omori.omorimod.stranger.SunflowerPatch;
 import com.omori.omorimod.stranger.StrangerFight;
 import com.omori.omorimod.stranger.WiltedVines;
 import com.omori.omorimod.client.SkillWheelScreen;
@@ -498,7 +501,12 @@ final class BlackSpaceFoesTests {
             screenshot("omoritest_fight_cacti_rising.png");
         });
         step(40, () -> screenshot("omoritest_fight_cacti.png"));
-        serverCheck(1, "...all of them up", player -> StrangerFight.cacti().cacti().stream().allMatch(StrangerCactus::stands));
+        serverCheck(1, "...all of them up", player -> {
+            var late = StrangerFight.cacti().cacti().stream().filter(c -> !c.stands()).toList();
+            late.forEach(c -> LOGGER.info("[OMORITEST] not up: tick {}, marked {}, sinks at {}, at {}, its chunk ticking {}", c.tickCount,
+                    c.marked(), c.sinksAt(), c.position(), player.serverLevel().isPositionEntityTicking(c.blockPosition())));
+            return late.isEmpty();
+        });
         commands(1, "gamemode spectator");
         step(1, () -> mc.options.hideGui = true);
         serverCheck(1, "(from over the stage)", player -> {
@@ -591,7 +599,11 @@ final class BlackSpaceFoesTests {
             return true;
         });
         step(12, () -> screenshot("omoritest_fight_cacti_sinking.png"));
-        serverCheck(20, "...back into the boards, and gone", player -> !StrangerFight.cacti().any());
+        serverCheck(20, "...back into the boards, and gone", player -> {
+            StrangerFight.cacti().cacti().forEach(c -> LOGGER.info("[OMORITEST] still up: tick {}, marked {}, sinks at {}, at {}, its chunk ticking {}",
+                    c.tickCount, c.marked(), c.sinksAt(), c.position(), player.serverLevel().isPositionEntityTicking(c.blockPosition())));
+            return !StrangerFight.cacti().any();
+        });
         strangersFlowers(mc);
         strangersDuel(mc);
         // Beaten.
@@ -1870,7 +1882,7 @@ final class BlackSpaceFoesTests {
         // Left to itself: its skills in no order, one on the heels of another.
         commands(1, "gamemode survival");
         step(1, () -> mc.options.hideGui = false);
-        int[] calls = new int[5];
+        int[] calls = new int[6];
         serverCheck(20, "(left to itself)", player -> {
             StrangerFight.tulips().clear(player.serverLevel());
             player.getAbilities().flying = false;
@@ -1883,7 +1895,7 @@ final class BlackSpaceFoesTests {
             player.connection.teleport(stage.getCenter().x, stage.minY, stage.getCenter().z - 6, 0, 12);
             StrangerFight.freshForTests();
             StrangerFight.dryForTests();
-            System.arraycopy(StrangerFight.callsForTests(), 0, calls, 0, 5);
+            System.arraycopy(StrangerFight.callsForTests(), 0, calls, 0, 6);
             StrangerFight.juiceForTests(999);
             StrangerFight.stillForTests = false;
             return true;
@@ -1897,13 +1909,13 @@ final class BlackSpaceFoesTests {
             int[] now = StrangerFight.callsForTests();
             int total = 0, kinds = 0;
             StringBuilder made = new StringBuilder();
-            for (int i = 0; i < 5; i++) {
+            for (int i = 0; i < 6; i++) {
                 int of = now[i] - calls[i];
                 total += of;
                 kinds += of > 0 ? 1 : 0;
                 made.append(of).append(' ');
             }
-            LOGGER.info("[OMORITEST] in 640 ticks of its second phase, vines cacti gladioli roses tulips: {}", made);
+            LOGGER.info("[OMORITEST] in 640 ticks of its second phase, vines cacti gladioli roses tulips sunflowers: {}", made);
             return kinds >= 4 && total >= 7;
         });
 
@@ -1989,6 +2001,455 @@ final class BlackSpaceFoesTests {
             StrangerFight.holdForTests = false;
         });
         commands(1, "blackspace @s reset", "effect clear @s");
+    }
+
+    /**
+     * Its SUNFLOWERS (the user, 2026-12-28), a part of its own (-Psections=church_stranger_sunflowers): one to three,
+     * apart, turned to OMORI, shooting petals; a weak blow sways one, a charged one cuts it; dried, they shake little ones
+     * out that make for STRANGER and give it back HEART and JUICE.
+     */
+    private static void strangersSunflowers(Minecraft mc) {
+        section("church_stranger_sunflowers");
+        onItsStage();
+        int[] juice = new int[1];
+        StrangerSunflower[] one = new StrangerSunflower[2];
+        serverCheck(20, "(STRANGER amid the stage, OMORI before it: three sunflowers)", player -> {
+            sunflowersSetUp(player);
+            SunflowerPatch.countForTests = 3;
+            StrangerFight.sunflowersForTests();
+            juice[0] = JuiceUtil.get(ChurchStranger.standing()).current();
+            StrangerFight.stillForTests = false;
+            return true;
+        });
+        serverCheck(2, "STRANGER calls its sunflowers: three, apart, on the stage, for 50 of its JUICE", player -> {
+            StrangerFight.stillForTests = true;
+            var flowers = StrangerFight.sunflowers().flowers();
+            double nearest = 99;
+            for (var a : flowers) {
+                for (var b : flowers) {
+                    if (a != b) {
+                        nearest = Math.min(nearest, a.distanceTo(b));
+                    }
+                }
+            }
+            LOGGER.info("[OMORITEST] {} sunflowers, nearest two {} apart", flowers.size(), nearest);
+            AABB stage = StrangerFight.stage();
+            return flowers.size() == 3 && nearest >= SunflowerPatch.APART / 2 && flowers.stream().noneMatch(StrangerSunflower::dry)
+                    && flowers.stream().allMatch(f -> stage.contains(f.getX(), stage.minY + 1, f.getZ()))
+                    && JuiceUtil.get(ChurchStranger.standing()).current() == juice[0] - com.omori.omorimod.stranger.StrangerDuel.COST;
+        });
+        // (Seen coming up, from over the stage.)
+        commands(1, "gamemode creative");
+        step(1, () -> mc.options.hideGui = true);
+        serverCheck(1, "(over the stage)", player -> {
+            dryCamera(player, ChurchStranger.standing().position());
+            return true;
+        });
+        for (int i = 0; i < 8; i++) {
+            int frame = i;
+            step(4, () -> screenshot(String.format("omoritest_sun_rise_%02d.png", frame)));
+        }
+        commands(1, "gamemode survival");
+        step(1, () -> mc.options.hideGui = false);
+        serverCheck(20, "(OMORI back before it, resistant)", player -> {
+            player.getAbilities().flying = false;
+            player.onUpdateAbilities();
+            sunflowersSetUp(player);
+            return true;
+        });
+        serverUntil(60, "their heads turn to OMORI", player -> StrangerFight.sunflowers().flowers().stream().allMatch(f -> {
+            Vec3 to = player.getEyePosition().subtract(f.position().add(0, StrangerSunflower.HEAD, 0)).normalize();
+            return StrangerSunflower.way(f.lookYaw(), f.lookPitch()).dot(to) > 0.96;
+        }));
+        int[] petals = new int[1];
+        step(1, () -> petals[0] = com.omori.omorimod.client.stranger.PetalRenderer.drawnForTests());
+        serverUntil(300, "...and shoot petals at it: struck", player -> {
+            player.removeEffect(com.omori.omorimod.effect.ModEffects.BLEEDING);
+            return player.getHealth() < player.getMaxHealth() - 0.01F;
+        });
+        step(1, () -> check("...the petals seen (" + (com.omori.omorimod.client.stranger.PetalRenderer.drawnForTests() - petals[0]) + ")",
+                com.omori.omorimod.client.stranger.PetalRenderer.drawnForTests() > petals[0]));
+        // (A shot seen from where OMORI stands, and from the side of one.)
+        serverCheck(1, "(the nearest to the camera's side)", player -> {
+            var flower = StrangerFight.sunflowers().flowers().stream()
+                    .min(java.util.Comparator.comparingDouble(f -> f.distanceToSqr(player))).orElse(null);
+            one[0] = flower;
+            Vec3 to = player.position().subtract(flower.position()).multiply(1, 0, 1).normalize();
+            Vec3 side = new Vec3(-to.z, 0, to.x);
+            // (From its side and a little before it: its head turned to OMORI is still.)
+            Vec3 aim = flower.position().add(to.scale(1.0));
+            Vec3 at = onStage(flower.position().add(to.scale(1.8)).add(side.scale(3.2)), aim);
+            player.getAbilities().invulnerable = true;
+            player.onUpdateAbilities();
+            player.connection.teleport(at.x, flower.getY(), at.z, yawTo(aim.subtract(at)), -18);
+            return true;
+        });
+        step(1, () -> mc.options.hideGui = true);
+        serverUntil(160, "(its head drawn back)", player -> one[0].age() - one[0].actAt() <= 1);
+        for (int i = 0; i < 18; i++) {
+            int frame = i;
+            step(2, () -> screenshot(String.format("omoritest_sun_shot_%02d.png", frame)));
+        }
+        // (And the whole of a shot from its side: drawn back, then snapping forward with each petal.)
+        commands(1, "gamemode creative");
+        serverCheck(10, "(a shot seen from its side)", player -> {
+            var flower = one[0];
+            Vec3 ahead = StrangerSunflower.way(flower.lookYaw(), 0).multiply(1, 0, 1).normalize();
+            Vec3 side = new Vec3(-ahead.z, 0, ahead.x);
+            flower.lureForTests(flower.position().add(ahead.scale(8)).add(0, 1.1, 0));
+            Vec3 aim = flower.position().add(ahead), at = onStage(aim.add(side.scale(3.8)), aim);
+            flies(player, at.x, flower.getY() + 0.9, at.z, yawTo(aim.subtract(at)), 4);
+            return true;
+        });
+        serverUntil(160, "(its head drawn back, from the side)", player -> one[0].age() - one[0].actAt() <= 1);
+        for (int i = 0; i < 16; i++) {
+            int frame = i;
+            step(2, () -> screenshot(String.format("omoritest_sun_aside_%02d.png", frame)));
+        }
+        serverCheck(1, "(no lure)", player -> {
+            one[0].lureForTests(null);
+            return true;
+        });
+        // (Petals across the view, from the side.)
+        commands(1, "gamemode creative");
+        serverCheck(10, "(petals across the camera)", player -> {
+            var flower = one[0];
+            Vec3 ahead = Vec3.directionFromRotation(0, player.getYRot()), right = new Vec3(-ahead.z, 0, ahead.x);
+            Vec3 from = player.getEyePosition().add(ahead.scale(2.2)).add(right.scale(-2.6)).add(0, -0.3, 0);
+            for (int i = 0; i < 3; i++) {
+                StrangerFight.sunflowers().petalForTests(ChurchStranger.standing(), from.add(0, i * 0.35 - 0.3, i * 0.2), right);
+            }
+            return flower != null;
+        });
+        for (int i = 0; i < 6; i++) {
+            int frame = i;
+            step(1, () -> screenshot(String.format("omoritest_sun_petal_%02d.png", frame)));
+        }
+        commands(1, "gamemode survival");
+        step(1, () -> mc.options.hideGui = false);
+        serverCheck(1, "(OMORI hurtable again)", player -> {
+            player.getAbilities().flying = false;
+            player.getAbilities().invulnerable = false;
+            player.onUpdateAbilities();
+            return true;
+        });
+        // A weak blow only sways it; a charged one cuts it.
+        serverCheck(20, "(beside one: a blow with no charge)", player -> {
+            sunflowersSetUp(player);
+            var flower = one[0];
+            Vec3 at = onStage(flower.position().add(flower.position().subtract(ChurchStranger.standing().position()).multiply(1, 0, 1)
+                    .normalize().scale(-1.6)), flower.position());
+            player.connection.teleport(at.x, flower.getY(), at.z, yawTo(flower.position().subtract(at)), -20);
+            player.resetAttackStrengthTicker();
+            player.attack(flower);
+            return !flower.cut();
+        });
+        serverCheck(40, "...only sways it", player -> !one[0].cut() && !one[0].isRemoved());
+        serverCheck(1, "a charged blow cuts it", player -> {
+            player.attack(one[0]);
+            return one[0].cut();
+        });
+        step(30, () -> check("...seen falling (" + com.omori.omorimod.client.stranger.SunflowerRenderer.fallenForTests() + ")",
+                com.omori.omorimod.client.stranger.SunflowerRenderer.fallenForTests() > 0));
+        serverUntil(60, "...and it is gone", player -> one[0].isRemoved());
+        // (Its fall from the side.)
+        commands(1, "gamemode creative");
+        step(1, () -> mc.options.hideGui = true);
+        serverCheck(1, "(another, seen from its side)", player -> {
+            var flower = StrangerFight.sunflowers().flowers().get(0);
+            one[0] = flower;
+            Vec3 way = StrangerSunflower.way(flower.lookYaw(), 0).multiply(1, 0, 1).normalize();
+            Vec3 side = new Vec3(-way.z, 0, way.x);
+            Vec3 at = onStage(flower.position().add(side.scale(4.2)), flower.position());
+            flies(player, at.x, flower.getY() + 1.0, at.z, yawTo(flower.position().subtract(at)), 6);
+            return true;
+        });
+        step(20, () -> screenshot("omoritest_sun_side.png"));
+        serverCheck(1, "(cut)", player -> {
+            one[0].cut(player.serverLevel(), one[0].lookYaw());
+            return true;
+        });
+        for (int i = 0; i < 12; i++) {
+            int frame = i;
+            step(3, () -> screenshot(String.format("omoritest_sun_cut_%02d.png", frame)));
+        }
+        serverCheck(1, "the last stands its 40 seconds", player -> {
+            var flower = StrangerFight.sunflowers().flowers().stream().filter(f -> !f.cut()).findFirst().orElse(null);
+            one[0] = flower;
+            return flower != null && flower.sinksAt() == StrangerSunflower.RISES + StrangerSunflower.STANDS
+                    && StrangerSunflower.STANDS == 800;
+        });
+        serverCheck(1, "(seen close, from before its face; then into the floor)", player -> {
+            var flower = one[0];
+            if (flower == null) {
+                return false;
+            }
+            Vec3 way = StrangerSunflower.way(flower.lookYaw(), 0).multiply(1, 0, 1).normalize();
+            Vec3 at = onStage(flower.position().add(way.scale(2.9)), flower.position());
+            flies(player, at.x, flower.getY() + 0.8, at.z, yawTo(flower.position().subtract(at)), 2);
+            return true;
+        });
+        step(20, () -> screenshot("omoritest_sun_face.png"));
+        serverCheck(1, "(sinking)", player -> {
+            if (one[0] != null) {
+                one[0].sink();
+            }
+            return one[0] != null;
+        });
+        step(10, () -> screenshot("omoritest_sun_sink.png"));
+        serverUntil(60, "...into the floor, gone", player -> one[0] != null && one[0].isRemoved());
+
+        // Dried: they shake little ones out, which make for STRANGER.
+        commands(1, "gamemode survival");
+        step(1, () -> mc.options.hideGui = false);
+        int[] littleDrawn = new int[1];
+        serverCheck(20, "(its second phase: three dried ones)", player -> {
+            player.getAbilities().flying = false;
+            player.onUpdateAbilities();
+            StrangerFight.sunflowers().flowers().forEach(net.minecraft.world.entity.Entity::discard);
+            sunflowersSetUp(player);
+            StrangerFight.dryForTests();
+            SunflowerPatch.countForTests = 3;
+            StrangerFight.sunflowersForTests();
+            StrangerFight.stillForTests = false;
+            return true;
+        });
+        step(1, () -> littleDrawn[0] = com.omori.omorimod.client.stranger.LittleOneRenderer.drawnForTests());
+        serverCheck(2, "...dried, and darker", player -> {
+            StrangerFight.stillForTests = true;
+            var flowers = StrangerFight.sunflowers().flowers();
+            return flowers.size() == 3 && flowers.stream().allMatch(StrangerSunflower::dry);
+        });
+        serverUntil(150, "they shake and drop LITTLE ONES", player -> !StrangerFight.sunflowers().little().isEmpty());
+        serverCheck(30, "...shooting nothing", player -> {
+            var petal = player.serverLevel().getEntities(com.omori.omorimod.stranger.StrangerEntities.PETAL.get(), p -> true);
+            return petal.isEmpty() && StrangerFight.sunflowers().flowers().stream().allMatch(f -> f.shotForTests() == 0);
+        });
+        step(1, () -> check("...the little ones seen", com.omori.omorimod.client.stranger.LittleOneRenderer.drawnForTests() > littleDrawn[0]));
+        double[] far = new double[1];
+        StrangerLittleOne[] crawler = new StrangerLittleOne[1];
+        serverUntil(100, "(a little one down on the boards, a way from STRANGER)", player -> {
+            var stranger = ChurchStranger.standing();
+            crawler[0] = StrangerFight.sunflowers().little().stream()
+                    .filter(l -> l.onGround() && l.isAlive() && l.distanceTo(stranger) > 4).findFirst().orElse(null);
+            far[0] = crawler[0] == null ? 0 : crawler[0].distanceTo(stranger);
+            return crawler[0] != null;
+        });
+        serverCheck(20, "...makes for STRANGER", player -> {
+            double now = crawler[0].distanceTo(ChurchStranger.standing());
+            LOGGER.info("[OMORITEST] a little one, {} from STRANGER, {} a second later", far[0], now);
+            return crawler[0].isRemoved() || now < far[0] - 0.7;
+        });
+        // (Their pictures: a dried one close, shaking; the little ones about the floor.)
+        commands(1, "gamemode creative");
+        step(1, () -> mc.options.hideGui = true);
+        serverCheck(1, "(a dried one, from its side)", player -> {
+            var flower = StrangerFight.sunflowers().flowers().get(0);
+            one[0] = flower;
+            Vec3 toward = ChurchStranger.standing().position().subtract(flower.position()).multiply(1, 0, 1).normalize();
+            Vec3 side = new Vec3(-toward.z, 0, toward.x);
+            Vec3 aim = flower.position().add(toward.scale(1.5)), at = onStage(aim.add(side.scale(4.5)), aim);
+            flies(player, at.x, flower.getY() + 1.6, at.z, yawTo(aim.subtract(at)), 18);
+            return true;
+        });
+        for (int i = 0; i < 24; i++) {
+            int frame = i;
+            step(3, () -> screenshot(String.format("omoritest_sun_dry_%02d.png", frame)));
+        }
+        serverCheck(1, "(close on a dried one, its head)", player -> {
+            var flower = one[0];
+            Vec3 way = StrangerSunflower.way(flower.lookYaw(), 0).multiply(1, 0, 1).normalize();
+            Vec3 side = new Vec3(-way.z, 0, way.x);
+            Vec3 at = onStage(flower.position().add(way.scale(2.4)).add(side.scale(2.0)), flower.position());
+            flies(player, at.x, flower.getY() + 1.0, at.z, yawTo(flower.position().subtract(at)), 0);
+            return true;
+        });
+        serverUntil(100, "(a shake begins)", player -> one[0].age() - one[0].actAt() <= 1);
+        for (int i = 0; i < 12; i++) {
+            int frame = i;
+            step(2, () -> screenshot(String.format("omoritest_sun_shake_%02d.png", frame)));
+        }
+        serverCheck(1, "(close on a little one)", player -> {
+            var little = StrangerFight.sunflowers().little().stream().filter(l -> l.onGround() && l.isAlive())
+                    .max(java.util.Comparator.comparingDouble(l -> l.distanceToSqr(ChurchStranger.standing()))).orElse(null);
+            crawler[0] = little;
+            if (little == null) {
+                return false;
+            }
+            little.setNoAi(true);
+            Vec3 at = onStage(little.position().add(0.9, 0, 0.9), little.position());
+            flies(player, at.x, little.getY() - 0.6, at.z, yawTo(little.position().subtract(at)), 34);
+            return true;
+        });
+        step(20, () -> screenshot("omoritest_sun_little.png"));
+        serverCheck(1, "(its AI back)", player -> {
+            if (crawler[0] != null) {
+                crawler[0].setNoAi(false);
+            }
+            return true;
+        });
+        // Touching STRANGER: 20 of its HEART and 50 of its JUICE back, and gone.
+        float[] heart = new float[1];
+        commands(1, "gamemode survival");
+        step(1, () -> mc.options.hideGui = false);
+        serverCheck(10, "(STRANGER at 500 HEART and 300 JUICE, a little one brought to it)", player -> {
+            player.getAbilities().flying = false;
+            player.getAbilities().invulnerable = true;
+            player.onUpdateAbilities();
+            var stranger = ChurchStranger.standing();
+            StrangerFight.sunflowers().flowers().forEach(net.minecraft.world.entity.Entity::discard);
+            StrangerFight.sunflowers().little().forEach(net.minecraft.world.entity.Entity::discard);
+            stranger.setHealth(500);
+            StrangerFight.juiceForTests(300);
+            var little = com.omori.omorimod.stranger.StrangerEntities.LITTLE_ONE.get().create(player.serverLevel());
+            little.moveTo(stranger.getX() + 0.4, stranger.getY(), stranger.getZ(), 0, 0);
+            StrangerFight.sunflowers().adoptForTests(stranger, little);
+            crawler[0] = little;
+            return true;
+        });
+        serverUntil(10, "it touches STRANGER: 520 HEART, 350 JUICE, and it is gone", player -> {
+            var stranger = ChurchStranger.standing();
+            LOGGER.info("[OMORITEST] HEART {} JUICE {}", stranger.getHealth(), JuiceUtil.get(stranger).current());
+            return stranger.getHealth() == 520 && JuiceUtil.get(stranger).current() == 350 && crawler[0].isRemoved();
+        });
+        serverCheck(1, "(a little one by OMORI)", player -> {
+            var stranger = ChurchStranger.standing();
+            AABB stage = StrangerFight.stage();
+            var little = com.omori.omorimod.stranger.StrangerEntities.LITTLE_ONE.get().create(player.serverLevel());
+            little.moveTo(player.getX() + 1.2, stage.minY, player.getZ(), 0, 0);
+            StrangerFight.sunflowers().adoptForTests(stranger, little);
+            crawler[0] = little;
+            return true;
+        });
+        int[] clams = new int[1];
+        serverCheck(20, "any blow finishes it, half a little one's size", player -> {
+            clams[0] = com.omori.omorimod.clams.ClamsUtil.get(player);
+            player.attack(crawler[0]);
+            return !crawler[0].isAlive() && crawler[0].getBbWidth() < 0.5F && crawler[0].getBbHeight() < 0.4F;
+        });
+        serverUntil(60, "...gone", player -> crawler[0].isRemoved());
+        serverCheck(2, "...and nothing had of it: no CLAMS, no experience, no drops", player -> {
+            AABB about = player.getBoundingBox().inflate(6);
+            var orbs = player.serverLevel().getEntitiesOfClass(net.minecraft.world.entity.ExperienceOrb.class, about);
+            var drops = player.serverLevel().getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, about);
+            LOGGER.info("[OMORITEST] CLAMS {} to {}, {} orbs, {} drops", clams[0], com.omori.omorimod.clams.ClamsUtil.get(player),
+                    orbs.size(), drops.size());
+            return com.omori.omorimod.clams.ClamsUtil.get(player) == clams[0] && orbs.isEmpty() && drops.isEmpty();
+        });
+        // No more than a few of them about at once.
+        serverCheck(1, "(dried ones again, and their little ones left to gather)", player -> {
+            sunflowersSetUp(player);
+            var stranger = ChurchStranger.standing();
+            stranger.setHealth(999);
+            SunflowerPatch.countForTests = 3;
+            StrangerFight.sunflowersForTests();
+            StrangerFight.stillForTests = false;
+            return true;
+        });
+        int[] most = new int[1];
+        serverCheck(2, "(three)", player -> {
+            StrangerFight.stillForTests = true;
+            return StrangerFight.sunflowers().flowers().size() == 3;
+        });
+        serverUntil(320, "several shakes later, no more than " + SunflowerPatch.MOST_LITTLE + " about at once", player -> {
+            StrangerFight.sunflowers().little().forEach(l -> l.setNoAi(true));
+            most[0] = Math.max(most[0], StrangerFight.sunflowers().little().size());
+            int shakes = StrangerFight.sunflowers().flowers().stream().mapToInt(f -> f.shakesForTests()[0]).sum();
+            LOGGER.debug("[OMORITEST] {} little ones, {} shakes", most[0], shakes);
+            return shakes >= 12 && most[0] <= SunflowerPatch.MOST_LITTLE && most[0] >= 5;
+        });
+        step(1, () -> screenshot("omoritest_sun_many.png"));
+        serverCheck(1, "(the fight over: beaten)", player -> {
+            var stranger = ChurchStranger.standing();
+            stranger.setHealth(1);
+            stranger.invulnerableTime = 0;
+            stranger.hurt(player.damageSources().playerAttack(player), 10000);
+            return StrangerFight.falling() && StrangerFight.sunflowers().little().isEmpty()
+                    && StrangerFight.sunflowers().flowers().stream().allMatch(f -> f.sinksAt() <= f.age() + 1);
+        });
+        serverUntil(60, "...its sunflowers back into the floor", player -> StrangerFight.sunflowers().flowers().isEmpty());
+
+        // Out of its egg too.
+        commands(1, "vastforest church reset", "blackspace @s reset", "gamemode survival",
+                "execute in minecraft:overworld run tp @s 1000.5 -60 1000.5 -90 10");
+        serverUntil(120, "(its stage left)", player -> {
+            StrangerFight.stillForTests = true;
+            return ChurchStranger.standing() == null && com.omori.omorimod.headspace.LooseStranger.standing() == null;
+        });
+        serverCheck(1, "(its egg on the grass)", player -> {
+            var egg = new ItemStack(ModItems.STRANGER_SPAWN_EGG.get());
+            player.setItemInHand(InteractionHand.MAIN_HAND, egg);
+            var hit = new BlockHitResult(new Vec3(1003.5, -60, 1000.5), Direction.UP, new BlockPos(1003, -61, 1000), false);
+            var result = player.gameMode.useItemOn(player, player.serverLevel(), egg, InteractionHand.MAIN_HAND, hit);
+            return result.consumesAction() && com.omori.omorimod.headspace.LooseStranger.standing() != null;
+        });
+        serverUntil(80, "...it fights", player -> com.omori.omorimod.headspace.LooseStranger.standing() != null
+                && com.omori.omorimod.headspace.LooseStranger.standing().fights());
+        serverCheck(20, "(its sunflowers out there)", player -> {
+            player.getAbilities().invulnerable = true;
+            player.onUpdateAbilities();
+            com.omori.omorimod.headspace.LooseStranger.standing().moveTo(1003.5, -60, 1000.5);
+            player.connection.teleport(1010.5, -60, 1000.5, 90, 0);
+            SunflowerPatch.countForTests = 3;
+            StrangerFight.sunflowersForTests();
+            StrangerFight.stillForTests = false;
+            return true;
+        });
+        serverCheck(2, "out of the stage, its sunflowers on the grass", player -> {
+            StrangerFight.stillForTests = true;
+            var flowers = StrangerFight.sunflowers().flowers();
+            LOGGER.info("[OMORITEST] {} sunflowers out of the stage", flowers.size());
+            // (On the ground, whatever it is made of there: an earlier part's steps may be about.)
+            return flowers.size() >= 2 && flowers.stream().allMatch(f -> {
+                var under = BlockPos.containing(f.getX(), f.getY() - 0.05, f.getZ());
+                return !player.serverLevel().getBlockState(under).getCollisionShape(player.serverLevel(), under).isEmpty();
+            });
+        });
+        step(30, () -> screenshot("omoritest_sun_egg.png"));
+        serverCheck(1, "(its knees: beaten)", player -> {
+            player.getAbilities().invulnerable = false;
+            player.onUpdateAbilities();
+            var stranger = com.omori.omorimod.headspace.LooseStranger.standing();
+            stranger.setHealth(1);
+            stranger.invulnerableTime = 0;
+            stranger.hurt(player.damageSources().playerAttack(player), 10000);
+            return StrangerFight.falling();
+        });
+        serverUntil(60, "the egg's beaten goes", player -> com.omori.omorimod.headspace.LooseStranger.standing() == null);
+        step(1, () -> {
+            mc.options.hideGui = false;
+            SunflowerPatch.countForTests = 0;
+            com.omori.omorimod.stranger.StrangerDuel.chanceForTests = -1;
+            StrangerFight.stillForTests = false;
+            StrangerFight.holdForTests = false;
+        });
+        commands(1, "blackspace @s reset", "effect clear @s");
+    }
+
+    /** STRANGER still amid the stage, whole; OMORI seven blocks before it, whole and resistant. */
+    private static void sunflowersSetUp(net.minecraft.server.level.ServerPlayer player) {
+        player.setHealth(player.getMaxHealth());
+        player.removeAllEffects();
+        player.addEffect(new net.minecraft.world.effect.MobEffectInstance(net.minecraft.world.effect.MobEffects.DAMAGE_RESISTANCE, 2400, 3,
+                false, false));
+        var stranger = ChurchStranger.standing();
+        AABB stage = StrangerFight.stage();
+        stranger.moveTo(stage.getCenter().x, stage.minY, stage.getCenter().z, 180, 0);
+        stranger.setHealth(999);
+        player.connection.teleport(stage.getCenter().x, stage.minY, stage.getCenter().z - 7, 0, -5);
+    }
+
+    /**
+     * A spot for the test camera (or OMORI) kept on the stage, its map ending there (off it, STRANGER would see no one and
+     * begin again, its sunflowers with it): past {@code of} to its other side if off it, and in from the edge.
+     */
+    private static Vec3 onStage(Vec3 at, Vec3 of) {
+        AABB stage = StrangerFight.stage();
+        double x0 = stage.minX + 1, x1 = stage.maxX - 1, z0 = stage.minZ + 1, z1 = stage.maxZ - 1;
+        if (at.x < x0 || at.x > x1 || at.z < z0 || at.z > z1) {
+            at = new Vec3(2 * of.x - at.x, at.y, 2 * of.z - at.z);
+        }
+        return new Vec3(Math.clamp(at.x, x0, x1), at.y, Math.clamp(at.z, z0, z1));
     }
 
     /** The test camera over the stage, south of {@code of}, looking down at it. */
@@ -2643,24 +3104,26 @@ final class BlackSpaceFoesTests {
             StrangerFight.stillForTests = false;
             return true;
         });
-        serverUntil(1800, "left to itself it calls its vines, its cacti, its gladioli, its roses and its tulips", player -> {
+        serverUntil(1800, "left to itself it calls its vines, its cacti, its gladioli, its roses, its tulips and its sunflowers", player -> {
             int[] now = StrangerFight.callsForTests();
-            boolean all = now[0] > was[0][0] && now[1] > was[0][1] && now[2] > was[0][2] && now[3] > was[0][3] && now[4] > was[0][4];
+            boolean all = now[0] > was[0][0] && now[1] > was[0][1] && now[2] > was[0][2] && now[3] > was[0][3] && now[4] > was[0][4]
+                    && now[5] > was[0][5];
             if (all) {
-                LOGGER.info("[OMORITEST] STRANGER left to itself has called: vines {}, cacti {}, gladioli {}, roses {}, tulips {}", now[0],
-                        now[1], now[2], now[3], now[4]);
+                LOGGER.info("[OMORITEST] STRANGER left to itself has called: vines {}, cacti {}, gladioli {}, roses {}, tulips {}, sunflowers {}",
+                        now[0], now[1], now[2], now[3], now[4], now[5]);
             }
             return all;
         });
         serverCheck(1, "...its cacti among them, 50 of its JUICE each, its knees not giving way", player -> {
             int[] now = StrangerFight.callsForTests();
             int called = 0;
-            for (int i = 0; i < 5; i++) {
+            for (int i = 0; i < 6; i++) {
                 called += now[i] - was[0][i];
             }
             int juice = JuiceUtil.get(ChurchStranger.standing()).current();
-            LOGGER.info("[OMORITEST] STRANGER called {} times, {} of its JUICE left (vines {}, cacti {}, gladioli {}, roses {}, tulips {})",
-                    called, juice, now[0] - was[0][0], now[1] - was[0][1], now[2] - was[0][2], now[3] - was[0][3], now[4] - was[0][4]);
+            LOGGER.info("[OMORITEST] STRANGER called {} times, {} of its JUICE left (vines {}, cacti {}, gladioli {}, roses {}, tulips {}, "
+                    + "sunflowers {})", called, juice, now[0] - was[0][0], now[1] - was[0][1], now[2] - was[0][2], now[3] - was[0][3],
+                    now[4] - was[0][4], now[5] - was[0][5]);
 
             return juice == com.omori.omorimod.stranger.StrangerConfig.juice() - called * com.omori.omorimod.stranger.StrangerDuel.COST
                     && StrangerFight.duel().act() != com.omori.omorimod.stranger.StrangerDuel.Act.TIRED;
@@ -2674,6 +3137,7 @@ final class BlackSpaceFoesTests {
             StrangerFight.gladius().clear(player.serverLevel());
             StrangerFight.roses().clear(player.serverLevel());
             StrangerFight.cacti().clear();
+            StrangerFight.sunflowers().flowers().forEach(net.minecraft.world.entity.Entity::discard);
             player.removeAllEffects();
             player.setHealth(player.getMaxHealth());
             return true;
@@ -4706,6 +5170,7 @@ final class BlackSpaceFoesTests {
         strangersPhaseTwo(mc);
         strangersTulips(mc);
         strangersDry(mc);
+        strangersSunflowers(mc);
 
 
         section("headspace_decor");

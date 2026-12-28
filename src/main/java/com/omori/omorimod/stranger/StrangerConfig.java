@@ -23,7 +23,7 @@ public final class StrangerConfig {
         builder.push("stranger");
         HEART = builder.comment("STRANGER's HEART in its fight (1024 is the most a player can have).")
                 .defineInRange("strangerHeart", HEART_DEFAULT, 20, 1024);
-        DAMAGE = builder.comment("Times STRANGER's hits (GARDEN SHEARS, WILTED VINES, cacti, GLADIUS and ROSE).")
+        DAMAGE = builder.comment("Times STRANGER's hits (GARDEN SHEARS, WILTED VINES, cacti, GLADIUS, ROSE, TULIPS and SUNFLOWERS).")
                 .defineInRange("strangerDamage", 1.0, 0.1, 5.0);
         JUICE = builder.comment("STRANGER's JUICE: each of its skills takes 50; the last it can use is its cacti, and it falls to its knees.")
                 // (A new name: the 200 an older file kept would stay under the old one.)

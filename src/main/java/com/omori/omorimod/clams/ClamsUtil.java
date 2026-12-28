@@ -53,7 +53,8 @@ public final class ClamsUtil {
     @SubscribeEvent
     public static void onDeath(LivingDeathEvent event) {
         LivingEntity foe = event.getEntity();
-        if (foe.level().isClientSide() || foe instanceof ArmorStand
+        // (STRANGER's little ones give nothing: the user's.)
+        if (foe.level().isClientSide() || foe instanceof ArmorStand || foe instanceof com.omori.omorimod.stranger.StrangerLittleOne
                 || !(event.getSource().getEntity() instanceof ServerPlayer player) || player == foe
                 || !ClassUtil.hasClass(player, OmoriClassRules.OMORI)) {
             return;
