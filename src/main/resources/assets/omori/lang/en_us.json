@@ -222,6 +222,7 @@
   "death.attack.omori.wilted_vines": "%1$s was impaled by %2$s's wilted vines",
   "death.attack.omori.cactus": "%1$s was pricked to death by %2$s's cactus",
   "death.attack.omori.gladius": "%1$s was run through by %2$s's gladioli",
+  "death.attack.omori.tulips": "%1$s was swept away by %2$s's tulips",
   "death.attack.omori.duel": "%1$s was stabbed with the GARDEN SHEARS",
   "death.attack.omori.duel.player": "%1$s was stabbed with %2$s's GARDEN SHEARS",
   "gui.omori.duel.clash": "Press A, S, D in order!",

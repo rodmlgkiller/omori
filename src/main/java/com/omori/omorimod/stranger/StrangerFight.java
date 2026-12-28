@@ -77,10 +77,10 @@ public final class StrangerFight {
     public static final int LEVEL = 45;
     /**
      * Of the HEART of an OMORI of that level, what one hit takes from it: a cut of the shears, a vine (each way it goes),
-     * a cactus' prick, a gladiolus (nothing taken off it), its roses' thorns (each attack of one they wrap) (each times
-     * STRESSED OUT's ATTACK: 12%, 7%, 6%, 18%, 5%).
+     * a cactus' prick, a gladiolus (nothing taken off it), its roses' thorns (each attack of one they wrap), a row of its
+     * tulips coming up under one (each times STRESSED OUT's ATTACK: 12%, 7%, 6%, 18%, 5%, 8%).
      */
-    public static final float SHEARS = 0.10F, VINE = 0.06F, CACTUS = 0.05F, GLADIUS = 0.15F, ROSE = 0.04F;
+    public static final float SHEARS = 0.10F, VINE = 0.06F, CACTUS = 0.05F, GLADIUS = 0.15F, ROSE = 0.04F, TULIPS = 0.07F;
     /** How long one pricked or impaled bleeds (ticks: the user's 5 seconds). */
     public static final int BLEEDS = 100;
     /** Ticks: standing before it fights; with nobody there before it begins again; going to pieces once beaten. */
@@ -95,6 +95,7 @@ public final class StrangerFight {
     private static final CactusField CACTI = new CactusField();
     private static final Gladius GLADII = new Gladius();
     private static final Roses ROSES = new Roses();
+    private static final Tulips TULIP_ROWS = new Tulips();
     private static final StrangerDuel DUEL = new StrangerDuel();
     @Nullable
     private static StrangerPlayer one;
@@ -138,6 +139,10 @@ public final class StrangerFight {
 
     public static Roses roses() {
         return ROSES;
+    }
+
+    public static Tulips tulips() {
+        return TULIP_ROWS;
     }
 
     public static StrangerDuel duel() {
@@ -362,10 +367,28 @@ public final class StrangerFight {
         }
     }
 
-    /** For tests: how many times it has called its vines, cacti, gladioli and roses up. */
+    /** For tests: how many times it has called its vines, cacti, gladioli, roses and tulips up. */
     public static int[] callsForTests() {
-        return brain == null ? new int[4] : new int[]{brain.casts(), brain.cactiCalls(), brain.gladiusCalls(), brain.roseCalls()};
+        return brain == null ? new int[5]
+                : new int[]{brain.casts(), brain.cactiCalls(), brain.gladiusCalls(), brain.roseCalls(), brain.tulipCalls()};
     }
+
+    /** For tests: its skills' timers as at the fight's start. */
+    public static void freshForTests() {
+        if (brain != null) {
+            brain.freshForTests();
+        }
+    }
+
+    /** For tests: its tulips now. */
+
+    public static void tulipsForTests() {
+        fullForTests();
+        if (brain != null) {
+            brain.tulipsNow();
+        }
+    }
+
 
     /** For tests: the vines called up now. */
     public static void callForTests() {
@@ -446,11 +469,12 @@ public final class StrangerFight {
         CACTI.clear();
     }
 
-    /** What it called up and has no body of its own (the vines, the gladioli, the roses): gone. */
+    /** What it called up and has no body of its own (the vines, the gladioli, the roses, the tulips): gone. */
     static void clearSkills(ServerLevel level) {
         VINES.clear(level);
         GLADII.clear(level);
         ROSES.clear(level);
+        TULIP_ROWS.clear(level);
     }
 
     /** The bar and what it does put away. */
@@ -565,6 +589,7 @@ public final class StrangerFight {
         VINES.tick(one, struck);
         GLADII.tick(one, struck);
         ROSES.tick(one, struck);
+        TULIP_ROWS.tick(one, struck);
     }
 
     @SubscribeEvent

@@ -11,7 +11,6 @@ import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
-import net.minecraft.client.renderer.LightTexture;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.entity.EntityRenderer;
@@ -130,19 +129,8 @@ public final class CactusRenderer extends EntityRenderer<StrangerCactus> {
 
     /** The red mark on the boards where it comes up, beating. */
     private static void mark(StrangerCactus cactus, float age, PoseStack poseStack, MultiBufferSource buffers) {
-        double half = cactus.getBbWidth() / 2 + 0.1;
-        float beat = 0.55F + 0.35F * Mth.sin(age * 0.9F);
-        int red = FastColor.ARGB32.colorFromFloat(beat, 0.9F, 0.04F, 0.08F);
-        VertexConsumer out = buffers.getBuffer(RenderType.entityTranslucentEmissive(WHITE));
-        PoseStack.Pose pose = poseStack.last();
-        float[] uv = {0, 0, 1, 0, 1, 1, 0, 1};
-        // A square's rim and its middle.
-        double y = 0.012, in = half - 0.09;
-        double[][] bars = {{-half, -half, half, -in}, {-half, in, half, half}, {-half, -in, -in, in}, {in, -in, half, in}, {-0.1, -0.1, 0.1, 0.1}};
-        for (double[] b : bars) {
-            Shapes.face(out, pose, new Vec3(b[0], y, b[1]), new Vec3(b[0], y, b[3]), new Vec3(b[2], y, b[3]), new Vec3(b[2], y, b[1]),
-                    uv, red, LightTexture.FULL_BRIGHT);
-        }
+        Shapes.mark(buffers.getBuffer(RenderType.entityTranslucentEmissive(WHITE)), poseStack.last(), Vec3.ZERO,
+                cactus.getBbWidth() / 2 + 0.1, Shapes.beating(age));
     }
 
     private static List<Part> parts(int shape) {

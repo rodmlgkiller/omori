@@ -3085,3 +3085,35 @@ Decisions taken alone, to review:
 - The coming out 3.5 s instead of 2.2 s, to be seen.
 
 Test: `church_stranger_phase2`, 0 failures (`emerge_00..63` are its frames). Sheet: docs/stranger/church_17_something.png.
+
+## STRANGER's TULIPS: a row of them crossing the stage (2026-12-28)
+
+The user: "Ahora que stranger tenga otra habilidad base que hara crecer una fila de tulipanes, ya sea a lo largo o a lo
+ancho que rmpezara en un borde del escenario pero se desplazara enterrandose y reemergiendo una y otra vez hasta llegar al
+otro lado del escenario, esta tambien debera twner indicadores rojos como los cactus al salir,y adapta esta habilidad para
+que funcione fuera del escenario en el caso del spawn egg"
+
+- `stranger/Tulips` (server: where they come up, whom they strike), `client/stranger/TulipsRenderer` (drawn from the same
+  times), `network/TulipsPayload`, damage type `omori:tulips`, `client/StrangerSweepPose` (STRANGER's free hand drawn back
+  and swept low the way they go; the shears held back).
+- A row comes up at one edge (along x or z, from either end, chosen each call), stands 0.35 s, goes under and comes up a
+  hop of 1.7 to 2.3 blocks further on, every 0.6 s, to the other edge: across the 22 x 24 stage in about 8 to 9 s.
+- Red marks, as its cacti: the first row's 1 s before it comes up, then each next one as the row before rises.
+- Out of its egg: the same over a square of ground round it, 11 to 18 blocks each way (to reach past whom it is after),
+  each tulip at its ground's height (steps too); only when the one it is after is within 14 blocks.
+- White tulips with black outlines, as the picture of STRANGER's TULIP in the Dreamer's mod (our own drawing:
+  `tools/stranger/FightArt.java`, effect/tulip_*.png).
+- Costs 50 JUICE like its other skills: first after some 11 s, then every 15 to 20 s or so (its clocks stop while it
+  calls, and while its vines go out and come back).
+
+Decisions taken alone, to review:
+- Each row strikes once (7% of OMORI's HEART after DEFENSE, times STRESSED OUT's attack: about 8%, give or take the
+  game's 20% on every hit, and a small toss up). No bleeding (that is the cacti's and vines'), and it does not ignore
+  iframes.
+- It can be dodged: jumping over a row, or standing between two marks (the hops are wider than a tulip's reach).
+- How fast it moves, how wide a field out of the egg, the sweeping hand.
+
+Test: `church_stranger_tulips` (new), and `church_stranger_fight`: its "left to itself" part now counts the tulips too and
+starts from the fight's first timers (`freshForTests`), for the cacti were not always reached in its 90 s.
+Sheet: docs/stranger/church_18_tulips.png.
+

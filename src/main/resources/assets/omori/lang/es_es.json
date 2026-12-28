@@ -226,6 +226,7 @@
   "death.attack.omori.wilted_vines": "%1$s acabó empalado por las enredaderas marchitas de %2$s",
   "death.attack.omori.cactus": "%1$s murió entre los cactus de %2$s",
   "death.attack.omori.gladius": "%1$s acabó ensartado en los gladiolos de %2$s",
+  "death.attack.omori.tulips": "%1$s acabó arrollado por los tulipanes de %2$s",
   "death.attack.omori.duel": "%1$s recibió una puñalada de las tijeras de podar",
   "death.attack.omori.duel.player": "%1$s recibió una puñalada de las tijeras de podar de %2$s",
   "gui.omori.duel.clash": "¡Pulsa A, S, D en orden!",

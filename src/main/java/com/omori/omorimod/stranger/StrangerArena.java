@@ -26,6 +26,9 @@ public interface StrangerArena {
     /** Where its cacti scatter about {@code middle}. */
     AABB scatter(Vec3 middle);
 
+    /** Where its tulips go across (Tulips): the boards, or a square of ground about {@code middle}, {@code reach} each way. */
+    AABB field(Vec3 middle, double reach);
+
     /** From {@code from} towards {@code to}, as far as there is room to put someone. */
     Vec3 toward(Vec3 from, Vec3 to);
 
@@ -86,6 +89,11 @@ public interface StrangerArena {
             return box;
         }
 
+        @Override
+        public AABB field(Vec3 middle, double reach) {
+            return box;
+        }
+
         /** Never off the boards: a little in from their edge. */
         @Override
         public Vec3 toward(Vec3 from, Vec3 to) {
@@ -109,7 +117,7 @@ public interface StrangerArena {
     /** Out of its egg: the ground about, wherever it is; it does not go further than {@link #LEASH} from where it was put. */
     record Wild(Level level, Vec3 home) implements StrangerArena {
 
-        static final double LEASH = 40, SCATTER = 11;
+        static final double LEASH = 40, SCATTER = 11, FIELD_MOST = 18;
 
         @Override
         public double ground(double x, double z, double near) {
@@ -124,6 +132,13 @@ public interface StrangerArena {
         @Override
         public AABB scatter(Vec3 middle) {
             return new AABB(middle.x - SCATTER, middle.y, middle.z - SCATTER, middle.x + SCATTER, middle.y + 8, middle.z + SCATTER);
+        }
+
+        /** As wide as its cacti's, wider to reach past whom it is after. */
+        @Override
+        public AABB field(Vec3 middle, double reach) {
+            double half = Mth.clamp(reach, SCATTER, FIELD_MOST);
+            return new AABB(middle.x - half, middle.y, middle.z - half, middle.x + half, middle.y + 8, middle.z + half);
         }
 
         /** A step of a quarter block at a time, over the ground (a step up or down at most), while someone fits there. */

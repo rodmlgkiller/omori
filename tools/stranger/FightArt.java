@@ -33,7 +33,90 @@ public class FightArt {
         write(roseLeaf(), "effect/rose_leaf.png");
         write(roseHead(), "effect/rose_head.png");
         write(rosePetal(), "effect/rose_petal.png");
+        write(tulipStem(), "effect/tulip_stem.png");
+        write(tulipLeaf(), "effect/tulip_leaf.png");
+        write(tulipPetal(), "effect/tulip_petal.png");
     }
+
+    // ---------------------------------------------------------------- TULIP (the white tulips)
+
+    // Drawn as OMORI draws: white heads and dark leaves inside black lines (as STRANGER's TULIP in the Dreamer's mod,
+    // white on black lines, its leaves dark grey), a thread of red and cyan along their edges.
+
+    /** A tulip's stem: smooth grey, darker at its edges. */
+    static BufferedImage tulipStem() {
+        BufferedImage picture = new BufferedImage(8, 16, BufferedImage.TYPE_INT_ARGB);
+        int[] column = {rgb(18, 18, 22), rgb(72, 72, 80), rgb(104, 104, 112), rgb(120, 120, 128), rgb(96, 96, 104), rgb(80, 80, 88),
+                rgb(62, 62, 70), rgb(18, 18, 22)};
+        for (int y = 0; y < 16; y++) {
+            for (int x = 0; x < 8; x++) {
+                picture.setRGB(x, y, column[x]);
+            }
+        }
+        return picture;
+    }
+
+    /** A long leaf, its point up, broad in its middle and curving to one side: grey, a pale midrib, lined. */
+    static BufferedImage tulipLeaf() {
+        int w = 16, h = 32;
+        boolean[][] in = new boolean[h][w];
+        for (int y = 0; y < h; y++) {
+            double up = 1 - (y + 0.5) / h;
+            double half = up < 0.45 ? 2.2 + 4.4 * Math.sin(up / 0.45 * Math.PI / 2) : 6.6 * (1 - Math.pow((up - 0.45) / 0.55, 1.6));
+            double middle = 8 + 3.0 * up * up - 1.2;
+            for (int x = 0; x < w; x++) {
+                in[y][x] = Math.abs(x + 0.5 - middle) <= half;
+            }
+        }
+        return lined(in, (x, y) -> {
+            double up = 1 - (y + 0.5) / h, middle = 8 + 3.0 * up * up - 1.2;
+            double off = x + 0.5 - middle;
+            return Math.abs(off) < 0.6 && up < 0.8 ? rgb(138, 138, 148) : off < 0 ? rgb(94, 94, 104) : rgb(74, 74, 82);
+        });
+    }
+
+    /** A petal of a tulip's cup, its pointed tip up: white, a little grey toward its foot, lined. */
+    static BufferedImage tulipPetal() {
+        int w = 16, h = 24;
+        boolean[][] in = new boolean[h][w];
+        for (int y = 0; y < h; y++) {
+            double up = 1 - (y + 0.5) / h;
+            double half = up < 0.55 ? 3.6 + 4.2 * Math.sin(up / 0.55 * Math.PI / 2) : 7.8 * (1 - Math.pow((up - 0.55) / 0.45, 1.5));
+            for (int x = 0; x < w; x++) {
+                in[y][x] = Math.abs(x + 0.5 - 8) <= half;
+            }
+        }
+        return lined(in, (x, y) -> {
+            double up = 1 - (y + 0.5) / h, off = Math.abs(x + 0.5 - 8);
+            if (up < 0.5 && off < 0.6) {
+                return rgb(196, 194, 196);
+            }
+            return up < 0.18 ? rgb(176, 174, 178) : up < 0.34 ? rgb(214, 212, 214) : off > 4.6 ? rgb(226, 224, 226) : rgb(246, 244, 242);
+        });
+    }
+
+    /** A colour for a pixel of the inside of a lined drawing. */
+    interface Inside {
+        int colour(int x, int y);
+    }
+
+    /** What is {@code in} coloured inside a black line, red at its left side and cyan at its right, a thread of each. */
+    static BufferedImage lined(boolean[][] in, Inside inside) {
+        int h = in.length, w = in[0].length;
+        BufferedImage picture = new BufferedImage(w, h, BufferedImage.TYPE_INT_ARGB);
+        for (int y = 0; y < h; y++) {
+            for (int x = 0; x < w; x++) {
+                if (!in[y][x]) {
+                    continue;
+                }
+                boolean left = x == 0 || !in[y][x - 1], right = x == w - 1 || !in[y][x + 1];
+                boolean edge = left || right || y == 0 || !in[y - 1][x] || y == h - 1 || !in[y + 1][x];
+                picture.setRGB(x, y, !edge ? inside.colour(x, y) : left ? rgb(52, 12, 18) : right ? rgb(8, 36, 44) : rgb(12, 12, 14));
+            }
+        }
+        return picture;
+    }
+
 
     // ---------------------------------------------------------------- GLADIUS (the pink gladioli)
 

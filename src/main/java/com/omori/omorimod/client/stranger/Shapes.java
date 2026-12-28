@@ -2,7 +2,10 @@ package com.omori.omorimod.client.stranger;
 
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
+import net.minecraft.client.renderer.LightTexture;
 import net.minecraft.client.renderer.texture.OverlayTexture;
+import net.minecraft.util.FastColor;
+import net.minecraft.util.Mth;
 import net.minecraft.world.phys.Vec3;
 
 /** Cubes and flat sprites for STRANGER's fight's pictures (client/stranger). */
@@ -38,6 +41,25 @@ final class Shapes {
     }
 
     private static final Vec3 UP = new Vec3(0, 1, 0);
+
+    /**
+     * The red mark on the boards where something of STRANGER's is coming up (its cacti, its tulips): a square's rim and its
+     * middle, {@code half} wide each way, just over {@code at}.
+     */
+    static void mark(VertexConsumer out, PoseStack.Pose pose, Vec3 at, double half, int colour) {
+        float[] uv = {0, 0, 1, 0, 1, 1, 0, 1};
+        double y = at.y + 0.012, in = half - 0.09;
+        double[][] bars = {{-half, -half, half, -in}, {-half, in, half, half}, {-half, -in, -in, in}, {in, -in, half, in}, {-0.1, -0.1, 0.1, 0.1}};
+        for (double[] b : bars) {
+            face(out, pose, new Vec3(at.x + b[0], y, at.z + b[1]), new Vec3(at.x + b[0], y, at.z + b[3]),
+                    new Vec3(at.x + b[2], y, at.z + b[3]), new Vec3(at.x + b[2], y, at.z + b[1]), uv, colour, LightTexture.FULL_BRIGHT);
+        }
+    }
+
+    /** How red a mark beats at {@code age} (ticks). */
+    static int beating(float age) {
+        return FastColor.ARGB32.colorFromFloat(0.55F + 0.35F * Mth.sin(age * 0.9F), 0.9F, 0.04F, 0.08F);
+    }
 
     private static void corner(VertexConsumer out, PoseStack.Pose pose, Vec3 at, float u, float v, int colour, int light, Vec3 normal) {
         out.addVertex(pose, (float) at.x, (float) at.y, (float) at.z).setColor(colour).setUv(u, v).setOverlay(OverlayTexture.NO_OVERLAY)

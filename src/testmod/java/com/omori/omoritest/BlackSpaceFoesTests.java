@@ -1203,6 +1203,313 @@ final class BlackSpaceFoesTests {
     }
 
     /**
+     * Its TULIPS (the user, 2026-12-28), a part of its own (-Psections=church_stranger_tulips): rows marked red and bursting
+     * out one after another from one edge of the stage to the other, struck by coming up under, gone over above; and out of
+     * its egg, across the ground.
+     */
+    private static void strangersTulips(Minecraft mc) {
+        section("church_stranger_tulips");
+        onItsStage();
+        com.omori.omorimod.stranger.Tulips.Cast[] sent = new com.omori.omorimod.stranger.Tulips.Cast[1];
+        int[] juice = new int[1];
+        serverCheck(20, "(STRANGER amid the stage, OMORI before it: its tulips)", player -> {
+            player.setHealth(player.getMaxHealth());
+            player.removeAllEffects();
+            var stranger = ChurchStranger.standing();
+            AABB stage = StrangerFight.stage();
+            stranger.moveTo(stage.getCenter().x, stage.minY, stage.getCenter().z, 180, 0);
+            stranger.setHealth(999);
+            player.connection.teleport(stage.getCenter().x, stage.minY, stage.getCenter().z - 6, 0, 12);
+            StrangerFight.tulipsForTests();
+            juice[0] = JuiceUtil.get(stranger).current();
+
+            StrangerFight.stillForTests = false;
+            return true;
+        });
+        serverCheck(2, "STRANGER sends its tulips: rows from one edge of the stage to the other, each across all of it", player -> {
+            StrangerFight.stillForTests = true;
+            var cast = StrangerFight.tulips().last();
+            sent[0] = cast;
+            if (cast == null) {
+                return false;
+            }
+            AABB stage = StrangerFight.stage();
+            Vec3 way = cast.way();
+            boolean alongX = Math.abs(way.x) > 0.5;
+            double sign = alongX ? way.x : way.z;
+            double from = sign > 0 ? (alongX ? stage.minX : stage.minZ) : (alongX ? stage.maxX : stage.maxZ);
+            double length = alongX ? stage.getXsize() : stage.getZsize(), width = alongX ? stage.getZsize() : stage.getXsize();
+            double last = -1, narrowest = width;
+            boolean onward = true, on = true;
+            double[] first = new double[2];
+            for (int k = 0; k < cast.rows().size(); k++) {
+                var row = cast.rows().get(k);
+                double along = row.tulips().stream().mapToDouble(t -> sign * ((alongX ? t.x : t.z) - from)).average().orElse(-9);
+                var across = row.tulips().stream().mapToDouble(t -> alongX ? t.z : t.x).summaryStatistics();
+                narrowest = Math.min(narrowest, across.getMax() - across.getMin());
+                onward &= along > last + 1.0;
+                on &= row.tulips().stream().allMatch(t -> Math.abs(t.y - stage.minY) < 0.01 && stage.inflate(0, 1, 0).contains(t));
+                first[k == 0 ? 0 : 1] = along;
+                last = along;
+            }
+            LOGGER.info("[OMORITEST] {} rows going {}, the first {} from its edge, the last {} of {}; each at least {} of {} across",
+                    cast.rows().size(), way, first[0], first[1], length, narrowest, width);
+            return cast.rows().size() >= 10 && onward && on && narrowest > width - 2 && first[0] < 1.2 && first[1] > length - 1.2
+                    && JuiceUtil.get(ChurchStranger.standing()).current() == juice[0] - com.omori.omorimod.stranger.StrangerDuel.COST;
+        });
+        step(1, () -> check("...seen: its first row marked, none out yet (" + com.omori.omorimod.client.stranger.TulipsRenderer.markedForTests()
+                + " marks)", com.omori.omorimod.client.stranger.TulipsRenderer.shownForTests() == 1
+                && com.omori.omorimod.client.stranger.TulipsRenderer.markedForTests() >= 20
+                && com.omori.omorimod.client.stranger.TulipsRenderer.outForTests() == 0));
+        until(20, "...its hand swept the way they go", () -> com.omori.omorimod.client.StrangerSweepPose.sweptForTests() > 0.8F);
+        step(1, () -> screenshot("omoritest_tulips_marks.png"));
+        // Under OMORI as it comes up: struck once, after its DEFENSE.
+        serverCheck(1, "(OMORI where its sixth row comes up)", player -> {
+            var row = sent[0].rows().get(5);
+            Vec3 spot = row.tulips().get(row.tulips().size() / 2);
+            player.setHealth(player.getMaxHealth());
+            player.invulnerableTime = 0;
+            player.connection.teleport(spot.x, spot.y, spot.z, yawTo(sent[0].way().scale(-1)), 20);
+            return true;
+        });
+        serverUntil(120, "the row bursts up under OMORI: struck once, after its DEFENSE", player -> {
+            if (StrangerFight.tulips().age(player.serverLevel()) < sent[0].rows().get(5).at() + 5) {
+                return false;
+            }
+            float lost = player.getMaxHealth() - player.getHealth(), one = StrangerFight.hitOn(player, StrangerFight.TULIPS);
+            LOGGER.info("[OMORITEST] a row of tulips took {} of {} (one hit: {})", lost, player.getMaxHealth(), one);
+            return lost > 0.6F * one && lost < 1.3F * one;
+        });
+        step(1, () -> screenshot("omoritest_tulips_under.png"));
+        // Gone over above it: a block over where a later one comes up.
+        BlockPos[] stood = new BlockPos[1];
+        serverCheck(1, "(OMORI on a block over where its ninth row comes up)", player -> {
+            var row = sent[0].rows().get(8);
+            Vec3 spot = row.tulips().get(row.tulips().size() / 2);
+            stood[0] = BlockPos.containing(spot.x, spot.y, spot.z);
+            player.serverLevel().setBlockAndUpdate(stood[0], net.minecraft.world.level.block.Blocks.BARRIER.defaultBlockState());
+            player.setHealth(player.getMaxHealth());
+            player.invulnerableTime = 0;
+            player.connection.teleport(spot.x, spot.y + 1, spot.z, yawTo(sent[0].way().scale(-1)), 40);
+            return true;
+        });
+        serverUntil(80, "...it comes up and goes by under OMORI, unhurt", player -> {
+            if (StrangerFight.tulips().age(player.serverLevel()) < sent[0].rows().get(8).at() + 10) {
+                return false;
+            }
+            boolean unhurt = player.getHealth() >= player.getMaxHealth() - 0.01F;
+            player.serverLevel().setBlockAndUpdate(stood[0], net.minecraft.world.level.block.Blocks.AIR.defaultBlockState());
+            return unhurt;
+        });
+        serverUntil(120, "...and after its last row, all gone", player -> !StrangerFight.tulips().any());
+        step(5, () -> check("...seen no more", com.omori.omorimod.client.stranger.TulipsRenderer.shownForTests() == 0));
+        // Its pictures: its sweep from beside it, then the rows from over the stage, a picture every 3 ticks.
+        serverCheck(1, "(again, for the pictures)", player -> {
+            player.setHealth(player.getMaxHealth());
+            var stranger = ChurchStranger.standing();
+            AABB stage = StrangerFight.stage();
+            stranger.moveTo(stage.getCenter().x, stage.minY, stage.getCenter().z, 180, 0);
+            player.connection.teleport(stage.getCenter().x, stage.minY, stage.getCenter().z - 6, 0, 12);
+            StrangerFight.tulipsForTests();
+            StrangerFight.stillForTests = false;
+            return true;
+        });
+        serverCheck(2, "(seen from beside it)", player -> {
+            StrangerFight.stillForTests = true;
+            sent[0] = StrangerFight.tulips().last();
+            var stranger = ChurchStranger.standing();
+            Vec3 way = sent[0].way(), side = new Vec3(-way.z, 0, way.x);
+            Vec3 at = stranger.position().add(side.scale(3.4)).add(way.scale(0.6));
+            player.setGameMode(net.minecraft.world.level.GameType.CREATIVE);
+            flies(player, at.x, at.y + 0.2, at.z, yawTo(side.scale(-1)), 16);
+            return true;
+        });
+        step(1, () -> mc.options.hideGui = true);
+        step(3, () -> screenshot("omoritest_tulips_sweep_back.png"));
+        step(5, () -> screenshot("omoritest_tulips_sweep.png"));
+        serverCheck(1, "(seen from over the stage, their rows going past)", player -> {
+            Vec3 way = sent[0].way(), side = new Vec3(-way.z, 0, way.x);
+            Vec3 middle = StrangerFight.stage().getCenter();
+            Vec3 at = middle.add(side.scale(9)).add(way.scale(-3));
+            flies(player, at.x, StrangerFight.stage().minY + 9, at.z, yawTo(side.scale(-1).add(way.scale(0.3))), 42);
+            return true;
+        });
+        for (int i = 0; i < 56; i++) {
+            int frame = i;
+            step(3, () -> screenshot(String.format("omoritest_tulips_anim_%02d.png", frame)));
+        }
+        serverCheck(1, "(close to a row, from low)", player -> {
+            StrangerFight.tulips().clear(player.serverLevel());
+            var stranger = ChurchStranger.standing();
+            AABB stage = StrangerFight.stage();
+            stranger.moveTo(stage.getCenter().x, stage.minY, stage.getCenter().z, 180, 0);
+            player.setGameMode(net.minecraft.world.level.GameType.SURVIVAL);
+            player.getAbilities().invulnerable = true;
+            player.onUpdateAbilities();
+            player.connection.teleport(stage.getCenter().x, stage.minY, stage.getCenter().z - 6, 0, 12);
+            StrangerFight.tulipsForTests();
+            StrangerFight.stillForTests = false;
+            return true;
+        });
+        serverCheck(2, "(beside its third row)", player -> {
+            StrangerFight.stillForTests = true;
+            sent[0] = StrangerFight.tulips().last();
+            var row = sent[0].rows().get(2);
+            Vec3 way = sent[0].way(), side = new Vec3(-way.z, 0, way.x);
+            Vec3 middle = row.tulips().get(row.tulips().size() / 2);
+            Vec3 at = middle.add(way.scale(-2.2)).add(side.scale(1.5));
+            player.setGameMode(net.minecraft.world.level.GameType.CREATIVE);
+            flies(player, at.x, middle.y + 0.1, at.z, yawTo(way.scale(2.2).subtract(side.scale(1.5))), 22);
+            return true;
+        });
+        step(48, () -> screenshot("omoritest_tulips_close.png"));
+        step(3, () -> screenshot("omoritest_tulips_close_2.png"));
+        serverCheck(1, "(away)", player -> {
+            StrangerFight.tulips().clear(player.serverLevel());
+            player.setGameMode(net.minecraft.world.level.GameType.SURVIVAL);
+            player.getAbilities().invulnerable = false;
+            player.getAbilities().flying = false;
+            player.onUpdateAbilities();
+            return true;
+        });
+        step(1, () -> mc.options.hideGui = false);
+        // Out of its egg: across the ground round it, past whom it is after, at the ground's height, steps and all.
+        commands(1, "vastforest church reset", "blackspace @s reset", "gamemode survival", "time set day",
+                "execute in minecraft:overworld run tp @s 1000.5 -60 1000.5 -90 10",
+                "execute in minecraft:overworld run fill 1006 -60 994 1014 -60 1006 minecraft:grass_block",
+                "execute in minecraft:overworld run fill 1009 -59 996 1014 -59 1004 minecraft:dirt");
+        serverUntil(120, "(its stage left: gone there)", player -> {
+            StrangerFight.stillForTests = true;
+            return ChurchStranger.standing() == null && com.omori.omorimod.headspace.LooseStranger.standing() == null;
+        });
+        serverCheck(1, "(its egg on the grass)", player -> {
+            var egg = new ItemStack(ModItems.STRANGER_SPAWN_EGG.get());
+            player.setItemInHand(InteractionHand.MAIN_HAND, egg);
+            var hit = new BlockHitResult(new Vec3(1003.5, -60, 1000.5), Direction.UP, new BlockPos(1003, -61, 1000), false);
+            var result = player.gameMode.useItemOn(player, player.serverLevel(), egg, InteractionHand.MAIN_HAND, hit);
+            return result.consumesAction() && com.omori.omorimod.headspace.LooseStranger.standing() != null;
+        });
+        serverUntil(80, "...it fights", player -> com.omori.omorimod.headspace.LooseStranger.standing() != null
+                && com.omori.omorimod.headspace.LooseStranger.standing().fights());
+        serverCheck(20, "(OMORI up the steps; its tulips)", player -> {
+            player.getAbilities().invulnerable = true;
+            player.onUpdateAbilities();
+            var stranger = com.omori.omorimod.headspace.LooseStranger.standing();
+            stranger.moveTo(1003.5, -60, 1000.5);
+            player.connection.teleport(1010.5, -58, 1000.5, 90, 20);
+            StrangerFight.tulipsForTests();
+            StrangerFight.stillForTests = false;
+            return true;
+        });
+        serverCheck(2, "out of the stage: its rows across the ground round it and past OMORI, up the steps too", player -> {
+            StrangerFight.stillForTests = true;
+            var cast = StrangerFight.tulips().last();
+            sent[0] = cast;
+            if (cast == null) {
+                return false;
+            }
+            var all = cast.rows().stream().flatMap(r -> r.tulips().stream()).toList();
+            long grounded = all.stream().filter(t -> Math.abs(com.omori.omorimod.stranger.StrangerArena.floor(player.serverLevel(),
+                    t.x, t.z, t.y) - t.y) < 0.01).count();
+            long up = all.stream().filter(t -> t.y > -59.5).count();
+            boolean alongX = Math.abs(cast.way().x) > 0.5;
+            var along = all.stream().mapToDouble(t -> alongX ? t.x - 1003.5 : t.z - 1000.5).summaryStatistics();
+            LOGGER.info("[OMORITEST] {} tulips out of the stage, {} on the ground, {} up the steps, {} to {} along", all.size(), grounded, up,
+                    along.getMin(), along.getMax());
+            return all.size() > 200 && grounded == all.size() && up >= 5 && along.getMin() < -9 && along.getMax() > 9;
+        });
+        serverCheck(1, "(OMORI where its sixth row comes up, hurtable)", player -> {
+            var row = sent[0].rows().get(5);
+            Vec3 spot = row.tulips().get(row.tulips().size() / 2);
+            player.getAbilities().invulnerable = false;
+            player.onUpdateAbilities();
+            player.setHealth(player.getMaxHealth());
+            player.invulnerableTime = 0;
+            player.connection.teleport(spot.x, spot.y, spot.z, yawTo(sent[0].way().scale(-1)), 25);
+            return true;
+        });
+        serverUntil(120, "...struck by it out there too", player -> {
+            if (StrangerFight.tulips().age(player.serverLevel()) < sent[0].rows().get(5).at() + 5) {
+                return false;
+            }
+            float lost = player.getMaxHealth() - player.getHealth(), one = StrangerFight.hitOn(player, StrangerFight.TULIPS);
+            return lost > 0.6F * one && lost < 1.3F * one;
+        });
+        step(1, () -> screenshot("omoritest_tulips_egg_under.png"));
+        serverCheck(1, "(from over the ground, another call)", player -> {
+            StrangerFight.tulips().clear(player.serverLevel());
+            player.setHealth(player.getMaxHealth());
+            player.getAbilities().invulnerable = true;
+            player.onUpdateAbilities();
+            player.connection.teleport(1006.5, -58, 1000.5, 90, 20);
+            var stranger = com.omori.omorimod.headspace.LooseStranger.standing();
+            stranger.moveTo(1003.5, -60, 1000.5);
+            StrangerFight.tulipsForTests();
+            StrangerFight.stillForTests = false;
+            return true;
+        });
+        serverCheck(2, "(seen from high)", player -> {
+            StrangerFight.stillForTests = true;
+            player.setGameMode(net.minecraft.world.level.GameType.CREATIVE);
+            flies(player, 1003.5, -48, 984.5, 0, 38);
+            return true;
+        });
+        step(1, () -> mc.options.hideGui = true);
+        step(10, () -> screenshot("omoritest_tulips_egg_marks.png"));
+        step(58, () -> screenshot("omoritest_tulips_egg.png"));
+        // Its sweep, by day (the stage is too dark for it): from before it, to its side.
+        serverCheck(20, "(its sweep, by day)", player -> {
+            StrangerFight.tulips().clear(player.serverLevel());
+            player.setGameMode(net.minecraft.world.level.GameType.SURVIVAL);
+            player.getAbilities().flying = false;
+            player.getAbilities().invulnerable = true;
+            player.onUpdateAbilities();
+            player.connection.teleport(1006.5, -58, 1000.5, 90, 20);
+            com.omori.omorimod.headspace.LooseStranger.standing().moveTo(1003.5, -60, 1000.5);
+            StrangerFight.tulipsForTests();
+            StrangerFight.stillForTests = false;
+            return true;
+        });
+        serverCheck(2, "(seen from before it)", player -> {
+            StrangerFight.stillForTests = true;
+            sent[0] = StrangerFight.tulips().last();
+            var stranger = com.omori.omorimod.headspace.LooseStranger.standing();
+            Vec3 way = sent[0].way(), side = new Vec3(-way.z, 0, way.x);
+            Vec3 at = stranger.position().add(way.scale(2.3)).add(side.scale(1.7));
+            player.setGameMode(net.minecraft.world.level.GameType.CREATIVE);
+            flies(player, at.x, at.y - 0.3, at.z, yawTo(stranger.position().subtract(at).multiply(1, 0, 1).normalize()), 14);
+            mc.options.particles().set(net.minecraft.client.ParticleStatus.MINIMAL);
+            return true;
+        });
+        for (int i = 0; i < 12; i++) {
+            int frame = i;
+            step(2, () -> screenshot(String.format("omoritest_tulips_pose_%02d.png", frame)));
+        }
+        step(1, () -> mc.options.particles().set(net.minecraft.client.ParticleStatus.ALL));
+        serverCheck(20, "(its knees: beaten)", player -> {
+            StrangerFight.tulips().clear(player.serverLevel());
+
+            player.setGameMode(net.minecraft.world.level.GameType.SURVIVAL);
+            player.getAbilities().invulnerable = false;
+            player.getAbilities().flying = false;
+            player.onUpdateAbilities();
+            var stranger = com.omori.omorimod.headspace.LooseStranger.standing();
+            stranger.setHealth(1);
+            stranger.invulnerableTime = 0;
+            stranger.hurt(player.damageSources().playerAttack(player), 10000);
+            return StrangerFight.falling();
+        });
+        serverUntil(60, "the egg's beaten goes", player -> com.omori.omorimod.headspace.LooseStranger.standing() == null);
+        step(1, () -> {
+            mc.options.hideGui = false;
+            com.omori.omorimod.stranger.StrangerDuel.chanceForTests = -1;
+            StrangerFight.stillForTests = false;
+            StrangerFight.holdForTests = false;
+        });
+        commands(1, "blackspace @s reset", "effect clear @s");
+    }
+
+    /**
      * Under half its HEART (the user, 2026-12-28), a part of its own (-Psections=church_stranger_phase2): see
      * {@link #strangersSecondHalf}.
      */
@@ -1830,28 +2137,33 @@ final class BlackSpaceFoesTests {
             Vec3 at = stranger.position().add(towardMiddle(stranger.position()).scale(6));
             player.connection.teleport(at.x, StrangerFight.stage().minY, at.z, 0, 0);
             was[0] = StrangerFight.callsForTests();
-            // (Its JUICE whole: none of these its last, its cacti a skill like the others.)
+            // (Its JUICE whole: none of these its last, its cacti a skill like the others; its timers as at the start,
+            // for its vines stop the others' while they go out and come back.)
             StrangerFight.juiceForTests(com.omori.omorimod.stranger.StrangerConfig.juice());
+            StrangerFight.freshForTests();
+
             StrangerFight.stillForTests = false;
             return true;
         });
-        serverUntil(1800, "left to itself it calls its vines, its cacti, its gladioli and its roses", player -> {
+        serverUntil(1800, "left to itself it calls its vines, its cacti, its gladioli, its roses and its tulips", player -> {
             int[] now = StrangerFight.callsForTests();
-            boolean all = now[0] > was[0][0] && now[1] > was[0][1] && now[2] > was[0][2] && now[3] > was[0][3];
+            boolean all = now[0] > was[0][0] && now[1] > was[0][1] && now[2] > was[0][2] && now[3] > was[0][3] && now[4] > was[0][4];
             if (all) {
-                LOGGER.info("[OMORITEST] STRANGER left to itself has called: vines {}, cacti {}, gladioli {}, roses {}", now[0], now[1],
-                        now[2], now[3]);
+                LOGGER.info("[OMORITEST] STRANGER left to itself has called: vines {}, cacti {}, gladioli {}, roses {}, tulips {}", now[0],
+                        now[1], now[2], now[3], now[4]);
             }
             return all;
         });
         serverCheck(1, "...its cacti among them, 50 of its JUICE each, its knees not giving way", player -> {
             int[] now = StrangerFight.callsForTests();
             int called = 0;
-            for (int i = 0; i < 4; i++) {
+            for (int i = 0; i < 5; i++) {
                 called += now[i] - was[0][i];
             }
             int juice = JuiceUtil.get(ChurchStranger.standing()).current();
-            LOGGER.info("[OMORITEST] STRANGER called {} times, {} of its JUICE left", called, juice);
+            LOGGER.info("[OMORITEST] STRANGER called {} times, {} of its JUICE left (vines {}, cacti {}, gladioli {}, roses {}, tulips {})",
+                    called, juice, now[0] - was[0][0], now[1] - was[0][1], now[2] - was[0][2], now[3] - was[0][3], now[4] - was[0][4]);
+
             return juice == com.omori.omorimod.stranger.StrangerConfig.juice() - called * com.omori.omorimod.stranger.StrangerDuel.COST
                     && StrangerFight.duel().act() != com.omori.omorimod.stranger.StrangerDuel.Act.TIRED;
         });
@@ -3894,6 +4206,8 @@ final class BlackSpaceFoesTests {
 
         strangersFight(mc);
         strangersPhaseTwo(mc);
+        strangersTulips(mc);
+
 
         section("headspace_decor");
         // The Vast Forest's grass and flowers stand up (two crossed pictures each), walked through; the hand-painted
