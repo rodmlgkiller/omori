@@ -3032,3 +3032,23 @@ Decisions taken alone, to review:
 - Its size; the gape a little wider than at first (teeth apart enough to read).
 
 Test: `church_stranger_phase2`, 0 failures (76 checks). Sheet: docs/stranger/church_15_something.png.
+
+## STRANGER's SOMETHING blacker and more alive (2026-12-28)
+
+The user: "Puedes hacer que el modelo ahora sea mucho mas negro y animarlo si no esta"
+
+- `BasilSomethingRound`: near black all over (the tips of its tendrils a little less, to be seen on the black), with its
+  own copy of the face atlas, the rim round its eyes black (`basil_something_black.png`; `BasilSomethingArt` writes both).
+- It moved already (the creature's writhing, chewing and blinking), but little. Now: a wave runs out along each tendril;
+  every 2 s one rears up and lashes the boards; the mouth chews and every 4.5 s gapes, trembles and snaps shut with a
+  shudder (gaping, the upper jaw lifts too); the knots beat like a heart; the eyes wander, twitch and widen as it gapes.
+- The creature of its own (`omori:basil_something`) keeps its black-blue and its movement (its model only lets the
+  tendrils' colours be set).
+
+Decisions taken alone, to review:
+- Only STRANGER's changed, not the spawn egg's creature.
+- How black it is: on the church's black background its tendrils are seen mostly against the floor and STRANGER.
+- How often it lashes and bites.
+
+Test: `church_stranger_phase2`, 0 failures (its `anim_00..35` screenshots are the frames of its moving).
+Sheet: docs/stranger/church_16_something.png.

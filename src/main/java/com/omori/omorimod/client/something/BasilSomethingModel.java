@@ -51,6 +51,8 @@ final class BasilSomethingModel {
     final float open;
     /** The ground's row (no tendril goes under it), and how much of each tendril is out (all of it: 1). */
     float ground = FOOT - 3, reach = 1;
+    /** Its tendrils' colours (STRANGER's is blacker than the creature itself). */
+    int limb = LIMB, limbDark = LIMB_DARK, limbTip = LIMB_TIP;
     /** What is being drawn: its cubes, then the pieces of the drawing (one buffer at a time: taking one ends the other). */
     VertexConsumer cubes, sprites;
 
@@ -232,7 +234,7 @@ final class BasilSomethingModel {
             at.y = Math.min(at.y, ground);
             if (last != null) {
                 float t0 = thick * (1 - 0.78F * (i - 1F) / PARTS), t1 = thick * (1 - 0.78F * u);
-                stick(last, at, t0, t1, u > 0.72F ? LIMB_TIP : i % 4 == 2 ? LIMB_DARK : LIMB);
+                stick(last, at, t0, t1, u > 0.72F ? limbTip : i % 4 == 2 ? limbDark : limb);
                 lastDir = new Vector3f(at).sub(last);
                 if (forks && (i == 7 || i == 10)) {
                     fork(at, lastDir, way, t1, seed * 31 + i, i == 7 ? 0.3F : 0.2F);
@@ -313,7 +315,8 @@ final class BasilSomethingModel {
     }
 
     /** A point {@code u} (0 to 1) of the way along the points {@code way}, smoothly (Catmull-Rom). */
-    private static Vector3f along(float[][] way, float u) {
+    static Vector3f along(float[][] way, float u) {
+
         int n = way.length - 1;
         float f = Math.min(n - 1e-4F, Math.max(0, u * n));
         int i = (int) f;
