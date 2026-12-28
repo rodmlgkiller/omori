@@ -113,7 +113,7 @@ public final class StrangerDuel {
      * Held 7 seconds: the screen black (FURIOUS shown until then), OMORI's STAB begun on it, its impact (the damage),
      * the black gone, its first line, how long each waits for a press, how long the SOMETHING takes to wrap it.
      */
-    public static final int BLACK_AT = 16, STAB_FROM = 24, STRIKE_AT = 37, CLEAR_AT = 66, LINE_ONE = 84, LINE_WAIT = 100, WRAPS = 44;
+    public static final int BLACK_AT = 16, STAB_FROM = 24, STRIKE_AT = 37, CLEAR_AT = 66, LINE_ONE = 84, LINE_WAIT = 100, WRAPS = 70;
     /** The damage of that STAB (the user's). */
     public static final int FINAL_DAMAGE = 143;
     /** Winning: when the slash lands, its throw back, when the HERBAL REMEDY begins, when the player is its own again, when it is over (ticks). */

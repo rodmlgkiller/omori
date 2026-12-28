@@ -3066,3 +3066,22 @@ gif de como se movia antes, y no debe haber una version por separado unicamente 
 - How it moved before the last round was sent to the user as a moving picture; their choice is below.
 
 Test: `church_stranger_phase2`, 0 failures.
+
+## STRANGER's SOMETHING: black, calmer, coming out of its body (2026-12-28)
+
+The user, having seen the moving picture of before: "ya lo he mirado en la prueva, cambiale el color a negro como habias
+hecho y como esta animado esta bien, de hecho diria que lo animaras menos, que los ojos no parpadeasen ni la boca
+mordiese", then: "y en la animacion en la que aparece que salgan los tentaculos emergiendo del cuerpo de stranger y se
+vaya haciendo mas grande la estructura de la criatura"
+
+- Black as in the round before; moving as before that round (tendrils writhing, breathing): the wave, lashes, beating
+  knots, wandering eyes and bites are gone. Its eyes never blink, its mouth stays still.
+- Coming out (`StrangerDuel.WRAPS`, now 70 ticks, was 44): its tendrils burst out of STRANGER's torso one after another,
+  thrashing until all out, then slide onto their knots; the mass, mouth, teeth and eyes swell from inside it to their
+  size. `BasilSomethingModel.tendril` draws part of a tendril (a growing one ends in a point; forks grow after it).
+
+Decisions taken alone, to review:
+- "La boca no mordiese" read as the mouth altogether still (the slow chewing too).
+- The coming out 3.5 s instead of 2.2 s, to be seen.
+
+Test: `church_stranger_phase2`, 0 failures (`emerge_00..63` are its frames). Sheet: docs/stranger/church_17_something.png.

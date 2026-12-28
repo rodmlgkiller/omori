@@ -7,7 +7,7 @@ import org.joml.Vector3f;
 
 /**
  * The pieces BASIL's SOMETHING is drawn with ({@link BasilSomethingRound}), of cubes as the mod's other creatures of
- * cubes are: its tendrils (square sticks, tapering, forking, writhing), its lumps and the blinks of its eyes. Laid out
+ * cubes are: its tendrils (square sticks, tapering, forking, writhing) and its lumps. Laid out
  * in the pixels of OMORI's drawing of it (x the drawing's, y down as the drawing's, z towards whoever looks at its face;
  * the drawing's row {@link #FOOT} at its feet), the pose given in those units: 1 = a pixel.
  */
@@ -21,7 +21,6 @@ final class BasilSomethingModel {
 
     private final PoseStack pose;
     private final float time;
-    private final int seed;
     /** The ground's row (no tendril goes under it), and how much of each tendril is out (all of it: 1). */
     float ground = FOOT - 3, reach = 1;
     /** Its tendrils' colours. */
@@ -29,18 +28,12 @@ final class BasilSomethingModel {
     /** What is being drawn: its cubes, then the pieces of the drawing (one buffer at a time: taking one ends the other). */
     VertexConsumer cubes, sprites;
 
-    /** To draw at {@code time} (ticks); {@code seed} tells one from another. */
-    BasilSomethingModel(PoseStack pose, float time, int seed) {
+    /** To draw at {@code time} (ticks). */
+    BasilSomethingModel(PoseStack pose, float time) {
         this.pose = pose;
         this.time = time;
-        this.seed = seed;
     }
 
-    /** 1 open, 0 shut: a blink of 6 ticks every {@code every}, from {@code at}. */
-    float blink(int every, int at) {
-        float in = (time + at + seed * 13) % every;
-        return in < 6 ? Math.max(0.08F, Math.abs(in - 3) / 3) : 1;
-    }
 
     // ---------------------------------------------------------------- the tendrils
 
@@ -48,27 +41,36 @@ final class BasilSomethingModel {
 
     /** A tendril along {@code way} (the drawing's), {@code thick} at its root, tapering, writhing; forking towards its end. */
     void tendril(float[][] way, float thick, int seed, boolean forks) {
-        Vector3f last = null, lastDir = null;
+        if (reach <= 0) {
+            return;
+        }
+        Vector3f last = null;
         for (int i = 0; i <= PARTS; i++) {
-            float u = i / (float) PARTS;
-            if (u > reach) {
-                break;
-            }
+            // (Coming out, only so far along it: its last piece cut short, its tip a point wherever it has got to.)
+            float u = Math.min(reach, i / (float) PARTS);
             Vector3f at = along(way, u);
             at.add(writhe(u, seed, 0), writhe(u, seed, 1), writhe(u, seed, 2));
             // (Never under the ground it stands on: a tip that dived through it would show as a loose piece.)
             at.y = Math.min(at.y, ground);
             if (last != null) {
-                float t0 = thick * (1 - 0.78F * (i - 1F) / PARTS), t1 = thick * (1 - 0.78F * u);
-                stick(last, at, t0, t1, u > 0.72F ? limbTip : i % 4 == 2 ? limbDark : limb);
-                lastDir = new Vector3f(at).sub(last);
-                if (forks && (i == 7 || i == 10)) {
-                    fork(at, lastDir, way, t1, seed * 31 + i, i == 7 ? 0.3F : 0.2F);
+                float out = u / reach;
+                float t0 = thick * (1 - 0.78F * Math.min(1, (i - 1F) / PARTS / reach)), t1 = thick * (1 - 0.78F * out);
+                stick(last, at, t0, t1, out > 0.72F ? limbTip : i % 4 == 2 ? limbDark : limb);
+                if (forks && (i == 7 || i == 10) && reach > i / (float) PARTS) {
+                    // (A branch grows once the tendril has gone past its root.)
+                    float all = reach;
+                    reach = Math.min(1, (all - i / (float) PARTS) / 0.15F);
+                    fork(at, new Vector3f(at).sub(last), way, t1, seed * 31 + i, i == 7 ? 0.3F : 0.2F);
+                    reach = all;
                 }
+            }
+            if (u >= reach) {
+                break;
             }
             last = at;
         }
     }
+
 
     /** A short branch off {@code at}, going on the way {@code dir} but turned aside, {@code share} as long as the way. */
     private void fork(Vector3f at, Vector3f dir, float[][] way, float thick, int seed, float share) {

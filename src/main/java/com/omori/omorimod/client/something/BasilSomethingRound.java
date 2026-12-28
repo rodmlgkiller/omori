@@ -21,9 +21,13 @@ import static com.omori.omorimod.client.something.BasilSomethingModel.PIECE;
  * drawing given thickness, its mouth opened round the body: the upper jaw behind, the lower one before, meeting in two
  * corners, the big eye's one longer out and higher. Its sticks and cubes: {@link BasilSomethingModel}.
  *
- * <p>Black, not the creature's black-blue, and more alive (the user, 2026-12-28: "puedes hacer que el modelo ahora sea
- * mucho mas negro y animarlo si no esta"): a wave runs out along each tendril, every 2 seconds one rears up and lashes
- * the boards, the mouth chews and every 4.5 seconds gapes and bites with a shudder, the knots beat, the eyes wander.
+ * <p>Black, and moving little (the user, 2026-12-28: "cambiale el color a negro como habias hecho y como esta animado
+ * esta bien, de hecho diria que lo animaras menos, que los ojos no parpadeasen ni la boca mordiese"): its tendrils
+ * writhe and it breathes; its mouth is still and its eyes never blink.
+ *
+ * <p>Coming out, its tendrils push out of STRANGER's body one after another, from inside its torso, while the rest of it
+ * swells from there to its own size (the user: "que salgan los tentaculos emergiendo del cuerpo de stranger y se vaya
+ * haciendo mas grande la estructura de la criatura").
  *
  * <p>Laid out in the drawing's pixels from the middle of the hips: x its left (the viewer's right), y up, z before it.
  */
@@ -31,20 +35,19 @@ public final class BasilSomethingRound {
 
     /** How big a pixel of the drawing is on STRANGER (its model's pixels). */
     public static final float SCALE = 0.34F;
-    /** Its face, OMORI's own drawing, the rim round its eyes as black as the rest (tools/something/BasilSomethingArt). */
-    private static final ResourceLocation FACE = ResourceLocation.fromNamespaceAndPath(OmoriMod.MOD_ID, "textures/entity/basil_something.png");
-
     /** Its colours: near black all over, the tips of its tendrils a little less so (to be seen on the black). */
     private static final int LIMB = 0x0B0B0E, LIMB_DARK = 0x060608, LIMB_TIP = 0x17171C;
     private static final int MASS = 0x0C0C0F, MASS_DARK = 0x050506, KNOT = 0x09090B, GUM = 0x040405, INSIDE = 0x000000;
-    /** Ticks from one lash to the next, and from one bite to the next. */
-    private static final float LASH_EVERY = 40, BITE_EVERY = 90;
-    /** The points each tendril's way is moved by. */
-    private static final int POINTS = 5;
+    /** How far its mouth hangs open, always. */
+    private static final float OPEN = 0.03F;
+    /** Its face, OMORI's own drawing, the rim round its eyes as black as the rest (tools/something/BasilSomethingArt). */
+    private static final ResourceLocation FACE = ResourceLocation.fromNamespaceAndPath(OmoriMod.MOD_ID, "textures/entity/basil_something.png");
     /** The corners of its mouth: the big eye's side (-x) and the other; how far out before and behind the middle. */
     private static final float EYE_CORNER = 42, CORNER = 37, FRONT = 13, BACK = 12;
     /** Half the mouth's height at its middle, and how much higher each corner stands. */
     private static final float GAPE = 11, EYE_UP = 9, UP = 3;
+    /** How high in STRANGER's torso the rest of it swells from. */
+    private static final float WITHIN = 10;
     /** The ground, under the hips (STRANGER's legs are 12 of its pixels). */
     private static final float FLOOR = -12 / SCALE;
 
@@ -74,150 +77,90 @@ public final class BasilSomethingRound {
 
     private final BasilSomethingModel model;
     private final PoseStack pose;
-    private final float time, grown, open;
-    /** How far into its bite the mouth is now (ticks of {@link #BITE_EVERY}). */
-    private final float bite;
+    private final float time, grown;
 
-    private BasilSomethingRound(MultiBufferSource buffers, PoseStack pose, float time, int seed, float grown) {
-        this.model = new BasilSomethingModel(pose, time, seed);
-
+    private BasilSomethingRound(PoseStack pose, float time, float grown) {
+        this.model = new BasilSomethingModel(pose, time);
         this.pose = pose;
         this.time = time;
         this.grown = grown;
         model.ground = FOOT - FLOOR - 2;
-        model.reach = ease(grown * 1.5F);
         model.limb = LIMB;
         model.limbDark = LIMB_DARK;
         model.limbTip = LIMB_TIP;
-        this.bite = (time + BITE_EVERY / 2) % BITE_EVERY;
-        // (Coming out, it gapes, snaps shut, then chews and bites.)
-        float chew = chewing();
-        this.open = grown < 0.74F ? 0.25F
-                : grown < 0.84F ? 0.25F - 0.45F * ease((grown - 0.74F) / 0.1F)
-                : grown < 0.94F ? -0.2F + (chew + 0.2F) * ease((grown - 0.84F) / 0.1F) : chew;
     }
 
     /**
      * Draws it {@code grown} (0 to 1, coming out) at {@code time} (ticks), the pose already at the middle of the hips, in
      * the drawing's pixels: x STRANGER's left, y up, z before it.
      */
-    public static void draw(MultiBufferSource buffers, PoseStack pose, float time, int seed, float grown) {
-        new BasilSomethingRound(buffers, pose, time, seed, grown).draw(buffers);
-    }
-
-    /** How open its mouth is now: chewing, and every bite wide, trembling, snapped shut. */
-    private float chewing() {
-        float chew = 0.05F + 0.11F * (float) Math.sin(time * 0.17F);
-        if (bite < 14) {
-            return chew + (0.3F - chew) * ease(bite / 14);
-        } else if (bite < 24) {
-            return 0.3F + 0.025F * (float) Math.sin(time * 1.9F);
-        } else if (bite < 27) {
-            return 0.3F - 0.52F * (bite - 24) / 3;
-        } else if (bite < 34) {
-            return -0.22F;
-        }
-        return -0.22F + (chew + 0.22F) * ease((bite - 34) / 10);
+    public static void draw(MultiBufferSource buffers, PoseStack pose, float time, float grown) {
+        new BasilSomethingRound(pose, time, grown).draw(buffers);
     }
 
     private void draw(MultiBufferSource buffers) {
         pose.pushPose();
-        float breath = 1 + 0.028F * (float) Math.sin(time * 0.07F);
-        // (The bite's snap shakes all of it.)
-        if (bite >= 26 && bite < 34) {
-            pose.translate(1.6F * (float) Math.sin(time * 2.7F) * (34 - bite) / 8, 0, 0);
-        }
+        float breath = 1 + 0.015F * (float) Math.sin(time * 0.045F);
         pose.scale(breath, breath, breath);
         // (All its cubes first, then the pieces of the drawing: taking a buffer ends the one before.)
         model.cubes = buffers.getBuffer(com.omori.omorimod.client.Cubes.type());
         tendrils();
-        mass();
-        jaws();
+        swelling(() -> {
+            mass();
+            jaws();
+        });
         model.sprites = buffers.getBuffer(RenderType.entityCutoutNoCull(FACE));
-        teeth();
-        eyes();
+        swelling(() -> {
+            teeth();
+            eyes();
+        });
+        pose.popPose();
+    }
+
+    /** Draws {@code what} as big as the body of it is yet: small within STRANGER, swelling out to its own size. */
+    private void swelling(Runnable what) {
+        float size = 0.15F + 0.85F * ease((grown - 0.1F) / 0.85F);
+        pose.pushPose();
+        pose.translate(0, WITHIN, 0);
+        pose.scale(size, size, size);
+        pose.translate(0, -WITHIN, 0);
+        what.run();
         pose.popPose();
     }
 
     private void tendrils() {
-        int turn = (int) (time / LASH_EVERY);
-        // (Each in its turn, hopping about: 7 and their number share nothing.)
-        int lashing = Math.floorMod(turn * 7 + 3, WAYS.length);
-        float lash = lash(time - turn * LASH_EVERY);
+        // (Onto their knots once out of the body.)
+        float onto = ease((grown - 0.4F) / 0.6F);
         for (int l = 0; l < WAYS.length; l++) {
             float[] w = WAYS[l];
-            float[][] rest = {{w[0], w[1], w[2]}, {w[3], w[4], w[5]}, {w[6], w[7], w[8]}};
-            float dx = w[6] - w[0], dz = w[8] - w[2], flat = Math.max(1, (float) Math.sqrt(dx * dx + dz * dz));
-            float[][] way = new float[POINTS][];
-            for (int p = 0; p < POINTS; p++) {
-                float u = p / (float) (POINTS - 1);
-                Vector3f at = BasilSomethingModel.along(rest, u);
-                // (A wave running out to the tip: up and down, and from side to side.)
-                float phase = time * 0.13F - u * 4.2F + l * 2.4F;
-                float swing = 14 * u * (float) Math.cos(phase * 0.8F + l);
-                float y = at.y + 17 * u * (float) Math.sin(phase);
-                float in = 1;
-                if (l == lashing && grown >= 1) {
-                    if (lash > 0) {
-                        y += 52 * lash * u * u;
-                        in = 1 - 0.22F * lash * u;
-                    } else {
-                        y += (FLOOR + 3 - y) * -lash * u * (float) Math.sqrt(u);
-                        in = 1 - 0.1F * lash * u;
-                    }
-                }
-                way[p] = point(w[0] + (at.x - w[0]) * in - dz / flat * swing, y, w[2] + (at.z - w[2]) * in + dx / flat * swing);
+            // Each at its own moment, from its own place inside the torso: bursting out fast, settling, thrashing until all out.
+            float k = Math.max(0, Math.min(1, (grown - 0.45F * (l * 7 % WAYS.length) / WAYS.length) / 0.5F));
+            float out = 1 - (1 - k) * (1 - k) * (1 - k);
+            if (out <= 0) {
+                continue;
             }
-            model.tendril(way, w[9], l * 7 + 3, true);
-        }
-    }
+            float x = 9 * (float) Math.sin(l * 2.3F), y = 8 + 20 * (l * 0.37F % 1), z = 5 * (float) Math.cos(l * 1.7F);
+            float rootX = x + (w[0] - x) * onto, rootY = y + (w[1] - y) * onto, rootZ = z + (w[2] - z) * onto;
+            float size = 0.55F + 0.45F * out, thrash = (1 - k) * 24 * (float) Math.sin(time * 0.5F + l * 1.9F);
 
-    /** A lash, {@code t} ticks into its turn: 1 reared up, -1 laid on the boards, 0 at rest. */
-    private static float lash(float t) {
-        if (t < 15) {
-            return ease(t / 15);
-        } else if (t < 19) {
-            float k = (t - 15) / 4;
-            return 1 - 2 * k * k;
-        } else if (t < 24) {
-            return -1;
+            float[][] way = {point(rootX, rootY, rootZ),
+                    point(rootX + (w[3] - w[0]) * size, rootY + (w[4] - w[1]) * size + thrash, rootZ + (w[5] - w[2]) * size),
+                    point(rootX + (w[6] - w[0]) * size, rootY + (w[7] - w[1]) * size - thrash, rootZ + (w[8] - w[2]) * size + thrash)};
+            model.reach = out;
+            model.tendril(way, w[9] * (0.6F + 0.4F * out), l * 7 + 3, true);
         }
-        return -1 + ease((t - 24) / 10);
     }
 
     private void mass() {
-        float out = ease(Math.min(1, grown * 2));
-        pose.pushPose();
-        pose.scale(out, out, out);
         for (int i = 0; i < LUMPS.length; i++) {
             box(LUMPS[i], i >= 2 && i < 4 ? MASS_DARK : MASS);
         }
-        for (int i = 0; i < KNOTS.length; i++) {
-            // (Each knot beats, one after another.)
-            float[] k = KNOTS[i], beating = new float[6];
-            float swell = 1 + 0.16F * beat(time - i * 3);
-            for (int axis = 0; axis < 3; axis++) {
-                float middle = (k[axis] + k[axis + 3]) / 2, half = (k[axis + 3] - k[axis]) / 2 * swell;
-                beating[axis] = middle - half;
-                beating[axis + 3] = middle + half;
-            }
-            box(beating, KNOT);
+        for (float[] k : KNOTS) {
+            box(k, KNOT);
         }
-        pose.popPose();
-    }
-
-    /** A heart's two beats every 30 ticks, 0 to 1. */
-    private static float beat(float t) {
-        float in = t - 30 * (float) Math.floor(t / 30);
-        return in < 6 ? (float) Math.sin(in / 6 * Math.PI) : in >= 7 && in < 13 ? 0.6F * (float) Math.sin((in - 7) / 6 * Math.PI) : 0;
     }
 
     // ---------------------------------------------------------------- the mouth
-
-    /** Whether the jaws are there yet, and how much wider than at rest they still are, closing round. */
-    private float sweep() {
-        return ease((grown - 0.25F) / 0.45F);
-    }
 
     private static float corner(float x) {
         return x < 0 ? EYE_CORNER : CORNER;
@@ -228,26 +171,22 @@ public final class BasilSomethingRound {
         return 1 - (float) Math.pow(Math.min(1, Math.abs(x) / corner(x)), 2.2);
     }
 
-    /** The row of a lip at {@code x}: the lower one ({@code jaw} 1) or the upper one (-1), uneven, the lower one chewing. */
+    /** The row of a lip at {@code x}: the lower one ({@code jaw} 1) or the upper one (-1), uneven. */
     private float lip(int jaw, float x) {
         float side = Math.abs(x) / corner(x), m = middling(x);
         float y = (x < 0 ? EYE_UP : UP) * side * side - jaw * GAPE * m
                 + (0.9F * (float) Math.sin(x * 0.19F + jaw * 1.7F) + 0.5F * (float) Math.sin(x * 0.41F + jaw)) * m;
-        // (The lower jaw drops farthest from the corner it hinges at, not at the corners themselves; gaping, the upper
-        // one lifts a little too.)
-        return jaw > 0 ? y - open * (CORNER - x) * m : y + Math.max(0, open) * 20 * m;
+        // (The lower jaw drops farthest from the corner it hinges at, not at the corners themselves.)
+        return jaw > 0 ? y - OPEN * (CORNER - x) * m : y;
     }
 
     /** How far before the middle of the hips a lip is at {@code x}: the lower one before it, the upper one behind. */
     private float depth(int jaw, float x) {
-        return (jaw > 0 ? FRONT : -BACK) * middling(x) * (1 + 1.6F * (1 - sweep()));
+        return (jaw > 0 ? FRONT : -BACK) * middling(x);
     }
 
     /** The jaws, as the creature's: a slab of the mass, the gums, and the black inside behind the teeth. */
     private void jaws() {
-        if (grown <= 0.25F) {
-            return;
-        }
         int parts = 14;
         for (int jaw = -1; jaw <= 1; jaw += 2) {
             for (int i = 0; i < parts; i++) {
@@ -278,9 +217,6 @@ public final class BasilSomethingRound {
      * lower ones turned point up before it.
      */
     private void teeth() {
-        if (grown <= 0.25F) {
-            return;
-        }
         int slice = 4;
         for (int jaw = -1; jaw <= 1; jaw += 2) {
             int v = jaw > 0 ? 64 : 32, tall = jaw > 0 ? 16 : 28;
@@ -320,33 +256,19 @@ public final class BasilSomethingRound {
 
     /** The slanted eye past its long corner, the flat one over that corner, and the big fang hanging by them. */
     private void eyes() {
-        float come = ease((grown - 0.82F) / 0.18F);
-        if (grown <= 0.25F) {
-            return;
-        }
         // (The atlas's 16 x 26 at (32, 0); 25 x 11 at (0, 0); 8 x 8 at (64, 0).)
-        // (Wandering, twitching now and then, opened wide as it gapes.)
-        float wide = 1 + 0.6F * Math.max(0, open - 0.1F);
-        float wander = (float) Math.sin(time * 0.061F), twitch = (time % 47) < 3 ? 1.5F : 0, other = ((time + 19) % 31) < 3 ? -1.5F : 0;
-        piece(32, 0, 16, 26, -EYE_CORNER - 3 + twitch, EYE_UP - 15, 13, -35 + 11 * wander, come * wide * model.blink(113, 40));
+        piece(32, 0, 16, 26, -EYE_CORNER - 3, EYE_UP - 15, 13, -35);
         float over = -EYE_CORNER * 0.72F;
-        piece(0, 0, 25, 11, over + other, lip(-1, over) + 9, depth(-1, over) + 7, -30 - 9 * (float) Math.sin(time * 0.083F + 2),
-                come * wide * model.blink(97, 0));
-
+        piece(0, 0, 25, 11, over, lip(-1, over) + 9, depth(-1, over) + 7, -30);
         float fang = -EYE_CORNER + 8;
-        piece(64, 0, 8, 8, fang, lip(-1, fang) - 8, depth(-1, fang) + 7, -30, 1);
-
+        piece(64, 0, 8, 8, fang, lip(-1, fang) - 8, depth(-1, fang) + 7, -30);
     }
 
-    /** A piece of the atlas, its bottom's middle at (x, y, z), turned {@code yaw} degrees; {@code lid} of its height. */
-    private void piece(int u, int v, int w, int h, float x, float y, float z, float yaw, float lid) {
-        if (lid <= 0.01F) {
-            return;
-        }
+    /** A piece of the atlas, its bottom's middle at (x, y, z), turned {@code yaw} degrees. */
+    private void piece(int u, int v, int w, int h, float x, float y, float z, float yaw) {
         pose.pushPose();
         pose.translate(x, y + h / 2F, z);
         pose.mulPose(Axis.YP.rotationDegrees(yaw));
-        pose.scale(1, lid, 1);
         pose.translate(0, -h / 2F, 0);
         CutOutSprites.draw(model.sprites, pose, FACE, 128, 128, u, v, w, h, PIECE, 0xFFFFFFFF);
         pose.popPose();

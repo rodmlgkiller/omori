@@ -128,7 +128,8 @@ public final class StrangerWounds {
                 pose.translate(0, HIPS / 16, 0);
                 pose.mulPose(Axis.XP.rotationDegrees(180));
                 pose.scale(BasilSomethingRound.SCALE / 16, BasilSomethingRound.SCALE / 16, BasilSomethingRound.SCALE / 16);
-                BasilSomethingRound.draw(buffers, pose, time, 0, wrapped);
+                BasilSomethingRound.draw(buffers, pose, time, wrapped);
+
                 pose.popPose();
             }
         }

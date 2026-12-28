@@ -1374,7 +1374,13 @@ public final class StrangerDuelClient {
         return ticks + partial;
     }
 
+    /** BASIL's SOMETHING coming out of STRANGER once more, to watch it from outside. */
+    public static void rewrapForTests() {
+        wrapStart = ticks;
+    }
+
     public static int dripsForTests() {
+
         return drips;
     }
 

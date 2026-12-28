@@ -1494,16 +1494,17 @@ final class BlackSpaceFoesTests {
             return true;
         });
         step(20, () -> shot("mouth_side"));
-        // It moves: the whole of it, three ticks apart (two lashes and a bite in them).
-        serverCheck(1, "(all of it, to watch it move)", player -> {
+        // Its coming out again, the whole of it from outside, two ticks apart, then how it stays.
+        serverCheck(1, "(all of it, to watch it come out and move)", player -> {
             viewOf(player, 0.5, 2.5, 0.35, 22);
             return true;
         });
-        step(20, () -> shot("anim_00"));
-        for (int i = 1; i < 36; i++) {
+        step(20, () -> com.omori.omorimod.client.StrangerDuelClient.rewrapForTests());
+        for (int i = 0; i < 64; i++) {
             int frame = i;
-            step(3, () -> shot(String.format("anim_%02d", frame)));
+            step(2, () -> shot(String.format("emerge_%02d", frame)));
         }
+
 
         step(1, () -> check("...black blood dripping from its head (" + (com.omori.omorimod.client.StrangerDuelClient.dripsForTests() - bled[1])
                 + " drops)", com.omori.omorimod.client.StrangerDuelClient.dripsForTests() > bled[1] + 5
