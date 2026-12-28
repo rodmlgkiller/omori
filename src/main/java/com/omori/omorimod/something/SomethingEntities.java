@@ -19,6 +19,10 @@ public final class SomethingEntities {
 
     public static final DeferredRegister<EntityType<?>> ENTITY_TYPES = DeferredRegister.create(Registries.ENTITY_TYPE, OmoriMod.MOD_ID);
     public static final Map<SomethingKind, DeferredHolder<EntityType<?>, EntityType<SomethingMob>>> TYPES = new EnumMap<>(SomethingKind.class);
+    /** BASIL's SOMETHING as a model (BasilSomething): its body's box; its tendrils reach far past it. */
+    public static final DeferredHolder<EntityType<?>, EntityType<BasilSomething>> BASIL = ENTITY_TYPES.register("basil_something",
+            () -> EntityType.Builder.of(BasilSomething::new, MobCategory.MONSTER).sized(BasilSomething.WIDTH, BasilSomething.HEIGHT)
+                    .clientTrackingRange(16).fireImmune().build("basil_something"));
 
     static {
         register(SomethingKind.SOMETHING, 0.8F, 2.6F);
@@ -57,5 +61,6 @@ public final class SomethingEntities {
     @SubscribeEvent
     public static void attributes(EntityAttributeCreationEvent event) {
         TYPES.values().forEach(type -> event.put(type.get(), SomethingMob.attributes().build()));
+        event.put(BASIL.get(), BasilSomething.attributes().build());
     }
 }

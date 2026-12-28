@@ -168,6 +168,11 @@ public final class ModItems {
         }
     }
 
+    /** BASIL's SOMETHING as a model (something/BasilSomething): black, the white of its teeth. */
+    public static final DeferredItem<net.neoforged.neoforge.common.DeferredSpawnEggItem> BASIL_SOMETHING_EGG = ITEMS.register("basil_something_spawn_egg",
+            () -> new net.neoforged.neoforge.common.DeferredSpawnEggItem(com.omori.omorimod.something.SomethingEntities.BASIL, 0x0B0B0F, 0xF6F4FC,
+                    new net.minecraft.world.item.Item.Properties()));
+
     /** OMORI?, the two of it (twoside/MirrorOmori): eggs shaped as TWOSIDE's mirrors (tools/MirrorEggs). */
     public static final DeferredItem<com.omori.omorimod.twoside.MirrorEggItem> PERFECT_MIRROR_EGG = ITEMS.register("perfect_mirror_spawn_egg",
             () -> new com.omori.omorimod.twoside.MirrorEggItem(com.omori.omorimod.twoside.MirrorOmori.Version.PERFECT, new net.minecraft.world.item.Item.Properties()));

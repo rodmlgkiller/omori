@@ -2976,3 +2976,38 @@ Decisions taken alone, to review:
 - Where the eyes sit.
 
 No downloads. Test: `church_stranger_phase2`, 0 failures. Sheet: docs/stranger/church_14_something.png.
+
+## BASIL's SOMETHING as a creature of its own: its model (2026-12-28)
+
+The user, with OMORI's picture of BASIL and his SOMETHING and the game's drawing of the creature alone: "podrias
+hacer un modelo de esta criatura en minecraft", then: "el something que quiero que hagas es el de basil no el de sunny
+para clarificar".
+
+- A new entity, `omori:basil_something` (`something/BasilSomething`), with its spawn egg (BASIL's SOMETHING Spawn Egg,
+  in the mod's tab) and `/summon omori:basil_something ~ ~ ~ {Size:0.5f}`: it hangs where it is put (gravity put back
+  off even when a /summon's tag turned it off), turns to the nearest player a degree and a half a tick, cannot be
+  hurt, pushed, burnt or despawned, and does nothing else yet. Its `Size` (NBT, 0.1 to 4; 1 = a pixel of the
+  drawing a sixteenth of a block, some 30 blocks across) scales its hitbox and its model.
+- The model (`client/something/BasilSomethingModel`, drawn by `BasilSomethingRenderer` as the CRAWLER is) is laid
+  out in the pixels of the game's drawing, a hybrid as STRANGER's SOMETHING: the mass and the tendrils are cuboids
+  (the mass a knot of lumps; 28 tendrils, square sticks along Catmull-Rom ways, tapering, forking twice near the end:
+  nine a side, four up, three back, three down to the ground), and the face is OMORI's own drawing given thickness:
+  the two eyes (with their pupils and a black rim, so they read on the navy), the fang, the upper and the lower tooth
+  rows, cut out of the second row of `$BS_BASIL_SOMETHING_GROW.png` by `tools/something/BasilSomethingArt` into
+  `textures/entity/basil_something.png`. The mouth is a wedge cut into the mass (a stepped roof, black inside), its
+  lower jaw hinged at the corner.
+- It moves: the mass breathes (swells 1.5 %), the jaw chews and snaps shut every eight seconds, the eyes blink, the
+  tendrils writhe (more the farther from the mass, never under the ground), the whole bobs a little.
+
+Decisions taken alone, to review:
+- Cuboids for the body and OMORI's drawing for the face, as asked for STRANGER's ("ponerle la cara y los dientes de
+  los sprites del juego"), rather than the whole drawing extruded, which would be a flat creature. The whole drawing
+  extruded (as the pool tentacles) is still possible if preferred.
+- Its size: the drawing's 480 pixels at 16 a block, about 30 blocks across at Size 1.
+- Navy (0x161642 and darker) in place of the game's near-black, as STRANGER's: pure black shows no shape in 3D.
+- The animation (breathing, chewing, snapping, blinking, writhing, bobbing): the still drawing has none.
+- It does nothing: no attack, no sound, no AI, immortal (only /kill); a hitbox of 6 x 4.6 blocks at its middle, not
+  round the tendrils.
+- No downloads: the GROW sheet (808,347 B) downloaded with the user's permission for STRANGER's round today, reused.
+
+Test: `basil_something`, 0 failures (14 views). Sheet: docs/something/12_basil_something_modelo.png.
