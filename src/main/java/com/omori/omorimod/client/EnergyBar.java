@@ -104,7 +104,8 @@ public final class EnergyBar {
     private static void render(GuiGraphics graphics, DeltaTracker deltaTracker) {
         Minecraft mc = Minecraft.getInstance();
         LocalPlayer player = mc.player;
-        if (player == null || mc.options.hideGui || !here(player)) {
+        // (Over STRANGER from OMORI's eyes, its shears raised to the sky where the bar would be: no skills then.)
+        if (player == null || mc.options.hideGui || !here(player) || StrangerDuelClient.fromOwnEyes()) {
             return;
         }
         BattleState battle = OmoriBattle.get(player);

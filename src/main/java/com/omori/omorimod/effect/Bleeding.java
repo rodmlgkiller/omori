@@ -56,7 +56,7 @@ public final class Bleeding {
         if (Math.floorMod(left, EVERY) == 1) {
             bleed(level, entity);
         } else if (left % DRIPS_EVERY == 0 && !spared(entity)) {
-            level.sendParticles(ModParticles.BLOOD.get(), entity.getX(), entity.getY() + entity.getBbHeight() * 0.55, entity.getZ(), 1,
+            level.sendParticles(ModParticles.blood(entity), entity.getX(), entity.getY() + entity.getBbHeight() * 0.55, entity.getZ(), 1,
                     entity.getBbWidth() * 0.25, entity.getBbHeight() * 0.12, entity.getBbWidth() * 0.25, 0.035);
         }
     }
@@ -94,7 +94,7 @@ public final class Bleeding {
         level.playSound(null, entity.getX(), entity.getY(), entity.getZ(), TheAbyss.sound("something.se.se_droplet"), SoundSource.NEUTRAL, 0.6F,
                 0.8F + entity.getRandom().nextFloat() * 0.3F);
         int drops = Math.round(10 + 6 * Math.min(2, entity.getBbWidth() * entity.getBbHeight()));
-        level.sendParticles(ModParticles.BLOOD.get(), entity.getX(), entity.getY() + entity.getBbHeight() * 0.55, entity.getZ(), drops,
+        level.sendParticles(ModParticles.blood(entity), entity.getX(), entity.getY() + entity.getBbHeight() * 0.55, entity.getZ(), drops,
                 entity.getBbWidth() * 0.3, entity.getBbHeight() * 0.15, entity.getBbWidth() * 0.3, 0.14);
     }
 

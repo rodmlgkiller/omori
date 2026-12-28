@@ -253,7 +253,7 @@ public final class AngryFollowUps {
     /** Blood out of that one, every way: so many drops, thrown so fast. */
     private static void blood(LivingEntity from, int drops, double fast) {
         if (from.level() instanceof ServerLevel level) {
-            level.sendParticles(ModParticles.BLOOD.get(), from.getX(), from.getY() + from.getBbHeight() * 0.58, from.getZ(), drops,
+            level.sendParticles(ModParticles.blood(from), from.getX(), from.getY() + from.getBbHeight() * 0.58, from.getZ(), drops,
                     from.getBbWidth() * 0.2, from.getBbHeight() * 0.1, from.getBbWidth() * 0.2, fast);
         }
     }

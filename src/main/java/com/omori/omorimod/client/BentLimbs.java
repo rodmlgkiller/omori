@@ -80,6 +80,16 @@ public final class BentLimbs {
             pose.mulPose(Axis.XP.rotation(elbow));
             pose.translate(0, -ELBOW / 16, 0);
         }
+        // Its left hand's thing turned about its grip (STRANGER's shears, aimed where its motion says:
+        // client/StrangerDuelClient.pose), the grip a right hand's mirrored.
+        if (arm == HumanoidArm.LEFT && bends != null && bends.length >= 12) {
+            pose.translate(-FollowUpMotion.GRIP_X / 16, FollowUpMotion.GRIP_Y / 16, FollowUpMotion.GRIP_Z / 16);
+            pose.mulPose(new org.joml.Quaternionf(bends[8], bends[9], bends[10], bends[11]));
+            if (bends.length >= 13 && bends[12] != 1) {
+                pose.scale(bends[12], bends[12], bends[12]);
+            }
+            pose.translate(FollowUpMotion.GRIP_X / 16, -FollowUpMotion.GRIP_Y / 16, -FollowUpMotion.GRIP_Z / 16);
+        }
         // Its knife cocked in its fist (FollowUpMotion's wrist: in a follow-up's cut, out along its forearm), turned about
         // where its fist holds it; held the other way round (past half a turn: back along its forearm), out of the back of
         // its fist as far as keeps its blade outside its arm (FollowUpMotion.gripOut); and turned over about its own length

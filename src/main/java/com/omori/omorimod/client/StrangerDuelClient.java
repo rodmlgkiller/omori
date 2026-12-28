@@ -10,8 +10,14 @@ import com.omori.omorimod.network.StrangerDuelInputPayload;
 import com.omori.omorimod.network.StrangerDuelPayload;
 import com.omori.omorimod.classes.ClassUtil;
 import com.omori.omorimod.classes.OmoriClassRules;
+import net.minecraft.client.CameraType;
 import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.renderer.MultiBufferSource;
+import org.joml.Matrix3f;
+import org.joml.Matrix4f;
+import org.joml.Quaternionf;
+import org.joml.Vector3f;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.model.HumanoidModel;
 import net.minecraft.client.multiplayer.ClientLevel;
@@ -48,6 +54,7 @@ import net.neoforged.neoforge.network.PacketDistributor;
 import org.lwjgl.glfw.GLFW;
 
 import javax.annotation.Nullable;
+import java.util.Arrays;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Map;
@@ -69,7 +76,19 @@ import static com.omori.omorimod.client.FollowUpMotion.ROOT_Z;
 @EventBusSubscriber(modid = OmoriMod.MOD_ID, value = Dist.CLIENT)
 public final class StrangerDuelClient {
 
-    private enum Kind { ATTACK, STAGGER, PARRY, FALL, TIRED, REMEDY, RISE, BRACED, SHOVED, STAB_KICK, PUSHING, SLASH, STABBED }
+    private enum Kind {
+        ATTACK, STAGGER, PARRY, FALL, TIRED, REMEDY, RISE, BRACED, SHOVED, STAB_KICK, PUSHING, SLASH, STABBED,
+        // (Under half its HEART: its second and third clashes, and what comes of the third.)
+        LEAP, CAUGHT, BEARING, BLOCKING, TACKLE, TACKLED, PINNING, PINNED, PLUNGE, STABBED_DOWN, FURY, RECOILS, FALLEN,
+        AFTER, LOWERS, WRAPPED
+    }
+
+    /** OMORI's motions of its second and third clashes (gone with it, when it is its own again). */
+    private static final java.util.EnumSet<Kind> OMORI_KINDS = java.util.EnumSet.of(Kind.PUSHING, Kind.SLASH, Kind.STABBED, Kind.CAUGHT,
+            Kind.BLOCKING, Kind.TACKLED, Kind.PINNED, Kind.STABBED_DOWN, Kind.FURY, Kind.AFTER, Kind.LOWERS);
+
+    /** Where this client's player is in it (its own clash, its screen and camera): the clash, a leap to the next, the plunge, the STAB. */
+    public enum Phase { NONE, CLASH, LEAP, PLUNGE, FINALE }
 
     /** Ticks a motion takes to come out of the one before. */
     private static final float BLEND = 3;
@@ -103,12 +122,17 @@ public final class StrangerDuelClient {
         float sample(float t, float[] v) {
             float w;
             if (clip == null) {
-                if (kind == Kind.TIRED) {
-                    StrangerMotion.tired(t, v);
-                } else if (kind == Kind.BRACED) {
-                    StrangerMotion.braced(t, (score - 0.5F) * 2, v);
-                } else {
-                    StrangerMotion.pushing(t, (0.5F - score) * 2, v);
+                float winning = (score - 0.5F) * 2;
+                switch (kind) {
+                    case TIRED -> StrangerMotion.tired(t, v);
+                    case BRACED -> StrangerMotion.braced(t, winning, v);
+                    case BEARING -> StrangerMotion.bearing(t, winning, v);
+                    case BLOCKING -> StrangerMotion.blocking(t, -winning, v);
+                    case PINNING -> StrangerMotion.pinning(t, -winning, strength(), v);
+                    case PINNED -> StrangerMotion.pinned(t, -winning, StrangerMotion.struck(t, strength()), v);
+                    case FALLEN -> StrangerMotion.fallen(t, say, ticks - sayStart, v);
+                    case AFTER -> StrangerMotion.after(t, v);
+                    default -> StrangerMotion.pushing(t, -winning, v);
                 }
                 w = 1;
             } else {
@@ -160,6 +184,34 @@ public final class StrangerDuelClient {
     private static int dust, parriesSent;
     /** Those the duel stands facing each other (client ticks): STRANGER to whom it strikes or clashes with. */
     private static int facing = -1, facingWho = -1, facingUntil;
+
+    // (Under half its HEART.)
+    /** The clash's round now, since when; where this client's player is in it, since when. */
+    private static int round, roundStart;
+    private static Phase phase = Phase.NONE;
+    private static int phaseStart;
+    /** The OMORI of the duel going on, as everyone sees it (-1: none). */
+    private static int duelOmori = -1;
+    /** Both turned as the third clash has them, until then. */
+    private static int heldUntil, heldStranger = -1, heldOmori = -1;
+    private static float strangerYaw, omoriYaw;
+    /** The leap going on: since when, into which round (for the boards' dust). */
+    private static int leapStart = -1000, leapInto;
+    /** What it says now (-1: nothing; 0: in the third clash; 1, 2: after), since when; whether this player read it already. */
+    private static int say = -1, sayStart;
+    private static boolean sayRead;
+    /** The STAB after the third clash: since when (-1: none), whose. */
+    private static int finaleStart = -1, finaleStranger = -1;
+    /** Its head: broken open, BASIL's SOMETHING round it (entity number and StrangerDuelPayload's flags); when that came out. */
+    private static int flagsId = -1, flags;
+    private static int wrapStart = -100000;
+    /** Where its right eye is in the world (its layers say each frame), when last seen; where its broken head bleeds from. */
+    private static Vec3 eyeAt = Vec3.ZERO, dripAt = Vec3.ZERO;
+    private static int eyeSeen = -1000, dripSeen = -1000;
+    /** Where the eye was on the screen as it went black (of its width and height). */
+    private static float eyeX = 0.5F, eyeY = 0.4F;
+    /** For tests: black drops of its broken head so far. */
+    private static int drips;
 
     static {
         StrangerDuelPayload.clientHandler = StrangerDuelClient::receive;
@@ -228,14 +280,104 @@ public final class StrangerDuelClient {
                 score = p.value();
                 key = mark = presses = 0;
                 OVER.clear();
-                start(stranger, Kind.BRACED, null);
-                start(other, Kind.PUSHING, null);
-                face(stranger, other, 100000);
+                round = p.next();
+                roundStart = ticks;
+                duelOmori = other;
+                say = -1;
+                if (round == 2) {
+                    start(stranger, Kind.BEARING, null);
+                    start(other, Kind.BLOCKING, null);
+                } else if (round == 3) {
+                    start(stranger, Kind.PINNING, null);
+                    start(other, Kind.PINNED, null);
+                } else {
+                    start(stranger, Kind.BRACED, null);
+                    start(other, Kind.PUSHING, null);
+                }
+                // (The third: held as FACE turned them; OMORI's feet are not where it looks from STRANGER's knees.)
+                if (round < 3) {
+                    face(stranger, other, 100000);
+                }
                 if (mine) {
                     clashWith = stranger;
                     endWon = -1;
                     parryUntil = 0;
-                    mc.setScreen(new ClashScreen());
+                    phase = Phase.CLASH;
+                    phaseStart = ticks;
+                    if (!(mc.screen instanceof ClashScreen)) {
+                        mc.setScreen(new ClashScreen());
+                    }
+                }
+            }
+            case StrangerDuelPayload.FACE -> {
+                face(-1, -1, 0);
+                heldStranger = stranger;
+                heldOmori = other;
+                strangerYaw = p.value();
+                omoriYaw = Float.intBitsToFloat(p.next());
+                heldUntil = ticks + 800;
+            }
+            case StrangerDuelPayload.LEAP -> {
+                leapStart = ticks;
+                leapInto = p.next();
+                score = 0.5F;
+                duelOmori = other;
+                if (leapInto == 2) {
+                    start(stranger, Kind.LEAP, StrangerMotion.LEAP);
+                    start(other, Kind.CAUGHT, StrangerMotion.CAUGHT);
+                    face(stranger, other, 100000);
+                } else {
+                    start(stranger, Kind.TACKLE, StrangerMotion.TACKLE);
+                    start(other, Kind.TACKLED, StrangerMotion.TACKLED);
+                }
+                if (mine) {
+                    round = leapInto;
+                    phase = Phase.LEAP;
+                    phaseStart = ticks;
+                }
+            }
+            case StrangerDuelPayload.SAY -> {
+                say = p.next();
+                sayStart = ticks;
+                sayRead = false;
+            }
+            case StrangerDuelPayload.FINALE -> {
+                start(stranger, Kind.RECOILS, StrangerMotion.RECOILS);
+                start(other, Kind.FURY, StrangerMotion.FURY);
+                finaleStart = ticks;
+                finaleStranger = stranger;
+                duelOmori = other;
+                say = -1;
+                if (mine) {
+                    phase = Phase.FINALE;
+                    phaseStart = ticks;
+                }
+            }
+            case StrangerDuelPayload.WRAP -> {
+                wrapStart = ticks;
+                start(stranger, Kind.WRAPPED, StrangerMotion.WRAPPED);
+                Move omori = MOVES.get(duelOmori);
+                if (omori != null && omori.kind == Kind.AFTER) {
+                    start(duelOmori, Kind.LOWERS, StrangerMotion.LOWERS);
+                }
+                heldUntil = ticks + com.omori.omorimod.stranger.StrangerDuel.WRAPS + 2;
+                say = -1;
+            }
+            case StrangerDuelPayload.PIN_STAB -> {
+                start(stranger, Kind.PLUNGE, StrangerMotion.PLUNGE);
+                start(other, Kind.STABBED_DOWN, StrangerMotion.STABBED_DOWN);
+                say = -1;
+                heldUntil = ticks + com.omori.omorimod.stranger.StrangerDuel.PIN_RELEASE + 1;
+                if (mine) {
+                    phase = Phase.PLUNGE;
+                    phaseStart = ticks;
+                }
+            }
+            case StrangerDuelPayload.STATE -> {
+                flagsId = stranger;
+                flags = p.next();
+                if ((flags & StrangerDuelPayload.WRAPPED) == 0) {
+                    wrapStart = -100000;
                 }
             }
             case StrangerDuelPayload.CLASH_STATE -> {
@@ -261,9 +403,11 @@ public final class StrangerDuelClient {
                 PUSHED.put(other, null);
                 endStart = ticks;
                 endWon = won ? 1 : 0;
+                say = -1;
                 if (mine) {
                     clashWith = stranger;
                     score = won ? 1 : 0;
+                    phase = Phase.NONE;
                     if (mc.screen instanceof ClashScreen) {
                         mc.setScreen(null);
                     }
@@ -274,6 +418,7 @@ public final class StrangerDuelClient {
                 stand(p.x(), p.y(), p.z());
                 release(mc);
                 face(-1, -1, 0);
+                heldUntil = 0;
             }
             case StrangerDuelPayload.STOP -> stop(mc, stranger);
             default -> {
@@ -300,6 +445,15 @@ public final class StrangerDuelClient {
     private static void release(Minecraft mc) {
         clashWith = -1;
         endWon = -1;
+        phase = Phase.NONE;
+        say = -1;
+        // (A pose its own would hold on to: gone.)
+        if (mc.player != null) {
+            Move own = MOVES.get(mc.player.getId());
+            if (own != null && (own.kind == Kind.AFTER || own.kind == Kind.PINNED || own.kind == Kind.BLOCKING || own.kind == Kind.PUSHING)) {
+                MOVES.remove(mc.player.getId());
+            }
+        }
         if (mc.screen instanceof ClashScreen) {
             mc.setScreen(null);
         }
@@ -309,14 +463,15 @@ public final class StrangerDuelClient {
         MOVES.remove(stranger);
         OVER.remove(stranger);
         for (Map.Entry<Integer, Move> one : Set.copyOf(MOVES.entrySet())) {
-            Kind kind = one.getValue().kind;
-            if (kind == Kind.PUSHING || kind == Kind.SLASH || kind == Kind.STABBED) {
+            if (OMORI_KINDS.contains(one.getValue().kind)) {
                 MOVES.remove(one.getKey());
             }
         }
         PUSHED.clear();
         parryUntil = 0;
         face(-1, -1, 0);
+        heldUntil = 0;
+        finaleStart = -1;
         release(mc);
     }
 
@@ -362,10 +517,63 @@ public final class StrangerDuelClient {
         if (endWon >= 0) {
             ending(mc.level);
         }
+        leaping(mc.level);
+        stabbing();
+        dripping(mc.level);
+    }
+
+    /** The boards' dust as STRANGER lands from its leap, takes OMORI off its feet, drives the shears down. */
+    private static void leaping(ClientLevel level) {
+        int t = ticks - leapStart;
+        if (leapInto == 2 && t == com.omori.omorimod.stranger.StrangerDuel.LEAP_LANDS
+                || leapInto == 3 && (t == com.omori.omorimod.stranger.StrangerDuel.TACKLE_HITS
+                        || t == com.omori.omorimod.stranger.StrangerDuel.TACKLE_HITS + 6)) {
+            Entity omori = level.getEntity(duelOmori);
+            if (omori != null) {
+                for (int i = 0; i < 26; i++) {
+                    double turn = level.random.nextDouble() * Math.PI * 2, far = 0.25 + level.random.nextDouble() * 0.45;
+                    dust(level, omori.getX() + Math.cos(turn) * far, omori.getY() + 0.04, omori.getZ() + Math.sin(turn) * far,
+                            Math.cos(turn) * 0.09, 0.06 + level.random.nextDouble() * 0.09, Math.sin(turn) * 0.09);
+                }
+            }
+        }
+    }
+
+    /** After the third clash held: as OMORI's STAB lands, STRANGER flung to the boards and OMORI stood (unseen: the screen black). */
+    private static void stabbing() {
+        if (finaleStart < 0) {
+            return;
+        }
+        if (ticks - finaleStart == com.omori.omorimod.stranger.StrangerDuel.STRIKE_AT) {
+            start(finaleStranger, Kind.FALLEN, null);
+            start(duelOmori, Kind.AFTER, null);
+        }
+        if (ticks - finaleStart > 600) {
+            finaleStart = -1;
+        }
+    }
+
+    /** Black blood from its broken head, drop by drop (the user's: "goteara un liquido negro"). */
+    private static void dripping(ClientLevel level) {
+        if ((flags & StrangerDuelPayload.BROKEN) == 0 || ticks - dripSeen > 3 || ticks % 4 != 0) {
+            return;
+        }
+        var random = level.random;
+        for (int i = 0; i < 1 + (random.nextInt(4) == 0 ? 2 : 0); i++) {
+            level.addParticle(com.omori.omorimod.effect.ModParticles.BLACK_BLOOD.get(), dripAt.x + (random.nextDouble() - 0.5) * 0.05,
+                    dripAt.y + (random.nextDouble() - 0.5) * 0.03, dripAt.z + (random.nextDouble() - 0.5) * 0.05,
+                    (random.nextDouble() - 0.5) * 0.015, -0.01, (random.nextDouble() - 0.5) * 0.015);
+            drips++;
+        }
     }
 
     /** Both facing each other (their bodies turned at once, not as a player's turns after it). */
     private static void turn(Minecraft mc) {
+        if (ticks <= heldUntil) {
+            hold(mc.level.getEntity(heldStranger), strangerYaw);
+            hold(mc.level.getEntity(heldOmori), omoriYaw);
+            return;
+        }
         if (facing < 0 || ticks > facingUntil) {
             return;
         }
@@ -385,6 +593,13 @@ public final class StrangerDuelClient {
             return;
         }
         float yaw = (float) Math.toDegrees(Math.atan2(-to.x, to.z));
+        hold(who, yaw);
+    }
+
+    private static void hold(@Nullable Entity entity, float yaw) {
+        if (!(entity instanceof LivingEntity who)) {
+            return;
+        }
         who.setYRot(yaw);
         who.setYHeadRot(yaw);
         who.yBodyRot = yaw;
@@ -571,12 +786,86 @@ public final class StrangerDuelClient {
         return w;
     }
 
-    /** Its pose (DefeatClient's chain): its knees' and elbows' bends, or null. */
+    /** Its pose (DefeatClient's chain): its knees' and elbows' bends (and the turn of its shears, if any: toForearm), or null. */
     static float[] pose(HumanoidModel<?> model, LivingEntity entity, float ageInTicks) {
         float partial = ageInTicks - entity.tickCount;
         float[] v = new float[CHANNELS];
         float w = channels(entity, partial, v);
-        return w <= 0 ? null : FollowUpClient.posed(model, v, w, legs(entity, w, partial));
+        if (w <= 0) {
+            return null;
+        }
+        float[] bends = FollowUpClient.posed(model, v, w, legs(entity, w, partial));
+        float[] aim = shearsAim(entity, partial);
+        if (aim == null || aim[0] <= 0.001F) {
+            return bends;
+        }
+        float size = ownEyesNow() ? 1 + SHEARS_BIGGER * shearsRaised(entity, partial) : 1;
+        // (Its shears turned in its fist to point where StrangerMotion says: their turn about their grip, for BentLimbs.)
+        Quaternionf turn = shearsTurn(model, bends, v, w, aim);
+        float[] with = Arrays.copyOf(bends, 13);
+        with[8] = turn.x;
+        with[9] = turn.y;
+        with[10] = turn.z;
+        with[11] = turn.w;
+        with[12] = size;
+        return with;
+    }
+
+    /** How much bigger than held its shears are seen from OMORI's eyes, raised over its head (about their grip). */
+    private static final float SHEARS_BIGGER = 0.45F;
+
+    /** How high its shears are over its head now in its third clash (0 to 1). */
+    private static float shearsRaised(Entity entity, float partial) {
+        Move move = MOVES.get(entity.getId());
+        if (move == null) {
+            return 0;
+        }
+        float t = move.time(partial);
+        return switch (move.kind) {
+            case PINNING -> StrangerMotion.lifted(t, strength());
+            case TACKLE -> StrangerMotion.raised(t);
+            case PLUNGE -> StrangerMotion.plunged(t);
+            default -> 0;
+        };
+    }
+
+    /** Where the shears of that one are aimed now (StrangerMotion's shears...), or null: as its hand holds them. */
+    @Nullable
+    private static float[] shearsAim(Entity entity, float partial) {
+        Move move = MOVES.get(entity.getId());
+        if (move == null) {
+            return null;
+        }
+        float t = move.time(partial);
+        return switch (move.kind) {
+            case PINNING -> StrangerMotion.shearsPinning(t, strength());
+            case TACKLE -> StrangerMotion.shearsTackle(t);
+            case PLUNGE -> StrangerMotion.shearsPlunge(t);
+            case RECOILS -> StrangerMotion.shearsRecoil(t);
+            default -> null;
+        };
+    }
+
+    /** A left hand's picture of the GARDEN SHEARS, in its forearm's space: its blades' way, and its flat face's. */
+    private static final Vector3f BLADES = new Vector3f(0, -0.14F, -0.99F).normalize(), FLAT = new Vector3f(1, 0, 0);
+
+    /** The turn about their grip that points them as {@code aim} says ({how much, blades' way, faces' way: forward, up, left}). */
+    private static Quaternionf shearsTurn(HumanoidModel<?> model, float[] bends, float[] v, float w, float[] aim) {
+        // Its left forearm's turn in its model: its upper arm's as posed, bent at its elbow.
+        Quaternionf fore = new Quaternionf().rotationZYX(model.leftArm.zRot, model.leftArm.yRot, model.leftArm.xRot).rotateX(bends[3]);
+        // From its own body's (left, up, forward) into its model's (left, down, back): its root's own turns taken off first.
+        Quaternionf root = new Quaternionf().rotationX(-v[ROOT_PITCH] * w).rotateY(-v[ROOT_YAW] * w);
+        Vector3f way = inForearm(fore, root, aim[3], aim[2], aim[1]);
+        Vector3f flat = inForearm(fore, root, aim[6], aim[5], aim[4]);
+        flat.sub(new Vector3f(way).mul(flat.dot(way))).normalize();
+        Matrix3f from = new Matrix3f(BLADES, FLAT, new Vector3f(BLADES).cross(FLAT));
+        Matrix3f to = new Matrix3f(way, flat, new Vector3f(way).cross(flat));
+        return new Quaternionf().slerp(new Quaternionf().setFromNormalized(to.mul(from.transpose())), aim[0]);
+    }
+
+    private static Vector3f inForearm(Quaternionf fore, Quaternionf root, float left, float up, float forward) {
+        Vector3f d = root.transform(new Vector3f(left, up, forward));
+        return fore.conjugate(new Quaternionf()).transform(d.set(d.x, -d.y, -d.z)).normalize();
     }
 
     @SubscribeEvent(priority = EventPriority.LOWEST, receiveCanceled = true)
@@ -638,17 +927,8 @@ public final class StrangerDuelClient {
         pose.mulPose(AngryOwnEyes.arm(v));
         BentLimbs.ownArm(pose, event.getMultiBufferSource(), event.getPackedLight(), me, v[AngryOwnEyes.ELBOW]);
         pose.popPose();
-        ItemStack held = KnifeDisplay.shown(me, InteractionHand.MAIN_HAND, me.getMainHandItem());
-        if (!held.isEmpty()) {
-            pose.pushPose();
-            pose.mulPose(AngryOwnEyes.knife(v));
-            pose.mulPose(Axis.XP.rotationDegrees(-90));
-            pose.mulPose(Axis.YP.rotationDegrees(180));
-            pose.translate(1 / 16F, 0.125F, -0.625F);
-            mc.getEntityRenderDispatcher().getItemInHandRenderer().renderItem(me, held, ItemDisplayContext.THIRD_PERSON_RIGHT_HAND, false, pose,
-                    event.getMultiBufferSource(), event.getPackedLight());
-            pose.popPose();
-        }
+        ownKnife(me, KnifeDisplay.shown(me, InteractionHand.MAIN_HAND, me.getMainHandItem()), v, pose, event.getMultiBufferSource(),
+                event.getPackedLight(), 1);
     }
 
     // ---------------------------------------------------------------- the camera
@@ -660,6 +940,7 @@ public final class StrangerDuelClient {
         LocalPlayer me = mc.player;
         Entity stranger = me == null || clashWith < 0 ? null : mc.level.getEntity(clashWith);
         if (stranger == null || me.isSpectator()) {
+            ownView(mc, false);
             if (chasing) {
                 chasing = false;
                 ChaseCamera.end();
@@ -667,10 +948,28 @@ public final class StrangerDuelClient {
             return;
         }
         float partial = event.getPartialTick().getGameTimeDeltaPartialTick(false);
+        // (From its own eyes, seen as in first person whatever its camera mode (F5): its own arms are drawn with its hands.)
+        ownView(mc, ownEyesNow());
+        if (ownEyesNow()) {
+            ownEyes(me, (LivingEntity) stranger, partial);
+            chasing = true;
+            return;
+        }
+        if (phase == Phase.FINALE) {
+            faceCamera(stranger, partial);
+            chasing = true;
+            return;
+        }
         Vec3 mine = me.getPosition(partial), theirs = stranger.getPosition(partial);
         Vec3 axis = mine.subtract(theirs).multiply(1, 0, 1);
         axis = axis.lengthSqr() < 1e-4 ? Vec3.directionFromRotation(0, me.getYRot() + 180) : axis.normalize();
         Vec3 side = new Vec3(axis.z, 0, -axis.x), middle = mine.lerp(theirs, 0.5);
+        if (round == 2 && endWon < 0 && (phase == Phase.LEAP || phase == Phase.CLASH)) {
+            // (Its second: beside the two, close and low, both in profile: STRANGER looming over OMORI down on a knee.)
+            ChaseCamera.put(middle.add(0, 1.0, 0), middle.add(side.scale(2.3)).add(0, 0.5, 0), middle.add(0, 0.9, 0));
+            chasing = true;
+            return;
+        }
         double apart = mine.subtract(theirs).horizontalDistance(),
                 far = 2.6 + Math.max(0, apart - com.omori.omorimod.stranger.StrangerDuel.APART) * 0.55;
         Vec3 looks = middle.add(0, 0.72, 0), eye = middle.add(side.scale(far)).add(0, 1.3, 0);
@@ -686,6 +985,199 @@ public final class StrangerDuelClient {
 
     static boolean chasing() {
         return chasing && ChaseCamera.on();
+    }
+
+    /** Whether this client sees it from OMORI's own eyes now (EnergyBar: its bar out of the way of the raised shears). */
+    static boolean fromOwnEyes() {
+        return chasing() && ownEyesNow();
+    }
+
+    /** Whether it is seen from OMORI's own eyes now: tackled, its third clash, the shears coming down, its fury. */
+    private static boolean ownEyesNow() {
+        return phase == Phase.LEAP && leapInto == 3 || phase == Phase.CLASH && round == 3 || phase == Phase.PLUNGE
+                || phase == Phase.FINALE && ticks - finaleStart < com.omori.omorimod.stranger.StrangerDuel.BLACK_AT;
+    }
+
+    /**
+     * From OMORI's head as its motion has it (its own model not drawn: its arms drawn before it instead), looking at
+     * STRANGER's face, a little down toward where the blades meet, up with its shears as they are raised to the sky;
+     * shaking as STRANGER's strength grows.
+     */
+    private static void ownEyes(LocalPlayer me, LivingEntity stranger, float partial) {
+        Vec3 eye = head(me, partial, true);
+        Vec3 face = ticks - eyeSeen <= 3 ? eyeAt : stranger.getPosition(partial).add(0, 1.2, 0);
+        float up = 0;
+        Move move = MOVES.get(stranger.getId());
+        if (move != null && move.kind == Kind.PINNING) {
+            up = StrangerMotion.lifted(move.time(partial), strength());
+        } else if (move != null && move.kind == Kind.TACKLE) {
+            up = StrangerMotion.raised(move.time(partial));
+        }
+        Vec3 look = face.add(0, -(0.24 - 0.29 * up), 0);
+        // (A little back from its eyes: its arms and its knife before it, not on it.)
+        eye = eye.subtract(look.subtract(eye).normalize().scale(0.2));
+        float time = ticks + partial;
+        double power = phase == Phase.CLASH && round == 3 ? 0.006 + 0.02 * strength() : phase == Phase.LEAP ? 0.004 : 0.012;
+        Vec3 shake = new Vec3(Math.sin(time * 2.9) * power, Math.sin(time * 3.7 + 1) * power * 0.7, Math.sin(time * 2.3 + 2) * power);
+        ChaseCamera.put(eye, eye.add(shake), look.add(shake.scale(0.6)));
+    }
+
+    /** What its camera mode was before it was made to see from its own eyes (null: it was not). */
+    @Nullable
+    private static CameraType before;
+
+    /** Seen as in first person through its own eyes (its hands drawn: what draws its arms); its camera mode back after. */
+    private static void ownView(Minecraft mc, boolean on) {
+        if (on && before == null && mc.options.getCameraType() != CameraType.FIRST_PERSON) {
+            before = mc.options.getCameraType();
+            mc.options.setCameraType(CameraType.FIRST_PERSON);
+        } else if (!on && before != null) {
+            mc.options.setCameraType(before);
+            before = null;
+        }
+    }
+
+    private static final AngryOwnEyes.Take TACKLED_KNIFE = StrangerOwnEyes.tackledKnife(), TACKLED_HAND = StrangerOwnEyes.tackledHand(),
+            PLUNGE_KNIFE = StrangerOwnEyes.plungeKnife(), PLUNGE_HAND = StrangerOwnEyes.plungeHand(),
+            FURY_KNIFE = StrangerOwnEyes.furyKnife(), FURY_HAND = StrangerOwnEyes.furyHand();
+
+    /** For tests: frames its own arms were drawn before its eyes. */
+    private static int ownArms;
+    /** How big OMORI's knife is seen from its own eyes in the third clash. */
+    private static final float OWN_KNIFE = 0.62F;
+
+    /** Through its own eyes: its two arms (client/StrangerOwnEyes) in place of the game's hands, its knife in its right. */
+    @SubscribeEvent(priority = EventPriority.HIGH)
+    public static void onRenderOwnArms(RenderHandEvent event) {
+        Minecraft mc = Minecraft.getInstance();
+        LocalPlayer me = mc.player;
+        if (me == null || !chasing() || !ownEyesNow()) {
+            return;
+        }
+        event.setCanceled(true);
+        if (event.getHand() != InteractionHand.MAIN_HAND) {
+            return;
+        }
+        float[] knife = new float[AngryOwnEyes.CHANNELS], hand = new float[AngryOwnEyes.CHANNELS];
+        ownTakes(me, event.getPartialTick(), knife, hand);
+        PoseStack pose = event.getPoseStack();
+        MultiBufferSource buffers = event.getMultiBufferSource();
+        int light = event.getPackedLight();
+        pose.pushPose();
+        pose.mulPose(AngryOwnEyes.arm(knife));
+        BentLimbs.ownArm(pose, buffers, light, me, knife[AngryOwnEyes.ELBOW]);
+        pose.popPose();
+        ItemStack held = KnifeDisplay.shown(me, InteractionHand.MAIN_HAND, me.getMainHandItem());
+        if (held.isEmpty()) {
+            held = com.omori.omorimod.item.KnifeRules.knifeOf(me);
+        }
+        // (Smaller than it is held: at its size it covered STRANGER over OMORI.)
+        ownKnife(me, held, knife, pose, buffers, light, OWN_KNIFE);
+        // (Its other arm, a left one: what a right one is said, drawn the other way round.)
+        pose.pushPose();
+        pose.mulPose(new Matrix4f().scaling(-1, 1, 1).mul(AngryOwnEyes.arm(hand)).scale(-1, 1, 1));
+        BentLimbs.ownLeftArm(pose, buffers, light, me, hand[AngryOwnEyes.ELBOW]);
+        pose.popPose();
+        ownArms++;
+    }
+
+    /** Its two arms now, by what is going on (the knife's into {@code knife}, the other into {@code hand}). */
+    private static void ownTakes(LocalPlayer me, float partial, float[] knife, float[] hand) {
+        if (phase == Phase.LEAP) {
+            float t = ticks - leapStart + partial;
+            TACKLED_KNIFE.sample(t, knife);
+            TACKLED_HAND.sample(t, hand);
+        } else if (phase == Phase.CLASH) {
+            Move own = MOVES.get(me.getId());
+            float t = own == null ? 0 : own.time(partial);
+            StrangerOwnEyes.pinned(t, -(score - 0.5F) * 2, StrangerMotion.struck(t, strength()), knife, hand);
+        } else if (phase == Phase.PLUNGE) {
+            float t = ticks - phaseStart + partial;
+            PLUNGE_KNIFE.sample(t, knife);
+            PLUNGE_HAND.sample(t, hand);
+        } else {
+            float t = ticks - finaleStart + partial;
+            FURY_KNIFE.sample(t, knife);
+            FURY_HAND.sample(t, hand);
+        }
+    }
+
+    /** A knife before its eyes where {@code v} says (as client/AngryClient holds it). */
+    private static void ownKnife(LocalPlayer me, ItemStack held, float[] v, PoseStack pose, MultiBufferSource buffers, int light,
+                                 float size) {
+        if (held.isEmpty()) {
+            return;
+        }
+        pose.pushPose();
+        pose.mulPose(AngryOwnEyes.knife(v));
+        pose.mulPose(Axis.XP.rotationDegrees(-90));
+        pose.mulPose(Axis.YP.rotationDegrees(180));
+        pose.translate(1 / 16F, 0.125F, -0.625F);
+        pose.scale(size, size, size);
+        Minecraft.getInstance().getEntityRenderDispatcher().getItemInHandRenderer().renderItem(me, held,
+                ItemDisplayContext.THIRD_PERSON_RIGHT_HAND, false, pose, buffers, light);
+        pose.popPose();
+    }
+
+    /**
+     * After the STAB: STRANGER's face, from its broken side (its right) and before it, closing in; wrapped, further back
+     * to see its chest (its own OMORI not drawn: it would stand in the way).
+     */
+    private static void faceCamera(Entity stranger, float partial) {
+        int t = ticks - finaleStart;
+        Vec3 before = Vec3.directionFromRotation(0, strangerYaw), right = new Vec3(-before.z, 0, before.x);
+        Vec3 at = stranger.getPosition(partial);
+        Vec3 face = ticks - eyeSeen <= 3 ? eyeAt : at.add(0, 1.0, 0);
+        if (wrapStart > finaleStart) {
+            ChaseCamera.put(at.add(0, 0.8, 0), at.add(before.scale(1.9)).add(right.scale(1.5)).add(0, 1.3, 0), at.add(0, 0.75, 0));
+            return;
+        }
+        float closer = FollowUpMotion.ease((t - com.omori.omorimod.stranger.StrangerDuel.CLEAR_AT + partial) / 120F);
+        ChaseCamera.put(face, face.add(before.scale(0.85 - 0.15 * closer)).add(right.scale(0.75 - 0.1 * closer)).add(0, 0.15, 0),
+                face.add(right.scale(-0.04)).add(0, -0.06, 0));
+    }
+
+    /**
+     * Where that one's eyes are in the world as its motion has them now (the same turns and shifts as its model's render:
+     * onRenderLivingPre); its own eyes if it is in none.
+     */
+    private static Vec3 head(LivingEntity who, float partial, boolean front) {
+        float[] v = new float[CHANNELS];
+        float w = channels(who, partial, v);
+        if (w <= 0) {
+            return who.getEyePosition(partial);
+        }
+        float stands = legs(who, w, partial);
+        double tp = v[FollowUpMotion.TORSO_PITCH] * w, hp = v[FollowUpMotion.HEAD_PITCH] * w;
+        // (In its own frame: up and forward from its feet: hips, up its chest to its neck, to its eyes at its face's front.)
+        double up = 0.75 + 0.75 * Math.cos(tp), fore = 0.75 * Math.sin(tp);
+        double ahead = front ? 0.2 : 0;
+        up += 0.22 * Math.cos(hp) - ahead * Math.sin(hp);
+        fore += 0.22 * Math.sin(hp) + ahead * Math.cos(hp);
+        double rp = v[ROOT_PITCH] * w, ry = v[ROOT_YAW] * w;
+        double y = up * Math.cos(rp) - fore * Math.sin(rp), z = up * Math.sin(rp) + fore * Math.cos(rp);
+        double x = z * Math.sin(ry), z2 = z * Math.cos(ry);
+        x += v[ROOT_X] * stands;
+        y += v[ROOT_Y] * w - FollowUpMotion.drop(v) * stands;
+        z2 += v[ROOT_Z] * stands;
+        double yaw = Math.toRadians(ticks <= heldUntil && who.getId() == heldOmori ? omoriYaw : Mth.rotLerp(partial, who.yBodyRotO, who.yBodyRot));
+        return who.getPosition(partial).add(x * Math.cos(yaw) - z2 * Math.sin(yaw), y, x * Math.sin(yaw) + z2 * Math.cos(yaw));
+    }
+
+    /** How far STRANGER's strength has grown in the third clash (0 to 1). */
+    static float strength() {
+        return round != 3 ? 0 : Mth.clamp((ticks - roundStart) / (float) com.omori.omorimod.stranger.StrangerDuel.PIN_HOLDS, 0, 1);
+    }
+
+    /**
+     * Its own model (and its aura, its thing in hand) not drawn while it is seen from its own eyes, its arms drawn before
+     * them instead; nor before STRANGER's face after its STAB.
+     */
+    @SubscribeEvent(priority = EventPriority.LOW)
+    public static void hideOwn(RenderLivingEvent.Pre<?, ?> event) {
+        if (event.getEntity() == Minecraft.getInstance().player && chasing() && (ownEyesNow() || phase == Phase.FINALE)) {
+            event.setCanceled(true);
+        }
     }
 
     /** No names over the two seen from beside them, no crosshair. */
@@ -777,10 +1269,130 @@ public final class StrangerDuelClient {
         endWon = -1;
         face(-1, -1, 0);
         ownParryAt = -1000;
+        phase = Phase.NONE;
+        say = -1;
+        finaleStart = -1;
+        heldUntil = 0;
+        flagsId = -1;
+        flags = 0;
+        wrapStart = -100000;
+        leapStart = eyeSeen = dripSeen = -1000;
+        ownView(Minecraft.getInstance(), false);
         if (chasing) {
             chasing = false;
             ChaseCamera.end();
         }
+    }
+
+    // ---------------------------------------------------------------- for its screen (client/ClashScreen)
+
+    static Phase phase() {
+        return phase;
+    }
+
+    static int round() {
+        return round;
+    }
+
+    /** Client ticks into what this player is in now (the clash, the finale...). */
+    static float since(float partial) {
+        return ticks - phaseStart + partial;
+    }
+
+    /** What it says now (-1: nothing) and for how long it has been saying it (ticks). */
+    static int said() {
+        return say;
+    }
+
+    static float saidFor(float partial) {
+        return ticks - sayStart + partial;
+    }
+
+    /** Its player read what it says after the STAB: on to the next. */
+    static void readSaid() {
+        if (say > 0 && !sayRead && ticks - sayStart >= 10) {
+            sayRead = true;
+            PacketDistributor.sendToServer(new StrangerDuelInputPayload(StrangerDuelInputPayload.CONFIRM));
+        }
+    }
+
+    /** As the screen goes black: where STRANGER's right eye was on it (of its width and height), for the STAB to go in. */
+    static float stabX() {
+        return eyeX;
+    }
+
+    static float stabY() {
+        return eyeY;
+    }
+
+    /** While it is not yet black: where its eye is on the screen, kept. */
+    @SubscribeEvent
+    public static void onLevelStage(net.neoforged.neoforge.client.event.RenderLevelStageEvent event) {
+        if (event.getStage() != net.neoforged.neoforge.client.event.RenderLevelStageEvent.Stage.AFTER_ENTITIES || phase != Phase.FINALE
+                || ticks - finaleStart >= com.omori.omorimod.stranger.StrangerDuel.BLACK_AT || ticks - eyeSeen > 3) {
+            return;
+        }
+        Vec3 from = event.getCamera().getPosition();
+        org.joml.Vector4f at = new org.joml.Vector4f((float) (eyeAt.x - from.x), (float) (eyeAt.y - from.y), (float) (eyeAt.z - from.z), 1);
+        event.getModelViewMatrix().transform(at);
+        event.getProjectionMatrix().transform(at);
+        if (at.w > 0.05F) {
+            eyeX = Mth.clamp((at.x / at.w + 1) / 2, 0.12F, 0.88F);
+            eyeY = Mth.clamp((1 - at.y / at.w) / 2, 0.15F, 0.8F);
+        }
+    }
+
+    // ---------------------------------------------------------------- for its layers (client/stranger)
+
+    /** Whether that one's head is broken open. */
+    public static boolean broken(Entity entity) {
+        return entity.getId() == flagsId && (flags & StrangerDuelPayload.BROKEN) != 0;
+    }
+
+    /** How far BASIL's SOMETHING has come out round that one (0: not at all; 1: whole). */
+    public static float wrapped(Entity entity, float partial) {
+        if (entity.getId() != flagsId || (flags & StrangerDuelPayload.WRAPPED) == 0) {
+            return 0;
+        }
+        return Mth.clamp((ticks - wrapStart + partial) / com.omori.omorimod.stranger.StrangerDuel.WRAPS, 0, 1);
+    }
+
+    /** Where its right eye is in the world, this frame. */
+    public static void eyeAt(Vec3 at) {
+        eyeAt = at;
+        eyeSeen = ticks;
+    }
+
+    /** Where its broken head bleeds from in the world, this frame. */
+    public static void dripAt(Vec3 at) {
+        dripAt = at;
+        dripSeen = ticks;
+    }
+
+    /** Client ticks, going on (the layers' writhing). */
+    public static float time(float partial) {
+        return ticks + partial;
+    }
+
+    public static int dripsForTests() {
+        return drips;
+    }
+
+    public static String phaseForTests() {
+        return phase.name().toLowerCase(java.util.Locale.ROOT) + " " + round;
+    }
+
+    public static float[] stabAtForTests() {
+        return new float[]{eyeX, eyeY};
+    }
+
+    /** For tests: client ticks into the STAB after the third clash (-1: none); what it says (-1: nothing). */
+    public static int finaleForTests() {
+        return finaleStart < 0 ? -1 : ticks - finaleStart;
+    }
+
+    public static int saidForTests() {
+        return say;
     }
 
     // ---------------------------------------------------------------- its shears
@@ -806,10 +1418,27 @@ public final class StrangerDuelClient {
             }
             return;
         }
+        int age = ticks - move.start;
+        // (Held overhand, the blades down out of its fists: over OMORI, from the top of its leap to the end of its stab; as
+        // far as they are not aimed where its motion says, over OMORI in its third clash: shearsAim, turned at its forearm.)
+        float over = switch (move.kind) {
+            case LEAP -> FollowUpMotion.ease((age - com.omori.omorimod.stranger.StrangerDuel.LEAP_FROM) / 4F);
+            case TACKLE -> FollowUpMotion.ease((age - com.omori.omorimod.stranger.StrangerDuel.TACKLE_HITS - 2) / 6F);
+            case BEARING, PINNING, RECOILS -> 1;
+            case PLUNGE -> 1 - FollowUpMotion.ease((age - com.omori.omorimod.stranger.StrangerDuel.OFF_AT) / 6F);
+            default -> 0;
+        };
+        if (over > 0) {
+            float[] aim = shearsAim(entity, 0);
+            float left = aim == null ? 1 : 1 - aim[0];
+            if (over * left > 0) {
+                pose.mulPose(com.mojang.math.Axis.XP.rotationDegrees(-160 * over * left));
+            }
+            return;
+        }
         if (move.kind != Kind.STAB_KICK) {
             return;
         }
-        int age = ticks - move.start;
         if (age >= com.omori.omorimod.stranger.StrangerDuel.STAB_AT - 5 && age < com.omori.omorimod.stranger.StrangerDuel.KICK_AT) {
             pose.mulPose(com.mojang.math.Axis.XP.rotationDegrees(-85));
             turned++;
@@ -890,7 +1519,18 @@ public final class StrangerDuelClient {
         return score;
     }
 
+    /** For tests: frames its own arms were drawn before its eyes so far. */
+    public static int ownArmsForTests() {
+        return ownArms;
+    }
+
     public static int nextKeyForTests() {
         return key;
+    }
+
+    /** For tests: how high that one's shears are over its head now (0 to 1). */
+    public static float raisedForTests(int entityId) {
+        Entity entity = Minecraft.getInstance().level == null ? null : Minecraft.getInstance().level.getEntity(entityId);
+        return entity == null ? 0 : shearsRaised(entity, 0);
     }
 }

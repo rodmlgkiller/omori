@@ -45,6 +45,7 @@ import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.entity.living.LivingDamageEvent;
 import net.neoforged.neoforge.event.entity.living.LivingDeathEvent;
+import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 import net.neoforged.neoforge.event.entity.living.LivingHealEvent;
 import net.neoforged.neoforge.event.entity.living.LivingIncomingDamageEvent;
 import net.neoforged.neoforge.event.entity.player.AttackEntityEvent;
@@ -291,8 +292,18 @@ public final class StrangerFight {
         }
         if (input == StrangerDuelInputPayload.PARRY) {
             DUEL.playerParry(one, player);
+        } else if (input == StrangerDuelInputPayload.CONFIRM) {
+            DUEL.confirm(one, player);
         } else {
             DUEL.key(player, input);
+        }
+    }
+
+    /** Who begins to see it is told how it is (its head broken open, BASIL's SOMETHING round it). */
+    @SubscribeEvent
+    public static void onStartTracking(PlayerEvent.StartTracking event) {
+        if (event.getTarget() == one && one != null && event.getEntity() instanceof ServerPlayer player) {
+            DUEL.tellState(one, player);
         }
     }
 
@@ -400,6 +411,7 @@ public final class StrangerFight {
         JuiceUtil.setAndSync(stranger, new Juice(juice, juice), false);
         DUEL.clear();
         DUEL.newFight();
+        DUEL.tellState(stranger);
         if (bar != null) {
             bar.removeAllPlayers();
         }
@@ -414,6 +426,7 @@ public final class StrangerFight {
     private static void again(StrangerPlayer stranger) {
         DUEL.stop(stranger);
         DUEL.newFight();
+        DUEL.tellState(stranger);
         stranger.fights(false);
         stranger.setHealth(stranger.getMaxHealth());
         int juice = StrangerConfig.juice();

@@ -659,11 +659,13 @@ public final class MementoClient {
      * Blood thrown from {@code from} about {@code way}: so many drops, about that fast (blocks a tick), spread so wide (of
      * their speed), each a little faster or slower and a little off; one in four of them JUICE.
      */
-    private static void spray(Level level, Vec3 from, Vec3 way, int drops, double fast, double wide) {
+    private static void spray(Entity whose, Vec3 from, Vec3 way, int drops, double fast, double wide) {
+        Level level = whose.level();
         RandomSource random = level.random;
+        var blood = ModParticles.blood(whose);
         for (int i = 0; i < drops; i++) {
             double speed = fast * (0.35 + 0.75 * random.nextDouble());
-            level.addParticle(i % 4 == 3 ? ModParticles.JUICE.get() : ModParticles.BLOOD.get(), from.x + (random.nextDouble() - 0.5) * 0.2,
+            level.addParticle(i % 4 == 3 ? ModParticles.JUICE.get() : blood, from.x + (random.nextDouble() - 0.5) * 0.2,
                     from.y + (random.nextDouble() - 0.5) * 0.2, from.z + (random.nextDouble() - 0.5) * 0.2, way.x * speed + random.nextGaussian() * fast * wide,
                     way.y * speed + random.nextGaussian() * fast * wide, way.z * speed + random.nextGaussian() * fast * wide);
         }
@@ -692,21 +694,21 @@ public final class MementoClient {
                     act.shown = 1;
                     SlashEffects.cut(whom, entity.position().add(0, entity.getBbHeight() * 0.9, 0), aside.scale(-0.55).add(0, -1, 0), BLUE_CUT, SAD_DARK, SAD_LIGHT, 1.3F,
                             62, 3);
-                    spray(entity.level(), whom.position().add(0, whom.getBbHeight() * 0.6, 0), away.add(0, 0.35, 0), 12, 0.3, 0.4);
+                    spray(whom, whom.position().add(0, whom.getBbHeight() * 0.6, 0), away.add(0, 0.35, 0), 12, 0.3, 0.4);
                 }
                 // Each quick stab: up out of it, to one side and the other.
                 while (act.shown >= 1 && act.shown <= MementoMori.QUICK_STABS && t >= STABS[act.shown - 1]) {
                     double side = act.shown % 2 == 0 ? 0.4 : -0.4;
-                    spray(entity.level(), wound, aside.scale(side).subtract(away.scale(0.25)).add(0, 1, 0), 9, 0.3, 0.35);
+                    spray(whom, wound, aside.scale(side).subtract(away.scale(0.25)).add(0, 1, 0), 9, 0.3, 0.35);
                     act.shown++;
                 }
                 // Its last: up, all of it, and out along the ground every way.
                 if (act.shown == MementoMori.QUICK_STABS + 1 && t >= MementoMori.EXEC_LAST) {
                     act.shown++;
-                    spray(entity.level(), wound, new Vec3(0, 1, 0), 60, 0.62, 0.3);
+                    spray(whom, wound, new Vec3(0, 1, 0), 60, 0.62, 0.3);
                     for (int i = 0; i < 28; i++) {
                         double turn = i * Math.PI * 2 / 28;
-                        spray(entity.level(), wound, new Vec3(Math.cos(turn), 0.22, Math.sin(turn)), 1, 0.42, 0.08);
+                        spray(whom, wound, new Vec3(Math.cos(turn), 0.22, Math.sin(turn)), 1, 0.42, 0.08);
                     }
                 }
                 if (mine) {

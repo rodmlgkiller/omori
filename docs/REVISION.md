@@ -2886,3 +2886,68 @@ Decisions taken alone, to review: quiet while it comes (not Numbers), and Stasis
 ground's first trembling; "Remix" under its title; volume 0.9, as OMORI's own boss theme's.
 
 No downloads. Tests: `bs_17_king`.
+
+## STRANGER under half its HEART (2026-12-28)
+
+The user: "haz los clases en los que el jugador tiene que intentar ganar a stranger mucho mas dificiles, y cuando
+stranger este por debajo de 500 de vida cambie su logica al quedarse sin juice hara la misma logica pero con 2 cambios
+si se deja que se cure naturalmente o gana el clash ademas de regenerarse el juice al maximo recuperara tambien vida
+hasta llegar a 550 lo que cambiara es que al perder el clash en vez de que omori le corte y le haga 50 de daño stranger
+se lanzara de nuevo haciendo otro clash y despues de perder ese hara otro clash, cada clash ligeramente mas dificil con
+diferentes animaciones en el ya tercer y ultimo clash stranger se pondra encima de omori y intentara apuñalarlo con
+ambas manos con las tijeras elevadas al cielo, en esta parte la camara del jugador estara en primera persona, en el
+ultimo clash, el jugador no podra llegar a ganar el clash del todo y stranger cada vez ganara mas potencia en el clash,
+ahi se abrera el dialogo y dira stranger "I hate you", si el jugador aguanta en ese clash mas de 7 segundos, la emocion
+de omori cambiara a furious y seguido de eso se pondra la pantalla en negro y solo se vera como saldra la animacion del
+stab de omori en la posicion en la que estaba el ojo de stranger , al impactar el stabse pondra la pantalla en rojo un
+frame y se vera encima de la pantalla negra el numero de daño 143 en critico, despues se quitara la pantalla en negro y
+se vera a stranger en el suelo con el lado del ojo derecho completamente destrozado del avatar no solo en sprite si no
+que tambien en el modelo, ahora ese lado que estara agujereado goteara un liquido negro a partir de ese momento ( la
+sangre de stranger es negra), despues de eso stranger dira "Please stop it..." "Im so tired" y saldra el something de
+basil envuelto en su torso por el resto de la pelea. por ahora haz eso ya añadire el resto"
+
+And while it was made: "no sera visible el trozo que no se puede superar en el clash con stranger", "y el something de
+basil es algo asi" (with two pictures of it: the long fanged mouth with its eyes and tendrils; the same round BASIL),
+"debe estar con sus dientes alrededor de la cintura de stranger".
+
+- Every clash much harder (`StrangerDuel.RIGHTS`, `PUSHES`, `GROWS`, `READY`): to take one now takes about 8 keys a
+  second (it took 4), the second about 9; to hold the third its 7 seconds, about 8.
+- Under 500 HEART (`WEAK_SHARE`, 500 of 999): its HERBAL REMEDY, left to it or after it takes the clash, gives it its
+  JUICE back and its HEART up to 550.
+- Losing the clash it is not cut: it throws itself at OMORI again, twice.
+  - 2nd: it falls back, leaps and lands on OMORI's knife, bearing down on OMORI on one knee (camera low beside them,
+    both in profile).
+  - 3rd: it rushes, knocks OMORI flat on their back and sits on them; the shears up over its head in both hands,
+    down onto the knife. From OMORI's own eyes (first person), its own two arms: the knife held up across the shears,
+    the other hand pushing back. STRANGER's push grows every second; OMORI's share never passes 8 tenths, and the bar
+    shows no mark of it (the user's). Lost: the shears go in (40% of OMORI's HEART), it gets off and takes its remedy.
+- 2.5 s into the third: "I hate you" (the box on the right, clear of the energy bar and of the shears over it).
+- Held 7 s: OMORI FURIOUS (a moment to see it), the screen black, only OMORI's STAB drawn on the black where
+  STRANGER's right eye was, one red frame on impact, "143" as a CRITICAL over the black.
+- The black gone: STRANGER on the boards, the right side of its head broken away, in its face sprite and in its model
+  (voxels: a torn hole, black inside, strands running), black blood dripping from it from then on, everywhere it
+  bleeds too. "Please stop it..." and "I'm so tired" (each till a press, or 5 s), and BASIL's SOMETHING comes out of
+  its back for the rest of the fight, as in the user's pictures (`client/StrangerSomething`): a black-blue mass behind
+  it, a long mouth of pointed teeth shut round its waist, wide past its arms, two eyes (one past the mouth's corner),
+  two limbs gripping it over the shoulders, long branching tendrils. Its jaws close round from behind and snap shut;
+  then it chews slowly, bites now and then, blinks and writhes. `/vastforest church reset` brings it back whole.
+- After that (broken already): under 500, out of JUICE, one clash alone as before, with its heal.
+
+Decisions taken alone, to review:
+- The keys a second above; the third's strength.
+- Its HEART is never brought under 1 by the STAB.
+- The third clash lost is like the others: 40% of OMORI's HEART, then its remedy.
+- "I'm so tired" with the apostrophe; in Spanish "Te odio", "Por favor, para...", "Estoy tan cansado".
+- The red frame lasts about 100 ms.
+- Only the third is from OMORI's eyes; the first and second keep the side cameras.
+- In the third, the shears are aimed by where they must point, not by the wrist (across the knife, up over its head,
+  down). Seen from OMORI's eyes: OMORI's knife drawn at 0.62 of its size (at full size it covered STRANGER), the shears
+  up to 1.45 times theirs as they are raised (a model's hands reach only the crown of its head straight up: the arms go
+  up a little forward of it, so both arms and the shears are seen above it), and the ENERGY bar put away while it is
+  seen so (it covered the raised shears; no skills can be used then).
+- The second clash is seen from beside the two, low (it was from behind OMORI, who covered STRANGER).
+- BASIL's SOMETHING all cubes, its own light (black-blue on the black stage, it was lost); its tendrils reach about
+  2 blocks to each side.
+
+No downloads. Tests: `church_stranger_fight`, `church_stranger_phase2` (new): 242 checks, 0 failures. Sheets:
+docs/stranger/church_13_clashes.png, church_13_final.png, church_13_something.png.

@@ -14,12 +14,12 @@ import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
 
 /**
  * Client -> server: what its player does against STRANGER (stranger/StrangerDuel): a key of the clash (0, 1, 2: A, S,
- * D), or {@link #PARRY}: its right click as STRANGER's attack comes.
+ * D), {@link #PARRY}: its right click as STRANGER's attack comes, or {@link #CONFIRM}: what it said read.
  */
 @EventBusSubscriber(modid = OmoriMod.MOD_ID)
 public record StrangerDuelInputPayload(int input) implements CustomPacketPayload {
 
-    public static final int PARRY = 3;
+    public static final int PARRY = 3, CONFIRM = 4;
 
     public static final Type<StrangerDuelInputPayload> TYPE =
             new Type<>(ResourceLocation.fromNamespaceAndPath(OmoriMod.MOD_ID, "stranger_duel_input"));

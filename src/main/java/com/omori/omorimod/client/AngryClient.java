@@ -562,11 +562,13 @@ public final class AngryClient {
      * Blood thrown from {@code from} about {@code way}: so many drops, about that fast (blocks a tick), spread so wide (of
      * their speed), each a little faster or slower and a little off: every way, never two alike.
      */
-    private static void spray(Level level, Vec3 from, Vec3 way, int drops, double fast, double wide) {
+    private static void spray(Entity whose, Vec3 from, Vec3 way, int drops, double fast, double wide) {
+        Level level = whose.level();
         RandomSource random = level.random;
+        var blood = ModParticles.blood(whose);
         for (int i = 0; i < drops; i++) {
             double speed = fast * (0.35 + 0.75 * random.nextDouble());
-            level.addParticle(ModParticles.BLOOD.get(), from.x + (random.nextDouble() - 0.5) * 0.2, from.y + (random.nextDouble() - 0.5) * 0.2,
+            level.addParticle(blood, from.x + (random.nextDouble() - 0.5) * 0.2, from.y + (random.nextDouble() - 0.5) * 0.2,
                     from.z + (random.nextDouble() - 0.5) * 0.2, way.x * speed + random.nextGaussian() * fast * wide, way.y * speed + random.nextGaussian() * fast * wide,
                     way.z * speed + random.nextGaussian() * fast * wide);
         }
@@ -586,8 +588,8 @@ public final class AngryClient {
                     act.shown = 1;
                     Vec3 away = other.position().subtract(entity.position()).multiply(1, 0, 1);
                     away = away.lengthSqr() < 1e-4 ? Vec3.directionFromRotation(0, entity.getYRot()) : away.normalize();
-                    spray(entity.level(), wound(other, entity), away.scale(-0.6).add(0, 0.45, 0), 8, 0.22, 0.45);
-                    spray(entity.level(), wound(other, entity).add(away.scale(other.getBbWidth() * 0.8)), away.add(0, 0.25, 0), 10, 0.3, 0.3);
+                    spray(other, wound(other, entity), away.scale(-0.6).add(0, 0.45, 0), 8, 0.22, 0.45);
+                    spray(other, wound(other, entity).add(away.scale(other.getBbWidth() * 0.8)), away.add(0, 0.25, 0), 10, 0.3, 0.3);
                 }
                 if (mine && act.felt == 0 && t >= AngryFollowUps.STAB_AT - 1) {
                     act.felt = 1;
@@ -620,23 +622,23 @@ public final class AngryClient {
                 // Its stab: out of its back, and a little back at who did it.
                 if (act.shown == 0 && t >= AngryFollowUps.EXEC_STAB) {
                     act.shown = 1;
-                    spray(entity.level(), out, away.add(0, 0.2, 0), 26, 0.42, 0.28);
-                    spray(entity.level(), in, away.scale(-0.5).add(0, 0.5, 0), 10, 0.2, 0.5);
+                    spray(other, out, away.add(0, 0.2, 0), 26, 0.42, 0.28);
+                    spray(other, in, away.scale(-0.5).add(0, 0.5, 0), 10, 0.2, 0.5);
                 }
                 // Held in it: running down from it.
                 if (act.shown >= 1 && t < AngryFollowUps.EXEC_TWIST && entity.tickCount % 3 == 0) {
-                    spray(entity.level(), in, new Vec3(0, -0.2, 0), 1, 0.05, 0.6);
+                    spray(other, in, new Vec3(0, -0.2, 0), 1, 0.05, 0.6);
                 }
                 // Each turn of it: to one side and the other.
                 while (act.shown >= 1 && act.shown <= AngryFollowUps.TWISTS && t >= AngryFollowUps.EXEC_TWIST + act.shown - 1) {
-                    spray(entity.level(), in, aside.scale(act.shown % 2 == 0 ? 0.8 : -0.8).add(away.scale(-0.3)).add(0, 0.5, 0), 6, 0.24, 0.4);
+                    spray(other, in, aside.scale(act.shown % 2 == 0 ? 0.8 : -0.8).add(away.scale(-0.3)).add(0, 0.5, 0), 6, 0.24, 0.4);
                     act.shown++;
                 }
                 // Torn out of it: up, all of it, and out to every side.
                 if (act.shown == AngryFollowUps.TWISTS + 1 && t >= AngryFollowUps.EXEC_RIP) {
                     act.shown++;
-                    spray(entity.level(), in, new Vec3(away.x * 0.12, 1, away.z * 0.12), 90, 0.75, 0.2);
-                    spray(entity.level(), in, new Vec3(0, 0.5, 0), 50, 0.4, 0.55);
+                    spray(other, in, new Vec3(away.x * 0.12, 1, away.z * 0.12), 90, 0.75, 0.2);
+                    spray(other, in, new Vec3(0, 0.5, 0), 50, 0.4, 0.55);
                     for (int i = 0; i < 16; i++) {
                         entity.level().addParticle(ParticleTypes.CRIT, in.x, in.y, in.z, (entity.level().random.nextDouble() - 0.5) * 1.2, 0.5 + entity.level().random.nextDouble(),
                                 (entity.level().random.nextDouble() - 0.5) * 1.2);
@@ -644,7 +646,7 @@ public final class AngryClient {
                 }
                 // ...and after it as it goes up: falling from it.
                 if (act.shown == AngryFollowUps.TWISTS + 2 && t < AngryFollowUps.EXEC_RIP + 22 && other.isAlive()) {
-                    spray(entity.level(), other.position().add(0, other.getBbHeight() * 0.5, 0), new Vec3(0, -0.1, 0), 3, 0.12, 0.8);
+                    spray(other, other.position().add(0, other.getBbHeight() * 0.5, 0), new Vec3(0, -0.1, 0), 3, 0.12, 0.8);
                 }
                 if (mine) {
                     if (act.felt == 0 && t >= AngryFollowUps.EXEC_STAB) {

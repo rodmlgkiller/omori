@@ -426,6 +426,27 @@ public final class SkillAnimations {
         graphics.setColor(1, 1, 1, 1);
     }
 
+    /**
+     * STAB ({@code kind}'s own strip) on the screen, {@code elapsed} ms into it, its blade sinking in at ({@code x},
+     * {@code y}), {@code wide} pixels wide; once over, its last frame with the blade in stays (STRANGER's fight's end).
+     */
+    static void stabAt(GuiGraphics graphics, KnifeKind kind, long elapsed, float x, float y, float wide) {
+        Animation stab = STABS.get(kind);
+        int frame = stab.frameAt(elapsed);
+        if (elapsed < 0) {
+            return;
+        }
+        if (frame < 0) {
+            frame = 4;
+        }
+        float scale = wide / stab.frameW;
+        graphics.pose().pushPose();
+        graphics.pose().translate(x - stab.anchorX * scale, y - stab.anchorY * scale, 0);
+        graphics.pose().scale(scale, scale, 1);
+        blitFrame(graphics, stab, frame, 0, 0, stab.frameW, stab.frameH, 0xFFFFFF);
+        graphics.pose().popPose();
+    }
+
     /** The caster's animations over the omori player's own portrait, exactly as wide as the face window, at its bottom. */
     static void drawOnPortrait(GuiGraphics graphics, int entityId, int x, int y, int w, int h) {
         long now = Util.getMillis();

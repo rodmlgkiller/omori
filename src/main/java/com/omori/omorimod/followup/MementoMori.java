@@ -347,7 +347,7 @@ public final class MementoMori {
     private static void spill(Entity omori, LivingEntity from, int drops, double fast) {
         if (from.level() instanceof ServerLevel level) {
             Vec3 at = wound(omori, from);
-            level.sendParticles(ModParticles.BLOOD.get(), at.x, at.y + 0.1, at.z, drops, 0.14, 0.08, 0.14, fast);
+            level.sendParticles(ModParticles.blood(from), at.x, at.y + 0.1, at.z, drops, 0.14, 0.08, 0.14, fast);
             level.sendParticles(ModParticles.JUICE.get(), at.x, at.y + 0.1, at.z, Math.max(1, drops / 3), 0.14, 0.08, 0.14, fast * 0.8);
         }
     }
@@ -644,7 +644,7 @@ public final class MementoMori {
             ModSounds.playAt(target, ModSounds.KNIFE_HIT);
             // (Still on its feet as it is cut: out of its chest as it stands.)
             if (target.level() instanceof ServerLevel level) {
-                level.sendParticles(ModParticles.BLOOD.get(), target.getX(), target.getY() + target.getBbHeight() * 0.6, target.getZ(), 12, target.getBbWidth() * 0.25, 0.1,
+                level.sendParticles(ModParticles.blood(target), target.getX(), target.getY() + target.getBbHeight() * 0.6, target.getZ(), 12, target.getBbWidth() * 0.25, 0.1,
                         target.getBbWidth() * 0.25, 0.16);
             }
         } else {

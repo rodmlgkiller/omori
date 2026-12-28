@@ -6,9 +6,14 @@ import java.util.List;
 
 import static com.omori.omorimod.client.FollowUpMotion.CHANNELS;
 import static com.omori.omorimod.client.FollowUpMotion.HEAD_PITCH;
+import static com.omori.omorimod.client.FollowUpMotion.HEAD_ROLL;
 import static com.omori.omorimod.client.FollowUpMotion.HEAD_YAW;
 import static com.omori.omorimod.client.FollowUpMotion.L_ARM_PITCH;
+import static com.omori.omorimod.client.FollowUpMotion.L_ELBOW;
 import static com.omori.omorimod.client.FollowUpMotion.R_ARM_PITCH;
+import static com.omori.omorimod.client.FollowUpMotion.R_ELBOW;
+import static com.omori.omorimod.client.FollowUpMotion.R_KNEE;
+import static com.omori.omorimod.client.FollowUpMotion.R_LEG_PITCH;
 import static com.omori.omorimod.client.FollowUpMotion.ROOT_Y;
 import static com.omori.omorimod.client.FollowUpMotion.TORSO_PITCH;
 import static com.omori.omorimod.client.FollowUpMotion.TORSO_ROLL;
@@ -267,4 +272,374 @@ final class StrangerMotion {
                     .lLeg(-0.2F, 0, -0.04F, 0.3F).rLeg(0.18F, 0, 0.04F, 0.35F))
             .clip(StrangerDuel.LOSE_RELEASE, 0, 4, true, false)
             .blows(new float[]{StrangerDuel.STAB_AT, StrangerDuel.KICK_AT}, 1.0F, 1.4F);
+
+    // ---------------------------------------------------------------- under half its HEART: its second clash
+
+    /** STRANGER bearing down on OMORI's knife, stood over it, both hands on the shears. */
+    private static final FollowUpMotion.Pose BEARING = pose().torso(0.42F, 0.08F, 0).head(0.22F, -0.04F, 0)
+            .lArm(-1.78F, 0.2F, -0.05F, 0.32F).rArm(-1.65F, -0.45F, 0.1F, 0.55F)
+            .lLeg(-0.6F, 0, -0.06F, 0.65F).rLeg(0.55F, 0, 0.06F, 0.25F).root(0, 0, 0.1F);
+    /** ...and OMORI under it, down on a knee, the knife up over its head, its other hand bracing it. */
+    private static final FollowUpMotion.Pose BLOCKING = pose().torso(-0.06F, -0.08F, 0).head(-0.42F, 0.05F, 0)
+            .rArm(-2.45F, -0.2F, 0.12F, 0.75F).lArm(-2.2F, 0.55F, -0.1F, 1.0F)
+            .lLeg(-1.48F, 0, -0.06F, 1.55F).rLeg(0.25F, 0, 0.08F, 1.9F);
+
+    /** STRANGER's in the second clash ({@code push} the more it is giving way). Into {@code v}. */
+    static void bearing(float t, float push, float[] v) {
+        System.arraycopy(BEARING.v, 0, v, 0, CHANNELS);
+        v[TORSO_PITCH] -= 0.22F * push;
+        v[HEAD_PITCH] -= 0.1F * push;
+        // (Weight thrown on it again and again.)
+        float heave = heave(t, 17);
+        v[TORSO_PITCH] += 0.07F * heave;
+        v[ROOT_Y] += 0.02F * Math.max(0, -heave);
+        tremble(t, 1.2F + 0.6F * Math.abs(push), v, L_ARM_PITCH);
+    }
+
+    /** OMORI's in the second clash ({@code push} the more it is giving way). Into {@code v}. */
+    static void blocking(float t, float push, float[] v) {
+        System.arraycopy(BLOCKING.v, 0, v, 0, CHANNELS);
+        v[R_ARM_PITCH] += 0.34F * push;
+        v[L_ARM_PITCH] += 0.3F * push;
+        v[R_ELBOW] += 0.3F * Math.max(0, push);
+        v[L_ELBOW] += 0.3F * Math.max(0, push);
+        v[TORSO_PITCH] -= 0.18F * push;
+        v[HEAD_PITCH] += 0.1F * push;
+        tremble(t + 17, 1.2F + 0.8F * Math.max(0, push), v, R_ARM_PITCH);
+    }
+
+    /** STRANGER thrown off, gathered, leaping up with the shears high and down onto OMORI's knife. */
+    static final FollowUpMotion.Clip LEAP = new FollowUpMotion.Maker().rest(0, BRACED)
+            .pass(3, pose().torso(-0.38F, 0.12F, 0.06F).head(-0.3F, 0, 0).lArm(-2.1F, -0.85F, -0.5F, 0.5F).rArm(-1.2F, 0.9F, 0.5F, 0.4F)
+                    .lLeg(-0.7F, 0, -0.05F, 0.6F).rLeg(0.4F, 0, 0.05F, 0.9F).root(0, 0.02F, -0.1F))
+            .rest(8, pose().torso(0.55F, -0.1F, 0).head(-0.35F, 0.08F, 0).lArm(-0.25F, 0.35F, -0.25F, 0.55F).rArm(-0.5F, -0.1F, 0.25F, 0.35F)
+                    .lLeg(-1.05F, 0, -0.05F, 1.5F).rLeg(0.55F, 0, 0.05F, 1.25F))
+            .rest(StrangerDuel.LEAP_FROM - 1, pose().torso(0.75F, 0, 0).head(-0.55F, 0, 0).lArm(0.65F, 0.2F, -0.3F, 1.0F)
+                    .rArm(0.55F, -0.1F, 0.3F, 0.9F).lLeg(-1.25F, 0, -0.05F, 1.9F).rLeg(0.35F, 0, 0.05F, 1.7F))
+            .pass(StrangerDuel.LEAP_FROM + 2, pose().torso(-0.2F, 0, 0).head(0.1F, 0, 0).lArm(-2.85F, 0.18F, -0.1F, 0.35F)
+                    .rArm(-2.75F, -0.3F, 0.1F, 0.45F).lLeg(0.4F, 0, -0.04F, 1.1F).rLeg(0.15F, 0, 0.04F, 1.5F).ground(0))
+            .pass(StrangerDuel.LEAP_FROM + 5, pose().torso(-0.36F, 0, 0).head(0.28F, 0, 0).lArm(-3.25F, 0.15F, -0.12F, 0.45F)
+                    .rArm(-3.15F, -0.32F, 0.12F, 0.5F).lLeg(-0.7F, 0, -0.04F, 1.7F).rLeg(-0.2F, 0, 0.04F, 1.9F).ground(0))
+            .pass(StrangerDuel.LEAP_LANDS, pose().torso(0.52F, 0, 0).head(0.12F, 0, 0).lArm(-1.7F, 0.18F, 0, 0.2F)
+                    .rArm(-1.6F, -0.4F, 0.1F, 0.3F).lLeg(-0.65F, 0, -0.06F, 0.75F).rLeg(0.55F, 0, 0.06F, 0.45F).root(0, 0, 0.12F))
+            .pass(StrangerDuel.LEAP_LANDS + 3, pose().torso(0.34F, 0.08F, 0).head(0.18F, 0, 0).lArm(-1.95F, 0.22F, -0.05F, 0.5F)
+                    .rArm(-1.8F, -0.45F, 0.1F, 0.7F).lLeg(-0.62F, 0, -0.06F, 0.7F).rLeg(0.56F, 0, 0.06F, 0.3F).root(0, 0, 0.1F))
+            .rest(StrangerDuel.LEAP_TWO, BEARING).clip(StrangerDuel.LEAP_TWO, 0, 0, false, false)
+            .blows(new float[]{StrangerDuel.LEAP_LANDS}, 0.8F, 1.2F);
+
+    /** OMORI, its shove spent, seeing it come down on it: the knife thrown up, a knee to the boards under the blow. */
+    static final FollowUpMotion.Clip CAUGHT = new FollowUpMotion.Maker().rest(0, PUSHING)
+            .pass(6, pose().torso(0.5F, -0.1F, 0).head(-0.2F, 0.1F, 0).rArm(-1.1F, -0.25F, 0.05F, 0.35F).lArm(-0.6F, 0.5F, -0.05F, 0.7F)
+                    .lLeg(-0.9F, 0, -0.05F, 0.95F).rLeg(0.7F, 0, 0.05F, 0.35F))
+            .rest(12, pose().torso(0.02F, -0.15F, 0).head(-0.12F, 0.12F, 0).rArm(-0.75F, 0.15F, 0.15F, 0.75F)
+                    .lArm(-0.45F, -0.15F, -0.15F, 0.55F).lLeg(-0.35F, 0, -0.05F, 0.35F).rLeg(0.35F, 0, 0.05F, 0.3F))
+            .pass(18, pose().torso(-0.18F, -0.05F, 0).head(-0.62F, 0, 0).rArm(-1.85F, -0.1F, 0.15F, 0.95F)
+                    .lArm(-1.6F, 0.45F, -0.1F, 1.05F).lLeg(-0.4F, 0, -0.05F, 0.5F).rLeg(0.4F, 0, 0.06F, 0.45F))
+            .pass(StrangerDuel.LEAP_LANDS, pose().torso(0, -0.08F, 0).head(-0.55F, 0, 0).rArm(-2.65F, -0.2F, 0.1F, 0.45F)
+                    .lArm(-2.4F, 0.55F, -0.1F, 0.7F).lLeg(-1.0F, 0, -0.06F, 1.1F).rLeg(0.2F, 0, 0.08F, 1.2F))
+            .pass(StrangerDuel.LEAP_LANDS + 4, pose().torso(0.08F, -0.08F, 0).head(-0.36F, 0, 0).rArm(-2.25F, -0.25F, 0.12F, 1.1F)
+                    .lArm(-2.05F, 0.6F, -0.12F, 1.3F).lLeg(-1.55F, 0, -0.06F, 1.65F).rLeg(0.3F, 0, 0.08F, 2.0F))
+            .rest(StrangerDuel.LEAP_TWO, BLOCKING).clip(StrangerDuel.LEAP_TWO, 0, 0, true, false)
+            .blows(new float[]{StrangerDuel.LEAP_LANDS}, 0.8F, 1.2F);
+
+    // ---------------------------------------------------------------- its third: astride OMORI
+
+    /** Its knees either side of OMORI, the legs of the third clash. */
+    private static FollowUpMotion.Pose astride(FollowUpMotion.Pose pose) {
+        return pose.lLeg(-0.35F, 0, -0.62F, 2.0F).rLeg(-0.35F, 0, 0.62F, 2.0F);
+    }
+
+    /** STRANGER astride, both hands on the shears, pushing them down on OMORI. */
+    private static final FollowUpMotion.Pose PINNING = astride(pose().torso(0.42F, 0, 0).head(0.2F, 0, 0)
+            .lArm(-1.45F, 0.38F, -0.2F, 0.65F).rArm(-1.4F, -0.5F, 0.22F, 0.75F));
+    /**
+     * ...and reared up, the shears held to the sky over its head in both hands (the user, 2026-12-28: "con las tijeras
+     * elevadas al cielo"): its arms forward of its head, for a model's hands reach only its crown straight up, and
+     * from OMORI's eyes behind it, unseen.
+     */
+    private static final FollowUpMotion.Pose SKY = astride(pose().torso(-0.2F, 0, 0).head(0.45F, 0, 0)
+            .lArm(-2.35F, 0.35F, -0.15F, 0.15F).rArm(-2.35F, -0.4F, 0.15F, 0.2F));
+    /** OMORI flat on its back, both hands on its knife, holding the shears off its face. */
+    private static final FollowUpMotion.Pose PINNED = pose().turned(0, -1.5708F).root(0, 0.14F, 0).ground(0).head(0.38F, 0, 0)
+            .rArm(-1.48F, -0.38F, 0.05F, 0.75F).lArm(-1.38F, 0.5F, -0.05F, 0.85F)
+            .lLeg(-0.04F, 0, -0.08F, 0.15F).rLeg(-0.45F, 0, 0.12F, 0.95F);
+
+    /** STRANGER's in the third ({@code push} the more it wins, {@code strength} 0 to 1 as it grows). Into {@code v}. */
+    static void pinning(float t, float push, float strength, float[] v) {
+        // (It rears up, the shears to the sky, and drives them down on OMORI's knife again: harder and sooner as it goes.)
+        float up = lifted(t, strength), struck = struck(t, strength);
+        for (int c = 0; c < CHANNELS; c++) {
+            v[c] = PINNING.v[c] + (SKY.v[c] - PINNING.v[c]) * up;
+        }
+        float down = 1 - up;
+        v[TORSO_PITCH] += (0.14F * push + 0.1F * strength) * down + (0.12F + 0.12F * strength) * struck;
+        v[HEAD_PITCH] += 0.08F * struck;
+        v[L_ARM_PITCH] += 0.1F * push * down;
+        v[R_ARM_PITCH] += 0.1F * push * down;
+        v[HEAD_ROLL] += 0.12F * strength * (float) Math.sin(t * 0.9F);
+        tremble(t, 1.4F + 1.6F * strength + 1.5F * struck, v, L_ARM_PITCH);
+    }
+
+    /**
+     * How high its shears are over its head in its third clash at {@code t} ticks into it (0 pressing them down, 1 held to
+     * the sky), as its strength grows (0 to 1): up, held there, driven down.
+     */
+    static float lifted(float t, float strength) {
+        float p = cycle(t, strength);
+        if (p < 0.4F) {
+            return FollowUpMotion.ease(p / 0.4F);
+        }
+        if (p < 0.62F) {
+            return 1;
+        }
+        if (p < 0.7F) {
+            float x = (p - 0.62F) / 0.08F;
+            return 1 - x * x;
+        }
+        return 0;
+    }
+
+    /** ...and how hard they have just come down on OMORI's knife (1: now, dying away). */
+    static float struck(float t, float strength) {
+        float p = cycle(t, strength);
+        if (p < 0.7F) {
+            return 0;
+        }
+        float left = 1 - (p - 0.7F) / 0.3F;
+        return left * left;
+    }
+
+    // ---------------------------------------------------------------- where its shears point
+
+    /**
+     * Where its shears point as it uses them on OMORI's face (the user, 2026-12-28: "con las tijeras elevadas al cielo"):
+     * held the other way round (a reverse grip), set by where their blades are to go rather than by its arm (which would
+     * show them edge on, or past OMORI's eyes): {how much (0: as its hand holds them, 1: so), their blades' way (forward,
+     * up, to its left: from its own body), the way their flat faces (the same)}; null: as its hand holds them.
+     */
+    static float[] shearsPinning(float t, float strength) {
+        return between(PRESS, SKYWARD, lifted(t, strength), 1);
+    }
+
+    /** ...as it takes OMORI off its feet: swung up with them once astride, driven down onto its knife (STRANGER's TACKLE's ticks). */
+    static float[] shearsTackle(float t) {
+        if (t < StrangerDuel.TACKLE_HITS + 6) {
+            return null;
+        }
+        if (t < StrangerDuel.TACKLE_STABS - 1) {
+            return between(SKYWARD, SKYWARD, 0, FollowUpMotion.ease((t - StrangerDuel.TACKLE_HITS - 6) / (StrangerDuel.TACKLE_RAISE - StrangerDuel.TACKLE_HITS)));
+        }
+        return between(SKYWARD, PRESS, Math.min(1, (t - StrangerDuel.TACKLE_STABS + 1) / 3), 1);
+    }
+
+    /** ...and through OMORI (the third lost), then back as its hand holds them as it gets off (PLUNGE's ticks). */
+    static float[] shearsPlunge(float t) {
+        if (t < 3.5F) {
+            return between(PRESS, SKYWARD, FollowUpMotion.ease(t / 3.5F), 1);
+        }
+        if (t < StrangerDuel.OFF_AT - 3) {
+            float x = Math.min(1, (t - 3.5F) / (StrangerDuel.PLUNGE_AT - 3.5F));
+            return between(SKYWARD, THROUGH, x * x, 1);
+        }
+        float much = 1 - FollowUpMotion.ease((t - StrangerDuel.OFF_AT + 3) / 7);
+        return much <= 0 ? null : between(THROUGH, THROUGH, 0, much);
+    }
+
+    /** Their blades down onto OMORI's knife, across it; up over its head; through OMORI. */
+    private static final float[] PRESS = {0.45F, -0.78F, -0.44F, 1, 0.45F, 0}, SKYWARD = {0.22F, 0.96F, -0.16F, 1, -0.2F, 0},
+            THROUGH = {0.35F, -0.93F, 0, 1, 0.3F, 0.4F};
+
+    /** ...let go of as the third is held and it recoils, back overhand in its fist (RECOILS' ticks). */
+    static float[] shearsRecoil(float t) {
+        float much = 1 - FollowUpMotion.ease(t / 10);
+        return much <= 0 ? null : between(PRESS, PRESS, 0, much);
+    }
+
+    /** How far they are raised as it drives them through OMORI, the third lost (PLUNGE's ticks): up, then down. */
+    static float plunged(float t) {
+        return t < 3.5F ? FollowUpMotion.ease(t / 3.5F) : 1 - FollowUpMotion.ease((t - 3.5F) / (StrangerDuel.PLUNGE_AT - 3.5F));
+    }
+
+    /** How far its shears are raised to the sky as it takes OMORI off its feet (TACKLE's ticks; as {@link #lifted} has it). */
+    static float raised(float t) {
+        float up = Math.max(0, Math.min(1, (t - StrangerDuel.TACKLE_HITS - 8) / (StrangerDuel.TACKLE_RAISE + 6 - StrangerDuel.TACKLE_HITS - 8)));
+        return t > StrangerDuel.TACKLE_STABS - 1 ? up * Math.max(0, 1 - (t - StrangerDuel.TACKLE_STABS + 1) / 3) : up;
+    }
+
+    private static float[] between(float[] from, float[] to, float k, float much) {
+        float[] out = new float[7];
+        out[0] = much;
+        for (int i = 0; i < 6; i++) {
+            out[i + 1] = from[i] + (to[i] - from[i]) * k;
+        }
+        return out;
+    }
+
+    private static float cycle(float t, float strength) {
+        float q = t / (30 - 12 * strength);
+        return q - (float) Math.floor(q);
+    }
+
+    /** OMORI's in the third ({@code push} the more it is giving way, {@code struck} a blow of the shears come down on it). Into {@code v}. */
+    static void pinned(float t, float push, float struck, float[] v) {
+        System.arraycopy(PINNED.v, 0, v, 0, CHANNELS);
+        v[R_ARM_PITCH] -= 0.25F * push - 0.12F * struck;
+        v[L_ARM_PITCH] -= 0.22F * push - 0.12F * struck;
+        v[R_ELBOW] += 0.55F * Math.max(0, push) + 0.4F * struck;
+        v[L_ELBOW] += 0.55F * Math.max(0, push) + 0.4F * struck;
+        v[HEAD_PITCH] -= 0.15F * Math.max(0, push);
+        v[R_KNEE] += 0.12F * (float) Math.sin(t * 0.6F);
+        v[R_LEG_PITCH] += 0.06F * (float) Math.sin(t * 0.47F);
+        tremble(t + 9, 1.6F + Math.max(0, push), v, R_ARM_PITCH);
+    }
+
+    /** Rearing up (negative) then thrown down (positive), once every {@code every} ticks. */
+    private static float heave(float t, float every) {
+        float p = (t % every) / every;
+        return p < 0.6F ? -(float) Math.sin(Math.PI * p / 0.6F) * 0.55F : (float) Math.sin(Math.PI * (p - 0.6F) / 0.4F);
+    }
+
+    /** STRANGER thrown off, gathered, low into OMORI's middle, astride it, the shears to the sky, and down. */
+    static final FollowUpMotion.Clip TACKLE = new FollowUpMotion.Maker().rest(0, BEARING)
+            .pass(4, pose().torso(-0.48F, 0.18F, 0.1F).head(-0.36F, 0.05F, 0).lArm(-2.3F, -0.9F, -0.65F, 0.55F).rArm(-1.3F, 0.95F, 0.6F, 0.45F)
+                    .lLeg(-0.6F, 0, -0.05F, 0.5F).rLeg(0.5F, 0, 0.05F, 0.8F))
+            .rest(9, pose().torso(0.62F, 0, 0).head(-0.45F, 0, 0).lArm(0.45F, 0.15F, -0.2F, 0.95F).rArm(0.2F, -0.1F, 0.28F, 0.6F)
+                    .lLeg(-1.15F, 0, -0.05F, 1.75F).rLeg(0.5F, 0, 0.05F, 1.5F))
+            .pass(StrangerDuel.TACKLE_FROM + 2, pose().torso(1.1F, 0, 0).head(-0.85F, 0, 0).lArm(-1.55F, -0.35F, -0.25F, 0.55F)
+                    .rArm(-1.75F, 0.25F, 0.35F, 0.3F).lLeg(0.55F, 0, -0.05F, 0.25F).rLeg(1.0F, 0, 0.05F, 0.55F).root(0, 0, 0.1F))
+            .pass(StrangerDuel.TACKLE_HITS, pose().torso(0.95F, 0, 0).head(-0.6F, 0.1F, 0).lArm(-1.2F, 0.45F, 0, 0.7F)
+                    .rArm(-1.25F, -0.5F, 0, 0.65F).lLeg(-0.2F, 0, -0.05F, 0.7F).rLeg(0.75F, 0, 0.05F, 0.8F))
+            .rest(StrangerDuel.TACKLE_HITS + 8, astride(pose().torso(0.2F, 0, 0).head(0.35F, 0, 0).lArm(-0.7F, 0.3F, -0.2F, 0.7F)
+                    .rArm(-0.8F, -0.4F, 0.2F, 0.7F)))
+            .rest(StrangerDuel.TACKLE_RAISE + 6, astride(pose().torso(-0.28F, 0, 0).head(0.55F, 0, 0).lArm(-2.4F, 0.35F, -0.15F, 0.2F)
+                    .rArm(-2.35F, -0.42F, 0.15F, 0.25F)))
+            .rest(StrangerDuel.TACKLE_STABS - 1, astride(pose().torso(-0.38F, 0, 0).head(0.65F, 0, 0).lArm(-2.55F, 0.33F, -0.15F, 0.1F)
+                    .rArm(-2.5F, -0.38F, 0.15F, 0.15F)))
+            .pass(StrangerDuel.TACKLE_STABS + 2, astride(pose().torso(0.72F, 0, 0).head(0.32F, 0, 0).lArm(-1.05F, 0.32F, -0.08F, 0.2F)
+                    .rArm(-1.0F, -0.48F, 0.1F, 0.3F)))
+            .rest(StrangerDuel.TACKLE, PINNING).clip(StrangerDuel.TACKLE, 0, 0, false, false)
+            .blows(new float[]{StrangerDuel.TACKLE_HITS, StrangerDuel.TACKLE_STABS + 2}, 0.8F, 1.3F);
+
+    /** OMORI shoving it off and up to its feet, then taken off them and onto its back, the knife up to meet the shears. */
+    static final FollowUpMotion.Clip TACKLED = new FollowUpMotion.Maker().rest(0, BLOCKING)
+            .pass(4, pose().torso(0.2F, 0, 0).head(-0.2F, 0, 0).rArm(-2.6F, -0.1F, 0.05F, 0.2F).lArm(-2.4F, 0.4F, -0.05F, 0.3F)
+                    .lLeg(-0.9F, 0, -0.05F, 0.9F).rLeg(0.5F, 0, 0.06F, 0.6F))
+            .rest(10, pose().torso(0.08F, -0.2F, 0).head(-0.02F, 0.2F, 0).rArm(-0.95F, 0.15F, 0.15F, 0.8F)
+                    .lArm(-0.55F, -0.25F, -0.15F, 0.7F).lLeg(-0.4F, 0, -0.06F, 0.45F).rLeg(0.38F, 0, 0.06F, 0.35F))
+            .rest(StrangerDuel.TACKLE_HITS - 3, pose().torso(-0.1F, 0, 0).head(0.05F, 0, 0).rArm(-1.5F, -0.25F, 0.05F, 0.9F)
+                    .lArm(-1.35F, 0.4F, 0, 1.0F).lLeg(-0.35F, 0, -0.06F, 0.4F).rLeg(0.4F, 0, 0.06F, 0.4F))
+            .pass(StrangerDuel.TACKLE_HITS + 2, pose().turned(0, -0.6F).root(0, 0.12F, 0).ground(0.3F).torso(-0.1F, 0, 0).head(0.45F, 0, 0)
+                    .rArm(-2.2F, 0.5F, 0.4F, 0.5F).lArm(-2.2F, -0.5F, -0.4F, 0.5F).lLeg(-0.8F, 0, -0.1F, 0.4F).rLeg(-0.3F, 0, 0.1F, 0.7F))
+            .pass(StrangerDuel.TACKLE_HITS + 6, pose().turned(0, -1.5708F).root(0, 0.14F, 0).ground(0).head(-0.2F, 0, 0)
+                    .rArm(-2.75F, 0.7F, 0.5F, 0.3F).lArm(-2.75F, -0.7F, -0.5F, 0.3F).lLeg(-0.55F, 0, -0.12F, 0.55F).rLeg(-0.35F, 0, 0.12F, 0.8F))
+            .rest(StrangerDuel.TACKLE_HITS + 10, pose().turned(0, -1.5708F).root(0, 0.14F, 0).ground(0).head(0.15F, 0, 0)
+                    .rArm(-2.5F, 0.5F, 0.3F, 0.5F).lArm(-2.4F, -0.4F, -0.3F, 0.5F).lLeg(-0.05F, 0, -0.08F, 0.15F).rLeg(-0.45F, 0, 0.12F, 0.95F))
+            .rest(StrangerDuel.TACKLE_RAISE + 9, pose().turned(0, -1.5708F).root(0, 0.14F, 0).ground(0).head(0.55F, 0, 0)
+                    .rArm(-1.7F, -0.3F, 0.05F, 0.5F).lArm(-1.6F, 0.45F, -0.05F, 0.6F).lLeg(-0.05F, 0, -0.08F, 0.15F).rLeg(-0.45F, 0, 0.12F, 0.95F))
+            .pass(StrangerDuel.TACKLE_STABS + 2, pose().turned(0, -1.5708F).root(0, 0.14F, 0).ground(0).head(0.2F, 0, 0)
+                    .rArm(-1.75F, -0.4F, 0.05F, 1.35F).lArm(-1.6F, 0.5F, -0.05F, 1.45F).lLeg(-0.3F, 0, -0.1F, 0.5F).rLeg(-0.6F, 0, 0.14F, 1.2F))
+            .rest(StrangerDuel.TACKLE, PINNED).clip(StrangerDuel.TACKLE, 0, 0, false, false)
+            .blows(new float[]{StrangerDuel.TACKLE_HITS, StrangerDuel.TACKLE_STABS + 2}, 0.8F, 1.3F);
+
+    // ---------------------------------------------------------------- the third lost
+
+    /** The shears reared up once more and driven down, held; then off OMORI and up, to its remedy. */
+    static final FollowUpMotion.Clip PLUNGE = new FollowUpMotion.Maker().rest(0, PINNING)
+            .rest(3.5F, astride(pose().torso(-0.3F, 0, 0).head(0.5F, 0, 0).lArm(-2.45F, 0.33F, -0.15F, 0.15F).rArm(-2.4F, -0.4F, 0.15F, 0.2F)))
+            .pass(StrangerDuel.PLUNGE_AT, astride(pose().torso(0.95F, 0, 0).head(0.15F, 0, 0).lArm(-0.7F, 0.28F, -0.05F, 0.08F)
+                    .rArm(-0.65F, -0.46F, 0.08F, 0.15F)))
+            .rest(StrangerDuel.OFF_AT - 3, astride(pose().torso(0.88F, 0.04F, 0).head(0.25F, 0, 0).lArm(-0.72F, 0.28F, -0.05F, 0.1F)
+                    .rArm(-0.66F, -0.46F, 0.08F, 0.18F)))
+            .pass(StrangerDuel.OFF_AT + 4, pose().torso(0.35F, 0, 0).head(0.3F, 0, 0).lArm(-0.6F, 0.1F, -0.12F, 0.3F)
+                    .rArm(-0.5F, -0.1F, 0.14F, 0.35F).lLeg(-1.2F, 0, -0.1F, 1.4F).rLeg(0.2F, 0, 0.1F, 1.3F))
+            .rest(StrangerDuel.PIN_REMEDY, pose().lArm(-0.2F, 0, -0.14F, 0.25F).rArm(-0.15F, 0, 0.14F, 0.25F))
+            .clip(StrangerDuel.PIN_REMEDY, 0, 0, false, false).blows(new float[]{StrangerDuel.PLUNGE_AT}, 0.8F, 1.3F);
+
+    /** OMORI run through where it lies: its arms give, its body jumps; curled over it, then up to sit and stand. */
+    static final FollowUpMotion.Clip STABBED_DOWN = new FollowUpMotion.Maker().rest(0, PINNED)
+            .pass(3.5F, pose().turned(0, -1.5708F).root(0, 0.14F, 0).ground(0).head(0.1F, 0, 0).rArm(-2.0F, -0.35F, 0.1F, 1.4F)
+                    .lArm(-1.9F, 0.45F, -0.1F, 1.5F).lLeg(-0.1F, 0, -0.08F, 0.3F).rLeg(-0.5F, 0, 0.12F, 1.0F))
+            .pass(StrangerDuel.PLUNGE_AT + 1, pose().turned(0, -1.5708F).root(0, 0.17F, 0).ground(0).torso(0.25F, 0, 0).head(-0.35F, 0, 0)
+                    .rArm(-0.6F, 0.7F, 0.5F, 0.6F).lArm(-0.6F, -0.7F, -0.5F, 0.6F).lLeg(-0.9F, 0, -0.12F, 0.9F).rLeg(-0.75F, 0, 0.14F, 0.9F))
+            .rest(12, pose().turned(0, -1.5708F).root(0, 0.14F, 0).ground(0).torso(0.12F, 0, 0.08F).head(0.3F, 0.2F, 0)
+                    .rArm(-1.2F, -0.55F, 0, 1.8F).lArm(-1.1F, 0.55F, 0, 1.85F).lLeg(-0.8F, 0, -0.05F, 1.4F).rLeg(-0.9F, 0, 0.05F, 1.55F))
+            .rest(26, pose().turned(0, -1.5708F).root(0, 0.14F, 0).ground(0).torso(0.14F, 0, 0.1F).head(0.34F, 0.3F, 0)
+                    .rArm(-1.15F, -0.55F, 0, 1.85F).lArm(-1.05F, 0.55F, 0, 1.9F).lLeg(-0.75F, 0, -0.05F, 1.35F).rLeg(-0.85F, 0, 0.05F, 1.5F))
+            .pass(35, pose().turned(0, -0.8F).root(0, 0.1F, 0).ground(0.3F).torso(0.45F, 0, 0).head(0.2F, 0, 0)
+                    .rArm(-0.55F, -0.4F, 0.1F, 1.3F).lArm(0.6F, 0, -0.35F, 0.3F).lLeg(-1.3F, 0, -0.08F, 1.3F).rLeg(-0.7F, 0, 0.08F, 1.7F))
+            .pass(41, pose().turned(0, -0.2F).torso(0.55F, 0, 0).head(0.1F, 0, 0).rArm(-0.55F, 0, 0.2F, 0.6F).lArm(-0.5F, 0, -0.2F, 0.6F)
+                    .lLeg(-1.0F, 0, -0.06F, 1.35F).rLeg(0.25F, 0, 0.06F, 1.2F))
+            .rest(StrangerDuel.PIN_RELEASE, pose()).clip(StrangerDuel.PIN_RELEASE, 0, 4, false, false)
+            .blows(new float[]{StrangerDuel.PLUNGE_AT}, 0.8F, 1.3F);
+
+    // ---------------------------------------------------------------- held 7 seconds
+
+    /** OMORI's arms driven up in its fury, half off the boards. */
+    static final FollowUpMotion.Clip FURY = new FollowUpMotion.Maker().rest(0, PINNED)
+            .pass(4, pose().turned(0, -1.55F).root(0, 0.14F, 0).ground(0).head(0.3F, 0, 0).rArm(-1.5F, -0.4F, 0.05F, 1.2F)
+                    .lArm(-1.4F, 0.5F, -0.05F, 1.3F).lLeg(-0.1F, 0, -0.08F, 0.2F).rLeg(-0.6F, 0, 0.12F, 1.2F))
+            .rest(9, pose().turned(0, -1.3F).root(0, 0.16F, 0).ground(0).torso(0.3F, -0.1F, 0).head(0.55F, 0, 0).rArm(-1.7F, -0.3F, 0, 0.1F)
+                    .lArm(-1.62F, 0.35F, 0, 0.12F).lLeg(-0.3F, 0, -0.08F, 0.3F).rLeg(-0.75F, 0, 0.12F, 1.4F))
+            .rest(StrangerDuel.BLACK_AT, pose().turned(0, -1.28F).root(0, 0.16F, 0).ground(0).torso(0.32F, -0.12F, 0).head(0.6F, 0, 0)
+                    .rArm(-1.72F, -0.32F, 0, 0.08F).lArm(-1.62F, 0.35F, 0, 0.1F).lLeg(-0.32F, 0, -0.08F, 0.32F).rLeg(-0.76F, 0, 0.12F, 1.42F))
+            .clip(StrangerDuel.BLACK_AT, 0, 0, false, false);
+
+    /** STRANGER flung back a little by it, on its knees still. */
+    static final FollowUpMotion.Clip RECOILS = new FollowUpMotion.Maker().rest(0, PINNING)
+            .pass(5, astride(pose().torso(0.4F, 0, 0).head(0.1F, 0, 0).lArm(-1.3F, 0.3F, -0.1F, 0.5F).rArm(-1.25F, -0.45F, 0.1F, 0.6F)))
+            .rest(11, astride(pose().torso(-0.16F, 0.1F, 0).head(-0.2F, 0.1F, 0).lArm(-1.95F, 0.2F, -0.15F, 0.55F)
+                    .rArm(-1.85F, -0.35F, 0.12F, 0.65F)))
+            .rest(StrangerDuel.BLACK_AT, astride(pose().torso(-0.18F, 0.1F, 0).head(-0.2F, 0.1F, 0).lArm(-1.98F, 0.2F, -0.15F, 0.55F)
+                    .rArm(-1.88F, -0.35F, 0.12F, 0.65F)))
+            .clip(StrangerDuel.BLACK_AT, 0, 0, false, false);
+
+    /** STRANGER sat slumped on the boards after OMORI's STAB, propped on its hands, its head hung to one side. */
+    private static final FollowUpMotion.Pose FALLEN = pose().torso(0.12F, 0, 0.1F).head(0.28F, -0.14F, 0.14F)
+            .lArm(0.45F, 0, -0.38F, 0.2F).rArm(0.4F, 0, 0.38F, 0.35F)
+            .lLeg(-1.45F, -0.22F, -0.18F, 0.15F).rLeg(-1.5F, 0.18F, 0.14F, 0.55F);
+
+    /** ...breathing, trembling; {@code said} its line (1: shaking its head; 2: its head sinking). Into {@code v}. */
+    static void fallen(float t, int said, float since, float[] v) {
+        System.arraycopy(FALLEN.v, 0, v, 0, CHANNELS);
+        float breath = (float) Math.sin(t * 0.3F);
+        v[TORSO_PITCH] += 0.05F * breath;
+        v[HEAD_PITCH] += 0.04F * (float) Math.sin(t * 0.3F - 0.6F);
+        v[R_ARM_PITCH] += 0.015F * (float) Math.sin(t * 2.3F);
+        v[L_ARM_PITCH] += 0.012F * (float) Math.sin(t * 2.6F + 1);
+        if (said == 1) {
+            float fade = Math.max(0, 1 - since / 34F);
+            v[HEAD_YAW] += 0.22F * fade * (float) Math.sin(since * 0.55F);
+        } else if (said >= 2) {
+            float sink = FollowUpMotion.ease(since / 24F);
+            v[HEAD_PITCH] += 0.3F * sink;
+            v[TORSO_PITCH] += 0.14F * sink;
+        }
+    }
+
+    /** OMORI stood after it, its knife down, its shoulders heaving. */
+    private static final FollowUpMotion.Pose AFTER = pose().torso(0.1F, 0, 0).head(0.28F, 0, 0).rArm(-0.08F, 0, 0.13F, 0.18F)
+            .lArm(0.04F, 0, -0.13F, 0.22F).lLeg(-0.08F, 0, -0.04F, 0.1F).rLeg(0.08F, 0, 0.04F, 0.1F);
+
+    static void after(float t, float[] v) {
+        System.arraycopy(AFTER.v, 0, v, 0, CHANNELS);
+        float breath = (float) Math.sin(t * 0.5F);
+        v[TORSO_PITCH] += 0.06F * breath;
+        v[HEAD_PITCH] += 0.03F * (float) Math.sin(t * 0.5F - 0.7F);
+        v[R_ARM_PITCH] -= 0.04F * breath;
+        v[L_ARM_PITCH] -= 0.04F * breath;
+    }
+
+    /** ...and its own again, as BASIL's SOMETHING takes hold of STRANGER. */
+    static final FollowUpMotion.Clip LOWERS = new FollowUpMotion.Maker().rest(0, AFTER).rest(StrangerDuel.WRAPS, pose())
+            .clip(StrangerDuel.WRAPS, 0, 6, false, false);
+
+    /** BASIL's SOMETHING wrapping round it: doubled over in its grip, lifted limp off the boards, set on its feet. */
+    static final FollowUpMotion.Clip WRAPPED = new FollowUpMotion.Maker().rest(0, FALLEN)
+            .pass(9, pose().torso(0.62F, 0, 0).head(0.62F, 0, 0).lArm(-0.72F, 0.42F, -0.1F, 1.3F).rArm(-0.72F, -0.42F, 0.1F, 1.3F)
+                    .lLeg(-1.45F, -0.1F, -0.12F, 0.9F).rLeg(-1.45F, 0.1F, 0.1F, 1.1F))
+            .rest(22, pose().torso(0.12F, 0, 0).head(0.72F, 0, 0.1F).lArm(0.22F, 0, -0.5F, 0.12F).rArm(0.22F, 0, 0.5F, 0.12F)
+                    .lLeg(-0.38F, 0, -0.05F, 0.55F).rLeg(-0.18F, 0, 0.05F, 0.3F).root(0, 0.32F, 0).ground(0))
+            .pass(34, pose().torso(0.36F, 0, 0).head(0.46F, 0, 0).lArm(-0.2F, 0, -0.28F, 0.3F).rArm(-0.2F, 0, 0.28F, 0.3F)
+                    .lLeg(-0.36F, 0, -0.05F, 0.6F).rLeg(0.2F, 0, 0.05F, 0.45F))
+            .rest(StrangerDuel.WRAPS, pose().head(0.18F, 0, 0)).clip(StrangerDuel.WRAPS, 0, 6, false, false);
 }

@@ -42,6 +42,8 @@ public final class AvatarSkins {
     private static final float THRESHOLD = 128;
 
     private static final ResourceLocation STRANGER = OmoriSprites.rl("textures/entity/stranger_skin.png");
+    /** ...its head broken open (tools/stranger/BrokenArt; the hole itself is its model's: client/StrangerWounds). */
+    private static final ResourceLocation STRANGER_BROKEN = OmoriSprites.rl("textures/entity/stranger_skin_broken.png");
 
     private AvatarSkins() {
     }
@@ -50,8 +52,8 @@ public final class AvatarSkins {
      * STRANGER's skin (headspace/StrangerPlayer): the user's, its colours a tenth of what they were, a fifth as bright
      * (tools/stranger/SkinArt), with their arms 3 pixels wide.
      */
-    public static PlayerSkin stranger() {
-        return new PlayerSkin(STRANGER, null, null, null, PlayerSkin.Model.SLIM, true);
+    public static PlayerSkin stranger(boolean broken) {
+        return new PlayerSkin(broken ? STRANGER_BROKEN : STRANGER, null, null, null, PlayerSkin.Model.SLIM, true);
     }
 
     public static PlayerSkin of(Player player, PlayerSkin skin) {

@@ -21,7 +21,7 @@ public abstract class AbstractClientPlayerMixin {
         AbstractClientPlayer player = (AbstractClientPlayer) (Object) this;
         if (com.omori.omorimod.headspace.StrangerPlayer.is(player.getUUID())) {
             // (STRANGER: the user's skin, greyed and darkened.)
-            cir.setReturnValue(com.omori.omorimod.client.AvatarSkins.stranger());
+            cir.setReturnValue(com.omori.omorimod.client.AvatarSkins.stranger(com.omori.omorimod.client.StrangerDuelClient.broken(player)));
             return;
         }
         if (KnifeRules.isOmori(player)) {

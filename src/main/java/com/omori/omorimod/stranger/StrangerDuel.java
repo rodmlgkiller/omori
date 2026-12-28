@@ -3,9 +3,12 @@ package com.omori.omorimod.stranger;
 import com.omori.omorimod.abyss.TheAbyss;
 import com.omori.omorimod.battle.OmoriBattle;
 import com.omori.omorimod.effect.ModParticles;
+import com.omori.omorimod.emotion.Emotion;
+import com.omori.omorimod.emotion.EmotionUtil;
 import com.omori.omorimod.followup.SadFollowUps;
 import com.omori.omorimod.headspace.StrangerPlayer;
-import com.omori.omorimod.battle.OmoriBattle;
+import com.omori.omorimod.popup.Popup;
+import com.omori.omorimod.popup.Popups;
 import com.omori.omorimod.juice.Juice;
 import com.omori.omorimod.juice.JuiceUtil;
 import com.omori.omorimod.network.StrangerDuelPayload;
@@ -41,6 +44,12 @@ import java.util.UUID;
  * <li>Down, a blow of an OMORI's knife starts a clash of knife and shears: its player presses A, S, D in order against
  * STRANGER's pushing ({@link #key}). Won, OMORI shoves it and slashes it across, throwing it far back; lost, STRANGER
  * stabs OMORI and kicks it away; either way it takes its HERBAL REMEDY and gets up.</li>
+ * <li>Under half its HEART (the user, 2026-12-28): its remedy, left alone or after a clash it wins, gives it its HEART
+ * back up to 550 too. And a clash it loses does not end in the slash: it throws itself at OMORI again, harder, then
+ * once more, on top of it, the shears raised to the sky, OMORI on its back seeing it from its own eyes. That third
+ * one cannot be won; held 7 seconds, OMORI turns FURIOUS, the screen goes black and only OMORI's STAB is seen,
+ * into where STRANGER's right eye was: 143 critical. STRANGER lies with that side of its head broken open, bleeding
+ * black from then on, speaks, and BASIL's SOMETHING comes out wrapped round it. Lost, the shears come down on OMORI.</li>
  * </ul>
  * The client's side of all of it: client/StrangerDuelClient.
  */
@@ -76,10 +85,37 @@ public final class StrangerDuel {
     public static final int GIVES = 8, FALLS = 12, TIRED = 140, RISES = 16;
     /** Ticks of its HERBAL REMEDY; when its JUICE is back (its hearts). */
     public static final int HERBAL = 40, RESTORES = 22;
-    /** The clash: blocks between the two; what a right key adds to OMORI's share and a wrong one takes; STRANGER's push a second, and how much more each second; ticks before it pushes. */
+    /** The clash: blocks between the two. */
     public static final double APART = 1.45;
-    public static final float RIGHT = 0.045F, WRONG = 0.05F, PUSHES = 0.10F, MORE = 0.008F;
-    public static final int READY = 20;
+    /**
+     * The user (2026-12-28): the clashes much harder. By round (0: the one clash alone; 1 to 3: the three under half
+     * its HEART): what a right key adds to OMORI's share, STRANGER's push a second as it begins and how much more
+     * each second after, ticks before it pushes. To take the first takes some 8 keys a second (it was 4), the second
+     * some 9; the third, holding it 7 seconds, some 8.
+     */
+    public static final float[] RIGHTS = {0.032F, 0.032F, 0.031F, 0.028F}, PUSHES = {0.13F, 0.13F, 0.13F, 0.19F},
+            GROWS = {0.024F, 0.024F, 0.027F, 0.024F};
+    public static final int[] READY = {20, 20, 16, 0};
+    /** What a key out of order takes. */
+    public static final float WRONG = 0.07F;
+    /** The third: OMORI's share at most (never won); ticks held for its end; when STRANGER says it hates. */
+    public static final float PIN_MOST = 0.8F;
+    public static final int PIN_HOLDS = 140, HATE_AT = 50;
+    /** Of its most HEART: under this it is in its second phase; its remedy then gives it back up to this (500 and 550 of 999). */
+    public static final float WEAK_SHARE = 500F / 999F, HEALS_SHARE = 550F / 999F;
+    /** To the second clash: thrown off (ticks 0-8), its leap begun, landing on OMORI's knife, the clash. */
+    public static final int LEAP_FROM = 14, LEAP_LANDS = 22, LEAP_TWO = 30;
+    /** To the third: its lunge begun, OMORI down, the shears raised, coming down, the clash. */
+    public static final int TACKLE_FROM = 12, TACKLE_HITS = 20, TACKLE_RAISE = 30, TACKLE_STABS = 44, TACKLE = 48;
+    /** The third lost: the plunge in, off OMORI, its remedy, OMORI its own again, over. */
+    public static final int PLUNGE_AT = 6, OFF_AT = 20, PIN_REMEDY = 30, PIN_RELEASE = 46, PIN_OVER = 76;
+    /**
+     * Held 7 seconds: the screen black (FURIOUS shown until then), OMORI's STAB begun on it, its impact (the damage),
+     * the black gone, its first line, how long each waits for a press, how long the SOMETHING takes to wrap it.
+     */
+    public static final int BLACK_AT = 16, STAB_FROM = 24, STRIKE_AT = 37, CLEAR_AT = 66, LINE_ONE = 84, LINE_WAIT = 100, WRAPS = 44;
+    /** The damage of that STAB (the user's). */
+    public static final int FINAL_DAMAGE = 143;
     /** Winning: when the slash lands, its throw back, when the HERBAL REMEDY begins, when the player is its own again, when it is over (ticks). */
     public static final int SLASH_AT = 14, THROWN = 16, WIN_REMEDY = 30, WIN_RELEASE = 36, WIN_OVER = 76;
     /** Losing: when the stab lands, the kick, the remedy, the player's own again, over (ticks). */
@@ -90,7 +126,7 @@ public final class StrangerDuel {
     /** Blocks: the slash's throw, the kick's. */
     private static final double THROW = 3.2, KICK = 3.5;
 
-    public enum Act { NONE, STRIKE, REEL, GIVE, FALL, TIRED, HERBAL, RISE, CLASH, WIN, LOSE }
+    public enum Act { NONE, STRIKE, REEL, GIVE, FALL, TIRED, HERBAL, RISE, CLASH, WIN, LOSE, LEAP, STABDOWN, FINALE }
 
     /** For tests: how often it turns a hit aside instead ({@link #PARRY_CHANCE}); negative: as it does. */
     public static float chanceForTests = -1;
@@ -107,7 +143,16 @@ public final class StrangerDuel {
     private int parries, turns;
     /** OMORI's parries of its attack in this fight; the ticks of the attack it is at. */
     private int parried, windUp = STRIKE;
-    private float slashed, stabbed;
+    private float slashed, stabbed, finalTook;
+    /** The clash's round; whether it began under half HEART; whether this remedy gives HEART back. */
+    private int round;
+    private boolean weakClash, heals;
+    /** Its right eye broken open and BASIL's SOMETHING round it, for the rest of the fight. */
+    private boolean broken, wrapped;
+    /** The finale's line said (1, 2; 3: the SOMETHING coming), and when. */
+    private int line, lineAt;
+    /** The second clash's spots (OMORI on a knee, STRANGER over it) and the third's (OMORI's feet as it lies, STRANGER astride). */
+    private Vec3 blockAt = Vec3.ZERO, bearAt = Vec3.ZERO, backTo = Vec3.ZERO, lie = Vec3.ZERO, astride = Vec3.ZERO;
 
     public Act act() {
         return act;
@@ -168,9 +213,42 @@ public final class StrangerDuel {
         parried = n;
     }
 
-    /** A new fight: its attack as slow and as easy to turn aside as at first. */
+    /** A new fight: its attack as slow and as easy to turn aside as at first, its head whole, nothing round it. */
     void newFight() {
         parried = 0;
+        broken = wrapped = false;
+    }
+
+    public int round() {
+        return round;
+    }
+
+    public boolean broken() {
+        return broken;
+    }
+
+    public boolean wrapped() {
+        return wrapped;
+    }
+
+    /** The finale's line said now (0: none yet). */
+    public int line() {
+        return line;
+    }
+
+    /** For tests: what the finale's STAB took. */
+    public float finalTook() {
+        return finalTook;
+    }
+
+    /** Whether it is under half its HEART. */
+    static boolean weak(StrangerPlayer self) {
+        return self.getHealth() < self.getMaxHealth() * WEAK_SHARE - 0.001F;
+    }
+
+    /** The HEART its remedy gives it back up to, under half. */
+    public static float healsTo(StrangerPlayer self) {
+        return Math.round(self.getMaxHealth() * HEALS_SHARE);
     }
 
     // ---------------------------------------------------------------- its attack
@@ -216,7 +294,7 @@ public final class StrangerDuel {
 
     /** A hit on it: whether it is turned aside (a parry, the clash's start, or nothing reaching it as it clashes). */
     boolean turnedAside(StrangerPlayer self, DamageSource source) {
-        if (act == Act.CLASH || act == Act.WIN || act == Act.LOSE) {
+        if (held()) {
             return !source.is(OmoriDamageTypes.DUEL);
         }
         if (!(source.getDirectEntity() instanceof ServerPlayer player) || player == self || !source.is(DamageTypes.PLAYER_ATTACK)
@@ -281,9 +359,17 @@ public final class StrangerDuel {
 
     // ---------------------------------------------------------------- the clash
 
+    /** Whether it and its player are held to each other now (nothing else reaches it, its player's keys held). */
+    private boolean held() {
+        return act == Act.CLASH || act == Act.WIN || act == Act.LOSE || act == Act.LEAP || act == Act.STABDOWN || act == Act.FINALE;
+    }
+
     private void clash(StrangerPlayer self, ServerPlayer player) {
         StrangerArena arena = StrangerFight.arena();
         begin(Act.CLASH, player);
+        weakClash = weak(self);
+        // (Its head broken open already, it is one clash again: the STAB comes once.)
+        round = weakClash && !broken ? 1 : 0;
         score = 0.5F;
         key = mark = presses = 0;
         StrangerFight.cacti().sink();
@@ -292,9 +378,18 @@ public final class StrangerDuel {
         axis = to.lengthSqr() < 1e-4 ? Vec3.directionFromRotation(0, self.getYRot()) : to.normalize();
         double floor = arena.ground(self.getX(), self.getZ(), self.getY());
         anchor = room(new Vec3(self.getX(), Double.isNaN(floor) ? self.getY() : floor, self.getZ()), arena);
-        send(self, StrangerDuelPayload.CLASH, player, score, 0);
+        send(self, StrangerDuelPayload.CLASH, player, score, round);
         place(self, player, arena);
         clang(self, contact(self, player), 18);
+    }
+
+    /** The next round's clash, where its leap has left them. */
+    private void startRound(StrangerPlayer self, ServerPlayer player) {
+        next(Act.CLASH);
+        score = 0.5F;
+        key = mark = presses = 0;
+        send(self, StrangerDuelPayload.CLASH, player, score, round);
+        clang(self, contact(self, player), 22);
     }
 
     /** Its spot for the clash: shifted along it so there is room behind both (on the boards, the ground) for what follows. */
@@ -315,8 +410,20 @@ public final class StrangerDuel {
         return Math.max(0, (end.x - at.x) * way.x + (end.z - at.z) * way.z);
     }
 
-    /** The two of them in the clash: the pair pushed toward whom it is going against. */
+    /** The two of them in the clash: the pair pushed toward whom it is going against (rounds 2 and 3: where they are). */
     private void place(StrangerPlayer self, ServerPlayer player, StrangerArena arena) {
+        if (round == 2) {
+            stand(self, bearAt, blockAt);
+            put(player, blockAt);
+            return;
+        }
+        if (round == 3) {
+            face(self, yawOf(axis));
+            self.setDeltaMovement(Vec3.ZERO);
+            self.setPos(astride.x, astride.y, astride.z);
+            put(player, lie);
+            return;
+        }
         Vec3 middle = anchor.add(axis.scale(APART / 2 - (score - 0.5) * 0.9));
         stand(self, arena.toward(anchor, middle.subtract(axis.scale(APART / 2))), player.position());
         put(player, arena.toward(anchor, middle.add(axis.scale(APART / 2))));
@@ -329,7 +436,7 @@ public final class StrangerDuel {
         }
         presses++;
         if (k == key) {
-            score = Math.min(1, score + RIGHT);
+            score = Math.min(round == 3 ? PIN_MOST : 1, score + RIGHTS[round]);
             key = (key + 1) % 3;
             mark = 1;
         } else {
@@ -344,6 +451,20 @@ public final class StrangerDuel {
                 key | (mark + 1) << 2 | (presses & 0xFFFF) << 4, player.getX(), player.getY(), player.getZ()));
     }
 
+    /** Its head and what is round it, to everyone who sees it (or one who has just begun to). */
+    void tellState(StrangerPlayer self) {
+        send(self, StrangerDuelPayload.STATE, null, 0, flags());
+    }
+
+    void tellState(StrangerPlayer self, ServerPlayer to) {
+        PacketDistributor.sendToPlayer(to, new StrangerDuelPayload(StrangerDuelPayload.STATE, self.getId(), -1, 0, flags(),
+                self.getX(), self.getY(), self.getZ()));
+    }
+
+    private int flags() {
+        return (broken ? StrangerDuelPayload.BROKEN : 0) | (wrapped ? StrangerDuelPayload.WRAPPED : 0);
+    }
+
     // ---------------------------------------------------------------- each tick
 
     void tick(StrangerPlayer self) {
@@ -354,7 +475,7 @@ public final class StrangerDuel {
         ServerPlayer player = other == null ? null : self.serverLevel().getServer().getPlayerList().getPlayer(other);
         self.zza = self.xxa = 0;
         self.setSprinting(false);
-        if ((act == Act.CLASH || act == Act.WIN || act == Act.LOSE) && (player == null || !player.isAlive() || player.level() != self.level())) {
+        if (held() && (player == null || !player.isAlive() || player.level() != self.level())) {
             stop(self);
             return;
         }
@@ -395,6 +516,7 @@ public final class StrangerDuel {
                 if (t >= TIRED) {
                     next(Act.HERBAL);
                     healed = false;
+                    heals = weak(self);
                     remedy(self, StrangerDuelPayload.KNEELING);
                 }
             }
@@ -413,19 +535,39 @@ public final class StrangerDuel {
             case CLASH -> clashTick(self, player);
             case WIN -> winTick(self, player);
             case LOSE -> loseTick(self, player);
+            case LEAP -> leapTick(self, player);
+            case STABDOWN -> stabDownTick(self, player);
+            case FINALE -> finaleTick(self, player);
             default -> {
             }
         }
     }
 
     private void clashTick(StrangerPlayer self, ServerPlayer player) {
-        // (The whole bar taken by the keys since the tick before: won, whatever it pushes after.)
-        if (score >= 1) {
-            win(self, player);
+        // (The whole bar taken by the keys since the tick before: won, whatever it pushes after. The third is never won.)
+        if (round < 3 && score >= 1) {
+            if (round == 0) {
+                win(self, player);
+            } else {
+                leap(self, player, round + 1);
+            }
             return;
         }
-        if (t > READY) {
-            score = Math.max(0, score - (PUSHES + MORE * (t - READY) / 20F) / 20F);
+        if (round == 3) {
+            if (t == HATE_AT) {
+                send(self, StrangerDuelPayload.SAY, player, 0, 0);
+            }
+            if (t >= PIN_HOLDS) {
+                finale(self, player);
+                return;
+            }
+            // (Its own heart, faster as STRANGER's strength grows.)
+            if (t % Math.max(8, 18 - t / 14) == 0) {
+                sound(self, "blackspace.se.se_bs_scare1", 0.18F + t / 700F, 0.5F);
+            }
+        }
+        if (t > READY[round]) {
+            score = Math.max(0, score - (PUSHES[round] + GROWS[round] * (t - READY[round]) / 20F) / 20F);
         }
         place(self, player, StrangerFight.arena());
         if (t % 3 == 0) {
@@ -436,9 +578,229 @@ public final class StrangerDuel {
             sound(self, "sad.parry", 0.35F, 1.6F + self.getRandom().nextFloat() * 0.35F);
         }
         if (score <= 0) {
-            lose(self, player);
+            if (round == 3) {
+                stabDown(self, player);
+            } else {
+                lose(self, player);
+            }
         } else {
             state(player);
+        }
+    }
+
+    // ---------------------------------------------------------------- it throws itself at OMORI again
+
+    /** It loses its footing and comes again, for the clash of {@code into}. */
+    private void leap(StrangerPlayer self, ServerPlayer player, int into) {
+        StrangerArena arena = StrangerFight.arena();
+        next(Act.LEAP);
+        round = into;
+        score = 0.5F;
+        selfFrom = self.position();
+        otherFrom = player.position();
+        if (into == 2) {
+            blockAt = arena.toward(otherFrom, otherFrom.add(axis.scale(0.15)));
+            bearAt = arena.toward(blockAt, blockAt.subtract(axis.scale(1.05)));
+            backTo = arena.toward(selfFrom, selfFrom.subtract(axis.scale(1.4)));
+        } else {
+            // (Room behind OMORI for it to lie down in.)
+            double behind = reach(otherFrom, axis, arena);
+            lie = behind < 2.0 ? arena.toward(otherFrom, otherFrom.subtract(axis.scale(2.0 - behind))) : otherFrom;
+            astride = arena.toward(lie, lie.add(axis.scale(0.5)));
+            backTo = arena.toward(selfFrom, selfFrom.subtract(axis.scale(0.9)));
+            send(self, StrangerDuelPayload.FACE, player, yawOf(axis), Float.floatToIntBits(yawOf(axis.scale(-1))));
+        }
+        send(self, StrangerDuelPayload.LEAP, player, 0, into);
+        clang(self, contact(self, player), 16);
+        sound(self, SoundEvents.PLAYER_ATTACK_KNOCKBACK, 1, 1.1F);
+    }
+
+    private void leapTick(StrangerPlayer self, ServerPlayer player) {
+        Vec3 at, mine = otherFrom;
+        if (round == 2) {
+            // Thrown off; gathered; up and over, down on OMORI's knife, which gives way to a knee.
+            if (t <= 8) {
+                at = selfFrom.lerp(backTo, out(t / 8F));
+            } else if (t <= LEAP_FROM) {
+                at = backTo;
+            } else if (t <= LEAP_LANDS) {
+                float p = (t - LEAP_FROM) / (float) (LEAP_LANDS - LEAP_FROM);
+                at = backTo.lerp(bearAt, p).add(0, 0.95 * Math.sin(Math.PI * p), 0);
+            } else {
+                at = bearAt;
+            }
+            if (t > LEAP_LANDS) {
+                mine = otherFrom.lerp(blockAt, out((t - LEAP_LANDS) / 4F));
+            }
+            stand(self, at, mine);
+            if (t == LEAP_FROM) {
+                sound(self, SoundEvents.PLAYER_ATTACK_SWEEP, 1, 0.7F);
+            }
+            if (t == LEAP_LANDS) {
+                clang(self, mine.add(0, 1.25, 0), 26);
+                sound(self, SoundEvents.PLAYER_ATTACK_CRIT, 1.2F, 0.6F);
+            }
+        } else {
+            // Shoved off; gathered; low at OMORI's middle, down on its back; astride it, the shears to the sky, down.
+            if (t <= 8) {
+                at = selfFrom.lerp(backTo, out(t / 8F));
+            } else if (t <= TACKLE_FROM) {
+                at = backTo;
+            } else if (t <= TACKLE_HITS) {
+                at = backTo.lerp(lie.subtract(axis.scale(0.45)), ease((t - TACKLE_FROM) / (float) (TACKLE_HITS - TACKLE_FROM)));
+            } else {
+                at = lie.subtract(axis.scale(0.45)).lerp(astride, ease((t - TACKLE_HITS) / 8F)).add(0, 0.18 * Math.sin(Math.PI
+                        * Mth.clamp((t - TACKLE_HITS) / 8F, 0, 1)), 0);
+            }
+            if (t > TACKLE_HITS) {
+                mine = otherFrom.lerp(lie, out((t - TACKLE_HITS) / 6F));
+            }
+            self.setDeltaMovement(Vec3.ZERO);
+            self.setPos(at.x, at.y, at.z);
+            face(self, yawOf(axis));
+            if (t == TACKLE_FROM) {
+                sound(self, SoundEvents.PLAYER_ATTACK_SWEEP, 1, 0.6F);
+            }
+            if (t == TACKLE_HITS) {
+                sound(self, SoundEvents.PLAYER_ATTACK_KNOCKBACK, 1.3F, 0.5F);
+                sound(self, SoundEvents.PLAYER_BIG_FALL, 1, 0.8F);
+            }
+            if (t == TACKLE_RAISE || t == TACKLE_RAISE + 8) {
+                sound(self, "blackspace.se.se_bs_scare1", 0.3F, 0.5F);
+            }
+            if (t == TACKLE_STABS) {
+                sound(self, SoundEvents.PLAYER_ATTACK_SWEEP, 1.2F, 0.5F);
+            }
+        }
+        put(player, mine);
+        place(player);
+        if (t >= (round == 2 ? LEAP_TWO : TACKLE)) {
+            startRound(self, player);
+        }
+    }
+
+    // ---------------------------------------------------------------- the third lost: the plunge
+
+    private void stabDown(StrangerPlayer self, ServerPlayer player) {
+        next(Act.STABDOWN);
+        healed = false;
+        heals = weakClash;
+        send(self, StrangerDuelPayload.PIN_STAB, player, 0, 0);
+        sound(self, SoundEvents.PLAYER_ATTACK_STRONG, 1.2F, 0.6F);
+    }
+
+    private void stabDownTick(StrangerPlayer self, ServerPlayer player) {
+        StrangerArena arena = StrangerFight.arena();
+        // (Off OMORI and a step back past its feet, to its remedy.)
+        Vec3 back = arena.toward(lie, lie.subtract(axis.scale(0.6)));
+        Vec3 at = t <= OFF_AT ? astride : astride.lerp(back, ease((t - OFF_AT) / 10F));
+        self.setDeltaMovement(Vec3.ZERO);
+        self.setPos(at.x, at.y, at.z);
+        face(self, yawOf(axis));
+        if (t <= PIN_RELEASE) {
+            put(player, lie);
+            place(player);
+        }
+        if (t == PLUNGE_AT) {
+            stabbed = player.getMaxHealth() * STAB_SHARE;
+            player.invulnerableTime = 0;
+            sound(self, "battle.knife_hit", 1, 0.8F);
+            sound(self, "sad.cut", 1, 0.7F);
+            player.hurt(OmoriDamageTypes.duel(self), stabbed);
+            Vec3 into = lie.add(axis.scale(0.95)).add(0, 0.3, 0);
+            self.serverLevel().sendParticles(ModParticles.BLOOD.get(), into.x, into.y, into.z, 22, 0.1, 0.05, 0.1, 0.16);
+            if (!player.isAlive()) {
+                stop(self);
+                return;
+            }
+        }
+        if (t == PIN_REMEDY) {
+            remedy(self, StrangerDuelPayload.STANDING);
+        }
+        if (t > PIN_REMEDY) {
+            remedies(self, t - PIN_REMEDY);
+        }
+        if (t == PIN_RELEASE) {
+            release(player, self);
+        }
+        if (t >= PIN_OVER) {
+            done();
+        }
+    }
+
+    // ---------------------------------------------------------------- held 7 seconds: the STAB
+
+    private void finale(StrangerPlayer self, ServerPlayer player) {
+        next(Act.FINALE);
+        line = lineAt = 0;
+        finalTook = 0;
+        // (The story's: whatever keeps its emotions off it.)
+        if (!EmotionUtil.setAndSync(player, Emotion.FURIOUS)) {
+            EmotionUtil.forceAndSync(player, Emotion.FURIOUS);
+        }
+        send(self, StrangerDuelPayload.FINALE, player, 0, 0);
+        sound(player, SoundEvents.PLAYER_ATTACK_CRIT, 1.4F, 0.5F);
+    }
+
+    private void finaleTick(StrangerPlayer self, ServerPlayer player) {
+        StrangerArena arena = StrangerFight.arena();
+        Vec3 fallen = arena.toward(lie, lie.subtract(axis.scale(0.75))), up = arena.toward(lie, lie.add(axis.scale(0.65)));
+        Vec3 at = t < STRIKE_AT ? astride : fallen;
+        self.setDeltaMovement(Vec3.ZERO);
+        self.setPos(at.x, at.y, at.z);
+        face(self, yawOf(axis));
+        if (t < STRIKE_AT + 6) {
+            put(player, t < STRIKE_AT ? lie : up);
+            place(player);
+        }
+        if (t == STRIKE_AT) {
+            // (143, whatever its DEFENSE, but never its last HEART: the fight goes on.)
+            finalTook = Math.max(0, Math.min(FINAL_DAMAGE, self.getHealth() - 1));
+            self.setHealth(self.getHealth() - finalTook);
+            self.serverLevel().broadcastDamageEvent(self, self.damageSources().playerAttack(player));
+            sound(self, "battle.knife_hit", 1.2F, 0.7F);
+            sound(self, "sad.cut", 1, 0.6F);
+            broken = true;
+            tellState(self);
+            // (Out of its right eye, black, over the boards: seen there as the black is gone.)
+            Vec3 eye = at.add(-axis.z * 0.12, 1.05, axis.x * 0.12).add(axis.scale(0.2));
+            self.serverLevel().sendParticles(ModParticles.BLACK_BLOOD.get(), eye.x, eye.y, eye.z, 40, 0.08, 0.08, 0.08, 0.14);
+        }
+        if (t == LINE_ONE) {
+            say(self, player, 1);
+        } else if (line > 0 && line < 3 && t - lineAt >= LINE_WAIT) {
+            nextLine(self, player);
+        } else if (line == 3 && t - lineAt >= WRAPS) {
+            // (Held up by it, its JUICE whole again: the fight goes on.)
+            JuiceUtil.setAndSync(self, JuiceUtil.get(self).withCurrent(StrangerConfig.juice()));
+            release(player, self);
+            done();
+        }
+    }
+
+    private void say(StrangerPlayer self, ServerPlayer player, int which) {
+        line = which;
+        lineAt = t;
+        send(self, StrangerDuelPayload.SAY, player, 0, which);
+    }
+
+    private void nextLine(StrangerPlayer self, ServerPlayer player) {
+        if (line == 1) {
+            say(self, player, 2);
+        } else {
+            line = 3;
+            lineAt = t;
+            wrapped = true;
+            tellState(self);
+            send(self, StrangerDuelPayload.WRAP, player, 0, 0);
+            sound(self, "blackspace.se.se_bs_shocking", 0.8F, 0.6F);
+        }
+    }
+
+    /** {@code player} read the finale's line: on to the next. */
+    void confirm(StrangerPlayer self, ServerPlayer player) {
+        if (act == Act.FINALE && player.getUUID().equals(other) && (line == 1 || line == 2) && t - lineAt >= 10) {
+            nextLine(self, player);
         }
     }
 
@@ -447,6 +809,7 @@ public final class StrangerDuel {
         selfFrom = self.position();
         otherFrom = player.position();
         healed = false;
+        heals = false;
         send(self, StrangerDuelPayload.WIN, player, 1, 0);
         clang(self, contact(self, player), 20);
         sound(self, SoundEvents.PLAYER_ATTACK_KNOCKBACK, 1, 0.9F);
@@ -501,6 +864,7 @@ public final class StrangerDuel {
         selfFrom = self.position();
         otherFrom = player.position();
         healed = false;
+        heals = weakClash;
         send(self, StrangerDuelPayload.LOSE, player, 0, 0);
         sound(self, SoundEvents.PLAYER_ATTACK_STRONG, 1, 0.8F);
     }
@@ -508,7 +872,7 @@ public final class StrangerDuel {
     private void loseTick(StrangerPlayer self, ServerPlayer player) {
         StrangerArena arena = StrangerFight.arena();
         // (A step into its stab; the kick, its own feet giving a little; its target sent flying back.)
-        Vec3 in = arena.toward(selfFrom, selfFrom.add(axis.scale(0.25)));
+        Vec3 in = arena.toward(otherFrom, otherFrom.subtract(axis.scale(APART - 0.25)));
         Vec3 at = selfFrom.lerp(in, ease(t / (float) STAB_AT));
         if (t > KICK_AT) {
             at = in.lerp(arena.toward(in, in.subtract(axis.scale(0.35))), out((t - KICK_AT) / 8F));
@@ -567,6 +931,12 @@ public final class StrangerDuel {
             healed = true;
             sound(self, "mari.heart_heal", 1, 0.8F);
             JuiceUtil.setAndSync(self, JuiceUtil.get(self).withCurrent(StrangerConfig.juice()));
+            // (Under half its HEART: back up to 550 of 999. Its healing is its own: LivingHealEvent is shut.)
+            float to = healsTo(self);
+            if (heals && self.getHealth() < to) {
+                Popups.showAround(self, Popup.HP_HEAL, Popup.displayAmount(to - self.getHealth()));
+                self.setHealth(to);
+            }
         }
     }
 
@@ -587,6 +957,8 @@ public final class StrangerDuel {
         act = Act.NONE;
         t = 0;
         other = null;
+        round = 0;
+        line = 0;
     }
 
     /** Whatever goes on is over (the fight won, begun again, its player gone). */
@@ -600,7 +972,7 @@ public final class StrangerDuel {
     void clear() {
         done();
         score = 0;
-        healed = false;
+        healed = heals = weakClash = false;
     }
 
     private void release(ServerPlayer player, StrangerPlayer self) {
@@ -632,11 +1004,19 @@ public final class StrangerDuel {
         if (to.horizontalDistanceSqr() < 1e-4) {
             return;
         }
-        float yaw = (float) Math.toDegrees(Math.atan2(-to.x, to.z));
+        face(self, yawOf(to));
+    }
+
+    private static void face(StrangerPlayer self, float yaw) {
         self.setYRot(yaw);
         self.setYHeadRot(yaw);
         self.yBodyRot = yaw;
         self.setXRot(0);
+    }
+
+    /** The game's yaw looking along {@code way}. */
+    private static float yawOf(Vec3 way) {
+        return (float) Math.toDegrees(Math.atan2(-way.x, way.z));
     }
 
     private static void send(Entity self, int kind, @Nullable ServerPlayer with, float value, int next) {

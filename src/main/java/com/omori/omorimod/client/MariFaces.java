@@ -144,18 +144,26 @@ public final class MariFaces {
     /** His lines in BASIL's house (headspace/Stranger): headspace.omori.story.stranger.N. */
     private static final String STRANGER_LINES = "headspace." + com.omori.omorimod.OmoriMod.MOD_ID + ".story.stranger.";
 
+    /**
+     * ...and after OMORI's STAB in its fight broke its right eye's side open (the user, 2026-12-28: "no solo en sprite si
+     * no que tambien en el modelo"): its face so (tools/stranger/BrokenArt), for its lines from then on.
+     */
+    private static final ResourceLocation STRANGER_BROKEN_FACE = OmoriSprites.rl("textures/blackspace/faces/stranger_broken.png");
+    private static final String STRANGER_BROKEN_LINES = STRANGER_LINES + "duel.broken.";
+
     /** The face someone else (not "Mari?") says this line with, or null. */
     @Nullable
     public static ResourceLocation other(Component text) {
         if (text.getContents() instanceof TranslatableContents t && t.getKey().startsWith(STRANGER_LINES)) {
-            return STRANGER_FACE;
+            return t.getKey().startsWith(STRANGER_BROKEN_LINES) ? STRANGER_BROKEN_FACE : STRANGER_FACE;
         }
         return text.getContents() instanceof TranslatableContents t ? OTHERS.get(t.getKey()) : null;
     }
 
     /** Whether STRANGER says this line (his face: in BASIL's house, or BLACK SPACE's): written in his font (OmoriFont.STRANGER_ID). */
     public static boolean stranger(Component text) {
-        return STRANGER_FACE.equals(other(text)) || STRANGER_FACE.equals(blackSpace(text));
+        ResourceLocation face = other(text);
+        return STRANGER_FACE.equals(face) || STRANGER_BROKEN_FACE.equals(face) || STRANGER_FACE.equals(blackSpace(text));
     }
 
     /** Her face for this line of hers (a 3-frame strip), or null when it isn't one. */

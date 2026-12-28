@@ -4,6 +4,7 @@ import com.omori.omorimod.OmoriMod;
 import net.minecraft.core.particles.ParticleType;
 import net.minecraft.core.particles.SimpleParticleType;
 import net.minecraft.core.registries.Registries;
+import net.minecraft.world.entity.Entity;
 import net.neoforged.neoforge.registries.DeferredHolder;
 import net.neoforged.neoforge.registries.DeferredRegister;
 
@@ -39,6 +40,17 @@ public final class ModParticles {
      * come up through them (and from the feet skidding out of its clash) (client/StageDustParticle).
      */
     public static final DeferredHolder<ParticleType<?>, SimpleParticleType> STAGE_DUST = PARTICLES.register("stage_dust", () -> new SimpleParticleType(false));
+
+    /**
+     * STRANGER's blood (the user, 2026-12-28: "la sangre de stranger es negra"): as BLOOD, but black, a glint on some of
+     * it (client/BloodParticle): wherever it bleeds, and drop by drop from its broken head.
+     */
+    public static final DeferredHolder<ParticleType<?>, SimpleParticleType> BLACK_BLOOD = PARTICLES.register("black_blood", () -> new SimpleParticleType(false));
+
+    /** The blood {@code entity} bleeds. */
+    public static SimpleParticleType blood(Entity entity) {
+        return com.omori.omorimod.headspace.StrangerPlayer.is(entity.getUUID()) ? BLACK_BLOOD.get() : BLOOD.get();
+    }
 
     private ModParticles() {
     }

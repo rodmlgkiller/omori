@@ -26,7 +26,7 @@ public final class OmoriNameTags {
                                                                   net.minecraft.client.resources.PlayerSkin skin) {
         java.util.UUID id = info.getProfile().getId();
         if (com.omori.omorimod.headspace.StrangerPlayer.is(id)) {
-            return AvatarSkins.stranger();
+            return AvatarSkins.stranger(false);
         }
         if (com.omori.omorimod.twoside.MirrorOmori.is(id)) {
             // (OMORI?: as it is seen, grey and cracked.)

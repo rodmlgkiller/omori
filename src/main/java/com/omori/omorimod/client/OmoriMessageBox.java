@@ -198,6 +198,18 @@ public final class OmoriMessageBox {
         toBox(graphics, false);
     }
 
+    /**
+     * Small, at the screen's right side, its face and name over it: a line said over a fight seen from one's own eyes, what
+     * is before them, the bars at the top and the keys below left in sight (STRANGER's third clash).
+     */
+    static void toBoxSide(GuiGraphics graphics) {
+        int width = graphics.guiWidth(), height = graphics.guiHeight();
+        float scale = Math.min(width * 0.37F / BOX_W * OmoriClientConfig.MESSAGE_BOX_SIZE.get() / 100F,
+                Math.min(width * 0.45F / BOX_W, height * 0.45F / (BOX_H + FACE_BOX + NAME_GAP)));
+        graphics.pose().translate(width - BOX_W * scale - 4, height * 0.52F - BOX_H * scale, 0);
+        graphics.pose().scale(scale, scale, 1);
+    }
+
     /** Same, {@code low}: down at the screen's bottom (a scene whose picture it would cover where it usually is). */
     static void toBox(GuiGraphics graphics, boolean low) {
         Minecraft mc = Minecraft.getInstance();

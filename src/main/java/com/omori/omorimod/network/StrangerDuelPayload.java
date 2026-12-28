@@ -37,6 +37,23 @@ public record StrangerDuelPayload(int kind, int stranger, int other, float value
     public static final int PLACE = 11, RELEASE = 12;
     /** Whatever goes on is over. */
     public static final int STOP = 13;
+    /** Under half its HEART: STRANGER and OMORI turned as the third clash has them ({@code value}, {@code next} float bits: their yaws). */
+    public static final int FACE = 14;
+    /** It throws itself at OMORI again, for the clash of round {@code next} (2 or 3). */
+    public static final int LEAP = 15;
+    /** It speaks in the third clash ({@code next} 0) or after it (1, 2). */
+    public static final int SAY = 16;
+    /** OMORI held: FURIOUS, the black screen, its STAB. */
+    public static final int FINALE = 17;
+    /** BASIL's SOMETHING comes out round it. */
+    public static final int WRAP = 18;
+    /** The third clash lost: the shears come down. */
+    public static final int PIN_STAB = 19;
+    /** How it is now, {@code next}: {@link #BROKEN}, {@link #WRAPPED}. */
+    public static final int STATE = 20;
+
+    /** {@link #STATE}: its right eye's side broken open; BASIL's SOMETHING round it. */
+    public static final int BROKEN = 1, WRAPPED = 2;
 
     /** {@link #HERBAL}'s ways: on its knees; rising after being slashed; standing after its kick. */
     public static final int KNEELING = 0, RISING = 1, STANDING = 2;
