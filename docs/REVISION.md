@@ -2951,3 +2951,28 @@ Decisions taken alone, to review:
 
 No downloads. Tests: `church_stranger_fight`, `church_stranger_phase2` (new): 242 checks, 0 failures. Sheets:
 docs/stranger/church_13_clashes.png, church_13_final.png, church_13_something.png.
+
+## STRANGER: BASIL's SOMETHING from OMORI's sprites, given thickness, round its hips (2026-12-28)
+
+The user: "es dificil de interpretar pero el something de basil hazlo sprite extruido usando de base puedes usar el
+something de la church y ponerle la cara y los dientes de los sprites del juego [...] esta colocado como un flotador
+rodeando la cintura de stranger con sus dientes", then: "lo de el flotador era un ejemplo ya que los dientes estan
+alrededor da la cadera no lo hagas completamente redondo".
+
+- The cube SOMETHING of the last round is gone. `client/StrangerSomething` extrudes pictures, each texel given
+  thickness, from one atlas (`textures/blackspace/characters/bs_stranger_float.png`) that `tools/stranger/FloatArt`
+  cuts from the mod's church SOMETHING and OMORI's `$BS_BASIL_SOMETHING_GROW`.
+  - Body: the church's SOMETHING (BASIL-less) at half size, lying round the hips, its tendrils out, writhing.
+  - Mouth: a pointed, uneven almond round the hips (not a ring), its eye's corner longer and higher: lips, black
+    inside, the game's tooth row on both jaws, two big fangs a jaw.
+  - Eyes: the game's two: the long slanted one at that corner, the flat one on the upper lip (from the side, behind).
+  - Coming out: the tendrils grow, the jaws sweep round from behind and snap shut; then it chews, bites, blinks.
+- About 4100 faces and 0.9 ms a frame (measured offline).
+
+Decisions taken alone, to review:
+- Recoloured navy: the game's black was lost on the black stage.
+- The body at half its resolution (whole, it cost about 2 ms a frame).
+- The game's one tooth row does for both jaws; its teeth are only 3 pixels tall, so they read short.
+- Where the eyes sit.
+
+No downloads. Test: `church_stranger_phase2`, 0 failures. Sheet: docs/stranger/church_14_something.png.

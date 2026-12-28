@@ -84,7 +84,13 @@ public final class CutOutSprites {
         });
     }
 
+    /** Whether that pixel of a texture is there (half opaque or more). */
+    static boolean opaque(ResourceLocation texture, int x, int y) {
+        return MASKS.computeIfAbsent(texture, CutOutSprites::read).at(x, y);
+    }
+
     private static Mask read(ResourceLocation texture) {
+
         try (InputStream in = Minecraft.getInstance().getResourceManager().open(texture); NativeImage image = NativeImage.read(in)) {
             boolean[] opaque = new boolean[image.getWidth() * image.getHeight()];
             for (int y = 0; y < image.getHeight(); y++) {

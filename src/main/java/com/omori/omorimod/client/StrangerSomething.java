@@ -2,175 +2,352 @@ package com.omori.omorimod.client;
 
 import org.joml.Vector3f;
 
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.function.BiFunction;
+
 /**
- * BASIL's SOMETHING round STRANGER for the rest of the fight (the user, 2026-12-28: "saldra el something de basil
- * envuelto en su torso", with their two pictures of it, "es algo asi", and "debe estar con sus dientes alrededor de la
- * cintura de stranger"): a black-blue mass on its back; its long mouth of jagged teeth shut round STRANGER's waist, wide
- * past its arms; its eyes, one past the mouth's corner and one over it; two of its limbs gripping STRANGER over the
- * shoulders; long branching tendrils out of it. It comes out of STRANGER's back, its jaws close round from behind and
- * snap shut; then it chews slowly, blinks and writhes. All cubes.
+ * BASIL's SOMETHING round STRANGER for the rest of the fight (the user, 2026-12-28: "el something de basil hazlo sprite
+ * extruido usando de base puedes usar el something de la church y ponerle la cara y los dientes de los sprites del juego,
+ * importante que tengas en cuenta que solo se esta viendo de esta forma por el estilo del juego pero esta colocado como
+ * un flotador rodeando la cintura de stranger con sus dientes"). Its drawing is flat only because OMORI's is: here it is a
+ * ring round STRANGER's waist, every part of it OMORI's own drawing given thickness (tools/stranger/FloatArt):
+ * <ul>
+ * <li>the church's SOMETHING, lying round it, its two poses in turn, its tendrils writhing, their tips curled up;</li>
+ * <li>its mouth round the waist: the lower jaw before it (teeth up), the upper one behind (teeth down), meeting at its
+ * sides, its lips the game's stippled black, the teeth and fangs the game's;</li>
+ * <li>its eyes: the slanted one at its right corner, as in the game, the other on its upper lip.</li>
+ * </ul>
+ * It comes out of STRANGER's back, its jaws close round from behind and snap shut, its eyes open; then it chews slowly,
+ * bites now and then, blinks and writhes.
  * <p>
- * Only geometry, in the pixels of STRANGER's body (x to its left, y down from its neck, z behind it): drawn in the game
- * by {@link StrangerWounds}, every face of its own light (black on the stage's black it was lost).
+ * Only geometry, in the pixels of STRANGER's body (x to its left, y down from its neck, z behind it): drawn in the game by
+ * {@link StrangerWounds}, every face of its own light.
  */
 final class StrangerSomething {
 
-    /** A face of a cube: its corners, its way, its colour. */
+    /**
+     * A face: its corners, its way, the place of the atlas on it ({@code a} at (u0, v0), {@code b} at (u0, v1),
+     * {@code c} at (u1, v1), {@code d} at (u1, v0), in texels), its colour.
+     */
     interface Out {
-        void quad(Vector3f a, Vector3f b, Vector3f c, Vector3f d, Vector3f normal, int colour);
+        void quad(Vector3f a, Vector3f b, Vector3f c, Vector3f d, Vector3f normal, float u0, float v0, float u1, float v1, int colour);
     }
 
-    private static final int MASS = 0xFF161642, MASS_DARK = 0xFF0C0C26, GUM = 0xFF08081C, TOOTH = 0xFFF2F0FA, TOOTH_ROOT = 0xFFBCB8D6,
-            EYE = 0xFFF6F5FC, PUPIL = 0xFF000000, LIMB = 0xFF14143E, LIMB_TIP = 0xFF2C2C72;
+    /** Which of the atlas's texels are there. */
+    interface Pixels {
+        boolean at(int x, int y);
+    }
+
+    static final int ATLAS_W = 320, ATLAS_H = 240;
 
     private StrangerSomething() {
     }
 
     /** The whole of it, {@code grown} (0 to 1) out of it, at {@code time} (ticks). */
-    static void draw(Out out, float time, float grown) {
-        mass(out, time, grown);
-        grips(out, time, grown);
-        tendrils(out, time, grown);
-        jaws(out, time, grown);
-        eyes(out, time, grown);
+    static void draw(Out out, Pixels pixels, float time, float grown) {
+        mass(out, pixels, time, grown);
+        mouth(out, pixels, time, grown);
+        eyes(out, pixels, time, grown);
     }
 
-    // ---------------------------------------------------------------- the mass on its back
+    // ---------------------------------------------------------------- a sprite given thickness
 
-    /** Each lump: its middle (x, y, z) and size across, down, deep. */
-    private static final float[][] LUMPS = {{0, 6.5F, 4.6F, 7.2F, 8, 2.8F}, {-4.5F, 8, 4.3F, 5, 6, 2.2F}, {4.5F, 8, 4.3F, 5, 6, 2.2F},
-            {0, 2.6F, 4.3F, 5.2F, 4.4F, 2.4F}, {-7.6F, 9.8F, 3.9F, 4, 3.6F, 2}, {7.6F, 9.8F, 3.9F, 4, 3.6F, 2}, {-2, 11.8F, 4.5F, 4.2F, 3.4F, 2.4F},
-            {2.4F, 11.4F, 4.7F, 4, 3.6F, 2.2F}, {0, 5, 6.3F, 3.8F, 4.2F, 1.8F}, {-3.2F, 3.6F, 4.6F, 3.4F, 3.4F, 2}, {3.4F, 4, 4.7F, 3.2F, 3.2F, 2}};
+    /** Where a point (x, y texels from its left top) of a sprite goes, on its front ({@code face} -1) or its back (1). */
+    private interface Shape {
+        Vector3f at(float x, float y, int face);
+    }
 
-    private static void mass(Out out, float time, float grown) {
-        for (int i = 0; i < LUMPS.length; i++) {
-            float[] m = LUMPS[i];
-            float g = ease(grown * 2 - i * 0.07F);
-            if (g <= 0) {
+    /** Which of a sprite's parts are there now (at a texel of it). */
+    private interface Kept {
+        boolean at(float x, float y);
+    }
+
+    /**
+     * A sprite of the atlas cut up: its cells with something in them (x, y, w, h), its outward edges (x, y, side, texels
+     * along: up to 3 in a row as one).
+     */
+    private record Cut(int[] cells, int[] edges) {
+    }
+
+    private static final Map<String, Cut> CUTS = new HashMap<>();
+
+    private static Cut cut(Pixels pixels, int u, int v, int w, int h, int cell) {
+        return CUTS.computeIfAbsent(u + "," + v + "," + w + "x" + h + "/" + cell, key -> {
+            List<Integer> cells = new ArrayList<>(), edges = new ArrayList<>();
+            for (int cy = 0; cy < h; cy += cell) {
+                for (int cx = 0; cx < w; cx += cell) {
+                    int cw = Math.min(cell, w - cx), ch = Math.min(cell, h - cy);
+                    boolean any = false;
+                    for (int y = cy; y < cy + ch; y++) {
+                        for (int x = cx; x < cx + cw; x++) {
+                            any |= pixels.at(u + x, v + y);
+                        }
+                    }
+                    if (any) {
+                        cells.addAll(List.of(cx, cy, cw, ch));
+                    }
+                }
+            }
+            int[][] out = {{-1, 0}, {1, 0}, {0, -1}, {0, 1}};
+            for (int side = 0; side < 4; side++) {
+                // (Left and right edges run down the sprite, top and bottom ones across it.)
+                boolean down = side < 2;
+                for (int line = 0; line < (down ? w : h); line++) {
+                    int run = 0;
+                    for (int at = 0; at <= (down ? h : w); at++) {
+                        int x = down ? line : at, y = down ? at : line;
+                        boolean edge = at < (down ? h : w) && pixels.at(u + x, v + y) && !(x + out[side][0] >= 0 && y + out[side][1] >= 0
+                                && x + out[side][0] < w && y + out[side][1] < h && pixels.at(u + x + out[side][0], v + y + out[side][1]));
+                        if (edge) {
+                            run++;
+                        }
+                        if (run > 0 && (!edge || run == 3)) {
+                            int from = at - run + (edge ? 1 : 0);
+                            edges.addAll(List.of(down ? line : from, down ? from : line, side, run));
+                            run = 0;
+                        }
+                    }
+                }
+            }
+            return new Cut(cells.stream().mapToInt(Integer::intValue).toArray(), edges.stream().mapToInt(Integer::intValue).toArray());
+        });
+    }
+
+    /** The w x h sprite at (u, v), its faces in cells of {@code cell} texels, its edges texel by texel, shaped. */
+    private static void sprite(Out out, Pixels pixels, int u, int v, int w, int h, int cell, Shape shape, Kept kept, int face, int edge) {
+        Cut cut = cut(pixels, u, v, w, h, cell);
+        Vector3f[][] made = new Vector3f[2][(w + 1) * (h + 1)];
+        BiFunction<Integer, Integer, Vector3f> front = (x, y) -> corner(shape, made, w, x, y, -1),
+                back = (x, y) -> corner(shape, made, w, x, y, 1);
+        int[] c = cut.cells;
+        for (int i = 0; i < c.length; i += 4) {
+            int x0 = c[i], y0 = c[i + 1], x1 = x0 + c[i + 2], y1 = y0 + c[i + 3];
+            if (!kept.at((x0 + x1) / 2F, (y0 + y1) / 2F)) {
                 continue;
             }
-            float s = g * (1 + 0.07F * sin(time * 0.17F + i * 1.9F));
-            float w = m[3] * s, h = m[4] * s, d = m[5] * s;
-            box(out, m[0] - w / 2, m[1] - h / 2, m[2] - d / 2 - 0.6F * (1 - g), w, h, d, i % 3 == 1 ? MASS_DARK : MASS);
+            Vector3f normal = new Vector3f(front.apply(x0, y0)).sub(back.apply(x0, y0));
+            if (normal.lengthSquared() < 1e-8F) {
+                continue;
+            }
+            normal.normalize();
+            out.quad(front.apply(x0, y0), front.apply(x0, y1), front.apply(x1, y1), front.apply(x1, y0), normal, u + x0, v + y0, u + x1,
+                    v + y1, face);
+            out.quad(back.apply(x0, y0), back.apply(x0, y1), back.apply(x1, y1), back.apply(x1, y0), new Vector3f(normal).negate(), u + x0,
+                    v + y0, u + x1, v + y1, face);
+        }
+        int[] e = cut.edges;
+        for (int i = 0; i < e.length; i += 4) {
+            int x = e[i], y = e[i + 1], side = e[i + 2], run = e[i + 3];
+            if (!kept.at(side < 2 ? x + 0.5F : x + run / 2F, side < 2 ? y + run / 2F : y + 0.5F)) {
+                continue;
+            }
+            // (The edge's two ends; its way out, from the texel's other side.)
+            int ax = side == 1 ? x + 1 : x, ay = side == 3 ? y + 1 : y, bx = side >= 2 ? x + run : ax, by = side >= 2 ? ay : y + run;
+
+            int ix = side == 0 ? ax + 1 : side == 1 ? ax - 1 : ax, iy = side == 2 ? ay + 1 : side == 3 ? ay - 1 : ay;
+            Vector3f normal = new Vector3f(front.apply(ax, ay)).sub(front.apply(ix, iy));
+            if (normal.lengthSquared() < 1e-8F) {
+                continue;
+            }
+            normal.normalize();
+            out.quad(front.apply(ax, ay), back.apply(ax, ay), back.apply(bx, by), front.apply(bx, by), normal, u + x + 0.25F, v + y + 0.25F,
+                    u + x + 0.75F, v + y + 0.75F, edge);
         }
     }
 
-    // ---------------------------------------------------------------- its jaws round STRANGER's waist
-
-    /** The mouth: how far across (past its arms), how far before and behind it (past its armor), its middle's height. */
-    private static final float ACROSS = 11.8F, DEEP = 4.6F, MIDDLE = 10;
-    private static final int GUMS = 40, TEETH = 15;
-
-    /** Where round the mouth, at turn {@code a} (0 before it, a quarter at its left, half behind), at height {@code y}. */
-    private static Vector3f round(float a, float y) {
-        float c = cos(a);
-        return new Vector3f(ACROSS * sin(a), y, -DEEP * Math.signum(c) * (float) Math.pow(Math.abs(c), 0.6));
+    private static Vector3f corner(Shape shape, Vector3f[][] made, int w, int x, int y, int face) {
+        Vector3f[] of = made[face < 0 ? 0 : 1];
+        int at = y * (w + 1) + x;
+        if (of[at] == null) {
+            of[at] = shape.at(x, y, face);
+        }
+        return of[at];
     }
 
-    /** Between its gums: wide before and behind, nearly shut at its corners; {@code open} more while it closes. */
-    private static float gap(float a, float open) {
-        float wide = Math.abs(cos(a));
-        return 1.6F + 4.4F * wide + open * (2 + 5 * wide);
+    // ---------------------------------------------------------------- the church's SOMETHING round it
+
+    /** Its frame: the body's middle, unbent out to {@code STILL} of it; a model pixel a texel times {@code SCALE}. */
+    private static final float BODY_X = 80, BODY_Y = 106, STILL = 24, SCALE = 0.27F;
+    /** Its height round the hips, and how much higher it is behind than before (a pixel up a pixel back). */
+    private static final float WAIST = 11.8F, TILT = 0.14F;
+
+
+    private static void mass(Out out, Pixels pixels, float time, float grown) {
+        float t = time / 20, come = ease(grown * 2), reach = grown * 1.6F * 125;
+        if (come <= 0) {
+            return;
+        }
+        int pose = (int) (time / 9.2F) % 2;
+        // (The sprite at half the picture's size: its points, twice over, the picture's.)
+        Shape shape = (sx, sy, face) -> {
+            float x = sx * 2, y = sy * 2;
+            float dx = x - BODY_X, dy = y - BODY_Y, far = (float) Math.sqrt(dx * dx + dy * dy);
+            float loose = clamp01((far - STILL) / 70);
+            float angle = (float) Math.atan2(dy, dx);
+            float across = loose * (5.5F * sin(t * 2.3F - far * 0.085F + angle * 3) + 2 * sin(t * 3.7F + angle * 7));
+            float away = loose * 2.5F * sin(t * 1.4F + angle * 2);
+            float px = x - sin(angle) * across + cos(angle) * away, py = y + cos(angle) * across + sin(angle) * away;
+            float mx = (px - BODY_X) * SCALE, mz = -(py - BODY_Y) * SCALE + (1 - come) * 4;
+            // (Thick round the waist, thin at its tips.)
+            float half = (1.3F - 0.9F * ease((far - 14) / 40)) * come;
+            // (Before it, dipped under its lower jaw: its teeth seen; behind, rising.)
+            float my = WAIST - mz * TILT + Math.max(0, -mz) * 0.35F - loose * loose * 4 + loose * 1.6F * sin(t * 1.7F - far * 0.07F + angle * 5);
+            return new Vector3f(mx, my + face * half, mz);
+        };
+        // (Out of it as far as it has grown; none of it inside its mouth, STRANGER's hips through it, nor before its
+        // lower jaw, its teeth to be seen: the church picture's lower half lies before.)
+        Kept kept = (sx, sy) -> {
+            float dx = sx * 2 - BODY_X, dy = sy * 2 - BODY_Y, mx = dx * SCALE, mz = -dy * SCALE, m = middling(mx);
+            boolean within = Math.abs(mx) < corner(mx) && mz > -(BEFORE + 2.6F) * m - 0.3F && mz < (BEHIND - 0.8F) * m + 0.3F;
+            return dx * dx + dy * dy <= reach * reach && !within;
+        };
+        sprite(out, pixels, pose * 80, 0, 80, 100, 4, shape, kept, 0xFFC4C4D4, 0xFFFFFFFF);
+
     }
 
-    private static void jaws(Out out, float time, float grown) {
-        // (Its ring out of its back, round both sides to before it; open, then it snaps shut.)
+    // ---------------------------------------------------------------- its mouth round the hips
+
+    /**
+     * Its mouth, not a round ring (the user: "no lo hagas completamente redondo"): as in the game's drawing, a long mouth
+     * with pointed corners, the eye's (STRANGER's right) longer and higher, its lips uneven, round STRANGER's hips. How far
+     * its corners are to its right and left, and how far before and behind it goes at its middle.
+     */
+    private static final float RIGHT = 13.6F, LEFT = 12, BEFORE = 5.6F, BEHIND = 5;
+    /** Its height round the hips; how far down its lower jaw dips before it, how far up its upper one rises behind. */
+    private static final float HIP = 11.4F, LOWER = 2.6F, UPPER = 3.2F;
+    private static final float GUM = 0.45F, TEETH = 0.95F, FANG = 0.85F;
+
+    private static float corner(float x) {
+        return x < 0 ? RIGHT : LEFT;
+    }
+
+    /** 1 at its middle, 0 at its corners. */
+    private static float middling(float x) {
+        return Math.max(0, 1 - (float) Math.pow(Math.min(1, Math.abs(x) / corner(x)), 2.2));
+    }
+
+    /** Its jaws' way out at {@code x}: {@code jaw} 1 the lower one (before), -1 the upper one (behind). */
+    private static Vector3f outward(int jaw, float x) {
+        float c = corner(x), slope = (jaw > 0 ? BEFORE : -BEHIND) * 2.2F * (float) Math.pow(Math.min(1, Math.abs(x) / c), 1.2) / c
+                * Math.signum(x);
+        return new Vector3f(jaw * slope, 0, -jaw).normalize();
+    }
+
+    /** Where on a jaw, {@code x} along it, at height {@code y}, {@code out} further out. */
+    private static Vector3f on(int jaw, float x, float y, float out) {
+        float z = (jaw > 0 ? -BEFORE : BEHIND) * middling(x) + jaw * 0.3F * sin(x * 1.9F + jaw);
+        Vector3f way = outward(jaw, x);
+        return new Vector3f(x + way.x * out, y - z * TILT, z + way.z * out);
+    }
+
+    /** Its teeth's roots along a jaw: the lower one dipping, the upper one rising, meeting at its corners, uneven. */
+    private static float lip(int jaw, float x, float open) {
+        float m = middling(x), side = Math.abs(x) / corner(x);
+        float corners = HIP + (x < 0 ? -1.8F : -0.3F) * side * side;
+        float uneven = 0.35F * sin(x * 1.3F + jaw * 1.7F) + 0.22F * sin(x * 2.9F + jaw);
+        return corners + jaw * (jaw > 0 ? LOWER + open * 2.6F : UPPER + open * 2.2F) * m + uneven * m;
+    }
+
+    /** How wide its mouth is: 0 shut as it goes, more opening. */
+    private static float opening(float time, float grown) {
+        float shut = clamp01((grown - 0.74F) / 0.1F);
+        float open = 1 - shut * shut;
+        if (grown >= 0.84F && grown < 0.94F) {
+            open = -0.3F * sin((grown - 0.84F) / 0.1F * (float) Math.PI);
+        }
+        if (grown >= 1) {
+            // (Chewing slowly; now and then a bite: open, then shut hard.)
+            float bite = (time % 83) < 14 ? sin((time % 83) / 14 * TAU) * 0.45F : 0;
+            open += 0.07F * sin(time * 0.11F) + bite;
+        }
+        return open;
+    }
+
+    private static void mouth(Out out, Pixels pixels, float time, float grown) {
+        // (Its jaws out of its back, round both sides to before it.)
         float swept = ease((grown - 0.3F) / 0.4F);
         if (swept <= 0) {
             return;
         }
-        float shut = clamp01((grown - 0.74F) / 0.1F);
-        float open = 1 - shut * shut;
-        if (grown >= 0.84F && grown < 0.94F) {
-            open = -0.16F * sin((grown - 0.84F) / 0.1F * (float) Math.PI);
-        }
-        // (Chewing slowly, now and then a bite.)
-        float chew = grown < 1 ? 0 : 0.14F * sin(time * 0.11F);
-        float bite = grown < 1 ? 0 : (time % 83) < 10 ? sin((time % 83) / 10 * (float) Math.PI) : 0;
-        open += chew * 0.35F + bite * 0.22F;
-        for (int row = -1; row <= 1; row += 2) {
-            for (int i = 0; i < GUMS; i++) {
-                float a = i * TAU / GUMS, b = (i + 1) * TAU / GUMS;
-                if (!shown(a, swept) || !shown(b, swept)) {
+        float open = opening(time, grown);
+        for (int of = -1; of <= 1; of += 2) {
+            int jaw = of;
+            // Its lips and gums, the game's black round its mouth, thinning to its corners.
+            sprite(out, pixels, 64, 212, 96, 8, 8, (x, y, face) -> {
+                float along = along(x / 96, 1), thin = 0.45F + 0.55F * middling(along);
+                return on(jaw, along, lip(jaw, along, open) + jaw * ((8 - y) * GUM * thin - 0.3F), -face * 0.95F * thin);
+            }, (x, y) -> shown(jaw, along(x / 96, 1), swept), 0xFF9C9CB0, 0xFFD8D8E8);
+            // Behind its teeth, the black inside its mouth.
+            sprite(out, pixels, 64, 217, 96, 3, 8, (x, y, face) -> {
+                float along = along(x / 96, 0.97F), size = 0.3F + 0.7F * middling(along);
+                return on(jaw, along, lip(jaw, along, open) - jaw * (y * 1.35F * size - 0.2F), -0.55F - face * 0.15F);
+            }, (x, y) -> shown(jaw, along(x / 96, 0.97F), swept), 0xFF2A2A38, 0xFF2A2A38);
+            // Its teeth, the game's row of them, smaller toward its corners.
+            sprite(out, pixels, 0, 200, 60, 4, 1, (x, y, face) -> {
+                float along = along(x / 60, 0.9F), size = 0.55F + 0.45F * middling(along);
+                return on(jaw, along, lip(jaw, along, open) - jaw * (y * TEETH * size + 0.2F), 0.25F - face * 0.3F);
+            }, (x, y) -> shown(jaw, along(x / 60, 0.9F), swept), 0xFFFFFFFF, 0xFFC8C8D6);
+            // Its big fangs, two on each jaw.
+            for (int side = -1; side <= 1; side += 2) {
+                float at = along(side < 0 ? 0.19F : 0.81F, 1);
+                if (!shown(jaw, at, swept)) {
                     continue;
                 }
-                float thick = 1.8F + 0.8F * hash(i, 3 * row);
-                stick(out, round(a, MIDDLE + row * gap(a, open) / 2), round(b, MIDDLE + row * gap(b, open) / 2), thick, thick, GUM);
-            }
-            for (int i = 0; i < TEETH; i++) {
-                // (Upper and lower interlocked: each between two of the other's.)
-                float a = (i + (row < 0 ? 0.25F : 0.75F)) * TAU / TEETH;
-                if (!shown(a, swept)) {
-                    continue;
-                }
-                float g = gap(a, open);
-                float long_ = (0.65F + 0.35F * Math.abs(cos(a))) * (0.8F + 0.4F * hash(i, row));
-                tooth(out, a, MIDDLE + row * g / 2 - row * 0.8F, -row, long_);
-            }
-        }
-        // Its corners, the joint of its jaws.
-        for (int side = -1; side <= 1; side += 2) {
-            float a = side * TAU / 4;
-            if (shown(a < 0 ? a + TAU : a, swept)) {
-                Vector3f at = round(a, MIDDLE);
-                box(out, at.x - 1.5F, at.y - 1.8F, at.z - 0.9F, 3, 3.6F, 3, GUM);
+                int mirror = side;
+                sprite(out, pixels, 64, 200, 6, 6, 1, (x, y, face) -> {
+                    float along = at + mirror * (x - 3) * FANG;
+                    return on(jaw, along, lip(jaw, along, open) - jaw * (y * FANG - 0.5F), 0.45F - face * 0.45F);
+                }, (x, y) -> true, 0xFFFFFFFF, 0xFFD0D0DC);
             }
         }
     }
 
-    private static boolean shown(float a, float swept) {
-        return Math.abs(a - TAU / 2) <= swept * TAU / 2 + 1e-3F;
+    /** {@code part} (0 to 1) of its mouth from its right corner to its left, {@code of} of its length. */
+    private static float along(float part, float of) {
+        return (-RIGHT + part * (RIGHT + LEFT)) * of;
     }
 
-    /** A tooth at turn {@code a}, its root at height {@code y}, pointing {@code way} (1 down, -1 up), leaning in. */
-    private static void tooth(Out out, float a, float y, int way, float long_) {
-        Vector3f at = round(a, y);
-        // Its way in, toward STRANGER.
-        Vector3f in = new Vector3f(-at.x / (ACROSS * ACROSS), 0, -at.z / (DEEP * DEEP)).normalize();
-        boolean alongX = Math.abs(cos(a) * ACROSS) >= Math.abs(sin(a) * DEEP);
-        // (Pointed: each step narrower than the last.)
-        float[][] steps = {{2.1F, 0.9F}, {1.45F, 0.85F}, {0.85F, 0.8F}, {0.35F, 0.8F}};
-        float down = 0;
-        for (int k = 0; k < steps.length; k++) {
-            float w = steps[k][0] * (0.7F + 0.3F * long_), h = steps[k][1] * long_;
-            float cx = at.x + in.x * 0.24F * k, cz = at.z + in.z * 0.24F * k;
-            float wx = alongX ? w : 0.8F, wz = alongX ? 0.8F : w;
-            float top = way > 0 ? at.y + down : at.y - down - h;
-            box(out, cx - wx / 2, top, cz - wz / 2, wx, h, wz, k == 0 ? TOOTH_ROOT : TOOTH);
-            down += h;
-        }
+    /** Come round by now: from behind, round its corners to before. */
+    private static boolean shown(int jaw, float x, float swept) {
+        float side = Math.min(1, Math.abs(x) / corner(x));
+        return (jaw < 0 ? side * 0.5F : 1 - side * 0.5F) <= swept + 1e-3F;
     }
 
     // ---------------------------------------------------------------- its eyes
 
-    private static void eyes(Out out, float time, float grown) {
+    private static void eyes(Out out, Pixels pixels, float time, float grown) {
         float come = ease((grown - 0.82F) / 0.18F);
         if (come <= 0) {
             return;
         }
-        // Past its right corner, standing: a big almond, a little slanted, in a knot of it.
-        float lid = come * blink(time, 97, 0);
-        box(out, -17.2F, 6.8F, -1.4F, 4.8F, 6, 2.8F, MASS);
-        box(out, -16.6F, 5.6F, -1.1F, 3.4F, 1.3F, 2.2F, MASS_DARK);
-        box(out, -16.9F, 12.7F, -1.1F, 3.6F, 1.3F, 2.2F, MASS_DARK);
-        float[] rows = {1.1F, 2.2F, 3, 3.1F, 2.3F, 1.1F};
-        for (int i = 0; i < rows.length; i++) {
-            float y = 9.7F + (i - 3) * 0.96F * lid, w = rows[i];
-            float x = -14.85F + (i - 2.5F) * 0.26F;
-            box(out, x - w / 2, y, -2.3F, w, 0.98F * lid, 0.9F, EYE);
+        float open = opening(time, grown);
+        // The slanted one, past its mouth's right corner (the left to whoever faces it), as in the game.
+        float corner = -RIGHT * 0.93F;
+        Vector3f way = new Vector3f(-0.55F, 0, -0.83F).normalize();
+        eye(out, pixels, 32, 212, 16, 26, on(1, corner, lip(1, corner, open) - 1.2F, 0).add(way.x * 1.2F, 0, way.z * 1.2F), way, 0.36F,
+                come * blink(time, 97, 0));
+
+
+        // The other on its upper lip, to its right behind.
+        float at = -RIGHT * 0.5F;
+        Vector3f back = outward(-1, at);
+        eye(out, pixels, 0, 212, 25, 11, on(-1, at, lip(-1, at, open) - 2.6F, 1.3F), back, 0.27F, come * blink(time, 131, 40));
+    }
+
+    /** An eye at {@code at}, facing {@code way}, {@code open} (0 to 1) of it. */
+    private static void eye(Out out, Pixels pixels, int u, int v, int w, int h, Vector3f at, Vector3f way, float scale, float open) {
+        if (open <= 0.02F) {
+            return;
         }
-        box(out, -15.4F, 9.7F - 0.95F * lid, -2.55F, 1.15F, 1.9F * lid, 0.3F, PUPIL);
-        // Over the mouth, lying, smaller.
-        float lid2 = come * blink(time, 131, 40);
-        box(out, -10.3F, 4.2F, -4.0F, 6, 3, 1.3F, MASS);
-        box(out, -9.4F, 3.2F, -3.8F, 4, 1.1F, 1, MASS_DARK);
-        box(out, -9.6F, 7.0F, -3.8F, 4.4F, 0.9F, 1, MASS_DARK);
-        float[] cols = {0.8F, 1.6F, 2.2F, 2.2F, 1.6F, 0.8F};
-        for (int i = 0; i < cols.length; i++) {
-            float x = -9.75F + i * 0.85F, h = cols[i] * lid2;
-            box(out, x, 5.75F - h / 2, -4.45F, 0.87F, h, 0.5F, EYE);
-        }
-        box(out, -7.95F, 5.75F - 0.75F * lid2, -4.65F, 1.05F, 1.5F * lid2, 0.3F, PUPIL);
+        // (The viewer's right, looking against its way.)
+        Vector3f across = new Vector3f(-way.z, 0, way.x).normalize();
+        sprite(out, pixels, u, v, w, h, 1, (x, e, face) -> {
+            float along = (x - w / 2F) * scale, down = (e - h / 2F) * scale * open;
+            return new Vector3f(at).add(across.x * along, down, across.z * along).add(way.x * -face * 0.45F, 0, way.z * -face * 0.45F);
+        }, (x, e) -> true, 0xFFFFFFFF, 0xFFB0B0C0);
     }
 
     /** 1 open, 0 shut: a blink of 5 ticks every {@code every}. */
@@ -179,92 +356,7 @@ final class StrangerSomething {
         return in < 5 ? Math.abs(in - 2.5F) / 2.5F : 1;
     }
 
-    // ---------------------------------------------------------------- its grip and its tendrils
-
-    /** Over each shoulder onto STRANGER's chest: the way of each (body pixels). */
-    private static final float[][][] GRIPS = {
-            {{-2.5F, 1.5F, 3.6F}, {-3.9F, -1.8F, 1.2F}, {-3.5F, -0.9F, -3.3F}, {-2, 2.1F, -3.9F}, {-0.7F, 4.1F, -4}, {-1.3F, 6, -4}},
-            {{2.6F, 1.2F, 3.6F}, {4, -1.7F, 1}, {3.3F, 0.4F, -3.4F}, {2.4F, 3.2F, -3.9F}, {3.3F, 5.2F, -3.9F}, {2.2F, 6.4F, -4}}};
-
-    private static void grips(Out out, float time, float grown) {
-        for (int r = 0; r < GRIPS.length; r++) {
-            float[][] way = GRIPS[r];
-            float reach = ease(grown * 1.6F - 0.35F - r * 0.08F);
-            int parts = 16;
-            Vector3f last = null, at = null;
-            for (int i = 0; i <= parts && i <= reach * parts + 0.999F; i++) {
-                float u = Math.min(i / (float) parts, reach);
-                at = along(way, u);
-                float wave = u * u * 0.5F;
-                at.add(sin(time * 0.19F + u * 7 + r * 2) * wave, sin(time * 0.15F + u * 9 + r) * wave, 0);
-                if (last != null) {
-                    float thick = 1.9F - 1.1F * u;
-                    stick(out, last, at, thick, thick, i % 5 == 4 ? MASS_DARK : LIMB);
-                }
-                last = at;
-            }
-            // (Its end forked, digging in.)
-            if (reach >= 1 && at != null) {
-                float dig = sin(time * 0.13F + r * 3) * 0.2F;
-                stick(out, at, new Vector3f(at).add(-1.1F, 1.1F + dig, 0.1F), 0.6F, 0.5F, LIMB_TIP);
-                stick(out, at, new Vector3f(at).add(0.9F, 1.3F - dig, 0.1F), 0.6F, 0.5F, LIMB_TIP);
-            }
-        }
-    }
-
-    /** Each tendril: where it starts (x, y, z), its way, its length, its thickness at its root. */
-    private static final float[][] TENDRILS = {
-            // Out of the mouth's corners, far to each side.
-            {-12.6F, 9.4F, 0.6F, -1, -0.5F, 0.25F, 22, 2.2F}, {-12.6F, 10.2F, 0.4F, -1, -0.06F, -0.05F, 27, 2.1F},
-            {-12.6F, 10.8F, 0.8F, -1, 0.3F, 0.35F, 18, 1.8F}, {-12, 9, 1.2F, -0.7F, -0.85F, 0.5F, 16, 1.6F},
-            {12.6F, 9.4F, 0.6F, 1, -0.45F, 0.3F, 23, 2.2F}, {12.6F, 10.2F, 0.4F, 1, -0.02F, -0.08F, 26, 2.1F},
-            {12.6F, 10.8F, 0.8F, 1, 0.34F, 0.3F, 17, 1.8F}, {12, 9, 1.2F, 0.7F, -0.8F, 0.55F, 15, 1.6F},
-            // Out of its back, up and out.
-            {-3, 3, 5, -0.55F, -0.95F, 0.45F, 19, 2.2F}, {3, 3, 5, 0.5F, -1, 0.4F, 18, 2.2F}, {0, 2, 5.5F, -0.1F, -1, 0.6F, 13, 1.7F},
-            {-6, 8, 4.6F, -1, -0.6F, 0.55F, 17, 1.8F}, {6, 8, 4.6F, 1, -0.55F, 0.5F, 16, 1.8F},
-            // Down, rooting toward the boards.
-            {-4, 12, 4.2F, -0.55F, 0.85F, 0.35F, 12, 1.8F}, {4, 12, 4.2F, 0.6F, 0.8F, 0.4F, 11, 1.8F}};
-
-    private static void tendrils(Out out, float time, float grown) {
-        for (int l = 0; l < TENDRILS.length; l++) {
-            float[] t = TENDRILS[l];
-            float reach = ease(grown * 1.8F - 0.55F - (l % 3) * 0.1F);
-            if (reach <= 0) {
-                continue;
-            }
-            tendril(out, new Vector3f(t[0], t[1], t[2]), new Vector3f(t[3], t[4], t[5]), t[6], t[7], l, time, reach, true);
-        }
-    }
-
-    private static void tendril(Out out, Vector3f from, Vector3f way, float length, float thick, int seed, float time, float reach,
-                                boolean branches) {
-        int parts = 12;
-        float step = length / parts;
-        Vector3f at = new Vector3f(from), dir = new Vector3f(way).normalize();
-        Vector3f side = Math.abs(dir.y) > 0.9F ? new Vector3f(1, 0, 0) : new Vector3f(-dir.z, 0, dir.x).normalize();
-        Vector3f up = new Vector3f(dir).cross(side).normalize();
-        int shown = (int) Math.ceil(parts * reach);
-        for (int i = 0; i < shown; i++) {
-            float u = i / (float) parts;
-            float bend = sin(time * 0.09F + seed * 1.7F - i * 0.55F) * 0.2F + (u > 0.65F ? (u - 0.65F) * 1.1F * (seed % 2 == 0 ? 1 : -1) : 0)
-                    + (hash(seed, i) - 0.5F) * 0.35F;
-            float sway = cos(time * 0.07F + seed * 2.3F - i * 0.45F) * 0.14F + (hash(i, seed + 7) - 0.5F) * 0.3F;
-            dir.add(side.x * bend + up.x * sway, side.y * bend + up.y * sway, side.z * bend + up.z * sway).normalize();
-            float long_ = i == shown - 1 ? step * (parts * reach - i) : step;
-            Vector3f next = new Vector3f(at).add(dir.x * long_, dir.y * long_, dir.z * long_);
-            float t0 = thick * (1 - 0.8F * u), t1 = thick * (1 - 0.8F * (i + 1) / parts);
-            stick(out, at, next, t0, t1, u > 0.7F ? LIMB_TIP : i % 4 == 2 ? MASS_DARK : LIMB);
-            if (branches && (i == 3 || i == 6) && reach * parts > i + 1) {
-                float to = (seed + i) % 2 == 0 ? 1 : -1;
-                Vector3f off = new Vector3f(dir).add(side.x * 0.9F * to, side.y * 0.9F * to, side.z * 0.9F * to)
-                        .add(up.x * 0.35F, up.y * 0.35F - 0.25F, up.z * 0.35F);
-                tendril(out, next, off, length * (i == 3 ? 0.42F : 0.3F), t1 * 0.75F, seed * 5 + i, time, clamp01((reach - u) * 2), false);
-            }
-            at = next;
-        }
-    }
-
-    // ---------------------------------------------------------------- cubes
+    // ----------------------------------------------------------------
 
     private static final float TAU = (float) (Math.PI * 2);
 
@@ -283,74 +375,5 @@ final class StrangerSomething {
     private static float ease(float x) {
         x = clamp01(x);
         return x * x * (3 - 2 * x);
-    }
-
-    /** Steady, 0 to 1, of two numbers. */
-    private static float hash(int a, int b) {
-        int h = a * 374761393 + b * 668265263;
-        h = (h ^ h >>> 13) * 1274126177;
-        return ((h ^ h >>> 16) & 0xFFFF) / 65535F;
-    }
-
-    /** A point {@code u} (0 to 1) of the way along the points {@code way}, smoothly (Catmull-Rom). */
-    private static Vector3f along(float[][] way, float u) {
-        int n = way.length - 1;
-        float f = Math.min(n - 1e-4F, u * n);
-        int i = (int) f;
-        float t = f - i;
-        float[] a = way[Math.max(0, i - 1)], b = way[i], c = way[i + 1], d = way[Math.min(n, i + 2)];
-        Vector3f out = new Vector3f();
-        for (int k = 0; k < 3; k++) {
-            float v = 0.5F * (2 * b[k] + (-a[k] + c[k]) * t + (2 * a[k] - 5 * b[k] + 4 * c[k] - d[k]) * t * t + (-a[k] + 3 * b[k] - 3 * c[k] + d[k]) * t * t * t);
-            out.setComponent(k, v);
-        }
-        return out;
-    }
-
-    /** A box: its low corner and size, one colour. */
-    private static void box(Out out, float x, float y, float z, float w, float h, float d, int colour) {
-        if (w <= 0 || h <= 0 || d <= 0) {
-            return;
-        }
-        Vector3f[] p = new Vector3f[8];
-        for (int i = 0; i < 8; i++) {
-            p[i] = new Vector3f((i & 1) == 0 ? x : x + w, (i & 2) == 0 ? y : y + h, (i & 4) == 0 ? z : z + d);
-        }
-        out.quad(p[0], p[1], p[3], p[2], new Vector3f(0, 0, -1), colour);
-        out.quad(p[5], p[4], p[6], p[7], new Vector3f(0, 0, 1), colour);
-        out.quad(p[4], p[0], p[2], p[6], new Vector3f(-1, 0, 0), colour);
-        out.quad(p[1], p[5], p[7], p[3], new Vector3f(1, 0, 0), colour);
-        out.quad(p[4], p[5], p[1], p[0], new Vector3f(0, -1, 0), colour);
-        out.quad(p[2], p[3], p[7], p[6], new Vector3f(0, 1, 0), colour);
-    }
-
-    /** A square stick from {@code a} to {@code b}, {@code ta} across at {@code a}, {@code tb} at {@code b}. */
-    private static void stick(Out out, Vector3f a, Vector3f b, float ta, float tb, int colour) {
-        Vector3f d = new Vector3f(b).sub(a);
-        if (d.lengthSquared() < 1e-6F) {
-            return;
-        }
-        d.normalize();
-        Vector3f s = Math.abs(d.y) > 0.9F ? new Vector3f(1, 0, 0) : new Vector3f(0, 1, 0);
-        s.cross(d).normalize();
-        Vector3f u = new Vector3f(d).cross(s).normalize();
-        // (Its ends a little past each other: no gaps where it bends.)
-        Vector3f from = new Vector3f(a).sub(d.x * ta * 0.25F, d.y * ta * 0.25F, d.z * ta * 0.25F);
-        Vector3f to = new Vector3f(b).add(d.x * tb * 0.25F, d.y * tb * 0.25F, d.z * tb * 0.25F);
-        Vector3f[] p = ring(from, s, u, ta / 2), q = ring(to, s, u, tb / 2);
-        for (int i = 0; i < 4; i++) {
-            int j = (i + 1) % 4;
-            Vector3f normal = new Vector3f(p[i]).add(p[j]).mul(0.5F).sub(from).normalize();
-            out.quad(p[i], p[j], q[j], q[i], normal, colour);
-        }
-        out.quad(p[3], p[2], p[1], p[0], new Vector3f(d).negate(), colour);
-        out.quad(q[0], q[1], q[2], q[3], d, colour);
-    }
-
-    private static Vector3f[] ring(Vector3f at, Vector3f s, Vector3f u, float r) {
-        return new Vector3f[]{new Vector3f(at).add(s.x * r, s.y * r, s.z * r).add(u.x * r, u.y * r, u.z * r),
-                new Vector3f(at).sub(s.x * r, s.y * r, s.z * r).add(u.x * r, u.y * r, u.z * r),
-                new Vector3f(at).sub(s.x * r, s.y * r, s.z * r).sub(u.x * r, u.y * r, u.z * r),
-                new Vector3f(at).add(s.x * r, s.y * r, s.z * r).sub(u.x * r, u.y * r, u.z * r)};
     }
 }
