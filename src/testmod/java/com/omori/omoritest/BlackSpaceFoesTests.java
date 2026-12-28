@@ -1508,10 +1508,23 @@ final class BlackSpaceFoesTests {
         });
         serverUntil(150, "...and its remedy gives its JUICE back (no HEART: it lost)", player ->
                 StrangerFight.duel().act() == com.omori.omorimod.stranger.StrangerDuel.Act.NONE);
+        // Its last HEART taken by a clash's slash (the user's crash, 2026-12-28): beaten, the game going on.
+        underHalf();
+        clashStarts();
+        serverCheck(1, "(nearly beaten)", player -> {
+            ChurchStranger.standing().setHealth(20);
+            return true;
+        });
+        pressing(200, "OMORI takes it: the slash, its last HEART", () -> {
+            var act = StrangerFight.duel().act();
+            return act == com.omori.omorimod.stranger.StrangerDuel.Act.WIN || StrangerFight.falling();
+        });
+        serverUntil(100, "...beaten by it, going to pieces, nothing amiss", player ->
+                StrangerFight.beaten(player) && StrangerFight.bar() == null);
+        serverUntil(150, "...gone", player -> ChurchStranger.standing() == null);
         serverCheck(1, "(whole again)", player -> {
             player.removeAllEffects();
             player.setHealth(player.getMaxHealth());
-            ChurchStranger.standing().setHealth(999);
             return true;
         });
     }

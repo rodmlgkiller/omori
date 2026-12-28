@@ -264,6 +264,10 @@ public final class StrangerFight {
     public static void think(StrangerPlayer stranger) {
         if (stranger == one && brain != null) {
             DUEL.tick(stranger);
+            // (Its duel may have ended the fight just now, the clash's slash taking its last HEART: over, no more of it.)
+            if (brain == null) {
+                return;
+            }
             if (DUEL.busy()) {
                 // (At its attack, or thrown off it, the time to its skills goes on.)
                 if (DUEL.act() == StrangerDuel.Act.STRIKE || DUEL.act() == StrangerDuel.Act.REEL) {
