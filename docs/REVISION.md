@@ -3201,3 +3201,20 @@ Decisions taken alone, to review:
 
 Test: `church_stranger_sunflowers` (new), and `church_stranger_fight`, `church_stranger_phase2`,
 `church_stranger_tulips`, `church_stranger_dry` run again. Sheet: docs/stranger/church_20_sunflowers.png.
+
+## STRANGER's second phase: slower dry vines, dried sunflowers still at first (2026-12-28)
+
+The user: "que en la fase 2 las vines secas sean un 50% mas lentas en crecer una vez ya han aparecido y un 50% mas
+lentas tambien en desacerse, y que los girasoles secos no hagan nada los primeros 8 segundos de aparecer".
+
+- Dry vines: half the speed growing out (0.525 blocks a tick, was 1.05; the red thread before it is as it was) and twice
+  as long coming apart (16 ticks, was 8), their pieces going as far as before at half the pace.
+- Dried sunflowers: for 8 seconds from coming up they do nothing, not so much as turn their heads; the first shake comes
+  between 8 and 9 s (so that they don't shake together), then every 3 s as before.
+
+Decisions taken alone, to review:
+- "50% mas lentas" is read as half the speed (twice the time). A dry vine now grows more slowly than a fresh one (0.75).
+- STRANGER still stands until the last vine of a burst is gone, so it waits close to a second longer.
+- Their heads keep still too during those 8 seconds.
+
+Test: `church_stranger_dry`, `church_stranger_sunflowers`.

@@ -36,8 +36,9 @@ import java.util.List;
  * <p>
  * It is at the floor and ages by the world's time: rising, standing (its head after whoever of OMORI's is nearest),
  * sinking back; or cut, its head falling. Fresh, it draws its head back and shoots three petals ({@link StrangerPetal});
- * dried, it shoots nothing: it shakes and little ones ({@link StrangerLittleOne}) drop out of its head. The fight's own
- * tick moves it on the server ({@link SunflowerPatch#tick}). Drawn by client/stranger/SunflowerRenderer.
+ * dried, it shoots nothing: still for its first seconds ({@link #DRY_WAKES}), then it shakes and little ones
+ * ({@link StrangerLittleOne}) drop out of its head. The fight's own tick moves it on the server
+ * ({@link SunflowerPatch#tick}). Drawn by client/stranger/SunflowerRenderer.
  */
 public final class StrangerSunflower extends Entity {
 
@@ -47,8 +48,11 @@ public final class StrangerSunflower extends Entity {
     public static final int WINDUP = 14, FIRST_SHOT = 30, SHOOTS_EVERY = 70, SHOOTS_MORE = 30;
     /** A shot's petals, and the ticks between one and the next. */
     public static final int PETALS = 3, PETAL_GAP = 4;
-    /** Dried, ticks: before its first shake; between shakes (the user's 3 seconds); a shake; its little ones dropping in it. */
-    public static final int FIRST_SHAKE = 40, SHAKES_EVERY = 60, SHAKE = 16, DROPS_AT = 10;
+    /**
+     * Dried, ticks: from its coming up till it does anything, its first shake then (the user's "no hagan nada los primeros
+     * 8 segundos de aparecer"); between shakes (the user's 3 seconds); a shake; its little ones dropping in it.
+     */
+    public static final int DRY_WAKES = 160, SHAKES_EVERY = 60, SHAKE = 16, DROPS_AT = 10;
     /** Little ones a shake drops (1 to this). */
     public static final int DROPS = 2;
     /** Blocks: its head's middle over the floor; its head's half width. */
@@ -108,7 +112,7 @@ public final class StrangerSunflower extends Entity {
         flower.entityData.set(SINKS_AT, RISES + STANDS);
         flower.entityData.set(LOOK_YAW, yaw);
         flower.entityData.set(LOOK_PITCH, dry ? 35F : 0F);
-        flower.nextAct = RISES + (dry ? FIRST_SHAKE + level.random.nextInt(20) : FIRST_SHOT + level.random.nextInt(30));
+        flower.nextAct = dry ? DRY_WAKES + level.random.nextInt(20) : RISES + FIRST_SHOT + level.random.nextInt(30);
         flower.moveTo(at.x, at.y, at.z, yaw, 0);
         level.addFreshEntity(flower);
         return flower;
@@ -232,7 +236,8 @@ public final class StrangerSunflower extends Entity {
             discard();
             return;
         }
-        if (cut() || age < RISES || age >= sinksAt()) {
+        // (Dried, it does nothing at first, not so much as turn its head.)
+        if (cut() || age < (dry() ? DRY_WAKES : RISES) || age >= sinksAt()) {
             return;
         }
         List<ServerPlayer> targets = StrangerFight.fighters(level).stream().filter(p -> !p.isCreative()).toList();

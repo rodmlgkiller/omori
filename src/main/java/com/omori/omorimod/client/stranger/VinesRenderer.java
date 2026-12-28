@@ -284,17 +284,19 @@ public final class VinesRenderer {
         VineShape shape = vine.shape();
         RandomSource random = RandomSource.create(vine.seed() * 17L + 1);
         float shrink = Mth.clamp(1 - t / WiltedVines.CRUMBLES, 0, 1);
+        // Their flight is reckoned on half the ticks gone: the same way as far, half as fast (the user's).
+        float u = t / 2;
         for (int k = 0; k + 1 < shape.joints.size(); k++) {
             Vec3 a = shape.joints.get(k), b = shape.joints.get(k + 1);
             Vec3 thrown = new Vec3(random.nextDouble() - 0.5, random.nextDouble() * 0.6, random.nextDouble() - 0.5).scale(0.18);
-            Vec3 at = thrown.scale(t).add(0, -0.02 * t * t, 0);
+            Vec3 at = thrown.scale(u).add(0, -0.02 * u * u, 0);
             Vec3 middle = a.add(b).scale(0.5).add(at);
             // (Each piece turning as it goes.)
-            double angle = (random.nextDouble() - 0.5) * 0.9 * t;
+            double angle = (random.nextDouble() - 0.5) * 0.9 * u;
             Vec3 half = b.subtract(a).scale(0.42);
             double cos = Math.cos(angle), sin = Math.sin(angle);
             half = new Vec3(half.x * cos - half.z * sin, half.y, half.x * sin + half.z * cos);
-            Shapes.beam(bark, pose, middle.subtract(half), middle.add(half), shape.half[k] * shrink, k * TWIST + t * 0.4, BARK, light);
+            Shapes.beam(bark, pose, middle.subtract(half), middle.add(half), shape.half[k] * shrink, k * TWIST + u * 0.4, BARK, light);
         }
     }
 

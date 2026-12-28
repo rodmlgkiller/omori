@@ -40,8 +40,10 @@ import java.util.UUID;
  * iframes"), never one in their hurt cooldown: it hurts them once that is over, if it is still on them then.
  * <p>
  * Dry ({@link Vine#dry}; its second phase, the user, 2026-12-28: "una version con las plantas secas [...] mas difficiles
- * y desordenados"): more of them, in bursts, some out of the boards about OMORI; a shorter thread, a faster shot; and,
- * instead of drawing back, each one snaps where it ends after a moment, its splinters hurting whom they are by.
+ * y desordenados"): more of them, in bursts, some out of the boards about OMORI; a shorter thread; and, instead of
+ * drawing back, each one snaps where it ends after a moment, its splinters hurting whom they are by. Later the same day:
+ * "que en la fase 2 las vines secas sean un 50% mas lentas en crecer una vez ya han aparecido y un 50% mas lentas tambien
+ * en desacerse" (read as half the speed: twice as long growing out of the thread's mark, twice as long coming apart).
  */
 public final class WiltedVines {
 
@@ -51,9 +53,10 @@ public final class WiltedVines {
     public static final double SPEED = 0.75, BACK = 1.0;
     /** As many a call; ticks from one to the next: APART and up to APART_MORE - 1 more. */
     public static final int LEAST = 9, MOST = 14, APART = 3, APART_MORE = 6;
-    /** Dry: the thread; stuck before it snaps; ticks it is seen crumbling after. */
-    public static final int TELEGRAPH_DRY = 11, HOLD_DRY = 9, CRUMBLES = 8;
-    public static final double SPEED_DRY = 1.05;
+    /** Dry: the thread; stuck before it snaps; ticks it is seen crumbling after (the user's: twice the 8 it had). */
+    public static final int TELEGRAPH_DRY = 11, HOLD_DRY = 9, CRUMBLES = 16;
+    /** Dry: blocks a tick shooting out (the user's: half the 1.05 it had; slower than a fresh one now). */
+    public static final double SPEED_DRY = 0.525;
     /** Dry: as many a call. */
     public static final int LEAST_DRY = 14, MOST_DRY = 20;
     /** Dry: how near the end of one that snaps its splinters reach (blocks), and of a vine's hit what they take. */

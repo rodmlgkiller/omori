@@ -1569,6 +1569,9 @@ final class BlackSpaceFoesTests {
             LOGGER.info("[OMORITEST] {} dry vines seen, {} from the boards", vines.size(), rooted);
             return vines.size() >= 12 && vines.stream().allMatch(WiltedVines.Vine::dry) && rooted >= 2;
         });
+        // (The user's: half as fast growing out, twice as long coming apart.)
+        serverCheck(1, "...grown at half the speed they had, and twice as long coming apart", player -> vines.stream()
+                .allMatch(v -> v.retract() == 16 && v.extend() == (int) Math.ceil(v.shape().length / 0.525)));
         float[] was = new float[2];
         serverCheck(20, "(a dry vine just over OMORI's head)", player -> {
             StrangerFight.vines().clear(player.serverLevel());
@@ -1615,7 +1618,7 @@ final class BlackSpaceFoesTests {
             StrangerFight.vines().cast(stranger, volley);
             return true;
         });
-        for (int i = 0; i < 26; i++) {
+        for (int i = 0; i < 38; i++) {
             int frame = i;
             step(3, () -> screenshot(String.format("omoritest_dry_vines_%02d.png", frame)));
         }
@@ -2215,12 +2218,26 @@ final class BlackSpaceFoesTests {
             return true;
         });
         step(1, () -> littleDrawn[0] = com.omori.omorimod.client.stranger.LittleOneRenderer.drawnForTests());
+        float[] yaws = new float[3];
         serverCheck(2, "...dried, and darker", player -> {
             StrangerFight.stillForTests = true;
             var flowers = StrangerFight.sunflowers().flowers();
+            for (int i = 0; i < flowers.size() && i < yaws.length; i++) {
+                yaws[i] = flowers.get(i).lookYaw();
+            }
             return flowers.size() == 3 && flowers.stream().allMatch(StrangerSunflower::dry);
         });
-        serverUntil(150, "they shake and drop LITTLE ONES", player -> !StrangerFight.sunflowers().little().isEmpty());
+        // (The user's: nothing the first 8 seconds. A shake or a turned head before then keeps this false for good.)
+        serverUntil(200, "...nothing their first 8 seconds: no shake, no little one, their heads as they came up", player -> {
+            var flowers = StrangerFight.sunflowers().flowers();
+            boolean still = flowers.size() == 3 && StrangerFight.sunflowers().little().isEmpty();
+            for (int i = 0; still && i < flowers.size(); i++) {
+                var flower = flowers.get(i);
+                still = flower.shakesForTests()[0] == 0 && flower.lookYaw() == yaws[i] && flower.lookPitch() == 35;
+            }
+            return still && flowers.get(0).age() >= StrangerSunflower.DRY_WAKES - 4;
+        });
+        serverUntil(80, "then they shake and drop LITTLE ONES", player -> !StrangerFight.sunflowers().little().isEmpty());
         serverCheck(30, "...shooting nothing", player -> {
             var petal = player.serverLevel().getEntities(com.omori.omorimod.stranger.StrangerEntities.PETAL.get(), p -> true);
             return petal.isEmpty() && StrangerFight.sunflowers().flowers().stream().allMatch(f -> f.shotForTests() == 0);
@@ -2351,7 +2368,7 @@ final class BlackSpaceFoesTests {
             StrangerFight.stillForTests = true;
             return StrangerFight.sunflowers().flowers().size() == 3;
         });
-        serverUntil(320, "several shakes later, no more than " + SunflowerPatch.MOST_LITTLE + " about at once", player -> {
+        serverUntil(480, "several shakes later, no more than " + SunflowerPatch.MOST_LITTLE + " about at once", player -> {
             StrangerFight.sunflowers().little().forEach(l -> l.setNoAi(true));
             most[0] = Math.max(most[0], StrangerFight.sunflowers().little().size());
             int shakes = StrangerFight.sunflowers().flowers().stream().mapToInt(f -> f.shakesForTests()[0]).sum();
