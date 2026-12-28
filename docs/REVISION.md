@@ -3052,3 +3052,17 @@ Decisions taken alone, to review:
 
 Test: `church_stranger_phase2`, 0 failures (its `anim_00..35` screenshots are the frames of its moving).
 Sheet: docs/stranger/church_16_something.png.
+
+## Only STRANGER's SOMETHING: the creature of its own removed (2026-12-28)
+
+The user: "huy no vi la animacion de antes, dije de animarlo porque asumi que no estaba animado, podrias mandarme otro
+gif de como se movia antes, y no debe haber una version por separado unicamente la de stranger asique elimina la otra"
+
+- Removed: the entity `omori:basil_something` (`BasilSomething`, its renderer, spawn egg, names and test section) and its
+  atlas. STRANGER's (the rim round its eyes black) is now the only one, `textures/entity/basil_something.png`
+  (`BasilSomethingArt` writes it so). `BasilSomethingModel` keeps only what STRANGER's is drawn with (tendrils, sticks,
+  cubes, blinks).
+- A world where one was summoned, or its egg kept, loses them.
+- How it moved before the last round was sent to the user as a moving picture; their choice is below.
+
+Test: `church_stranger_phase2`, 0 failures.

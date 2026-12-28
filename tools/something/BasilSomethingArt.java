@@ -9,7 +9,8 @@ import java.util.List;
  * BASIL's SOMETHING as a model (the user, 2026-12-28: "podrias hacer un modelo de esta criatura en minecraft", with
  * OMORI's drawing of it and its picture with BASIL; "el something que quiero que hagas es el de basil"): the atlas of
  * its face, every piece OMORI's own drawing ($BS_BASIL_SOMETHING_GROW, the frame of it grown whole: its second row), for
- * client/something/BasilSomethingModel to give thickness. Run at the repo's root:
+ * client/something/BasilSomethingRound to give thickness, round STRANGER's hips. Run at the repo's root:
+
  * {@code java tools/something/BasilSomethingArt.java <dir with img/$BS_BASIL_SOMETHING_GROW.png (OmoriSource's img/characters)>}.
  * <ul>
  * <li>(0,0) 25x11 and (32,0) 16x26: its two eyes (the one over the mouth; the slanted one past its corner), their
@@ -23,10 +24,7 @@ import java.util.List;
 public class BasilSomethingArt {
 
     static final String OUT = "src/main/resources/assets/omori/textures/entity/basil_something.png";
-    static final int WHITE = 0xFFF6F4FC, ROOT = 0xFFC9C5DE, PUPIL = 0xFF000000, RIM = 0xFF0A0A18;
-    /** STRANGER's copy (client/something/BasilSomethingRound, black all over): the same, the rim round its eyes black. */
-    static final String OUT_BLACK = "src/main/resources/assets/omori/textures/entity/basil_something_black.png";
-    static final int RIM_BLACK = 0xFF040405;
+    static final int WHITE = 0xFFF6F4FC, ROOT = 0xFFC9C5DE, PUPIL = 0xFF000000, RIM = 0xFF040405;
     /** The grown frame of the sheet (its second row). */
     static final int FRAME_X = 0, FRAME_Y = 224;
     /** Its eyes in that frame: over the mouth; past the mouth's corner (slanted): left, top, width, height. */
@@ -52,15 +50,6 @@ public class BasilSomethingArt {
         teeth(grow, out);
         ImageIO.write(out, "png", new File(OUT));
         System.out.println("wrote " + OUT);
-        for (int y = 0; y < out.getHeight(); y++) {
-            for (int x = 0; x < out.getWidth(); x++) {
-                if (out.getRGB(x, y) == RIM) {
-                    out.setRGB(x, y, RIM_BLACK);
-                }
-            }
-        }
-        ImageIO.write(out, "png", new File(OUT_BLACK));
-        System.out.println("wrote " + OUT_BLACK);
 
     }
 

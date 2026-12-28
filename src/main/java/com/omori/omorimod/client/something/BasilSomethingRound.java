@@ -14,11 +14,12 @@ import static com.omori.omorimod.client.something.BasilSomethingModel.MIDDLE;
 import static com.omori.omorimod.client.something.BasilSomethingModel.PIECE;
 
 /**
- * The creature of {@link BasilSomethingModel} round STRANGER's hips (the user, 2026-12-28: "puedes leer mi chat de
+ * BASIL's SOMETHING round STRANGER's hips, and nowhere else (the user, 2026-12-28: "no debe haber una version por
+ * separado unicamente la de stranger"): the design of the model made of it in another chat ("puedes leer mi chat de
  * modelo de criatura para Minecraft y copiar ese diseño de something y utilizarlo", after "los dientes estan alrededor
- * da la cadera no lo hagas completamente redondo"): the same lumps and knots behind it, the same forking tendrils and the
- * same pieces of OMORI's drawing, its mouth opened round the body: the upper jaw behind, the lower one before, meeting
- * in two corners, the big eye's one longer out and higher.
+ * da la cadera no lo hagas completamente redondo"): lumps and knots behind it, forking tendrils and pieces of OMORI's
+ * drawing given thickness, its mouth opened round the body: the upper jaw behind, the lower one before, meeting in two
+ * corners, the big eye's one longer out and higher. Its sticks and cubes: {@link BasilSomethingModel}.
  *
  * <p>Black, not the creature's black-blue, and more alive (the user, 2026-12-28: "puedes hacer que el modelo ahora sea
  * mucho mas negro y animarlo si no esta"): a wave runs out along each tendril, every 2 seconds one rears up and lashes
@@ -30,8 +31,8 @@ public final class BasilSomethingRound {
 
     /** How big a pixel of the drawing is on STRANGER (its model's pixels). */
     public static final float SCALE = 0.34F;
-    /** The creature's face, the rim round its eyes as black as the rest (tools/something/BasilSomethingArt writes both). */
-    private static final ResourceLocation FACE = ResourceLocation.fromNamespaceAndPath(OmoriMod.MOD_ID, "textures/entity/basil_something_black.png");
+    /** Its face, OMORI's own drawing, the rim round its eyes as black as the rest (tools/something/BasilSomethingArt). */
+    private static final ResourceLocation FACE = ResourceLocation.fromNamespaceAndPath(OmoriMod.MOD_ID, "textures/entity/basil_something.png");
 
     /** Its colours: near black all over, the tips of its tendrils a little less so (to be seen on the black). */
     private static final int LIMB = 0x0B0B0E, LIMB_DARK = 0x060608, LIMB_TIP = 0x17171C;
@@ -78,7 +79,8 @@ public final class BasilSomethingRound {
     private final float bite;
 
     private BasilSomethingRound(MultiBufferSource buffers, PoseStack pose, float time, int seed, float grown) {
-        this.model = new BasilSomethingModel(buffers, pose, time, seed);
+        this.model = new BasilSomethingModel(pose, time, seed);
+
         this.pose = pose;
         this.time = time;
         this.grown = grown;

@@ -3249,7 +3249,7 @@ final class BlackSpaceFoesTests {
         MirrorTests.eggs(mc);
         WorldFearTests.all(mc);
         SomethingTests.all(mc);
-        BasilSomethingTests.all(mc);
+
         ZoneTests.segmentSeven(mc); ZoneTests.weakSomethings(mc); ZoneTests.spiders(mc); MelonTests.all(mc); MirrorTests.all(mc); CrawlerTests.all(mc);
 
         section("bs_sequence_19");

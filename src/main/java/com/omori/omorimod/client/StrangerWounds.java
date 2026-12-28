@@ -36,8 +36,9 @@ import org.joml.Vector4f;
  * destrozado del avatar no solo en sprite si no que tambien en el modelo, ahora ese lado que estara agujereado goteara
  * un liquido negro": its head drawn voxel by voxel, a jagged hole where its right eye and the side of it were, torn and
  * black inside, pieces of it hanging, black strands running out, its left eye still lit. And "saldra el something de
- * basil envuelto en su torso por el resto de la pelea": BASIL's SOMETHING, the creature of the mod
- * ({@link BasilSomethingRound}), its mouth round STRANGER's hips. Its head in cubes, as the rest of the mod.
+ * basil envuelto en su torso por el resto de la pelea": BASIL's SOMETHING ({@link BasilSomethingRound}), its mouth round
+ * STRANGER's hips. Its head in cubes, as the rest of the mod.
+
 
  * <p>
  * Also says where its right eye is (for the camera of the fight's end and where OMORI's STAB goes into the black) and
