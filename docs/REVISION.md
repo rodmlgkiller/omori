@@ -3290,3 +3290,17 @@ marks, lines and emotion aura, as its bars and numbers. What goes over its head 
 
 Fix (found by the test): STRANGER counted TRICKSHOT's kick at its least (two knife hits) however far OMORI would run,
 so a run long enough to take more than 40 in all did not make it cover itself. It now counts the kick by the run.
+
+## FRENZY stays hitting STRANGER's cocoon (2026-12-29)
+
+The user: "el 3 de happy haz que se quede golpeando el capullo ya que actualmente sigue corriendo golpeando al aire".
+
+- While STRANGER is wrapped, FRENZY no longer drives it on: STRANGER stays in its vines and OMORI goes up before them,
+  turned to them, its feet planted, lunging into each cut as the marks come (its run's legs when it drives on someone,
+  its planted ones at the vines). The marks, their cuts and their numbers go on as before; its last cut falls there,
+  with no slide on after it.
+- The vines stay closed through the whole of it (they gave way after fifteen seconds, shorter than a FRENZY), and come
+  undone within a second of its marks being missed (the slip: off to its side, past them) or of its last cut.
+- Their burst cuts it short, as before.
+
+Decision taken alone, to review: OMORI stops about a block and a half from its middle (just outside the vines).

@@ -49,9 +49,10 @@ public final class StrangerCocoon {
     public static final float HEART_COST = 100;
     /**
      * Ticks: its fuse once past its JUICE; how long after the last blow it took it begins to come undone, nothing more of
-     * that on its way (the unravelling takes as long again: gone within a second); covered at most.
+     * that on its way (the unravelling takes as long again: gone within a second); covered at most (longer than any
+     * follow-up: a FRENZY is eighteen seconds of them).
      */
-    public static final int FUSE = 10, AFTER = 10, LONGEST = 300;
+    public static final int FUSE = 10, AFTER = 10, LONGEST = 600;
     /** Blocks: how far its burst reaches. */
     public static final double BLAST = 2.8;
 

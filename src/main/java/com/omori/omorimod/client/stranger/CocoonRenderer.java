@@ -253,6 +253,14 @@ public final class CocoonRenderer {
         return wraps(entity) ? (float) (HEIGHT * grown(cocoon, 0) + 0.1) : 0;
     }
 
+    /**
+     * How far out from {@code entity}'s middle the vines closed round it go: from the moment they come up until they begin
+     * to draw back (or burst), and it cannot be moved meanwhile (0: none closed round it).
+     */
+    public static double closedRound(Entity entity) {
+        return cocoon != null && entity.getId() == cocoon.entity && cocoon.burst < 0 && cocoon.open < 0 ? cocoon.dry ? DRY_WIDE : WIDE : 0;
+    }
+
     private static boolean wraps(Entity entity) {
         return cocoon != null && entity.getId() == cocoon.entity && cocoon.burst < 0 && grown(cocoon, 0) > 0.1F;
     }

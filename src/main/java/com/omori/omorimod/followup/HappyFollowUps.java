@@ -793,7 +793,8 @@ public final class HappyFollowUps {
             }
             default -> {
                 // (Its last cut winding up: whom it cuts still right before it, until that cut throws it.)
-                if (going.phase == FINISHING && going.drives && going.target != null && SkillEffects.stillThere(going.target) && !Pin.ownClient(going.target)) {
+                if (going.phase == FINISHING && going.drives && going.target != null && SkillEffects.stillThere(going.target) && !Pin.ownClient(going.target)
+                        && !StrangerFight.covered(going.target)) {
                     carried(player, going.target);
                 }
                 if (now >= going.until) {
@@ -818,12 +819,17 @@ public final class HappyFollowUps {
         going.until = now + (long) Math.ceil(FrenzyChart.ends()) + FrenzyChart.waits(FrenzyChart.chord(), ping(player)) + 2;
         // (All its cuts together against its armor once, each its share of what is left: as FINAL STRIKE's.)
         going.cut = SkillEffects.afterArmorOf(player, target, knifeHit(player) * CUTS_WORTH) / (FrenzyChart.count() - 1);
-        // (All of it and its finish: STRANGER may cover itself before its cuts.)
+        // (All of it and its finish: STRANGER may cover itself before its cuts. It stays covered while they come (coming,
+        // below), and no longer: not the whole time they could have taken, its marks missed.)
         StrangerFight.threatened(player, target, SkillEffects.expected(player, target, going.cut * (FrenzyChart.count() - 1)
-                + SkillEffects.afterArmorOf(player, target, knifeHit(player) * FINISH_WORTH), OmoriDamageTypes.SKILL_FRENZY), (int) (going.until - now));
+                + SkillEffects.afterArmorOf(player, target, knifeHit(player) * FINISH_WORTH), OmoriDamageTypes.SKILL_FRENZY), 0);
         reach(player, 1);
         player.resetAttackStrengthTicker();
-        if (target instanceof Mob mob && !mob.isNoAi()) {
+        // (In its vines: nothing of it driven on, OMORI stays before them.)
+        boolean wrapped = StrangerFight.covered(target);
+        if (wrapped) {
+            going.drives = false;
+        } else if (target instanceof Mob mob && !mob.isNoAi()) {
             mob.setNoAi(true);
             going.mindOff = true;
         } else if (target instanceof ServerPlayer other) {
@@ -875,8 +881,9 @@ public final class HappyFollowUps {
             act(player, null, HappyActPayload.RUN, BRAKE_TICKS, 1);
             return;
         }
-        // (A player with a client of its own goes there itself: client/HappyClient.)
-        if (!Pin.ownClient(target)) {
+        // (A player with a client of its own goes there itself: client/HappyClient. STRANGER wrapped in its vines is not
+        // driven anywhere: OMORI stays at them.)
+        if (!Pin.ownClient(target) && !StrangerFight.covered(target)) {
             carried(player, target);
         }
         int since = (int) (now - going.phaseAt);

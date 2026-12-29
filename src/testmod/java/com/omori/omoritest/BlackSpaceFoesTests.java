@@ -2299,6 +2299,123 @@ final class BlackSpaceFoesTests {
         step(12, () -> check("...seen gone by then", !com.omori.omorimod.client.stranger.CocoonRenderer.shownForTests()));
         serverUntil(100, "(TRICKSHOT over)", player -> com.omori.omorimod.followup.HappyFollowUps.goingForTests(player) == null);
 
+        // FRENZY: STRANGER covered as its run's hit lands, OMORI stops at its vines and goes on cutting them; their burst
+        // cuts it short.
+        frenzyOnIt();
+        int[] mark = new int[1];
+        step(1, () -> {
+            mark[0] = 0;
+            alongside = () -> HappyTests.happyPlay(mark, index -> false, 4);
+        });
+        double[] off = new double[2];
+        Vec3[] rooted = new Vec3[1];
+        int[] cuts = new int[1];
+        step(12, () -> cuts[0] = (int) com.omori.omorimod.client.HappyClient.cutForTests()[5]);
+        serverCheck(1, "(where it is in its vines)", player -> {
+            rooted[0] = ChurchStranger.standing().position();
+            off[0] = 99;
+            off[1] = 0;
+            return true;
+        });
+        for (int i = 0; i < 6; i++) {
+            int n = i;
+            serverCheck(15, "(FRENZY at its vines, " + n + ")", player -> {
+                var stranger = ChurchStranger.standing();
+                double far = player.position().subtract(stranger.position()).horizontalDistance();
+                off[0] = Math.min(off[0], far);
+                off[1] = Math.max(off[1], far);
+                LOGGER.info("[OMORITEST] FRENZY at its vines: OMORI {} off it, phase {}, covered {}, JUICE {}", far,
+                        com.omori.omorimod.followup.HappyFollowUps.phaseForTests(player), StrangerFight.cocoon().covered(),
+                        JuiceUtil.get(stranger).current());
+                return true;
+            });
+            if (n % 2 == 0) {
+                step(1, () -> screenshot("omoritest_cocoon_frenzy_" + n + ".png"));
+            }
+        }
+        serverCheck(2, "...OMORI stays before its vines, cutting them, STRANGER not moved, while the FRENZY goes on", player -> {
+            var stranger = ChurchStranger.standing();
+            return off[0] >= 1 && off[1] <= 2.2 && stranger.position().distanceTo(rooted[0]) < 0.05 && StrangerFight.cocoon().covered()
+                    && JuiceUtil.get(stranger).current() < 999
+                    && com.omori.omorimod.followup.HappyFollowUps.phaseForTests(player) == com.omori.omorimod.followup.HappyFollowUps.PUSHING;
+        });
+        step(1, () -> check("...seen stood there, its cuts over the vines", com.omori.omorimod.client.HappyClient.heldForTests(mc.player) > 0.99F
+                && com.omori.omorimod.client.HappyClient.cutForTests()[5] >= cuts[0] + 5));
+        // (Its pictures from aside, a tick apart: OMORI at its vines, cutting them.)
+        step(1, () -> {
+            mc.options.hideGui = true;
+            var stranger = mc.level.getEntity(id[0]);
+            Vec3 way = stranger.position().subtract(mc.player.position()).multiply(1, 0, 1).normalize(), aside = new Vec3(-way.z, 0, way.x);
+            Vec3 between = mc.player.position().add(stranger.position()).scale(0.5);
+            cameraAt(between.add(aside.scale(3.4)).add(0, 1.9, 0), between.add(0, 0.9, 0));
+            com.omori.omorimod.client.HappyClient.chaseOffForTests();
+        });
+        for (int f = 0; f < 30; f++) {
+            int frame = f;
+            step(1, () -> screenshot(String.format(java.util.Locale.ROOT, "omoritest_cocoon_frenzy_side_%02d.png", frame)));
+        }
+        step(1, () -> {
+            cameraAt(null, null);
+            mc.options.hideGui = false;
+        });
+        serverCheck(1, "(its JUICE down to 10)", player -> {
+            StrangerFight.juiceForTests(10);
+            count[1] = StrangerFight.cocoon().bursts();
+            return true;
+        });
+        serverUntil(60, "...past its JUICE the vines burst and cut the FRENZY short", player ->
+                StrangerFight.cocoon().bursts() == count[1] + 1 && com.omori.omorimod.followup.HappyFollowUps.goingForTests(player) == null);
+        step(10, () -> {
+            check("...OMORI out of it: nothing of it seen any more", com.omori.omorimod.client.HappyClient.actForTests(mc.player) == -1
+                    && com.omori.omorimod.client.FrenzyBar.timeForTests() < 0);
+            screenshot("omoritest_cocoon_frenzy_burst.png");
+            alongside = null;
+        });
+        serverCheck(20, "...and OMORI stays there: it runs no more", player -> {
+            var stranger = ChurchStranger.standing();
+            double far = player.position().subtract(stranger.position()).horizontalDistance();
+            LOGGER.info("[OMORITEST] FRENZY burst: OMORI {} off it", far);
+            // (Thrown back by their burst: run on, it would be fifteen blocks off and more.)
+            return far <= 6;
+        });
+
+        // ...its marks missed: it slips off past them, and they are undone within a second.
+        frenzyOnIt();
+        serverUntil(200, "its marks missed at its vines: it slips", player ->
+                com.omori.omorimod.followup.HappyFollowUps.phaseForTests(player) == com.omori.omorimod.followup.HappyFollowUps.FAILING);
+        serverUntil(14, "...and they draw back within a second", player -> !StrangerFight.cocoon().covered());
+        step(20, () -> screenshot("omoritest_cocoon_frenzy_slip.png"));
+        serverUntil(60, "(its slip over)", player -> com.omori.omorimod.followup.HappyFollowUps.goingForTests(player) == null);
+
+        // ...and kept up to the end: covered all through it, its last cut given there, then undone.
+        frenzyOnIt();
+        boolean[] early = new boolean[1];
+        int[] lasts = new int[1];
+        step(1, () -> {
+            mark[0] = 0;
+            lasts[0] = com.omori.omorimod.client.HappyClient.lastCutsForTests();
+            alongside = () -> HappyTests.happyPlay(mark, index -> false, 4);
+        });
+        serverUntil(520, "every mark hit at its vines: covered all through, up to its last cut", player -> {
+            boolean pushing = com.omori.omorimod.followup.HappyFollowUps.phaseForTests(player) == com.omori.omorimod.followup.HappyFollowUps.PUSHING;
+            early[0] |= pushing && !StrangerFight.cocoon().covered();
+            return com.omori.omorimod.followup.HappyFollowUps.phaseForTests(player) == com.omori.omorimod.followup.HappyFollowUps.FINISHING;
+        });
+        step(9, () -> screenshot("omoritest_cocoon_frenzy_last.png"));
+        serverUntil(20, "...and within a second of it they draw back", player -> !early[0] && !StrangerFight.cocoon().covered());
+        serverUntil(40, "(the FRENZY over)", player -> com.omori.omorimod.followup.HappyFollowUps.goingForTests(player) == null);
+        step(5, () -> {
+            check("...its last cut seen over it", com.omori.omorimod.client.HappyClient.lastCutsForTests() == lasts[0] + 1);
+            alongside = null;
+        });
+        serverCheck(10, "...and OMORI ends before it, not run on past it", player -> {
+            var stranger = ChurchStranger.standing();
+            double far = player.position().subtract(stranger.position()).horizontalDistance();
+            LOGGER.info("[OMORITEST] FRENZY to its end: OMORI {} off it, {} HEART", far, stranger.getHealth());
+            return far >= 1 && far <= 2.2 && stranger.getHealth() == 999;
+        });
+        onItsFeet();
+
         // A follow-up that holds it (MEMENTO MORI): the burst cuts it short.
         cocoonReady("sad", false);
         commands(1, "followup energy 10");
@@ -2381,6 +2498,24 @@ final class BlackSpaceFoesTests {
         LOGGER.info("[OMORITEST] its cacti called {} times (wanted {}), up {}, it {}", now, calls, StrangerFight.cacti().any(), act);
         return now == calls && StrangerFight.cacti().any() && (act == com.omori.omorimod.stranger.StrangerDuel.Act.GIVE
                 || act == com.omori.omorimod.stranger.StrangerDuel.Act.FALL);
+    }
+
+    /** A FRENZY begun by a MANIC OMORI before STRANGER, its run's knife landed on it: covered, and driving on. */
+    private static void frenzyOnIt() {
+        onItsFeet();
+        cocoonReady("manic", false);
+        commands(1, "followup energy 10");
+        serverCheck(2, "(FRENZY begun)", player -> com.omori.omorimod.followup.HappyFollowUps.beginForTests(player,
+                com.omori.omorimod.followup.FollowUp.FRENZY));
+        serverUntil(60, "its run's knife lands on it: it drives it on, and STRANGER covers itself from its cuts to come", player -> {
+            var stranger = ChurchStranger.standing();
+            if (com.omori.omorimod.followup.HappyFollowUps.phaseForTests(player) == com.omori.omorimod.followup.HappyFollowUps.RUNNING) {
+                stranger.invulnerableTime = 0;
+                player.attack(stranger);
+            }
+            return com.omori.omorimod.followup.HappyFollowUps.phaseForTests(player) == com.omori.omorimod.followup.HappyFollowUps.PUSHING
+                    && StrangerFight.cocoon().covered();
+        });
     }
 
     /** STRANGER on its feet again at once after a burst, its cacti away. */

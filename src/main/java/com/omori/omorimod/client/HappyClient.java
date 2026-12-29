@@ -4,6 +4,7 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.math.Axis;
 import com.omori.omorimod.OmoriMod;
 import com.omori.omorimod.client.FollowUpMotion.Clip;
+import com.omori.omorimod.client.stranger.CocoonRenderer;
 import com.omori.omorimod.followup.FrenzyChart;
 import com.omori.omorimod.followup.HappyFollowUps;
 import com.omori.omorimod.network.HappyActPayload;
@@ -99,6 +100,8 @@ public final class HappyClient {
     private static final double GROUND_SPEED = 0.98 / (1 - 0.546);
     /** FRENZY's slides: stopping its run; after its last cut; slipped, its knife in the ground (ticks to a stop). */
     private static final float BRAKE_SLIDES = 10, FINISH_SLIDES = 14, FAIL_SLIDES = 34;
+    /** FRENZY at STRANGER's vines: how long (ticks) from its run to stood cutting them. */
+    private static final int HELD_COMES = 3;
     /** Its slip goes off this far to its right of the way it was going (degrees): by whom it drove on, not through it. */
     private static final float SLIP_ASIDE = 34;
     /** Its leap: how much higher than a straight line it goes at its middle (blocks: the least, and as much more at its hardest). */
@@ -173,6 +176,8 @@ public final class HappyClient {
         float charge, gait, gaitO;
         long dashAt;
         int dashOther = -1;
+        /** FRENZY: how much it is stood before its target's vines, cutting them, this tick and the last (0 to 1). */
+        float held, heldO;
         /** TRICKSHOT's run: since when its throw (its arm still going through it); 0: none. */
         long tossAt;
         /** Which way its body faces meanwhile (degrees); NaN: as it goes. */
@@ -354,7 +359,7 @@ public final class HappyClient {
             case HappyActPayload.FAIL -> {
                 // (Its slip goes off to one side, all of it turned that way: by whom it drove on, not through it.)
                 Entity who = mc.level.getEntity(payload.who());
-                begun.faces = who == null ? Float.NaN : who.getYRot() + SLIP_ASIDE;
+                begun.faces = who == null ? Float.NaN : who.getYRot() + slipAside(begun);
             }
             default -> {
             }
@@ -498,6 +503,8 @@ public final class HappyClient {
             begun.phase = was.phase;
             begun.phaseO = was.phaseO;
             begun.speed = was.speed;
+            begun.held = was.held;
+            begun.heldO = was.heldO;
             // (Its trail goes on from one moment of it to the next.)
             begun.path.addAll(was.path);
             begun.trail = was.trail;
@@ -548,8 +555,10 @@ public final class HappyClient {
                 if (begun.act != HappyActPayload.RUN || begun.data == 1) {
                     FrenzyBar.end();
                     // (Its slip goes off to one side: by whom it drove on, not through it.)
-                    slideWay = Vec3.directionFromRotation(0, me.getYRot() + (begun.act == HappyActPayload.FAIL ? SLIP_ASIDE : 0));
-                    slideFrom = Math.max(goes.horizontalDistance(), was != null && was.act == HappyActPayload.PUSH ? pushSpeed(me, was.time()) : 0);
+                    slideWay = Vec3.directionFromRotation(0, me.getYRot() + (begun.act == HappyActPayload.FAIL ? slipAside(begun) : 0));
+                    // (Stood at its target's vines, its last cut given there: no slide on into them.)
+                    slideFrom = begun.act == HappyActPayload.FINISH && begun.held > 0.5F ? 0
+                            : Math.max(goes.horizontalDistance(), was != null && was.act == HappyActPayload.PUSH ? pushSpeed(me, was.time()) : 0);
                 }
                 slipEye = null;
                 if (begun.act == HappyActPayload.FAIL) {
@@ -704,6 +713,12 @@ public final class HappyClient {
             }
             case HappyActPayload.PUSH -> {
                 HappyMotion.run(phase, 0.3F, v);
+                float held = Mth.lerp(partial, act.heldO, act.held);
+                if (held > 0) {
+                    float[] stood = new float[CHANNELS];
+                    HappyMotion.planted(t, FLURRY, stood);
+                    mix(v, 1, stood, 1, held, v);
+                }
                 FLURRY.upper(t, v);
                 return 1;
             }
@@ -777,8 +792,8 @@ public final class HappyClient {
         LivingEntity entity = event.getEntity();
         Minecraft mc = Minecraft.getInstance();
         Carry carry = CARRIED.get(entity.getId());
-        // (This client's own player goes there itself.)
-        if (carry == null || mc.level == null || entity == mc.player) {
+        // (This client's own player goes there itself; one in its vines stays where they are.)
+        if (carry == null || mc.level == null || entity == mc.player || CocoonRenderer.closedRound(entity) > 0) {
             return;
         }
         PoseStack pose = event.getPoseStack();
@@ -884,6 +899,14 @@ public final class HappyClient {
             act.phaseO -= 64 * HappyMotion.CYCLE;
         }
         float dash = act.dash();
+        if (act.act == HappyActPayload.PUSH) {
+            // (STRANGER in its vines is not driven on: at them, OMORI stands and cuts them.)
+            Entity target = entity.level().getEntity(act.other);
+            double round = target == null ? 0 : CocoonRenderer.closedRound(target);
+            boolean at = round > 0 && entity.position().subtract(target.position()).horizontalDistance() < standsOff(round) + 0.5;
+            act.heldO = act.held;
+            act.held = at ? Math.min(1, act.held + 1F / HELD_COMES) : Math.max(0, act.held - 1F / HELD_COMES);
+        }
         if (act.act == HappyActPayload.SPRINT) {
             act.gaitO = act.gait;
             if (dash < 0) {
@@ -1195,6 +1218,16 @@ public final class HappyClient {
         return sprint(me) * (HappyFollowUps.PUSH_FASTER + HappyFollowUps.PUSH_GAINS * Math.max(0, t) / 20);
     }
 
+    /** How far from the middle of STRANGER's vines, going {@code round} blocks out (CocoonRenderer#closedRound), FRENZY stands to cut them. */
+    private static double standsOff(double round) {
+        return round + 0.65;
+    }
+
+    /** Which way FRENZY's slip goes, to the side of the way it ran (degrees): stood at STRANGER's vines, wider, clear of them. */
+    private static float slipAside(Act act) {
+        return act.held > 0.5F ? 100 : SLIP_ASIDE;
+    }
+
     /** Its motion along the ground for this tick, to be at {@code there} in {@code ticks} more (at once, if none are left), no faster than {@code fastest}. */
     private static Vec3 towards(LivingEntity me, Vec3 there, float ticks, double fastest) {
         Vec3 to = there.subtract(me.position()).multiply(1, 0, 1).scale(1 / Math.max(1, ticks));
@@ -1283,8 +1316,18 @@ public final class HappyClient {
                 }
             }
             case HappyActPayload.PUSH -> {
-                steers = Vec3.directionFromRotation(0, me.getYRot()).scale(pushSpeed(me, t));
-                rise = FREE;
+                Entity target = me.level().getEntity(mine.other);
+                double round = target == null ? 0 : CocoonRenderer.closedRound(target);
+                if (round > 0) {
+                    // (Its vines hold it where it is: OMORI goes up before them, stays there turned to it, and cuts them.)
+                    Vec3 from = me.position().subtract(target.position()).multiply(1, 0, 1);
+                    from = from.lengthSqr() < 0.01 ? Vec3.directionFromRotation(0, me.getYRot()).scale(-1) : from.normalize();
+                    steers = towards(me, target.position().add(from.scale(standsOff(round))), 1, pushSpeed(me, t));
+                    turnTo(me, mine.other, 30);
+                } else {
+                    steers = Vec3.directionFromRotation(0, me.getYRot()).scale(pushSpeed(me, t));
+                    rise = FREE;
+                }
             }
             case HappyActPayload.FINISH -> steers = slideWay.scale(slideFrom * Math.pow(Math.max(0, 1 - t / FINISH_SLIDES), 1.5));
             case HappyActPayload.FAIL -> steers = slideWay.scale(slideFrom * Math.pow(Math.max(0, 1 - t / FAIL_SLIDES), 1.6));
@@ -1301,7 +1344,7 @@ public final class HappyClient {
             }
         }
         put(me);
-        me.setSprinting(runs(mine));
+        me.setSprinting(runs(mine) && mine.held < 0.5F);
     }
 
     /**
@@ -1618,6 +1661,17 @@ public final class HappyClient {
     public static int actForTests(Entity entity) {
         Act act = ACTS.get(entity.getId());
         return act == null || act.over() ? -1 : act.act;
+    }
+
+    /** For tests: its chase camera off, so that a test's own (already set) can look at it from elsewhere. */
+    public static void chaseOffForTests() {
+        ChaseCamera.end();
+    }
+
+    /** For tests: how much of it that one is stood before its target's vines (FRENZY), 0 to 1. */
+    public static float heldForTests(Entity entity) {
+        Act act = ACTS.get(entity.getId());
+        return act == null || act.over() ? 0 : act.held;
     }
 
     /** For tests: how far into it that one is (ticks), or -1. */

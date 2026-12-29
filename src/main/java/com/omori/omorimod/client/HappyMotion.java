@@ -348,6 +348,20 @@ public final class HappyMotion {
     }
 
     /**
+     * Its legs and hips, stood before what cannot be driven on (STRANGER in its vines), cutting it {@code t} ticks into its
+     * drive: its feet wide, its left one forward; lunging into each of its cuts and back off it, its hips gone over the way
+     * its knife goes. Into {@code v}, all of it (its upper half is its cuts': {@link Flurry#upper}, over this).
+     */
+    public static void planted(float t, Flurry cuts, float[] v) {
+        float into = cuts.into(t), side = cuts.aside(t);
+        Pose stood = pose().root(-0.06F * side, 0, 0.06F + 0.16F * into)
+                .torso(0.2F + 0.12F * into, 0, 0)
+                .rLeg(0.52F + 0.14F * into, 0.22F, -0.09F * side, 0.34F - 0.14F * into)
+                .lLeg(-0.42F - 0.3F * into, -0.18F, -0.09F * side, 0.46F + 0.46F * into);
+        System.arraycopy(stood.v, 0, v, 0, CHANNELS);
+    }
+
+    /**
      * FRENZY's cuts, all of them in turn: one as each of {@code times} comes (ticks since it began to drive its target on:
      * its marks' own), each begun about where the one before left its knife, no two running the same, every way of the
      * eight used as much as any other; and, now and then while they still come slowly enough for it, one it spins right
@@ -422,6 +436,35 @@ public final class HappyMotion {
         /** The way its knife goes through its target in that cut: {to its right, up, forward}, as it faces; a length of one. */
         public float[] way(int cut) {
             return WAYS[kinds[cut]][much[cut]];
+        }
+
+        /** The last of its cuts that has landed {@code t} ticks in (the first, before it has). */
+        private int landed(float t) {
+            int j = 0;
+            while (j + 1 < times.length && times[j + 1] <= t) {
+                j++;
+            }
+            return j;
+        }
+
+        /** How far into one of its cuts it is {@code t} ticks in: 1 as it lands, nothing a few ticks to either side. */
+        public float into(float t) {
+            int j = landed(t);
+            float near = Math.abs(t - times[j]);
+            if (j + 1 < times.length) {
+                near = Math.min(near, times[j + 1] - t);
+            }
+            return FollowUpMotion.ease(1 - near / 3);
+        }
+
+        /** Which way its knife is going across its target {@code t} ticks in: to its right (1) or its left (-1), from one cut's way to the next's. */
+        public float aside(float t) {
+            int j = landed(t);
+            float from = way(j)[0];
+            if (j + 1 >= times.length || t <= times[j]) {
+                return from;
+            }
+            return from + (way(j + 1)[0] - from) * FollowUpMotion.ease((t - times[j]) / (times[j + 1] - times[j]));
         }
 
         /**
