@@ -237,12 +237,13 @@ public final class OmoriCombat {
     /**
      * After armor and before what may keep it from dying (LOWEST): an OMORI's basic hit that does harm takes at least
      * BASIC_LEAST, whatever armor, DEFENSE or a foe's emotion leave of it (its miss and a parry of it are still nothing;
-     * onDamagePre takes the emotion's share off after this, so it is put in beforehand).
+     * onDamagePre takes the emotion's share off after this, so it is put in beforehand). Not on STRANGER: they get to it
+     * without its DEFENSE, a share of them (OmoriArmor#damageAfterAbsorb).
      */
     @SubscribeEvent(priority = EventPriority.LOW)
     public static void onBasicHit(LivingDamageEvent.Pre event) {
         LivingEntity target = event.getEntity();
-        if (target.level().isClientSide() || event.getNewDamage() <= 0
+        if (target.level().isClientSide() || event.getNewDamage() <= 0 || target instanceof com.omori.omorimod.headspace.StrangerPlayer
                 || com.omori.omorimod.item.KnifeRules.knifeHit(event.getSource(), target) == null) {
             return;
         }

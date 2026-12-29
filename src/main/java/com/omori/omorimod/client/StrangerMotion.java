@@ -598,22 +598,129 @@ final class StrangerMotion {
             .lArm(0.45F, 0, -0.38F, 0.2F).rArm(0.4F, 0, 0.38F, 0.35F)
             .lLeg(-1.45F, -0.22F, -0.18F, 0.15F).rLeg(-1.5F, 0.18F, 0.14F, 0.55F);
 
-    /** ...breathing, trembling; {@code said} its line (1: shaking its head; 2: its head sinking). Into {@code v}. */
-    static void fallen(float t, int said, float since, float[] v) {
+    /** ...breathing, trembling (its lines from there; its second, it gets up: {@link #RISE_WEARY}). Into {@code v}. */
+    static void fallen(float t, float[] v) {
         System.arraycopy(FALLEN.v, 0, v, 0, CHANNELS);
         float breath = (float) Math.sin(t * 0.3F);
         v[TORSO_PITCH] += 0.05F * breath;
         v[HEAD_PITCH] += 0.04F * (float) Math.sin(t * 0.3F - 0.6F);
         v[R_ARM_PITCH] += 0.015F * (float) Math.sin(t * 2.3F);
         v[L_ARM_PITCH] += 0.012F * (float) Math.sin(t * 2.6F + 1);
-        if (said == 1) {
-            float fade = Math.max(0, 1 - since / 34F);
-            v[HEAD_YAW] += 0.22F * fade * (float) Math.sin(since * 0.55F);
-        } else if (said >= 2) {
-            float sink = FollowUpMotion.ease(since / 24F);
-            v[HEAD_PITCH] += 0.3F * sink;
-            v[TORSO_PITCH] += 0.14F * sink;
+    }
+
+    // ---------------------------------------------------------------- its second phase (the user, 2026-12-29)
+
+    /**
+     * Worn out, how it stands and walks from then on (the user: "con los brazos colgando y la cabeza hacia un lado para
+     * mostrar que esta cansado"): hunched, its arms hanging straight down, its head fallen to one side, its knees slack.
+     */
+    static final FollowUpMotion.Pose WEARY = pose().torso(0.24F, 0, 0.07F).head(0.3F, 0, 0.42F)
+            .lArm(-0.23F, 0.04F, -0.06F, 0.08F).rArm(-0.21F, -0.04F, 0.08F, 0.12F)
+            .lLeg(-0.18F, 0.02F, -0.06F, 0.34F).rLeg(-0.05F, -0.02F, 0.06F, 0.18F);
+
+    /**
+     * ...breathing hard and slow, swaying; walking ({@code walk}, {@code speed}: its legs' as the game has them), dragging
+     * itself along, its arms swinging loose after its steps. Into {@code v}.
+     */
+    static void weary(float t, float walk, float speed, float[] v) {
+        System.arraycopy(WEARY.v, 0, v, 0, CHANNELS);
+        float breath = (float) Math.sin(t * 0.17F), lag = (float) Math.sin(t * 0.17F - 0.8F), sway = (float) Math.sin(t * 0.061F);
+        v[TORSO_PITCH] += 0.05F * breath;
+        v[TORSO_ROLL] += 0.025F * sway;
+        v[HEAD_PITCH] += 0.07F * lag;
+        v[HEAD_ROLL] += 0.03F * sway;
+        v[L_ARM_PITCH] -= 0.05F * breath;
+        v[R_ARM_PITCH] -= 0.05F * breath;
+        v[ROOT_Y] += 0.008F * breath;
+        float gait = Math.min(1, speed * 2), step = (float) Math.sin(walk * 0.6662F - 0.7F);
+        v[L_ARM_PITCH] += 0.24F * gait * step;
+        v[R_ARM_PITCH] -= 0.24F * gait * step;
+        v[TORSO_ROLL] += 0.06F * gait * (float) Math.sin(walk * 0.6662F);
+        v[TORSO_PITCH] += 0.09F * gait;
+        v[HEAD_PITCH] += 0.06F * gait * (float) Math.abs(Math.sin(walk * 0.6662F));
+    }
+
+    /**
+     * Its attack in its second phase (the user: "temblando y mas cansado pero a mas velocidad"): the shears dragged up,
+     * heavy, and thrown round with all its weight, almost falling after them; back to standing worn out. In
+     * {@link #ATTACK}'s own ticks (its hit at 15), so it is paced as it is.
+     */
+    static final FollowUpMotion.Clip ATTACK_WEARY = new FollowUpMotion.Maker().rest(0, WEARY)
+            .pass(4, pose().torso(0.36F, -0.18F, 0).head(0.36F, 0.1F, 0.38F).lArm(-0.55F, -0.62F, -0.35F, 0.75F).rArm(0.05F, 0, 0.14F, 0.3F)
+                    .lLeg(-0.2F, 0, -0.05F, 0.45F).rLeg(0.2F, 0, 0.06F, 0.35F).root(0, 0, -0.04F))
+            .rest(9.5F, pose().torso(0.04F, -0.6F, -0.14F).head(0.12F, 0.34F, 0.3F).lArm(-2.25F, -0.98F, -0.42F, 1.2F).rArm(0.4F, 0.1F, 0.3F, 0.42F)
+                    .lLeg(-0.24F, 0, -0.06F, 0.62F).rLeg(0.36F, 0, 0.06F, 0.52F).root(0, 0, -0.16F))
+            .pass(15, pose().torso(0.58F, 0.44F, 0.15F).head(0.02F, -0.24F, 0.22F).lArm(-1.2F, 0.5F, 0.1F, 0.14F).rArm(0.62F, -0.1F, 0.4F, 0.42F)
+                    .lLeg(-0.94F, 0, -0.04F, 0.94F).rLeg(0.64F, 0, 0.04F, 0.3F).root(0, 0, 0.46F))
+            .pass(18, pose().torso(0.82F, 0.68F, 0.24F).head(0.26F, -0.42F, 0.4F).lArm(-0.42F, 1.1F, 0.3F, 0.34F).rArm(0.12F, -0.2F, 0.52F, 0.66F)
+                    .lLeg(-1.02F, 0, -0.04F, 1.18F).rLeg(0.74F, 0, 0.04F, 0.44F).root(0, 0, 0.54F))
+            .rest(20, pose().torso(0.68F, 0.54F, 0.2F).head(0.4F, -0.28F, 0.46F).lArm(-0.34F, 0.88F, 0.2F, 0.45F).rArm(0.05F, -0.15F, 0.38F, 0.56F)
+                    .lLeg(-0.88F, 0, -0.04F, 1.08F).rLeg(0.62F, 0, 0.04F, 0.52F).root(0, 0, 0.46F))
+            .rest(24, WEARY).clip(24, 2, 5, true, false).blows(new float[]{15}, 0.7F, 0.7F);
+
+    /** ...its trembling over it, hardest as it hauls the shears up. */
+    static void strain(float t, float[] v) {
+        float much = t < 12 ? 2.4F : Math.max(0.6F, 2.4F - (t - 12) * 0.3F);
+        tremble(t * 1.15F, much, v, L_ARM_PITCH);
+        v[HEAD_ROLL] += 0.03F * much * (float) Math.sin(t * 2.2F + 1);
+    }
+
+    /**
+     * Its parry in its second phase (the user: "una animacion bloqueando temblando y con los 2 brazos"): the shears and
+     * its other forearm thrown up crossed before its face, knocked back onto its heels, held, trembling, then let drop.
+     */
+    static final FollowUpMotion.Clip BRACE = new FollowUpMotion.Maker().rest(0, WEARY)
+            .pass(2, pose().torso(0.02F, 0.2F, 0).head(0.22F, -0.14F, 0.14F).lArm(-1.45F, 0.52F, -0.1F, 1.45F).rArm(-1.38F, -0.55F, 0.1F, 1.5F)
+                    .lLeg(-0.5F, 0, -0.06F, 0.65F).rLeg(0.38F, 0, 0.08F, 0.3F).root(0, 0, -0.04F))
+            .pass(4, pose().torso(-0.3F, 0.14F, 0.05F).head(0.36F, -0.1F, 0.2F).lArm(-1.8F, 0.62F, -0.14F, 1.72F).rArm(-1.74F, -0.64F, 0.14F, 1.78F)
+                    .lLeg(-0.8F, 0, -0.06F, 1.02F).rLeg(0.68F, 0, 0.08F, 0.62F).root(0, 0, -0.1F))
+            .rest(9, pose().torso(-0.14F, 0.16F, 0).head(0.38F, -0.12F, 0.26F).lArm(-1.64F, 0.58F, -0.12F, 1.62F).rArm(-1.58F, -0.6F, 0.12F, 1.68F)
+                    .lLeg(-0.68F, 0, -0.06F, 0.9F).rLeg(0.58F, 0, 0.08F, 0.5F).root(0, 0, -0.06F))
+            .rest(StrangerDuel.BRACE, WEARY).clip(StrangerDuel.BRACE, 2, 4, true, false).blows(new float[]{4}, 0.8F, 0.8F);
+
+    /** ...trembling under it, hard at first. */
+    static void shudder(float t, float[] v) {
+        float much = t < 1.5F ? t * 1.6F : Math.max(0, 2.8F - (t - 1.5F) * 0.22F);
+        tremble(t * 1.3F, much, v, L_ARM_PITCH);
+        tremble(t * 1.3F + 2, much, v, R_ARM_PITCH);
+    }
+
+    /**
+     * After its first line (the user: "no niegue con la cabeza y mientras dice que esta cansado se levante"): off the
+     * boards on its hands, a knee under it, up, swaying, to stand worn out. Held there.
+     */
+    static final FollowUpMotion.Clip RISE_WEARY = new FollowUpMotion.Maker().rest(0, FALLEN)
+            .pass(7, pose().torso(0.55F, 0.08F, 0.14F).head(0.46F, 0, 0.22F).lArm(0.2F, 0, -0.42F, 0.25F).rArm(-0.75F, -0.2F, 0.26F, 0.5F)
+                    .lLeg(-1.55F, -0.16F, -0.14F, 1.15F).rLeg(-1.15F, 0.1F, 0.12F, 1.55F))
+            .pass(15, pose().torso(0.72F, 0, 0.1F).head(0.52F, 0, 0.3F).lArm(-0.72F, 0.1F, -0.26F, 0.3F).rArm(-0.98F, -0.15F, 0.2F, 0.6F)
+                    .lLeg(-1.38F, 0.03F, -0.06F, 1.52F).rLeg(0.3F, -0.03F, 0.06F, 1.68F))
+            .pass(23, pose().torso(0.44F, 0, 0.03F).head(0.46F, 0, 0.44F).lArm(-0.44F, 0.02F, -0.1F, 0.16F).rArm(-0.44F, -0.02F, 0.1F, 0.2F)
+                    .lLeg(-0.48F, 0.02F, -0.05F, 0.74F).rLeg(0.1F, 0, 0.05F, 0.46F))
+            .rest(StrangerDuel.RISES_WEARY, WEARY).clip(StrangerDuel.RISES_WEARY, 0, 0, true, false);
+
+    /**
+     * Saying it is tired, {@code since} then: getting up off the boards ({@link #RISE_WEARY}), trembling, to stand worn
+     * out, breathing ({@code t}). Into {@code v}.
+     */
+    static void risen(float t, float since, float[] v) {
+        RISE_WEARY.sample(Math.min(since, RISE_WEARY.length), v);
+        if (since < 4) {
+            float[] was = new float[CHANNELS];
+            fallen(t, was);
+            float k = FollowUpMotion.ease(since / 4);
+            for (int c = 0; c < CHANNELS; c++) {
+                v[c] = was[c] + (v[c] - was[c]) * k;
+            }
         }
+        float stood = FollowUpMotion.ease((since - RISE_WEARY.length + 6) / 12);
+        if (stood > 0) {
+            float[] worn = new float[CHANNELS];
+            weary(t, 0, 0, worn);
+            for (int c = 0; c < CHANNELS; c++) {
+                v[c] += (worn[c] - v[c]) * stood;
+            }
+        }
+        tremble(t, 1.3F * (1 - stood) * FollowUpMotion.ease(since / 6), v, L_ARM_PITCH);
     }
 
     /** OMORI stood after it, its knife down, its shoulders heaving. */
@@ -634,12 +741,12 @@ final class StrangerMotion {
             .clip(StrangerDuel.WRAPS, 0, 6, false, false);
 
     /** BASIL's SOMETHING wrapping round it: doubled over in its grip, lifted limp off the boards, set on its feet. */
-    static final FollowUpMotion.Clip WRAPPED = new FollowUpMotion.Maker().rest(0, FALLEN)
-            .pass(9, pose().torso(0.62F, 0, 0).head(0.62F, 0, 0).lArm(-0.72F, 0.42F, -0.1F, 1.3F).rArm(-0.72F, -0.42F, 0.1F, 1.3F)
-                    .lLeg(-1.45F, -0.1F, -0.12F, 0.9F).rLeg(-1.45F, 0.1F, 0.1F, 1.1F))
+    static final FollowUpMotion.Clip WRAPPED = new FollowUpMotion.Maker().rest(0, WEARY)
+            .pass(9, pose().torso(0.66F, 0, 0).head(0.62F, 0, 0).lArm(-0.72F, 0.42F, -0.1F, 1.3F).rArm(-0.72F, -0.42F, 0.1F, 1.3F)
+                    .lLeg(-0.75F, -0.06F, -0.1F, 1.3F).rLeg(-0.3F, 0.06F, 0.1F, 1.05F))
             .rest(22, pose().torso(0.12F, 0, 0).head(0.72F, 0, 0.1F).lArm(0.22F, 0, -0.5F, 0.12F).rArm(0.22F, 0, 0.5F, 0.12F)
                     .lLeg(-0.38F, 0, -0.05F, 0.55F).rLeg(-0.18F, 0, 0.05F, 0.3F).root(0, 0.32F, 0).ground(0))
             .pass(34, pose().torso(0.36F, 0, 0).head(0.46F, 0, 0).lArm(-0.2F, 0, -0.28F, 0.3F).rArm(-0.2F, 0, 0.28F, 0.3F)
                     .lLeg(-0.36F, 0, -0.05F, 0.6F).rLeg(0.2F, 0, 0.05F, 0.45F))
-            .rest(StrangerDuel.WRAPS, pose().head(0.18F, 0, 0)).clip(StrangerDuel.WRAPS, 0, 6, false, false);
+            .rest(StrangerDuel.WRAPS, WEARY).clip(StrangerDuel.WRAPS, 0, 6, false, false);
 }

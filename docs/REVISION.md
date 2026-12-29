@@ -3320,3 +3320,39 @@ transparencia en esa pelea para que se pueda poner encima de las barras de vida 
 - FRENZY runs where OMORI looks and takes no key to stop: going south it would leave the playground by the path it came
   by and the fight would start over. Its run now stops at the playground's south end. One of the three driven or thrown
   out of the playground (its last cut throws six blocks) glitches back onto it two seconds later.
+
+## STRANGER: OMORI's basic hits, and its second phase's parry, attack, tendril and stance (2026-12-29)
+
+The user: "podrias hacer que los golpes basicos de omori ignoren defensa pero hagan solo un 20% de su daño en vez de 3
+fijo a stranger [...] en la fase 2 stranger parreara un 20% menos de los golpes basicos y los golpes basicos de omori
+ahora le haran un 40% de su daño, pero ahora cuando haga parry stranger a un ataque de omori le gastara 15 de juice hara
+una animacion bloqueando temblando y con los 2 brazos y se empuje hacia atras con particulas del suelo en los pies, en
+los golpes basicos de stranger que se deben parrear por el jugador omori ahora stranger hara otra animacion tembrando y
+mas cansado pero a mas velocidad que vendra acompañada de un segundo parry a un ataque que hara el something de basil
+con un tentaculo con un 25% de provabilidad, si este segundo ataque no se parrea hara algo de daño y empujara al
+objetivo como unos bloques de distancia" and "que en la animacion de entrada a la fase 2 de stranger no niegue con la
+cabeza y mientras dice que esta cansado se levante, y ahora su animacion idle y de movimiento sera con los brazos
+colgando y la cabeza hacia un lado para mostrar que esta cansado".
+
+- OMORI's basic knife hits on STRANGER (STABBING STANCE's stabs too) do not count its DEFENSE and deal 20 % of their
+  damage, 40 % in its second phase (before: at least 3 each). Everyone else keeps the least of 3.
+- Second phase: its parry of OMORI's hits 55 % of the time (75 % before), at 15 of its JUICE each (OMORI's parries of
+  its attack and of its tendril still cost it 5): the shears and its other arm thrown up crossed, trembling, knocked 1.2
+  blocks back on its heels, the boards' dust bursting from under them; OMORI is not knocked back. Parried in the middle
+  of its own swing, that swing is broken off and it swings again at once.
+- Its attack with the shears in this phase: a weary swing, trembling, its hit after 12 ticks (16 before), after each of
+  OMORI's parries faster still (down to 6).
+- A quarter of those attacks bring the SOMETHING's tendril after the shears' blow, parried or not: out of its flank, up
+  over its head, whipped down; a right click (a window of at most 8 ticks, narrowing with each parry) knocks it back, else
+  7 % of OMORI's HEART (about 8.4 % STRESSED OUT) and flung about 3.7 blocks, never off the stage (the knock is sent to
+  OMORI's client at once, as a player's hit is: left for the server's next tick, it went only half as far).
+- Its way into the phase: no shake of its head at "Please stop it..."; as it says "I'm so tired" it gets up (1.5 s) to
+  stand worn out (that line is not passed until it is nearly up), the camera drawing back off its face so that it is
+  seen getting up.
+- Standing and walking: hunched, its arms hanging, its head to one side, short dragging steps; its other motions come out
+  of that stance and go back into it.
+
+Decisions taken alone, to review: "un 20% menos" read as 20 points (75 % to 55 %; the other reading would be 60 %); the 15
+of its JUICE only when it parries; the counter after a parry in the middle of its swing cannot be parried by it; it does
+not parry while its knees give way; OMORI not knocked back by its parry in this phase; the tendril's numbers; its head
+kept to one side in its skills' poses too.

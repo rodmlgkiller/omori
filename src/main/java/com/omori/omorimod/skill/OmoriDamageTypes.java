@@ -63,6 +63,8 @@ public final class OmoriDamageTypes {
     public static final ResourceKey<DamageType> TULIPS = key("tulips");
     /** STRANGER's roses' thorns digging into one wrapped by them as they attack (stranger/Roses): after DEFENSE already. */
     public static final ResourceKey<DamageType> ROSE_THORNS = key("rose_thorns");
+    /** BASIL's SOMETHING's tendril lashing down with STRANGER (its second phase, stranger/StrangerDuel): after DEFENSE. */
+    public static final ResourceKey<DamageType> LASH = key("lash");
     /**
      * A blow of the clash with STRANGER (stranger/StrangerDuel): OMORI's slash across it, or its shears' stab. Exactly what
      * it says: no armor nor DEFENSE takes any of it away ({@link #EXACT}).
@@ -137,6 +139,12 @@ public final class OmoriDamageTypes {
     /** The thorns of {@code stranger}'s roses, wrapped round whom they hurt. */
     public static DamageSource roseThorns(Entity stranger) {
         return new DamageSource(stranger.level().registryAccess().registryOrThrow(Registries.DAMAGE_TYPE).getHolderOrThrow(ROSE_THORNS),
+                null, stranger);
+    }
+
+    /** The tendril of BASIL's SOMETHING round {@code stranger}: credited to it, but no blow of its hand's. */
+    public static DamageSource lash(Entity stranger) {
+        return new DamageSource(stranger.level().registryAccess().registryOrThrow(Registries.DAMAGE_TYPE).getHolderOrThrow(LASH),
                 null, stranger);
     }
 

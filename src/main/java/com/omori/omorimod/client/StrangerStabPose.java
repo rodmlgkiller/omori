@@ -97,6 +97,11 @@ public final class StrangerStabPose {
         if (t < 0) {
             return null;
         }
+        float raised = ease(t / RAISED) * (1 - ease((t - RAISED) / (IN - RAISED)));
+        return StrangerDuelClient.outOfWeary(model, entity, ageInTicks, Mth.clamp(raised + driven(t), 0, 1), () -> stabbing(model, t));
+    }
+
+    private static float[] stabbing(HumanoidModel<?> model, float t) {
         float raised = ease(t / RAISED) * (1 - ease((t - RAISED) / (IN - RAISED))), down = driven(t);
         float shake = down * Math.max(0, 1 - (t - IN) / 5) * Mth.sin(t * 2.6F) * 0.06F;
         // Over its head, then down in front of it, low.

@@ -14,6 +14,7 @@ import com.omori.omorimod.juice.JuiceUtil;
 import com.omori.omorimod.network.StrangerDuelPayload;
 import com.omori.omorimod.skill.OmoriDamageTypes;
 import net.minecraft.core.particles.ParticleTypes;
+import net.minecraft.network.protocol.game.ClientboundSetEntityMotionPacket;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvent;
@@ -68,15 +69,58 @@ public final class StrangerDuel {
      */
     public static final int PARRY_JUICE = 5, FASTEST = 8, NARROWEST = 4, LATE = 2;
 
+    /**
+     * Its second phase (the user, 2026-12-29: "en la fase 2 stranger parreara un 20% menos de los golpes basicos", "cuando
+     * haga parry stranger a un ataque de omori le gastara 15 de juice hara una animacion bloqueando temblando y con los 2
+     * brazos y se empuje hacia atras"): as often it turns a hit aside, braced; its JUICE then; the ticks of its brace, of
+     * them those it is pushed back over, and how far (blocks).
+     */
+    public static final float PARRY_CHANCE_DRY = PARRY_CHANCE - 0.2F;
+    public static final int PARRY_JUICE_DRY = 15, BRACE = 13, BRACE_SLIDES = 8;
+    public static final double BRACE_PUSH = 1.2;
+    /**
+     * ...and its own attack (the user: "temblando y mas cansado pero a mas velocidad"): its wind-up this share of the
+     * first phase's, no shorter than this.
+     */
+    public static final float FASTER_DRY = 0.75F;
+    public static final int FASTEST_DRY = 6;
+    /**
+     * ...one time in four with a second blow to turn aside (the user: "vendra acompañada de un segundo parry a un ataque que
+     * hara el something de basil con un tentaculo con un 25% de provabilidad"): its tendril rears up as the shears' blow is
+     * done with and lashes down ({@code LASH_WIND} ticks), turned aside by a right click in its last {@code LASH_WINDOW}
+     * at most; it draws back after; it reaches this far, and flings off about this far one it strikes.
+     */
+    public static final float LASH_CHANCE = 0.25F;
+    public static final int LASH_WIND = 16, LASH_WINDOW = 8, LASH_ENDS = 9;
+    public static final double LASH_REACH = 5.5, LASH_PUSH = 3.8;
+    /** Blocks a tick it steps back in as it swings again at once after a block, to within this of whom it swings at. */
+    private static final double LUNGE_STEP = 0.16, LUNGE_TO = 2.2;
+    /**
+     * Ticks it takes to get up off the boards to stand worn out, as it says its second line after the STAB; that line is
+     * not passed until it is nearly up.
+     */
+    public static final int RISES_WEARY = 30, SECOND_LINE_LEAST = 26;
+
     /** Its attack's ticks from its start to its hit, after {@code parried} of OMORI's parries: half a tick less each. */
     public static int windUp(int parried) {
         return Math.max(FASTEST, STRIKE - (parried + 1) / 2);
+    }
+
+    /** Its wind-up after {@code parried} of its attacks turned aside, faster in its second phase. */
+    public static int windUp(int parried, boolean dry) {
+        return dry ? Math.max(FASTEST_DRY, Math.round(windUp(parried) * FASTER_DRY)) : windUp(parried);
     }
 
     /** The last ticks of it in which a right click turns it aside: all of it at first, one less each parry. */
     public static int window(int parried) {
         return Math.max(NARROWEST, Math.min(STRIKE - parried, windUp(parried)));
     }
+
+    /** ...in its second phase no more than its faster wind-up. */
+    public static int window(int parried, boolean dry) {
+        return dry ? Math.min(window(parried), windUp(parried, true)) : window(parried);
+    }
+
     /** Ticks it reels, its attack turned aside. */
     public static final int REELS = 14;
     /** JUICE each of its skills takes. */
@@ -134,10 +178,12 @@ public final class StrangerDuel {
     private static final double THROW = 10, KICK = 3.5;
     private static final int DRIFT = 24;
 
-    public enum Act { NONE, STRIKE, REEL, GIVE, FALL, TIRED, HERBAL, RISE, CLASH, WIN, LOSE, LEAP, STABDOWN, FINALE }
+    public enum Act { NONE, STRIKE, REEL, BRACE, GIVE, FALL, TIRED, HERBAL, RISE, CLASH, WIN, LOSE, LEAP, STABDOWN, FINALE }
 
     /** For tests: how often it turns a hit aside instead ({@link #PARRY_CHANCE}); negative: as it does. */
     public static float chanceForTests = -1;
+    /** For tests: how often its second phase's attack brings the tendril instead ({@link #LASH_CHANCE}); negative: as it does. */
+    public static float lashForTests = -1;
 
     private Act act = Act.NONE;
     private int t;
@@ -161,13 +207,39 @@ public final class StrangerDuel {
     private int line, lineAt;
     /** The second clash's spots (OMORI on a knee, STRANGER over it) and the third's (OMORI's feet as it lies, STRANGER astride). */
     private Vec3 blockAt = Vec3.ZERO, bearAt = Vec3.ZERO, backTo = Vec3.ZERO, lie = Vec3.ZERO, astride = Vec3.ZERO;
+    /** Its brace's way back; whom it swings at again after it (null: nobody). */
+    private Vec3 braceAway = Vec3.ZERO;
+    @Nullable
+    private UUID again;
+    /** Its swing begun again after a brace, not to be blocked off again; whether this swing brings the tendril after. */
+    private boolean committed, lashes;
+    /** The tendril's lash (ticks into it; -1: none), and whom it is at. */
+    private int lash = -1;
+    @Nullable
+    private UUID lashAt;
+    /** For tests: the tendrils sent, turned aside, and landed. */
+    private int lashed, lashTurned, lashHit;
 
     public Act act() {
         return act;
     }
 
     public boolean busy() {
-        return act != Act.NONE;
+        return act != Act.NONE || lash >= 0;
+    }
+
+    /** Whether its tendril is lashing now. */
+    public boolean lashing() {
+        return lash >= 0;
+    }
+
+    /** For tests: its tendrils sent, turned aside and landed; whether this attack of its brings one after. */
+    public int[] lashesForTests() {
+        return new int[]{lashed, lashTurned, lashHit};
+    }
+
+    public boolean lashComingForTests() {
+        return lashes;
     }
 
     /** Whom it is at it with, or null. */
@@ -225,6 +297,7 @@ public final class StrangerDuel {
     void newFight() {
         parried = 0;
         broken = wrapped = false;
+        lashed = lashTurned = lashHit = 0;
     }
 
     public int round() {
@@ -274,9 +347,11 @@ public final class StrangerDuel {
             return false;
         }
         begin(Act.STRIKE, target);
-        windUp = windUp(parried);
+        committed = false;
+        windUp = windUp(parried, wrapped);
+        lashes = wrapped && self.getRandom().nextFloat() < (lashForTests >= 0 ? lashForTests : LASH_CHANCE);
         // (The client starts BASIL's attack over whom it strikes as this gets to it, as fast as its own.)
-        send(self, StrangerDuelPayload.STRIKE, target, window(parried), windUp);
+        send(self, StrangerDuelPayload.STRIKE, target, window(parried, wrapped), windUp);
         sound(self, SoundEvents.SHEEP_SHEAR, 0.7F, 1.4F * STRIKE / windUp);
         return true;
     }
@@ -290,19 +365,88 @@ public final class StrangerDuel {
         target.hurt(self.damageSources().playerAttack(self), 1);
     }
 
-    /** {@code player} right clicked: its attack turned aside, if it was coming at it. */
+    /** {@code player} right clicked: its attack turned aside (its shears' or its tendril's), if it was coming at it. */
     void playerParry(StrangerPlayer self, ServerPlayer player) {
-        if (act != Act.STRIKE || t >= windUp + LATE || !player.getUUID().equals(other) || !JuiceUtil.isOmori(player)) {
+        if (!JuiceUtil.isOmori(player)) {
             return;
         }
-        turns++;
-        parried++;
-        parryCost(self);
-        OmoriBattle.goesOn(player);
-        send(self, StrangerDuelPayload.TURNED, player, 0, 0);
-        clang(self, contact(self, player), 16);
-        act = Act.REEL;
-        t = 0;
+        if (act == Act.STRIKE && t < windUp + LATE && player.getUUID().equals(other)) {
+            turns++;
+            parried++;
+            parryCost(self, PARRY_JUICE);
+            OmoriBattle.goesOn(player);
+            send(self, StrangerDuelPayload.TURNED, player, 0, 0);
+            clang(self, contact(self, player), 16);
+            act = Act.REEL;
+            t = 0;
+            if (lashes) {
+                lash(self, player);
+            }
+        } else if (lash >= 0 && lash < LASH_WIND + LATE && player.getUUID().equals(lashAt)) {
+            turns++;
+            parried++;
+            lashTurned++;
+            parryCost(self, PARRY_JUICE);
+            OmoriBattle.goesOn(player);
+            send(self, StrangerDuelPayload.LASH_TURNED, player, 0, 0);
+            // (Where the tendril meets its knife: just before it.)
+            Vec3 toward = self.position().subtract(player.position()).multiply(1, 0, 1);
+            clang(self, player.position().add(toward.lengthSqr() < 1e-4 ? Vec3.ZERO : toward.normalize().scale(0.7)).add(0, 1.15, 0), 16);
+            sound(self, SoundEvents.SLIME_BLOCK_BREAK, 1, 0.6F);
+            lash = -1;
+        }
+    }
+
+    // ---------------------------------------------------------------- its tendril (its second phase)
+
+    /** BASIL's SOMETHING's tendril rears up after its blow, at {@code target}. */
+    private void lash(StrangerPlayer self, ServerPlayer target) {
+        lashes = false;
+        lash = 0;
+        lashAt = target.getUUID();
+        lashed++;
+        send(self, StrangerDuelPayload.LASH, target, Math.min(LASH_WINDOW, window(parried)), LASH_WIND);
+        sound(self, "blackspace.se.se_bs_scare2", 0.35F, 1.5F);
+        sound(self, SoundEvents.SLIME_BLOCK_PLACE, 0.9F, 0.5F);
+    }
+
+    /** It comes down: {@code target} still within its reach, hurt and flung off. */
+    private void lashDown(StrangerPlayer self, @Nullable ServerPlayer target) {
+        if (target == null || !target.isAlive() || target.level() != self.level() || Math.abs(target.getY() - self.getY()) > 2.5) {
+            return;
+        }
+        Vec3 to = target.position().subtract(self.position()).multiply(1, 0, 1);
+        if (to.length() > LASH_REACH || !target.hurt(OmoriDamageTypes.lash(self), StrangerFight.hitOn(target, StrangerFight.LASH))) {
+            return;
+        }
+        lashHit++;
+        sound(self, SoundEvents.PLAYER_ATTACK_KNOCKBACK, 1, 0.6F);
+        // (Flung off, not past the edge of what it stands on.)
+        Vec3 away = to.lengthSqr() < 1e-4 ? Vec3.directionFromRotation(0, self.getYRot()) : to.normalize();
+        Vec3 end = StrangerFight.arena().toward(target.position(), target.position().add(away.scale(LASH_PUSH)));
+        double room = end.subtract(target.position()).multiply(1, 0, 1).length();
+        double speed = 0.75 * Mth.clamp(room / LASH_PUSH, 0.1, 1);
+        // (Sent at once, as Player#attack does: left for the next tick, the server's own tick of OMORI would have dragged it
+        // along the floor first, and it went half as far.)
+        Vec3 own = target.getDeltaMovement();
+        target.setDeltaMovement(away.x * speed, 0.36, away.z * speed);
+        target.connection.send(new ClientboundSetEntityMotionPacket(target));
+        target.hurtMarked = false;
+        target.setDeltaMovement(own);
+    }
+
+    private void lashTick(StrangerPlayer self) {
+        lash++;
+        ServerPlayer at = lashAt == null ? null : self.serverLevel().getServer().getPlayerList().getPlayer(lashAt);
+        if (lash == LASH_WIND - 2) {
+            sound(self, SoundEvents.PLAYER_ATTACK_SWEEP, 1.1F, 0.55F);
+        }
+        if (lash == LASH_WIND + LATE) {
+            lashDown(self, at);
+        }
+        if (lash >= LASH_WIND + LATE + LASH_ENDS) {
+            lash = -1;
+        }
     }
 
     // ---------------------------------------------------------------- its cocoon (StrangerCocoon)
@@ -313,19 +457,27 @@ public final class StrangerDuel {
      */
     boolean coversNow() {
         return switch (act) {
-            case NONE, STRIKE, REEL, GIVE, FALL, TIRED, RISE -> true;
+            case NONE, STRIKE, REEL, BRACE, GIVE, FALL, TIRED, RISE -> true;
             default -> false;
         };
     }
 
-    /** It covers itself: its attack broken off (and what was seen of it coming). */
+    /** It covers itself: its attack broken off (and what was seen of it coming), its tendril too. */
     void covers(StrangerPlayer self) {
-        if (act != Act.STRIKE && act != Act.REEL) {
+        if (act != Act.STRIKE && act != Act.REEL && act != Act.BRACE && lash < 0) {
             return;
         }
-        ServerPlayer at = other == null ? null : self.serverLevel().getServer().getPlayerList().getPlayer(other);
-        send(self, StrangerDuelPayload.STOP, at, 0, 0);
+        UUID at = other != null ? other : lashAt;
+        send(self, StrangerDuelPayload.STOP, at == null ? null : self.serverLevel().getServer().getPlayerList().getPlayer(at), 0, 0);
+        quiet();
+    }
+
+    /** Its attack, its brace and its tendril over, nothing of them left to come. */
+    private void quiet() {
         done();
+        lash = -1;
+        lashes = committed = false;
+        again = null;
     }
 
     // ---------------------------------------------------------------- hits on it
@@ -348,17 +500,79 @@ public final class StrangerDuel {
             clash(self, player);
             return true;
         }
-        if ((act == Act.NONE || act == Act.STRIKE || act == Act.GIVE) && (omori || SadFollowUps.armed(player))
-                && self.getRandom().nextFloat() < (chanceForTests >= 0 ? chanceForTests : PARRY_CHANCE)) {
-            parry(self, player);
+        // (Its second phase's: braced against it with both its arms, not as it is giving way, nor once it swings again.)
+        boolean free = wrapped ? act == Act.NONE || act == Act.BRACE || act == Act.STRIKE && !committed
+                : act == Act.NONE || act == Act.STRIKE || act == Act.GIVE;
+        if (free && (omori || SadFollowUps.armed(player))
+                && self.getRandom().nextFloat() < (chanceForTests >= 0 ? chanceForTests : wrapped ? PARRY_CHANCE_DRY : PARRY_CHANCE)) {
+            if (wrapped) {
+                brace(self, player);
+            } else {
+                parry(self, player);
+            }
             return true;
         }
         return false;
     }
 
+    /**
+     * Its second phase's parry: its shears and its other hand up before it, trembling, pushed back over the boards. A swing
+     * of its own broken off by it comes again at once, the faster for it.
+     */
+    private void brace(StrangerPlayer self, ServerPlayer player) {
+        parries++;
+        parryCost(self, PARRY_JUICE_DRY);
+        UUID swinging = act == Act.STRIKE && t < windUp + LATE ? other : act == Act.BRACE ? again : null;
+        Vec3 away = self.position().subtract(player.position()).multiply(1, 0, 1);
+        braceAway = away.lengthSqr() < 1e-4 ? Vec3.directionFromRotation(0, self.getYRot()).scale(-1) : away.normalize();
+        face(self, player.position());
+        begin(Act.BRACE, player);
+        again = swinging;
+        lashes = false;
+        send(self, StrangerDuelPayload.BRACE, player, 0, BRACE);
+        clang(self, contact(self, player), 18);
+        sound(self, SoundEvents.SHIELD_BLOCK, 0.9F, 0.65F);
+        sound(self, "blackspace.se.ft_sand", 1.0F, 0.6F);
+    }
+
+    /** Its brace: pushed back, then (if it was swinging) at it again. */
+    private void braceTick(StrangerPlayer self) {
+        if (t <= BRACE_SLIDES) {
+            float by = out(t / (float) BRACE_SLIDES) - out((t - 1) / (float) BRACE_SLIDES);
+            walk(self, self.position().add(braceAway.scale(BRACE_PUSH * by)));
+        }
+        if (t < BRACE || again != null && lash >= 0) {
+            return;
+        }
+        ServerPlayer at = again == null ? null : self.serverLevel().getServer().getPlayerList().getPlayer(again);
+        again = null;
+        done();
+        if (at != null && at.isAlive() && at.level() == self.level() && strike(self, at)) {
+            committed = true;
+        }
+    }
+
+    /** Back in at whom it swings at again, a step a tick while it winds up. */
+    private void lunge(StrangerPlayer self, ServerPlayer target) {
+        Vec3 to = target.position().subtract(self.position()).multiply(1, 0, 1);
+        double far = to.length();
+        if (far > LUNGE_TO) {
+            walk(self, self.position().add(to.scale(Math.min(LUNGE_STEP, far - LUNGE_TO) / far)));
+        }
+    }
+
+    /** Put a little further along, over what it stands on, not off it. */
+    private static void walk(StrangerPlayer self, Vec3 to) {
+        StrangerArena arena = StrangerFight.arena();
+        Vec3 at = arena.toward(self.position(), new Vec3(to.x, self.getY(), to.z));
+        double floor = arena.ground(at.x, at.z, self.getY());
+        self.setDeltaMovement(Vec3.ZERO);
+        self.setPos(at.x, Double.isNaN(floor) ? self.getY() : floor, at.z);
+    }
+
     private void parry(StrangerPlayer self, ServerPlayer player) {
         parries++;
-        parryCost(self);
+        parryCost(self, PARRY_JUICE);
         send(self, StrangerDuelPayload.PARRIED, player, 0, 0);
         clang(self, contact(self, player), 14);
         // (Pushed off a little.)
@@ -369,9 +583,9 @@ public final class StrangerDuel {
     }
 
     /** A parry, either way, takes of its JUICE. */
-    private static void parryCost(StrangerPlayer self) {
+    private static void parryCost(StrangerPlayer self, int takes) {
         Juice juice = JuiceUtil.get(self);
-        JuiceUtil.setAndSync(self, juice.withCurrent(Math.max(0, juice.current() - PARRY_JUICE)));
+        JuiceUtil.setAndSync(self, juice.withCurrent(Math.max(0, juice.current() - takes)));
     }
 
     /** Where their blades meet. */
@@ -402,7 +616,7 @@ public final class StrangerDuel {
     void collapse(StrangerPlayer self) {
         if (busy() && !held()) {
             send(self, StrangerDuelPayload.STOP, null, 0, 0);
-            done();
+            quiet();
         }
         exhaust();
     }
@@ -416,6 +630,7 @@ public final class StrangerDuel {
 
     private void clash(StrangerPlayer self, ServerPlayer player) {
         StrangerArena arena = StrangerFight.arena();
+        quiet();
         begin(Act.CLASH, player);
         weakClash = weak(self);
         // (Its head broken open already, it is one clash again: the STAB comes once.)
@@ -538,13 +753,22 @@ public final class StrangerDuel {
             stop(self);
             return;
         }
+        if (lash >= 0) {
+            lashTick(self);
+        }
         switch (act) {
             case STRIKE -> {
                 if (player != null && t < windUp) {
                     face(self, player.position());
+                    if (committed) {
+                        lunge(self, player);
+                    }
                 }
                 if (t == windUp + LATE) {
                     hit(self, player);
+                    if (lashes && player != null) {
+                        lash(self, player);
+                    }
                 }
                 if (t >= windUp + LATE + Math.max(4, Math.round(RECOVERS * windUp / (float) STRIKE))) {
                     done();
@@ -555,6 +779,7 @@ public final class StrangerDuel {
                     done();
                 }
             }
+            case BRACE -> braceTick(self);
             case GIVE -> {
                 if (t >= GIVES) {
                     next(Act.FALL);
@@ -565,7 +790,7 @@ public final class StrangerDuel {
                 if (t >= FALLS) {
                     next(Act.TIRED);
                     send(self, StrangerDuelPayload.TIRED, null, 0, TIRED);
-                    sound(self, "blackspace.se.se_bs_scare1", 0.25F, 0.6F);
+                    sound(self, "blackspace.se.se_bs_scare2", 0.25F, 0.6F);
                 }
             }
             case TIRED -> {
@@ -622,7 +847,7 @@ public final class StrangerDuel {
             }
             // (Its own heart, faster as STRANGER's strength grows.)
             if (t % Math.max(8, 18 - t / 14) == 0) {
-                sound(self, "blackspace.se.se_bs_scare1", 0.18F + t / 700F, 0.5F);
+                sound(self, "blackspace.se.se_bs_scare2", 0.18F + t / 700F, 0.5F);
             }
         }
         if (t > READY[round]) {
@@ -725,7 +950,7 @@ public final class StrangerDuel {
                 sound(self, SoundEvents.PLAYER_BIG_FALL, 1, 0.8F);
             }
             if (t == TACKLE_RAISE || t == TACKLE_RAISE + 8) {
-                sound(self, "blackspace.se.se_bs_scare1", 0.3F, 0.5F);
+                sound(self, "blackspace.se.se_bs_scare2", 0.3F, 0.5F);
             }
             if (t == TACKLE_STABS) {
                 sound(self, SoundEvents.PLAYER_ATTACK_SWEEP, 1.2F, 0.5F);
@@ -860,7 +1085,8 @@ public final class StrangerDuel {
 
     /** {@code player} read the finale's line: on to the next. */
     void confirm(StrangerPlayer self, ServerPlayer player) {
-        if (act == Act.FINALE && player.getUUID().equals(other) && (line == 1 || line == 2) && t - lineAt >= 10) {
+        if (act == Act.FINALE && player.getUUID().equals(other) && (line == 1 || line == 2)
+                && t - lineAt >= (line == 2 ? SECOND_LINE_LEAST : 10)) {
             nextLine(self, player);
         }
     }
@@ -1036,7 +1262,7 @@ public final class StrangerDuel {
     }
 
     void clear() {
-        done();
+        quiet();
         score = 0;
         healed = heals = weakClash = false;
     }

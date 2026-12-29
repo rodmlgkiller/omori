@@ -48,6 +48,11 @@ public final class OmoriArmor {
         if (formulaHit(entity, source)) {
             return damage;
         }
+        // (An OMORI's basic hit on STRANGER: its DEFENSE not counted, only its share of it gets through.)
+        if (entity instanceof com.omori.omorimod.headspace.StrangerPlayer
+                && com.omori.omorimod.item.KnifeRules.knifeHit(source, entity) != null) {
+            return damage * com.omori.omorimod.stranger.StrangerFight.basicShare();
+        }
         float armor = (float) uncapped(entity.getAttribute(Attributes.ARMOR));
         float toughness = (float) entity.getAttributeValue(Attributes.ARMOR_TOUGHNESS);
         float reduction = reduction(armor, toughness, damage);

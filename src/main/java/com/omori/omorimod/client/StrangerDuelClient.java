@@ -20,6 +20,7 @@ import org.joml.Quaternionf;
 import org.joml.Vector3f;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.model.HumanoidModel;
+import net.minecraft.client.model.geom.ModelPart;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.particle.Particle;
 import net.minecraft.client.particle.TerrainParticle;
@@ -80,7 +81,9 @@ public final class StrangerDuelClient {
         ATTACK, STAGGER, PARRY, FALL, TIRED, REMEDY, RISE, BRACED, SHOVED, STAB_KICK, PUSHING, SLASH, STABBED,
         // (Under half its HEART: its second and third clashes, and what comes of the third.)
         LEAP, CAUGHT, BEARING, BLOCKING, TACKLE, TACKLED, PINNING, PINNED, PLUNGE, STABBED_DOWN, FURY, RECOILS, FALLEN,
-        AFTER, LOWERS, WRAPPED
+        AFTER, LOWERS, WRAPPED,
+        // (Its second phase: its parry, with both arms.)
+        GUARD
     }
 
     /** OMORI's motions of its second and third clashes (gone with it, when it is its own again). */
@@ -130,13 +133,26 @@ public final class StrangerDuelClient {
                     case BLOCKING -> StrangerMotion.blocking(t, -winning, v);
                     case PINNING -> StrangerMotion.pinning(t, -winning, strength(), v);
                     case PINNED -> StrangerMotion.pinned(t, -winning, StrangerMotion.struck(t, strength()), v);
-                    case FALLEN -> StrangerMotion.fallen(t, say, ticks - sayStart, v);
+                    case FALLEN -> {
+                        if (roseAt < start) {
+                            StrangerMotion.fallen(t, v);
+                        } else {
+                            // (Getting up as it says it is tired: from then, to the frame.)
+                            StrangerMotion.risen(t, ticks - roseAt + t - (ticks - start), v);
+                        }
+                    }
                     case AFTER -> StrangerMotion.after(t, v);
                     default -> StrangerMotion.pushing(t, -winning, v);
                 }
                 w = 1;
             } else {
                 clip.sample(Math.min(t, clip.length), v);
+                // (Worn out, it trembles through its attack and its parry.)
+                if (clip == StrangerMotion.ATTACK_WEARY) {
+                    StrangerMotion.strain(t, v);
+                } else if (clip == StrangerMotion.BRACE) {
+                    StrangerMotion.shudder(t, v);
+                }
                 w = clip == OMORI_PARRY ? t < 0 ? 0 : 1 - FollowUpMotion.ease(Mth.clamp((t - clip.length) / PARRY_BACK, 0, 1))
                         : clip.out > 0 ? clip.weight(t) : t < 0 ? 0 : clip.in > 0 ? FollowUpMotion.ease(t / clip.in) : 1;
             }
@@ -184,6 +200,14 @@ public final class StrangerDuelClient {
      */
     private static int parryUntil, parryFrom, parryOpens;
     private static boolean parryEarly;
+    /** Whether what comes is the tendril of BASIL's SOMETHING (after its shears); whom the swing coming is at, till when. */
+    private static boolean parryTendril;
+    private static int swingAt = -1, swingUntil;
+    /** STRANGER sliding back from its parry: which, till when, where it was a tick ago (the dust under its heels). */
+    private static int slider = -1, slideUntil;
+    private static Vec3 slidAt = Vec3.ZERO;
+    /** When STRANGER began to get up, saying it is tired (client ticks). */
+    private static int roseAt = -100000;
     private static int ownParryAt = -1000;
     private static boolean chasing, parrySent;
     private static int dust, parriesSent;
@@ -252,16 +276,51 @@ public final class StrangerDuelClient {
                 // (Its ticks to its hit, faster after each of OMORI's parries; value: the right click's window.)
                 int windUp = p.next();
                 float pace = com.omori.omorimod.stranger.StrangerDuel.STRIKE / (float) windUp;
-                start(stranger, Kind.ATTACK, StrangerMotion.ATTACK).pace = pace;
+                Entity striker = mc.level.getEntity(stranger);
+                start(stranger, Kind.ATTACK, striker instanceof LivingEntity living && weary(living)
+                        ? StrangerMotion.ATTACK_WEARY : StrangerMotion.ATTACK).pace = pace;
                 // (BASIL's attack over whom it strikes, its burst when the hit lands.)
                 SlashEffects.shears(other, pace);
+                swingAt = other;
+                swingUntil = ticks + windUp + 2;
                 face(stranger, other, windUp + 8);
                 if (mine && omori(me)) {
-                    parryFrom = ticks;
-                    parryUntil = ticks + windUp;
-                    parryOpens = parryUntil - Math.round(p.value());
-                    parrySent = false;
-                    parryEarly = false;
+                    expect(windUp, Math.round(p.value()), false);
+                }
+            }
+            case StrangerDuelPayload.BRACE -> {
+                start(stranger, Kind.GUARD, StrangerMotion.BRACE);
+                // (The knife's cut over it came with the swing, before this.)
+                SlashEffects.dropKnife(stranger);
+                // (Its own swing, if one was coming, broken off: nothing of it to parry.)
+                if (ticks < swingUntil) {
+                    SlashEffects.dropShears(swingAt);
+                    if (swingAt == me.getId() && !parryTendril) {
+                        parryUntil = 0;
+                    }
+                    swingUntil = 0;
+                }
+                face(stranger, other, p.next() + 4);
+                if (mc.level.getEntity(stranger) instanceof LivingEntity braced) {
+                    skid(mc.level, braced, mc.level.getEntity(other));
+                    slider = stranger;
+                    slideUntil = ticks + com.omori.omorimod.stranger.StrangerDuel.BRACE_SLIDES + 2;
+                    slidAt = braced.position();
+                }
+            }
+            case StrangerDuelPayload.LASH -> {
+                int windUp = p.next();
+                com.omori.omorimod.client.stranger.LashRenderer.start(stranger, other, windUp);
+                if (mine && omori(me)) {
+                    expect(windUp, Math.round(p.value()), true);
+                }
+            }
+            case StrangerDuelPayload.LASH_TURNED -> {
+                com.omori.omorimod.client.stranger.LashRenderer.turned(stranger);
+                start(other, Kind.PARRY, OMORI_PARRY);
+                if (mine) {
+                    parryUntil = 0;
+                    ownParryAt = ticks;
                 }
             }
             case StrangerDuelPayload.PARRIED -> {
@@ -290,6 +349,7 @@ public final class StrangerDuelClient {
                 score = p.value();
                 key = mark = presses = 0;
                 OVER.clear();
+                com.omori.omorimod.client.stranger.LashRenderer.clear(stranger);
                 round = p.next();
                 roundStart = ticks;
                 duelOmori = other;
@@ -350,6 +410,9 @@ public final class StrangerDuelClient {
                 say = p.next();
                 sayStart = ticks;
                 sayRead = false;
+                if (say == 2) {
+                    roseAt = ticks;
+                }
             }
             case StrangerDuelPayload.FINALE -> {
                 start(stranger, Kind.RECOILS, StrangerMotion.RECOILS);
@@ -487,6 +550,8 @@ public final class StrangerDuelClient {
         }
         PUSHED.clear();
         parryUntil = 0;
+        swingUntil = slideUntil = 0;
+        com.omori.omorimod.client.stranger.LashRenderer.clear(stranger);
         face(-1, -1, 0);
         heldUntil = 0;
         finaleStart = -1;
@@ -537,7 +602,43 @@ public final class StrangerDuelClient {
         }
         leaping(mc.level);
         stabbing();
+        sliding(mc.level);
         dripping(mc.level);
+    }
+
+    /** Its parry window on what is coming: {@code windUp} ticks away, open for the last {@code window} of them. */
+    private static void expect(int windUp, int window, boolean tendril) {
+        parryFrom = ticks;
+        parryUntil = ticks + windUp;
+        parryOpens = parryUntil - window;
+        parrySent = false;
+        parryEarly = false;
+        parryTendril = tendril;
+    }
+
+    /** Its heels dragging back over the boards as it parries: their dust behind them. */
+    private static void sliding(ClientLevel level) {
+        if (ticks > slideUntil || !(level.getEntity(slider) instanceof LivingEntity one)) {
+            return;
+        }
+        trail(level, one, one.position().subtract(slidAt).multiply(1, 0, 1));
+        slidAt = one.position();
+    }
+
+    /** As its parry takes the blow: the boards' dust bursting from under both its feet, away from {@code from}. */
+    private static void skid(ClientLevel level, LivingEntity one, @Nullable Entity from) {
+        Vec3 back = from == null ? Vec3.directionFromRotation(0, one.getYRot() + 180) : one.position().subtract(from.position()).multiply(1, 0, 1);
+        back = back.lengthSqr() < 1e-4 ? Vec3.directionFromRotation(0, one.getYRot() + 180) : back.normalize();
+        Vec3 side = new Vec3(-back.z, 0, back.x);
+        var random = level.random;
+        for (int foot = -1; foot <= 1; foot += 2) {
+            Vec3 at = one.position().add(side.scale(0.18 * foot)).add(back.scale(0.15));
+            for (int i = 0; i < 14; i++) {
+                double out = 0.03 + random.nextDouble() * 0.1, aside = foot * random.nextDouble() * 0.06 + (random.nextDouble() - 0.5) * 0.04;
+                dust(level, at.x + (random.nextDouble() - 0.5) * 0.2, at.y + 0.04, at.z + (random.nextDouble() - 0.5) * 0.2,
+                        back.x * out + side.x * aside, 0.04 + random.nextDouble() * 0.12, back.z * out + side.z * aside);
+            }
+        }
     }
 
     /** The boards' dust as STRANGER lands from its leap, takes OMORI off its feet, drives the shears down. */
@@ -720,6 +821,10 @@ public final class StrangerDuelClient {
         if (parryUntil == 0 || ticks > parryUntil || parrySent) {
             return;
         }
+        // (A second press of its parry of the shears is not the tendril's: it comes a moment after.)
+        if (parryTendril && ticks - parryFrom < 4) {
+            return;
+        }
         parrySent = true;
         if (ticks < parryOpens) {
             parryEarly = true;
@@ -773,6 +878,61 @@ public final class StrangerDuelClient {
         return MOVES.containsKey(entity.getId()) || OVER.containsKey(entity.getId());
     }
 
+    /** STRANGER in its second phase, worn out: its stance, under whatever it does. */
+    static boolean weary(LivingEntity entity) {
+        return com.omori.omorimod.headspace.StrangerPlayer.is(entity.getUUID()) && wrapped(entity, 0) > 0;
+    }
+
+    /** Its worn-out stance, on its own (DefeatClient's chain, nothing else posing it): its arm flung out as a skill is called. */
+    static float[] wearyPose(HumanoidModel<?> model, LivingEntity entity, float ageInTicks) {
+        float partial = ageInTicks - entity.tickCount;
+        float[] v = new float[CHANNELS];
+        float w = channels(entity, partial, v);
+        // (Its steps as it walks: shorter, dragging.)
+        model.rightLeg.xRot *= 0.75F;
+        model.leftLeg.xRot *= 0.75F;
+        float[] bends = FollowUpClient.posed(model, v, w, legs(entity, w, partial));
+        model.leftArm.xRot -= 1.4F * Mth.sin(entity.getAttackAnim(partial) * Mth.PI);
+        return bends;
+    }
+
+    /**
+     * Its skills' poses (StrangerStabPose's, StrangerSweepPose's) when it is worn out: out of its stance and back into it
+     * as they come and go ({@code k}: how much of them now).
+     */
+    static float[] outOfWeary(HumanoidModel<?> model, LivingEntity entity, float ageInTicks, float k, java.util.function.Supplier<float[]> skill) {
+        if (!weary(entity)) {
+            return skill.get();
+        }
+        float[] under = wearyPose(model, entity, ageInTicks);
+        ModelPart[] parts = {model.head, model.hat, model.body, model.rightArm, model.leftArm, model.rightLeg, model.leftLeg};
+        float[][] from = new float[parts.length][];
+        for (int i = 0; i < parts.length; i++) {
+            ModelPart part = parts[i];
+            from[i] = new float[]{part.xRot, part.yRot, part.zRot, part.x, part.y, part.z};
+        }
+        float[] over = skill.get();
+        for (int i = 0; i < parts.length; i++) {
+            ModelPart part = parts[i];
+            float[] a = from[i];
+            part.xRot = Mth.lerp(k, a[0], part.xRot);
+            part.yRot = Mth.lerp(k, a[1], part.yRot);
+            part.zRot = Mth.lerp(k, a[2], part.zRot);
+            part.x = Mth.lerp(k, a[3], part.x);
+            part.y = Mth.lerp(k, a[4], part.y);
+            part.z = Mth.lerp(k, a[5], part.z);
+        }
+        // (Its knees and elbows between the two; its arms still drawn bending.)
+        float[] bends = under.clone();
+        for (int i = 0; i < 4; i++) {
+            bends[i] = Mth.lerp(k, under[i], over == null ? 0 : over[i]);
+        }
+        for (int i = 5; i < bends.length; i++) {
+            bends[i] *= 1 - k;
+        }
+        return bends;
+    }
+
     /** Its channels now into {@code v}: how much of them shows (0: none). */
     private static float channels(Entity entity, float partial, float[] v) {
         Move move = MOVES.get(entity.getId()), over = OVER.get(entity.getId());
@@ -796,12 +956,26 @@ public final class StrangerDuelClient {
                 w = Math.max(w, more);
             }
         }
+        // (Worn out: out of that stance and back into it, not to and from standing straight.)
+        if (w < 1 && entity instanceof LivingEntity living && weary(living)) {
+            float[] base = new float[CHANNELS];
+            StrangerMotion.weary(ticks + partial, living.walkAnimation.position(partial), living.walkAnimation.speed(partial), base);
+            for (int c = 0; c < CHANNELS; c++) {
+                v[c] = Mth.lerp(Math.max(0, w), base[c], v[c]);
+            }
+            w = 1;
+        }
         return w;
     }
 
     /** How much of its legs' motion shows: all, but for OMORI's parry while it walks. */
     private static float legs(LivingEntity entity, float w, float partial) {
         Move move = MOVES.get(entity.getId());
+        if (weary(entity)) {
+            // (Its own steps as it walks; its motion's legs as it does one.)
+            float walking = Mth.clamp(entity.walkAnimation.speed(partial) * 3, 0, 1);
+            return Mth.lerp(move == null ? 0 : Mth.clamp(move.lastW, 0, 1), 1 - walking, 1);
+        }
         if (move != null && move.kind == Kind.PARRY) {
             return w * (1 - Mth.clamp(entity.walkAnimation.speed(partial) * 2, 0, 1));
         }
@@ -1155,8 +1329,15 @@ public final class StrangerDuelClient {
             return;
         }
         float closer = FollowUpMotion.ease((t - com.omori.omorimod.stranger.StrangerDuel.CLEAR_AT + partial) / 120F);
-        ChaseCamera.put(face, face.add(before.scale(0.85 - 0.15 * closer)).add(right.scale(0.75 - 0.1 * closer)).add(0, 0.15, 0),
-                face.add(right.scale(-0.04)).add(0, -0.06, 0));
+        Vec3 eye = face.add(before.scale(0.85 - 0.15 * closer)).add(right.scale(0.75 - 0.1 * closer)).add(0, 0.15, 0);
+        Vec3 look = face.add(right.scale(-0.04)).add(0, -0.06, 0);
+        // (As it says it is tired, drawn back off its face: it is seen getting up onto its feet.)
+        if (roseAt > finaleStart) {
+            float back = FollowUpMotion.ease((ticks - roseAt + partial) / 12F);
+            eye = eye.lerp(at.add(before.scale(2.2)).add(right.scale(0.9)).add(0, 1.15, 0), back);
+            look = look.lerp(at.add(0, 0.55, 0), back);
+        }
+        ChaseCamera.put(face, eye, look);
     }
 
     /**
@@ -1332,7 +1513,9 @@ public final class StrangerDuelClient {
 
     /** Its player read what it says after the STAB: on to the next. */
     static void readSaid() {
-        if (say > 0 && !sayRead && ticks - sayStart >= 10) {
+        // (A tick or two after what the server waits, its ticks and these not quite the same.)
+        int least = say == 2 ? com.omori.omorimod.stranger.StrangerDuel.SECOND_LINE_LEAST + 2 : 10;
+        if (say > 0 && !sayRead && ticks - sayStart >= least) {
             sayRead = true;
             PacketDistributor.sendToServer(new StrangerDuelInputPayload(StrangerDuelInputPayload.CONFIRM));
         }
@@ -1504,6 +1687,20 @@ public final class StrangerDuelClient {
     public static String overForTests(int entityId) {
         Move move = OVER.get(entityId);
         return move == null ? "" : move.kind.name().toLowerCase(java.util.Locale.ROOT);
+    }
+
+    /** For tests: whether that one stands worn out, and what its motion shows now (FollowUpMotion's channels). */
+    public static boolean wearyForTests(int entityId) {
+        return Minecraft.getInstance().level.getEntity(entityId) instanceof LivingEntity living && weary(living);
+    }
+
+    /** For tests: its channels now (FollowUpMotion's), all 0 if it is not there. */
+    public static float[] channelsForTests(int entityId) {
+        float[] v = new float[CHANNELS];
+        if (Minecraft.getInstance().level.getEntity(entityId) instanceof LivingEntity living) {
+            channels(living, 0, v);
+        }
+        return v;
     }
 
     /** For tests: its right click, as pressed. */

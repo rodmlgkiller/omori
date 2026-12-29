@@ -563,6 +563,8 @@ public final class DefeatClient {
                     : HappyClient.acting(entity) ? HappyClient.pose(model, entity, ageInTicks)
                     : WhiteSpaceChaseClient.involved(entity) ? WhiteSpaceChaseClient.pose(model, entity, ageInTicks)
                     : SomethingChaseClient.running(entity) ? SomethingChaseClient.pose(model, (LivingEntity) entity, ageInTicks)
+                    // (STRANGER worn out in its second phase, doing nothing else.)
+                    : StrangerDuelClient.weary(entity) ? StrangerDuelClient.wearyPose(model, entity, ageInTicks)
                     : SitClient.pose(model, entity, ageInTicks);
             if (bends == null) {
                 BENDS.remove(entity.getId());

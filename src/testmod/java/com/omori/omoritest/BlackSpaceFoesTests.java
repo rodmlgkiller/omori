@@ -827,23 +827,32 @@ final class BlackSpaceFoesTests {
         serverCheck(8, "...and OMORI pushed off a little", player -> player.position().distanceTo(from[0]) > 0.2);
         serverCheck(20, "...OMORI's attack at it kept the battle on, its ENERGY with it", player ->
                 com.omori.omorimod.battle.OmoriBattle.get(player).inCombat() && com.omori.omorimod.battle.OmoriBattle.energy(player) >= 3);
-        // The user's (2026-12-27): "que los golpes basicos de omori hagan como minimo 3 de daño". (Its parry off; OMORI's
-        // blow uncharged, a fraction of 1 past its armor; again if it misses.)
-        float[] least = new float[1];
-        serverCheck(20, "OMORI's hit, uncharged, takes 3 of its HEART for all its armor", player -> {
+        // The user's (2026-12-29): "que los golpes basicos de omori ignoren defensa pero hagan solo un 20% de su daño en
+        // vez de 3 fijo a stranger". (Its parry off; OMORI's blow uncharged, weak; again if it misses.)
+        float[] in = new float[1], gets = new float[1];
+        step(1, () -> net.neoforged.neoforge.common.NeoForge.EVENT_BUS.addListener(net.neoforged.bus.api.EventPriority.LOWEST, false,
+                net.neoforged.neoforge.event.entity.living.LivingIncomingDamageEvent.class, event -> {
+                    if (event.getEntity() instanceof com.omori.omorimod.headspace.StrangerPlayer) {
+                        in[0] = event.getAmount();
+                    }
+                }));
+        serverCheck(20, "OMORI's hit, uncharged: a fifth of it gets to its HEART, its DEFENSE aside", player -> {
             com.omori.omorimod.stranger.StrangerDuel.chanceForTests = 0;
             var stranger = ChurchStranger.standing();
-            for (int i = 0; i < 30 && least[0] == 0; i++) {
+            for (int i = 0; i < 30 && gets[0] == 0; i++) {
                 stranger.invulnerableTime = 0;
                 player.resetAttackStrengthTicker();
                 float before = stranger.getHealth();
                 player.attack(stranger);
-                least[0] = before - stranger.getHealth();
+                gets[0] = before - stranger.getHealth();
             }
-            LOGGER.info("[OMORITEST] OMORI's uncharged hit takes {} of STRANGER's HEART (armor {})", least[0], stranger.getArmorValue());
+            float want = (float) (in[0] * 0.2F * com.omori.omorimod.stats.EmotionEffects.damageTaken(
+                    com.omori.omorimod.emotion.EmotionUtil.get(stranger)));
+            LOGGER.info("[OMORITEST] OMORI's uncharged hit of {} takes {} of STRANGER's HEART (want {}, armor {})", in[0], gets[0], want,
+                    stranger.getArmorValue());
             stranger.setHealth(999);
             com.omori.omorimod.stranger.StrangerDuel.chanceForTests = 1;
-            return least[0] > 2.99F && least[0] < 3.01F;
+            return gets[0] > 0 && Math.abs(gets[0] - want) < 0.05F;
         });
         // Its attack, seen coming: OMORI's right click turns it aside.
         serverCheck(20, "(OMORI before it again)", player -> {
@@ -1201,6 +1210,8 @@ final class BlackSpaceFoesTests {
             StrangerFight.stillForTests = false;
             // (Its parry off: every hit below lands. Its own part further down.)
             com.omori.omorimod.stranger.StrangerDuel.chanceForTests = 0;
+            // (And no tendril after its cuts in its second phase: its own part.)
+            com.omori.omorimod.stranger.StrangerDuel.lashForTests = 0;
             // (And its cocoon: its own part.)
             com.omori.omorimod.stranger.StrangerCocoon.offForTests = true;
         });
@@ -3065,6 +3076,293 @@ final class BlackSpaceFoesTests {
         commands(1, "vastforest church reset", "blackspace @s reset", "effect clear @s");
     }
 
+    /**
+     * Its second phase, worn out (the user, 2026-12-29), a part of its own (-Psections=church_stranger_tired): OMORI's
+     * basic hits past its DEFENSE, 20% of them (40% in this phase); its parry with both arms, 15 of its JUICE, pushed
+     * back; its attack faster, then the SOMETHING's tendril, parried or flinging; how it stands and walks.
+     */
+    private static void strangersTired(Minecraft mc) {
+        section("church_stranger_tired");
+        onItsStage();
+        float[] in = new float[1];
+        step(1, () -> net.neoforged.neoforge.common.NeoForge.EVENT_BUS.addListener(net.neoforged.bus.api.EventPriority.LOWEST, false,
+                net.neoforged.neoforge.event.entity.living.LivingIncomingDamageEvent.class, event -> {
+                    if (event.getEntity() instanceof com.omori.omorimod.headspace.StrangerPlayer) {
+                        in[0] = event.getAmount();
+                    }
+                }));
+        serverCheck(10, "(OMORI before it)", player -> {
+            facing(player, 2);
+            return true;
+        });
+        serverCheck(30, "...OMORI's basic hit on it: a fifth of it, its DEFENSE not counted", player -> takes(player, in, 0.2F));
+
+        step(1, StrangerFight::dryForTests);
+        step(10, () -> {
+            float[] v = com.omori.omorimod.client.StrangerDuelClient.channelsForTests(strangerId(mc));
+            check("...in its second phase it stands worn out, its SOMETHING round it",
+                    com.omori.omorimod.client.StrangerDuelClient.wearyForTests(strangerId(mc))
+                            && com.omori.omorimod.client.StrangerWounds.wrapForTests());
+            check("...hunched, its arms hanging, its head to one side", v[com.omori.omorimod.client.FollowUpMotion.TORSO_PITCH] > 0.15F
+                    && Math.abs(v[com.omori.omorimod.client.FollowUpMotion.L_ARM_PITCH] + 0.23F) < 0.25F
+                    && v[com.omori.omorimod.client.FollowUpMotion.HEAD_ROLL] > 0.3F);
+        });
+        commands(1, "gamemode creative");
+        step(1, () -> mc.options.hideGui = true);
+        serverCheck(1, "(its stance, before it)", player -> {
+            viewOf(player, 0.2, 2.6, 0.15, 10);
+            return true;
+        });
+        step(30, () -> screenshot("omoritest_tired_idle_front.png"));
+        serverCheck(1, "(its left side)", player -> {
+            viewOf(player, 2.6, 0.2, 0.15, 10);
+            return true;
+        });
+        step(20, () -> screenshot("omoritest_tired_idle_side.png"));
+        serverCheck(1, "(behind it)", player -> {
+            viewOf(player, 0.8, -2.4, 0.25, 12);
+            return true;
+        });
+        step(20, () -> screenshot("omoritest_tired_idle_back.png"));
+        // Walking: moved along a little each tick (its brain held still), seen from its side.
+        serverCheck(1, "(its side, to see it walk)", player -> {
+            var stranger = ChurchStranger.standing();
+            Vec3 way = towardMiddle(stranger.position());
+            stranger.setYRot(yawTo(way));
+            stranger.setYHeadRot(yawTo(way));
+            stranger.yBodyRot = yawTo(way);
+            viewOf(player, 3.4, 1.2, 0.2, 10);
+            return true;
+        });
+        step(20, () -> {
+        });
+        for (int i = 0; i < 26; i++) {
+            step(1, () -> withServerPlayer(player -> {
+                var stranger = ChurchStranger.standing();
+                stranger.setPos(stranger.position().add(Vec3.directionFromRotation(0, stranger.getYRot()).scale(0.1)));
+            }));
+            if (i == 12 || i == 17) {
+                int frame = i;
+                step(0, () -> screenshot("omoritest_tired_walk_" + frame + ".png"));
+            }
+        }
+        commands(1, "gamemode survival");
+        step(1, () -> mc.options.hideGui = false);
+        serverCheck(10, "(OMORI before it)", player -> {
+            facing(player, 2);
+            return true;
+        });
+        serverCheck(30, "...in its second phase two fifths of OMORI's hit get to it", player -> takes(player, in, 0.4F));
+
+        // Its parry: both arms, 15 of its JUICE, pushed back, the boards' dust under its feet.
+        int[] juice = new int[1], dust = new int[1];
+        Vec3[] stood = new Vec3[1];
+        serverCheck(10, "(its parry sure; OMORI before it)", player -> {
+            com.omori.omorimod.stranger.StrangerDuel.chanceForTests = 1;
+            facing(player, 2);
+            return true;
+        });
+        serverCheck(30, "...parried: no hit, 15 of its JUICE", player -> {
+            var stranger = ChurchStranger.standing();
+            juice[0] = JuiceUtil.get(stranger).current();
+            stood[0] = stranger.position();
+            stranger.invulnerableTime = 0;
+            dust[0] = com.omori.omorimod.client.StrangerDuelClient.dustForTests();
+            player.attack(stranger);
+            return stranger.getHealth() == 999 && StrangerFight.duel().act() == com.omori.omorimod.stranger.StrangerDuel.Act.BRACE
+                    && JuiceUtil.get(stranger).current() == juice[0] - 15;
+        });
+        step(3, () -> {
+            check("...seen: both its arms up, trembling", "guard".equals(move(mc)));
+            screenshot("omoritest_tired_brace1.png");
+        });
+        step(4, () -> screenshot("omoritest_tired_brace2.png"));
+        serverCheck(6, "...pushed back over the boards, their dust from under its feet", player ->
+                ChurchStranger.standing().position().distanceTo(stood[0]) > 0.8
+                        && com.omori.omorimod.client.StrangerDuelClient.dustForTests() > dust[0] + 20);
+        commands(10, "gamemode creative");
+        step(1, () -> mc.options.hideGui = true);
+        serverCheck(1, "(before it)", player -> {
+            viewOf(player, 0.1, 2.4, 0, 8);
+            return true;
+        });
+        serverCheck(20, "(its parry again)", player -> {
+            var stranger = ChurchStranger.standing();
+            stranger.invulnerableTime = 0;
+            player.attack(stranger);
+            return StrangerFight.duel().act() == com.omori.omorimod.stranger.StrangerDuel.Act.BRACE;
+        });
+        serverCheck(1, "(seen from its side)", player -> {
+            viewOf(player, 3.0, 0.3, 0.2, 10);
+            return true;
+        });
+        step(3, () -> screenshot("omoritest_tired_brace_side1.png"));
+        step(4, () -> screenshot("omoritest_tired_brace_side2.png"));
+        // In the middle of its swing: broken off, and back in at once.
+        commands(10, "gamemode survival");
+        step(1, () -> mc.options.hideGui = false);
+        serverCheck(20, "(its attack coming at OMORI)", player -> {
+            facing(player, 2.2);
+            return StrangerFight.strikeForTests(player);
+        });
+        serverCheck(4, "...OMORI's knife in its swing: parried, the swing broken off", player -> {
+            var stranger = ChurchStranger.standing();
+            stranger.invulnerableTime = 0;
+            player.attack(stranger);
+            return StrangerFight.duel().act() == com.omori.omorimod.stranger.StrangerDuel.Act.BRACE;
+        });
+        serverUntil(20, "...and back in at once", player -> StrangerFight.duel().act() == com.omori.omorimod.stranger.StrangerDuel.Act.STRIKE);
+        until(10, "...OMORI's to parry", com.omori.omorimod.client.StrangerDuelClient::promptForTests);
+        until(20, "(its window)", () -> com.omori.omorimod.client.StrangerDuelClient.opensInForTests() <= 0);
+        step(1, com.omori.omorimod.client.StrangerDuelClient::rightClickForTests);
+        serverUntil(10, "...turned aside", player -> StrangerFight.duel().act() == com.omori.omorimod.stranger.StrangerDuel.Act.REEL);
+        step(1, () -> check("...its attack faster: 12 ticks with none of OMORI's parries, its window no longer",
+                com.omori.omorimod.stranger.StrangerDuel.windUp(0, true) == 12 && com.omori.omorimod.stranger.StrangerDuel.window(0, true) <= 12));
+        // Its attack, seen from behind OMORI.
+        step(40, () -> mc.options.setCameraType(net.minecraft.client.CameraType.THIRD_PERSON_BACK));
+        serverCheck(20, "(its attack, seen)", player -> {
+            facing(player, 2.2);
+            return StrangerFight.strikeForTests(player);
+        });
+        step(3, () -> screenshot("omoritest_tired_attack1.png"));
+        step(5, () -> screenshot("omoritest_tired_attack2.png"));
+        step(3, () -> screenshot("omoritest_tired_attack3.png"));
+        step(2, () -> screenshot("omoritest_tired_attack4.png"));
+        step(1, () -> mc.options.setCameraType(net.minecraft.client.CameraType.FIRST_PERSON));
+
+        // Its SOMETHING's tendril after its shears, parried.
+        int[] before = new int[1];
+        serverCheck(40, "(OMORI before it, the tendril sure)", player -> {
+            com.omori.omorimod.stranger.StrangerDuel.chanceForTests = 0;
+            com.omori.omorimod.stranger.StrangerDuel.lashForTests = 1;
+            facing(player, 2.5);
+            before[0] = StrangerFight.duel().lashesForTests()[1];
+            return StrangerFight.strikeForTests(player);
+        });
+        until(20, "(the shears' window)", () -> com.omori.omorimod.client.StrangerDuelClient.promptForTests()
+                && com.omori.omorimod.client.StrangerDuelClient.opensInForTests() <= 0);
+        step(1, com.omori.omorimod.client.StrangerDuelClient::rightClickForTests);
+        until(10, "...and its SOMETHING's tendril comes: a second parry", () -> com.omori.omorimod.client.StrangerDuelClient.promptForTests()
+                && com.omori.omorimod.client.stranger.LashRenderer.reachForTests() > 0);
+        step(4, () -> screenshot("omoritest_tired_lash_rear.png"));
+        step(3, () -> screenshot("omoritest_tired_lash_coil.png"));
+        until(20, "(its window)", () -> com.omori.omorimod.client.StrangerDuelClient.opensInForTests() <= 0);
+        step(1, com.omori.omorimod.client.StrangerDuelClient::rightClickForTests);
+        step(2, () -> screenshot("omoritest_tired_lash_turned.png"));
+        serverCheck(1, "...the tendril parried", player -> StrangerFight.duel().lashesForTests()[1] == before[0] + 1);
+        step(3, () -> {
+            check("...OMORI's knife up into it", "parry".equals(com.omori.omorimod.client.StrangerDuelClient.moveForTests(mc.player.getId())));
+            screenshot("omoritest_tired_lash_recoil.png");
+        });
+        // Left to land: it hurts and flings OMORI.
+        float[] hp = new float[1];
+        Vec3[] was = new Vec3[1];
+        serverCheck(40, "(again, left to land)", player -> {
+            facing(player, 2.5);
+            before[0] = StrangerFight.duel().lashesForTests()[2];
+            return StrangerFight.strikeForTests(player);
+        });
+        until(20, "(the shears' window)", () -> com.omori.omorimod.client.StrangerDuelClient.promptForTests()
+                && com.omori.omorimod.client.StrangerDuelClient.opensInForTests() <= 0);
+        step(1, com.omori.omorimod.client.StrangerDuelClient::rightClickForTests);
+        serverUntil(10, "(the tendril coming)", player -> {
+            hp[0] = player.getHealth();
+            was[0] = player.position();
+            return StrangerFight.duel().lashing();
+        });
+        // (Seen from its right, its tendril's side.)
+        step(1, () -> {
+            var stranger = (net.minecraft.world.entity.LivingEntity) mc.level.getEntity(strangerId(mc));
+            mc.options.hideGui = true;
+            cameraAt(sideOf(stranger, 4.6, 2.1, 1.1), sideOf(stranger, 0, 1.3, 1.1));
+        });
+        step(4, () -> screenshot("omoritest_tired_lash3p_rear.png"));
+        step(5, () -> screenshot("omoritest_tired_lash3p_coil.png"));
+        step(4, () -> screenshot("omoritest_tired_lash3p_whip.png"));
+        step(3, () -> screenshot("omoritest_tired_lash3p_hit.png"));
+        step(5, () -> screenshot("omoritest_tired_lash3p_after.png"));
+        // (OMORI's own eyes again first: a client only tells the server where it is while its player is its camera.)
+        step(1, () -> {
+            cameraAt(null, null);
+            mc.options.hideGui = false;
+        });
+        serverCheck(20, "...left to land: some damage, OMORI flung blocks off, still on the stage", player -> {
+            double flung = player.position().distanceTo(was[0]);
+            LOGGER.info("[OMORITEST] the tendril takes {} of OMORI's HEART and flings it {} blocks", hp[0] - player.getHealth(), flung);
+            return player.getHealth() < hp[0] && flung > 1.5 && StrangerFight.stage().inflate(0, 4, 0).contains(player.position())
+                    && StrangerFight.duel().lashesForTests()[2] == before[0] + 1;
+        });
+        // Its skills from its worn-out stance, and back into it: OMORI a few blocks off, unhurtable; seen from its side.
+        int[] calls = new int[2];
+        serverCheck(30, "(OMORI off from it, unhurtable)", player -> {
+            com.omori.omorimod.stranger.StrangerDuel.lashForTests = 0;
+            player.getAbilities().invulnerable = true;
+            player.onUpdateAbilities();
+            facing(player, 6);
+            calls[0] = StrangerFight.callsForTests()[2];
+            calls[1] = StrangerFight.callsForTests()[4];
+            return true;
+        });
+        step(10, () -> {
+            var stranger = (net.minecraft.world.entity.LivingEntity) mc.level.getEntity(strangerId(mc));
+            mc.options.hideGui = true;
+            cameraAt(sideOf(stranger, 4.2, 1.8, 1.0), sideOf(stranger, 0, 1.1, 1.0));
+        });
+        serverCheck(1, "(its gladioli)", player -> {
+            StrangerFight.gladiusForTests();
+            StrangerFight.stillForTests = false;
+            return true;
+        });
+        serverUntil(80, "...its gladioli cast from there", player -> StrangerFight.callsForTests()[2] == calls[0] + 1);
+        step(2, () -> screenshot("omoritest_tired_gladius1.png"));
+        step(6, () -> screenshot("omoritest_tired_gladius2.png"));
+        step(8, () -> screenshot("omoritest_tired_gladius3.png"));
+        step(10, () -> screenshot("omoritest_tired_gladius4.png"));
+        serverCheck(30, "(its tulips)", player -> {
+            StrangerFight.tulipsForTests();
+            return true;
+        });
+        // (Long enough: its second phase sometimes calls its vines on the heels of another skill, and they shoot first.)
+        serverUntil(600, "...and its tulips", player -> StrangerFight.callsForTests()[4] > calls[1]);
+        step(1, () -> {
+            var stranger = (net.minecraft.world.entity.LivingEntity) mc.level.getEntity(strangerId(mc));
+            cameraAt(sideOf(stranger, 4.2, 1.8, 1.0), sideOf(stranger, 0, 1.1, 1.0));
+        });
+        step(2, () -> screenshot("omoritest_tired_tulips1.png"));
+        step(8, () -> screenshot("omoritest_tired_tulips2.png"));
+        serverCheck(1, "(held still again)", player -> {
+            StrangerFight.stillForTests = true;
+            player.getAbilities().invulnerable = false;
+            player.onUpdateAbilities();
+            return true;
+        });
+        step(1, () -> cameraAt(null, null));
+        step(1, () -> {
+            com.omori.omorimod.stranger.StrangerDuel.chanceForTests = -1;
+            com.omori.omorimod.stranger.StrangerDuel.lashForTests = -1;
+            StrangerFight.stillForTests = false;
+            StrangerFight.holdForTests = false;
+            mc.options.hideGui = false;
+        });
+        commands(1, "gamemode survival", "execute in minecraft:overworld run tp @s 1000.5 -60 1000.5 0 0");
+        commands(1, "vastforest church reset", "blackspace @s reset", "effect clear @s");
+    }
+
+    /** OMORI's charged hit on STRANGER: whether {@code share} of it (and of its emotion) gets to it, its DEFENSE aside. */
+    private static boolean takes(net.minecraft.server.level.ServerPlayer player, float[] in, float share) {
+        var stranger = ChurchStranger.standing();
+        stranger.invulnerableTime = 0;
+        stranger.setHealth(999);
+        in[0] = 0;
+        player.attack(stranger);
+        float took = 999 - stranger.getHealth();
+        float want = (float) (in[0] * share * com.omori.omorimod.stats.EmotionEffects.damageTaken(
+                com.omori.omorimod.emotion.EmotionUtil.get(stranger)));
+        LOGGER.info("[OMORITEST] OMORI's hit of {} takes {} of its HEART (want {})", in[0], took, want);
+        stranger.setHealth(999);
+        return in[0] > 5 && Math.abs(took - want) < 0.05F;
+    }
+
     /** OMORI before it, both whole but it at 400 of 999, its knees about to give way. */
     private static void underHalf() {
         serverCheck(20, "(under half its HEART; its knees again, OMORI before it)", player -> {
@@ -3278,10 +3576,22 @@ final class BlackSpaceFoesTests {
         });
         step(1, () -> shot("fallen"));
         until(60, "it says \"Please stop it...\"", () -> com.omori.omorimod.client.StrangerDuelClient.saidForTests() == 1);
-        step(30, () -> shot("line1"));
+        float[] yaw = new float[1];
+        step(8, () -> yaw[0] = com.omori.omorimod.client.StrangerDuelClient.channelsForTests(strangerId(mc))[com.omori.omorimod.client.FollowUpMotion.HEAD_YAW]);
+        step(5, () -> check("...its head still, not shaking it", Math.abs(com.omori.omorimod.client.StrangerDuelClient
+                .channelsForTests(strangerId(mc))[com.omori.omorimod.client.FollowUpMotion.HEAD_YAW] - yaw[0]) < 0.01F));
+        step(17, () -> shot("line1"));
         step(1, () -> com.omori.omorimod.client.StrangerDuelClient.pressForTests(org.lwjgl.glfw.GLFW.GLFW_KEY_SPACE));
         until(20, "read: \"I'm so tired\"", () -> com.omori.omorimod.client.StrangerDuelClient.saidForTests() == 2);
-        step(30, () -> shot("line2"));
+        step(7, () -> shot("rising1"));
+        step(8, () -> shot("rising2"));
+        step(8, () -> shot("rising3"));
+        step(9, () -> {
+            float[] v = com.omori.omorimod.client.StrangerDuelClient.channelsForTests(strangerId(mc));
+            check("...getting up as it says it is tired, to stand worn out", v[com.omori.omorimod.client.FollowUpMotion.TORSO_PITCH] < 0.45F
+                    && v[com.omori.omorimod.client.FollowUpMotion.L_LEG_PITCH] > -0.6F && v[com.omori.omorimod.client.FollowUpMotion.HEAD_ROLL] > 0.3F);
+            shot("line2");
+        });
         step(1, () -> com.omori.omorimod.client.StrangerDuelClient.pressForTests(org.lwjgl.glfw.GLFW.GLFW_KEY_SPACE));
         step(9, () -> {
             check("...BASIL's SOMETHING coming out round it", com.omori.omorimod.client.StrangerWounds.wrapForTests()
@@ -5749,6 +6059,7 @@ final class BlackSpaceFoesTests {
 
         strangersFight(mc);
         strangersPhaseTwo(mc);
+        strangersTired(mc);
         strangersTulips(mc);
         strangersDry(mc);
         strangersSunflowers(mc);

@@ -100,6 +100,10 @@ public final class StrangerSweepPose {
         if (t < 0) {
             return null;
         }
+        return StrangerDuelClient.outOfWeary(model, entity, ageInTicks, Mth.clamp(drawn(t) + swept(t), 0, 1), () -> sweeping(model, t));
+    }
+
+    private static float[] sweeping(HumanoidModel<?> model, float t) {
         float back = drawn(t), out = swept(t), rest = 1 - back - out;
         // The free hand (the shears are in its left): back and out to the side, then low across before it.
         model.rightArm.xRot = model.rightArm.xRot * rest + 0.55F * back - 0.95F * out;

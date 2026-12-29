@@ -117,6 +117,22 @@ public final class BasilSomethingRound {
         pose.popPose();
     }
 
+    /**
+     * One of its tendrils whipping out at someone (the user, 2026-12-29: "un ataque que hara el something de basil con un
+     * tentaculo"): along {@code way} (the drawing's pixels from the middle of the hips, on the world's own axes, y up),
+     * {@code reach} of it out, {@code thick} at its root; its cubes into {@code buffers}.
+     */
+    public static void lash(MultiBufferSource buffers, PoseStack pose, float time, float[][] way, float thick, float reach) {
+        BasilSomethingRound round = new BasilSomethingRound(pose, time, 1);
+        float[][] points = new float[way.length][];
+        for (int i = 0; i < way.length; i++) {
+            points[i] = point(way[i][0], way[i][1], way[i][2]);
+        }
+        round.model.reach = reach;
+        round.model.cubes = buffers.getBuffer(com.omori.omorimod.client.Cubes.type());
+        round.model.tendril(points, thick, 5, false);
+    }
+
     /** Draws {@code what} as big as the body of it is yet: small within STRANGER, swelling out to its own size. */
     private void swelling(Runnable what) {
         float size = 0.15F + 0.85F * ease((grown - 0.1F) / 0.85F);

@@ -88,10 +88,13 @@ public final class StrangerFight {
      * Of the HEART of an OMORI of that level, what one hit takes from it: a cut of the shears, a vine (each way it goes),
      * a cactus' prick, a gladiolus (nothing taken off it), its roses' thorns (each attack of one they wrap), a row of its
      * tulips coming up under one (each times STRESSED OUT's ATTACK: 12%, 7%, 6%, 18%, 5%, 8%); a petal of its sunflowers
-     * (5%).
+     * (5%); its second phase's tendril (8%).
      */
     public static final float SHEARS = 0.10F, VINE = 0.06F, CACTUS = 0.05F, GLADIUS = 0.15F, ROSE = 0.04F, TULIPS = 0.07F,
-            PETAL = 0.04F;
+            PETAL = 0.04F, LASH = 0.07F;
+    /** Of an OMORI's basic hit on it, its DEFENSE not counted: in its first phase, its second ({@link #basicShare}). */
+    private static final float BASIC_SHARE = 0.2F, BASIC_SHARE_DRY = 0.4F;
+
     /** How long one pricked or impaled bleeds (ticks: the user's 5 seconds). */
     public static final int BLEEDS = 100;
     /** Ticks: standing before it fights; with nobody there before it begins again; going to pieces once beaten. */
@@ -263,6 +266,14 @@ public final class StrangerFight {
         return DUEL.wrapped();
     }
 
+    /**
+     * How much of an OMORI's basic hit gets to it, its DEFENSE not counted (the user, 2026-12-29: "que los golpes basicos
+     * de omori ignoren defensa pero hagan solo un 20% de su daño en vez de 3 fijo a stranger"; in its second phase 40%).
+     */
+    public static float basicShare() {
+        return dry() ? BASIC_SHARE_DRY : BASIC_SHARE;
+    }
+
     /** Its second phase begins (StrangerDuel, its clash won and BASIL's SOMETHING round it): its plants wither. */
     static void withers(StrangerPlayer stranger) {
         if (brain != null) {
@@ -419,7 +430,8 @@ public final class StrangerFight {
             }
             if (DUEL.busy()) {
                 // (At its attack, or thrown off it, the time to its skills goes on.)
-                if (DUEL.act() == StrangerDuel.Act.STRIKE || DUEL.act() == StrangerDuel.Act.REEL) {
+                if (DUEL.act() == StrangerDuel.Act.STRIKE || DUEL.act() == StrangerDuel.Act.REEL
+                        || DUEL.act() == StrangerDuel.Act.BRACE || DUEL.lashing()) {
                     brain.waits();
                 }
                 return;

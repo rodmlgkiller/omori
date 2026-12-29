@@ -51,6 +51,13 @@ public record StrangerDuelPayload(int kind, int stranger, int other, float value
     public static final int PIN_STAB = 19;
     /** How it is now, {@code next}: {@link #BROKEN}, {@link #WRAPPED}. */
     public static final int STATE = 20;
+    /** Its second phase's parry of {@code other}'s hit: braced against it for {@code next} ticks, pushed back. */
+    public static final int BRACE = 21;
+    /**
+     * Its second phase's second blow at {@code other}: BASIL's SOMETHING's tendril, down in {@code next} ticks, turned
+     * aside by a right click in its last {@code value}; and that it was.
+     */
+    public static final int LASH = 22, LASH_TURNED = 23;
 
     /** {@link #STATE}: its right eye's side broken open; BASIL's SOMETHING round it. */
     public static final int BROKEN = 1, WRAPPED = 2;

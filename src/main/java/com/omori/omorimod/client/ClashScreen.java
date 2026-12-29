@@ -301,7 +301,8 @@ final class ClashScreen extends Screen {
             OmoriMessageBox.toBox(graphics, true);
         }
         OmoriMessageBox.draw(graphics, Component.literal("STRANGER"), text, typed, Math.min(1, since / 4F));
-        if (!side && typed >= length) {
+        // (Its second line read only once it is nearly up: StrangerDuel.SECOND_LINE_LEAST.)
+        if (!side && typed >= length && (said != 2 || since >= StrangerDuel.SECOND_LINE_LEAST + 2)) {
             // (Waiting to be read: a small arrow bobbing at its foot.)
             int ax = 580, ay = 84 + Math.round(3 * Mth.sin(since * 0.35F));
             for (int i = 0; i < 7; i++) {
