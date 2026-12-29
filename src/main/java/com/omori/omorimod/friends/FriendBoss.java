@@ -63,6 +63,8 @@ public abstract class FriendBoss extends GlitchingFoe {
     public Act forced;
     protected int actTicks;
     private int walkIn;
+    /** Ticks it has been out of the playground (FriendsFight brings it back). */
+    int lost;
     @Nullable
     private final ServerBossEvent bossBar;
     /** Client: when (its own tickCount) its act last changed. */

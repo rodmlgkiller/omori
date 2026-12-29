@@ -54,6 +54,13 @@ public final class FriendsFight {
     public static final int MAP = 464;
     /** The place (rows of tiles): from the hedge to the way out; how near its far end OMORI is met when it comes back. */
     private static final int FIRST_ROW = 16, LAST_ROW = 39, MET_ROW = 25;
+    /**
+     * FRENZY's run (and its drive) goes no further south than this row (client/friends/FriendsClient): past
+     * {@link #LAST_ROW} its OMORI would have left the fight, and it would start over in the middle of its follow-up.
+     */
+    public static final int RUNS_STOP_ROW = 38;
+    /** One of them driven or thrown out of the playground this long (a follow-up's) glitches back onto it (ticks). */
+    private static final int LOST_TICKS = 40;
     /** HERO whistling again before the fight (ticks): when he starts, when it is on. */
     public static final int REVEAL_WHISTLE = 6, REVEAL_TICKS = 50;
     /** Nobody in the fight this long (ticks; thrown down the way out by AUBREY? is not leaving): back to its start. */
@@ -199,8 +206,43 @@ public final class FriendsFight {
                 }
             }
         }
+        if (stage == Stage.FIGHT) {
+            bosses.forEach(FriendsFight::backIfLost);
+        }
         // (In turn, so that their bars are always in the same order.)
         bosses.forEach(b -> b.bar(fighters));
+    }
+
+    /**
+     * {@code boss} out of the playground (off its rows or past its sides) {@link #LOST_TICKS} glitches back to the nearest
+     * ground of it: its own walking keeps to {@link #ground}; FRENZY's drive and last throw do not.
+     */
+    private static void backIfLost(FriendBoss boss) {
+        HsMap map = Headspace.map(MAP);
+        double x = Headspace.tileX(MAP, boss.getX()), y = Headspace.tileY(MAP, boss.getZ());
+        boolean out = x < 0 || x >= map.width || y < FIRST_ROW + 1 || y >= LAST_ROW;
+        boss.lost = out && boss.isAlive() && !boss.isRemoved() && !boss.isNoAi() ? boss.lost + 1 : 0;
+        if (boss.lost <= LOST_TICKS) {
+            return;
+        }
+        boss.lost = 0;
+        Vec3 best = null;
+        for (int row = FIRST_ROW + 1; row < LAST_ROW; row++) {
+            for (int column = 0; column < map.width; column++) {
+                Vec3 at = BlackSpace.tileCentre(MAP, new int[]{column, row});
+                if (ground(at) && (best == null || at.distanceToSqr(boss.position()) < best.distanceToSqr(boss.position()))) {
+                    best = at;
+                }
+            }
+        }
+        if (best != null) {
+            boss.glitchBurst(14);
+            boss.getNavigation().stop();
+            boss.teleportTo(best.x, best.y, best.z);
+            boss.setDeltaMovement(Vec3.ZERO);
+            boss.glitchBurst(14);
+            boss.playSe("mari.glitch", 1.2F, 0.8F);
+        }
     }
 
     /** The three put where the scene left them, facing OMORI, whole. */

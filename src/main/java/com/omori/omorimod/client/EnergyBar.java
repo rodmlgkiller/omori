@@ -49,6 +49,8 @@ public final class EnergyBar {
     private static final float NUMBER_SCALE = 1.8F;
     private static final int MARGIN_PX = 4;
     private static final double MAX_WIDTH_SHARE = 0.6;
+    /** How solid it is over KEL?'s, AUBREY?'s and HERO?'s bars (the user's: "a un 50% de transparencia en esa pelea"). */
+    private static final float OVER_BARS_ALPHA = 0.5F;
 
     private EnergyBar() {
     }
@@ -60,13 +62,18 @@ public final class EnergyBar {
 
     /**
      * Whether its bar could be up where this client's player is: an OMORI, not in the fears' arenas, nor fighting KITE KID
-     * or ABBI, nor KEL?, AUBREY? and HERO? (the energy goes on, unseen; their bar is up there).
+     * or ABBI (the energy goes on, unseen; their bar is up there). Against KEL?, AUBREY? and HERO? it is up too, over
+     * their bars ({@link #alpha}): its follow-ups are used on them.
      */
     private static boolean here(LocalPlayer player) {
         return ClassUtil.hasClass(player, OmoriClassRules.OMORI) && !com.omori.omorimod.fear.FearArena.isIn(player.level())
                 && !com.omori.omorimod.stalker.SomethingChase.isIn(player.level())
-                && !com.omori.omorimod.client.kitekid.KiteKidClient.fightNear() && !com.omori.omorimod.client.friends.FriendsClient.fightNear()
-                && !AbyssClient.fighting();
+                && !com.omori.omorimod.client.kitekid.KiteKidClient.fightNear() && !AbyssClient.fighting();
+    }
+
+    /** How solid it is drawn now (and what is shown under it): half see-through where it lies over their three bars. */
+    public static float alpha() {
+        return com.omori.omorimod.client.friends.FriendsClient.fightNear() ? OVER_BARS_ALPHA : 1;
     }
 
     /** Whether this client's player's ENERGY bar is up now (in a fight, where it could be): its follow-ups can be used only then. */
@@ -77,9 +84,13 @@ public final class EnergyBar {
 
     /**
      * How far down it is (the screen's pixels): under the bar of the one fought, where there is one (WATERMELON's mimic, OMORI?,
-     * KING CRAWLER: the follow-ups are used against those; any of the red bars drawn just now, as STRANGER's).
+     * KING CRAWLER: the follow-ups are used against those; any of the red bars drawn just now, as STRANGER's). But with
+     * KEL?, AUBREY? and HERO? at the top, over their three (see-through: {@link #alpha}).
      */
     private static double top() {
+        if (com.omori.omorimod.client.friends.FriendsClient.fightNear()) {
+            return MARGIN_PX;
+        }
         boolean under = com.omori.omorimod.client.melon.MelonClient.fightNear() || com.omori.omorimod.client.twoside.BrokenMirrors.mirrorThere()
                 || com.omori.omorimod.client.crawler.CrawlerClient.fightNear() || Util.getMillis() - FearBossBars.lastDrawn < 200;
         return MARGIN_PX + (under ? 20 * Minecraft.getInstance().getWindow().getGuiScale() : 0);
@@ -124,6 +135,7 @@ public final class EnergyBar {
         pose.scale((float) (pixelScale / guiScale), (float) (pixelScale / guiScale), 1);
         RenderSystem.enableBlend();
         RenderSystem.defaultBlendFunc();
+        graphics.setColor(1, 1, 1, alpha());
 
         int bar = Math.min(energy / 2, BAR_COUNT - 1);
         graphics.blit(OmoriSprites.COMBAT, 0, 0, BAR_U, BAR_V + bar * BAR_STRIDE, BAR_W, BAR_H,
@@ -149,12 +161,17 @@ public final class EnergyBar {
         }
 
         Component number = Component.literal(String.format("%02d", energy));
+        // (Solid, and shadowed, where the bar is see-through: it says which follow-ups there is ENERGY for, and its box lies
+        // past their bars.)
+        boolean over = alpha() < 1;
+        graphics.setColor(1, 1, 1, 1);
         pose.pushPose();
         pose.translate(BOX_CENTER_X, BOX_CENTER_Y, 0);
         pose.scale(NUMBER_SCALE, NUMBER_SCALE, 1);
-        graphics.drawString(mc.font, number, -mc.font.width(number) / 2, -mc.font.lineHeight / 2 + 1, 0xFFFFFFFF, false);
+        graphics.drawString(mc.font, number, -mc.font.width(number) / 2, -mc.font.lineHeight / 2 + 1, 0xFFFFFFFF, over);
         pose.popPose();
 
         pose.popPose();
+        graphics.setColor(1, 1, 1, 1);
     }
 }

@@ -413,7 +413,8 @@ public final class WrathGame {
                 graphics.pose().pushPose();
                 graphics.pose().scale(1 / scale, 1 / scale, 1);
                 float y = (EnergyBar.bottom(graphics.guiWidth()) + 2 + 36 + 12) * scale;
-                value(graphics, mc.font, width / 2F + jitter(now, 5, 0.12F * u * fury()), y + jitter(now, 6, 0.12F * u * fury()), u * 0.3F, kept, 0.95F, 0);
+                value(graphics, mc.font, width / 2F + jitter(now, 5, 0.12F * u * fury()), y + jitter(now, 6, 0.12F * u * fury()), u * 0.3F, kept,
+                        0.95F * EnergyBar.alpha(), 0);
                 graphics.pose().popPose();
             }
             return;

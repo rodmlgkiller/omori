@@ -137,7 +137,8 @@ public final class StrangerDuelClient {
                 w = 1;
             } else {
                 clip.sample(Math.min(t, clip.length), v);
-                w = clip.out > 0 ? clip.weight(t) : t < 0 ? 0 : clip.in > 0 ? FollowUpMotion.ease(t / clip.in) : 1;
+                w = clip == OMORI_PARRY ? t < 0 ? 0 : 1 - FollowUpMotion.ease(Mth.clamp((t - clip.length) / PARRY_BACK, 0, 1))
+                        : clip.out > 0 ? clip.weight(t) : t < 0 ? 0 : clip.in > 0 ? FollowUpMotion.ease(t / clip.in) : 1;
             }
             if (from != null && t < BLEND) {
                 float k = FollowUpMotion.ease(t / BLEND);
@@ -150,6 +151,9 @@ public final class StrangerDuelClient {
         }
 
         boolean over() {
+            if (clip == OMORI_PARRY) {
+                return (ticks - start) * pace > clip.length + PARRY_BACK;
+            }
             // (One that holds its last pose waits for the next; not for ever.)
             return clip != null && (clip.out > 0 ? (ticks - start) * pace > clip.length + 1 : (ticks - start) * pace > clip.length + 400)
                     || clip == null && ticks - start > 1200;
@@ -219,6 +223,11 @@ public final class StrangerDuelClient {
     }
 
     private static final FollowUpMotion.Clip OMORI_PARRY = SadMotion.parry(SadFollowUps.PARRY_CUT, SadFollowUps.PARRY_TICKS);
+    /**
+     * Ticks OMORI takes, its parry done, to be back as it was: the clip ends in the guard of its DEFENSIVE RECOVERY's stance,
+     * which here is not to be kept (the user's: "que omori no este haciendo la animacion de parrear todo el rato").
+     */
+    private static final float PARRY_BACK = 5;
     private static final AngryOwnEyes.Take OWN_PARRY = SadOwnEyes.parry(SadFollowUps.PARRY_CUT, SadFollowUps.PARRY_TICKS);
     private static final ResourceLocation LAYER = OmoriSprites.rl("stranger_parry");
     /** client/SkillTargeting's two 11 x 15 mice: left button lit, then right button lit, 1 pixel apart. */

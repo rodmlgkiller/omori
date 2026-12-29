@@ -1376,7 +1376,9 @@ public final class HappyClient {
         } else if (rise == SET) {
             up = steersUp;
         }
-        me.setDeltaMovement(steers.x, up, steers.z);
+        // (In the friends' fight, not out of their playground.)
+        Vec3 way = com.omori.omorimod.client.friends.FriendsClient.keptIn(me, steers);
+        me.setDeltaMovement(way.x, up, way.z);
     }
 
     /** Its body and its eyes turned towards that one, at most that much (degrees). */

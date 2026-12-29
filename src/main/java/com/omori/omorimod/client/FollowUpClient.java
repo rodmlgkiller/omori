@@ -998,15 +998,18 @@ public final class FollowUpClient {
         int x = (graphics.guiWidth() - w) / 2, y = Math.round(EnergyBar.bottom(graphics.guiWidth())) + 2 + (READY_H - h) / 2;
         int tint = SkillWheelScreen.tint(ready, EmotionUtil.get(mc.player));
         RenderSystem.enableBlend();
-        graphics.setColor((tint >> 16 & 255) / 255F, (tint >> 8 & 255) / 255F, (tint & 255) / 255F, 1);
+        // (Half see-through with its bar, where that lies over the three's bars.)
+        float alpha = EnergyBar.alpha();
+        graphics.setColor((tint >> 16 & 255) / 255F, (tint >> 8 & 255) / 255F, (tint & 255) / 255F, alpha);
         graphics.blit(SkillWheelScreen.bubble(ready, EmotionUtil.get(mc.player)), x, y, w, h, 0, 0, SkillWheelScreen.BUBBLE_PX_W, SkillWheelScreen.BUBBLE_PX_H,
                 SkillWheelScreen.BUBBLE_PX_W, SkillWheelScreen.BUBBLE_PX_H);
-        graphics.setColor(1, 1, 1, 1);
+        graphics.setColor(1, 1, 1, alpha);
         long left = FollowUpStatePayload.armedLeftMs();
         if (left >= 0) {
             Component text = SkillWheelScreen.text(Component.literal(String.format(Locale.ROOT, "%.1f", left / 1000.0)));
             SkillWheelScreen.centered(graphics, text, graphics.guiWidth() / 2, y + h + 1, 0xFFFFFFFF);
         }
+        graphics.setColor(1, 1, 1, 1);
     }
 
     @SubscribeEvent

@@ -1,8 +1,19 @@
 package com.omori.omoritest;
 
 import com.omori.omorimod.blackspace.BlackSpace;
+import com.omori.omorimod.battle.OmoriBattle;
 import com.omori.omorimod.blackspace.BlackSpaceSequence;
+import com.omori.omorimod.client.EnergyBar;
 import com.omori.omorimod.client.FearBossBars;
+import com.omori.omorimod.client.SkillWheelScreen;
+import com.omori.omorimod.emotion.Emotion;
+import com.omori.omorimod.emotion.EmotionUtil;
+import com.omori.omorimod.followup.AngryFollowUps;
+import com.omori.omorimod.followup.FollowUp;
+import com.omori.omorimod.followup.FollowUps;
+import com.omori.omorimod.followup.HappyFollowUps;
+import com.omori.omorimod.followup.MementoMori;
+import com.omori.omorimod.followup.SadFollowUps;
 import com.omori.omorimod.client.friends.FriendsClient;
 import com.omori.omorimod.effect.ModEffects;
 import com.omori.omorimod.effect.StatDowns;
@@ -17,6 +28,7 @@ import com.omori.omorimod.headspace.HsWorld;
 import net.minecraft.client.Minecraft;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.Mob;
 import net.minecraft.world.phys.Vec3;
 
 import java.util.List;
@@ -190,7 +202,7 @@ final class FriendsTests {
         step(14, () -> screenshot("omoritest_friends_whistle.png"));
         serverUntil(80, "...then the fight", player -> FriendsFight.fighting() && FriendsFight.standing(player.serverLevel()).stream().allMatch(FriendBoss::fights));
         step(20, () -> {
-            check("...their bars, the ENERGY bar gone", net.minecraft.Util.getMillis() - FearBossBars.lastDrawn < 500 && FriendsClient.fightNear()
+            check("...their bars; no ENERGY bar yet, nothing struck", net.minecraft.Util.getMillis() - FearBossBars.lastDrawn < 500 && FriendsClient.fightNear()
                     && !com.omori.omorimod.client.EnergyBar.shown());
             screenshot("omoritest_friends_bars.png");
         });
@@ -573,6 +585,270 @@ final class FriendsTests {
         serverUntil(400, "...OMORI taken back, alive", player -> player.isAlive() && !com.omori.omorimod.battle.OmoriDefeat.active(player));
         serverCheck(1, "(let go)", player -> !(FriendBoss.holdForTests = false));
         commands(1, "effect clear @s", "blackspace @s reset", "execute in minecraft:overworld run tp @s 1000.5 -60 1000.5 0 0");
+    }
+
+    // ---------------------------------------------------------------- its follow-ups on them
+
+    /**
+     * OMORI's twelve follow-ups, each used on them as its player would (the user's: "que en la secuencia del black space 18
+     * pueda usar follow ups y se muestre la energy bar"): its ENERGY bar over theirs, its wheel lit, and after each the fight
+     * as it was (nobody gone from the playground, none left with its mind off), one of them beaten in the middle of one too.
+     */
+    static void followUps(Minecraft mc) {
+        section("friends_followups");
+        int[] ids = new int[3];
+        int[] mark = {0};
+        commands(1, "gamerule sendCommandFeedback false", "class @s omori", "gamemode survival", "difficulty normal", "effect clear @s", "emotion @s neutral",
+                "clear @s", "charm @s equip none", "omoriexp @s level 40", "omoriknife set shiny_knife", "followup stage unlocked", "testplayer remove",
+                "blackspace @s reset", "execute in minecraft:overworld run tp @s 1000.5 -60 1000.5 0 0");
+        commands(20, "blackspace @s sequence 18");
+        step(60, com.omori.omorimod.client.BlackSpaceClient::hush);
+        serverCheck(1, "in PLAYGROUND, its scene seen before", player -> {
+            FriendBoss.holdForTests = true;
+            BlackSpace.seeScene(player, BlackSpaceSequence.onMap(MAP));
+            return whole(player);
+        });
+        serverUntil(120, "...no fight on", player -> !FriendsFight.on());
+        commands(1, "blackspace @s sequence 18");
+        step(40, () -> {
+            com.omori.omorimod.client.BlackSpaceClient.hush();
+            mc.gui.getChat().clearMessages(false);
+        });
+        serverCheck(1, "up to them", player -> {
+            put(player, 10.5, 25, 180);
+            return true;
+        });
+        serverUntil(200, "...the fight on", player -> FriendsFight.fighting() && FriendsFight.standing(player.serverLevel()).stream().allMatch(FriendBoss::fights));
+        serverCheck(2, "(HEART enough for every follow-up on them)", player -> {
+            for (FriendKind kind : FriendKind.values()) {
+                FriendBoss boss = one(kind);
+                boss.getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.MAX_HEALTH).setBaseValue(4000);
+                boss.setHealth(boss.getMaxHealth());
+                ids[kind.ordinal()] = boss.getId();
+            }
+            return true;
+        });
+
+        // ---- its ENERGY bar, over their three
+        ready(FollowUp.ATTACK_AGAIN, Emotion.NEUTRAL, 10.5, 25, 10.5, 23.9);
+        step(5, () -> {
+            check("...its ENERGY bar up over their three, half see-through", EnergyBar.shown() && EnergyBar.alpha() == 0.5F && FriendsClient.fightNear()
+                    && net.minecraft.Util.getMillis() - FearBossBars.lastDrawn < 500);
+            screenshot("omoritest_friends_energy.png");
+        });
+        step(1, () -> mc.setScreen(new SkillWheelScreen()));
+        step(6, () -> screenshot("omoritest_friends_wheel.png"));
+        step(1, () -> mc.setScreen(null));
+
+        // ---- NEUTRAL
+        choose(FollowUp.ATTACK_AGAIN);
+        hits("...its knife hit sets it off", player -> FollowUps.running(player) == FollowUp.ATTACK_AGAIN);
+        done(FollowUp.ATTACK_AGAIN, 100, ids, true);
+
+        ready(FollowUp.TRIP, Emotion.NEUTRAL, 10.5, 25, 10.5, 23.9);
+        choose(FollowUp.TRIP);
+        serverUntil(20, "...it trips KEL?, by it", player -> FollowUps.running(player) == FollowUp.TRIP);
+        step(6, () -> screenshot("omoritest_friends_trip.png"));
+        done(FollowUp.TRIP, 150, ids, true);
+
+        ready(FollowUp.FINAL_STRIKE, Emotion.NEUTRAL, 10.5, 25, 10.5, 23.9);
+        choose(FollowUp.FINAL_STRIKE);
+        hits("...its knife hit sets it off", player -> FollowUps.running(player) == FollowUp.FINAL_STRIKE);
+        step(20, () -> screenshot("omoritest_friends_final_strike.png"));
+        done(FollowUp.FINAL_STRIKE, 250, ids, true);
+
+        // ---- HAPPY
+        ready(FollowUp.SPRINT, Emotion.HAPPY, 10.5, 25, 10.5, 23.9);
+        choose(FollowUp.SPRINT);
+        serverUntil(30, "...its knife at its fastest: a dash past KEL?", player -> {
+            FriendBoss kel = one(FriendKind.KEL);
+            kel.invulnerableTime = 0;
+            HappyFollowUps.chargeForTests(player, 1);
+            KnifeTests.fullSwing(player);
+            player.attack(kel);
+            return kel.getHealth() < kel.getMaxHealth();
+        });
+        step(5, () -> screenshot("omoritest_friends_sprint.png"));
+        done(FollowUp.SPRINT, 200, ids, true);
+
+        ready(FollowUp.TRICKSHOT, Emotion.HAPPY, 10.5, 34, 10.5, 26);
+        serverCheck(2, "...TRICKSHOT at KEL?, 16 blocks off", player -> {
+            FriendBoss kel = one(FriendKind.KEL);
+            LOGGER.info("[OMORITEST] TRICKSHOT: in sight {}, {} blocks off", com.omori.omorimod.skill.SkillUtil.sees(player, kel), player.distanceTo(kel));
+            HappyFollowUps.use(player, FollowUp.TRICKSHOT, kel);
+            return HappyFollowUps.goingForTests(player) == FollowUp.TRICKSHOT;
+        });
+        step(14, () -> screenshot("omoritest_friends_trickshot.png"));
+        done(FollowUp.TRICKSHOT, 300, ids, true);
+
+        ready(FollowUp.FRENZY, Emotion.HAPPY, 10.5, 30, 10.5, 27);
+        choose(FollowUp.FRENZY);
+        serverUntil(60, "...its run's knife lands on KEL?: it drives it on", player -> {
+            FriendBoss kel = one(FriendKind.KEL);
+            if (HappyFollowUps.phaseForTests(player) == HappyFollowUps.RUNNING) {
+                kel.invulnerableTime = 0;
+                player.attack(kel);
+            }
+            return HappyFollowUps.phaseForTests(player) == HappyFollowUps.PUSHING;
+        });
+        step(1, () -> {
+            mark[0] = 0;
+            alongside = () -> HappyTests.happyPlay(mark, index -> false, 4);
+        });
+        step(100, () -> screenshot("omoritest_friends_frenzy.png"));
+        step(120, () -> screenshot("omoritest_friends_frenzy_2.png"));
+        done(FollowUp.FRENZY, 500, ids, true);
+        step(1, () -> alongside = null);
+        // (Down the way it came: its run stops at the playground's end, or the fight would start over in the middle of it.)
+        ready(FollowUp.FRENZY, Emotion.HAPPY, 10.5, 32, 10.5, 35);
+        serverCheck(10, "(turned south, KEL? between it and the way it came)", player -> {
+            put(player, 10.5, 32, 0);
+            return true;
+        });
+        choose(FollowUp.FRENZY);
+        serverUntil(60, "...its run's knife lands on KEL? going south", player -> {
+            FriendBoss kel = one(FriendKind.KEL);
+            if (HappyFollowUps.phaseForTests(player) == HappyFollowUps.RUNNING) {
+                kel.invulnerableTime = 0;
+                player.attack(kel);
+            }
+            return HappyFollowUps.phaseForTests(player) == HappyFollowUps.PUSHING;
+        });
+        step(1, () -> {
+            mark[0] = 0;
+            alongside = () -> HappyTests.happyPlay(mark, index -> false, 4);
+        });
+        step(100, () -> screenshot("omoritest_friends_frenzy_south.png"));
+        serverUntil(500, "...FRENZY over", player -> !FollowUps.busy(player));
+        step(1, () -> alongside = null);
+        serverCheck(130, "...OMORI kept at the playground, KEL? (thrown past its end) back on it: the fight on", player -> {
+            FriendBoss kel = one(FriendKind.KEL);
+            double row = com.omori.omorimod.headspace.Headspace.tileY(MAP, player.getZ());
+            double kelRow = com.omori.omorimod.headspace.Headspace.tileY(MAP, kel.getZ());
+            LOGGER.info("[OMORITEST] FRENZY south: OMORI at row {}, KEL? at row {}", String.format(Locale.ROOT, "%.1f", row), String.format(Locale.ROOT, "%.1f", kelRow));
+            return FriendsFight.fighting() && FriendsFight.fighters(player.serverLevel()).contains(player) && row < 39 && kelRow < 39
+                    && !kel.isNoAi() && FriendsFight.standing(player.serverLevel()).size() == 3;
+        });
+
+        // ---- ANGRY
+        ready(FollowUp.CRIPPLING_STAB, Emotion.ANGRY, 10.5, 25, 10.5, 23.9);
+        choose(FollowUp.CRIPPLING_STAB);
+        hits("...its knife hit sets it off", player -> FollowUps.armed(player) == null && AngryFollowUps.goingForTests(player) == FollowUp.CRIPPLING_STAB);
+        done(FollowUp.CRIPPLING_STAB, 200, ids, true);
+
+        ready(FollowUp.LACERATION, Emotion.ANGRY, 10.5, 25, 10.5, 23.9);
+        choose(FollowUp.LACERATION);
+        step(14, () -> screenshot("omoritest_friends_laceration.png"));
+        done(FollowUp.LACERATION, 100, ids, true);
+
+        ready(FollowUp.TERMINATE, Emotion.ANGRY, 10.5, 25, 10.5, 23.9);
+        choose(FollowUp.TERMINATE);
+        serverCheck(20, "...its charge let go of: its wrath kept", player -> {
+            AngryFollowUps.releaseForTests(player);
+            return AngryFollowUps.phaseForTests(player) == 3;
+        });
+        step(5, () -> screenshot("omoritest_friends_terminate_kept.png"));
+        hits("...its knife hit: done to KEL?", player -> AngryFollowUps.phaseForTests(player) == 4);
+        step(20, () -> screenshot("omoritest_friends_terminate.png"));
+        done(FollowUp.TERMINATE, 300, ids, true);
+
+        // ---- SAD
+        for (FollowUp stance : new FollowUp[]{FollowUp.DEFENSIVE_RECOVERY, FollowUp.STABBING_STANCE}) {
+            ready(stance, Emotion.SAD, 10.5, 25, 10.5, 23.9);
+            choose(stance);
+            serverCheck(16, "...a hit of its knife meanwhile", player -> {
+                FriendBoss kel = one(FriendKind.KEL);
+                kel.invulnerableTime = 0;
+                KnifeTests.fullSwing(player);
+                player.attack(kel);
+                return SadFollowUps.goingForTests(player) == stance;
+            });
+            step(14, () -> screenshot("omoritest_friends_" + stance.name().toLowerCase(Locale.ROOT) + ".png"));
+            serverCheck(1, "...its time over", SadFollowUps::expireForTests);
+            done(stance, 60, ids, false);
+        }
+
+        ready(FollowUp.MEMENTO_MORI, Emotion.SAD, 10.5, 25, 10.5, 23.9);
+        choose(FollowUp.MEMENTO_MORI);
+        for (int word = 0; word < MementoMori.PHRASES_EACH; word++) {
+            serverCheck(4, "(a word typed)", MementoMori::typeForTests);
+        }
+        serverUntil(80, "...up, its hit ahead of it", player -> MementoMori.phaseForTests(player) == 1);
+        hits("...its knife hit sets it off", player -> MementoMori.phaseForTests(player) == 2);
+        step(30, () -> screenshot("omoritest_friends_memento.png"));
+        done(FollowUp.MEMENTO_MORI, 400, ids, true);
+
+        // ---- one of them beaten in the middle of one
+        ready(FollowUp.FINAL_STRIKE, Emotion.NEUTRAL, 10.5, 25, 10.5, 23.9);
+        choose(FollowUp.FINAL_STRIKE);
+        serverCheck(1, "(KEL? nearly beaten)", player -> {
+            one(FriendKind.KEL).setHealth(20);
+            return true;
+        });
+        hits("...its knife hit sets it off", player -> FollowUps.running(player) == FollowUp.FINAL_STRIKE);
+        serverUntil(100, "...KEL? beaten by one of its cuts, gone", player -> one(FriendKind.KEL) == null);
+        serverUntil(200, "...the follow-up over, OMORI its own again", player -> !FollowUps.busy(player));
+        serverCheck(10, "...the fight on with the two", player -> FriendsFight.fighting() && FriendsFight.standing(player.serverLevel()).size() == 2);
+        step(1, () -> screenshot("omoritest_friends_two.png"));
+        serverCheck(1, "(let go)", player -> !(FriendBoss.holdForTests = false));
+        commands(1, "emotion @s neutral", "effect clear @s", "blackspace @s reset", "execute in minecraft:overworld run tp @s 1000.5 -60 1000.5 0 0");
+    }
+
+    /** OMORI feeling {@code feeling}, whole, its ENERGY full, before KEL? (the other two aside); its follow-up lit on its wheel. */
+    private static void ready(FollowUp what, Emotion feeling, double tx, double ty, double kelTx, double kelTy) {
+        serverCheck(20, what + ": (ready)", player -> {
+            EmotionUtil.setAndSync(player, feeling);
+            player.removeAllEffects();
+            whole(player);
+            put(player, tx, ty, 180);
+            OmoriBattle.setEnergyForTests(player, 10);
+            FriendsFight.standing(player.serverLevel()).forEach(b -> {
+                b.removeAllEffects();
+                b.setHealth(b.getMaxHealth());
+                b.invulnerableTime = 0;
+            });
+            return stand(FriendKind.KEL, kelTx, kelTy) && stand(FriendKind.AUBREY, 7.5, 22) && stand(FriendKind.HERO, 12.5, 21);
+        });
+        step(4, () -> check("..." + what + " usable", SkillWheelScreen.unusable(what) == null));
+    }
+
+    /** That one chosen on its wheel. */
+    private static void choose(FollowUp what) {
+        serverCheck(1, "..." + what + " chosen", player -> {
+            FollowUps.choose(player, what);
+            return FollowUps.armed(player) == what || FollowUps.busy(player);
+        });
+    }
+
+    /** OMORI's knife at KEL?, whole swings of it, till {@code begun}. */
+    private static void hits(String name, java.util.function.Predicate<ServerPlayer> begun) {
+        serverUntil(60, name, player -> {
+            if (begun.test(player)) {
+                return true;
+            }
+            FriendBoss kel = one(FriendKind.KEL);
+            kel.invulnerableTime = 0;
+            KnifeTests.fullSwing(player);
+            player.attack(kel);
+            return begun.test(player);
+        });
+    }
+
+    /** That one over; the fight as it was: all three there, at the playground, their minds on ({@code hurts}: KEL? hurt by it). */
+    private static void done(FollowUp what, int within, int[] ids, boolean hurts) {
+        serverUntil(within, "..." + what + " over", player -> !FollowUps.busy(player) && FollowUps.armed(player) == null);
+        serverCheck(20, "...the fight as it was after it", player -> {
+            List<FriendBoss> all = FriendsFight.standing(player.serverLevel());
+            FriendBoss kel = one(FriendKind.KEL);
+            HsWorld.Placement place = HsWorld.placement(MAP);
+            LOGGER.info("[OMORITEST] {}: OMORI at tile {} {}, KEL? at {} {}, {} HEART gone; mind on: {}", what,
+                    String.format(Locale.ROOT, "%.1f", (player.getX() - place.blockX(0)) / 2), String.format(Locale.ROOT, "%.1f", (player.getZ() - place.blockZ(0)) / 2),
+                    String.format(Locale.ROOT, "%.1f", (kel.getX() - place.blockX(0)) / 2), String.format(Locale.ROOT, "%.1f", (kel.getZ() - place.blockZ(0)) / 2),
+                    kel.getMaxHealth() - kel.getHealth(), all.stream().noneMatch(Mob::isNoAi));
+            return FriendsFight.fighting() && FriendsFight.fighters(player.serverLevel()).contains(player) && all.size() == 3
+                    && all.stream().allMatch(b -> b.getId() == ids[b.friend.ordinal()] && !b.isNoAi() && inside(b.position()))
+                    && (!hurts || kel.getHealth() < kel.getMaxHealth());
+        });
     }
 
     /** The camera near that tile (one of the three put there), so far aside, up and before it. */

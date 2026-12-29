@@ -3304,3 +3304,19 @@ The user: "el 3 de happy haz que se quede golpeando el capullo ya que actualment
 - Their burst cuts it short, as before.
 
 Decision taken alone, to review: OMORI stops about a block and a half from its middle (just outside the vines).
+
+## OMORI after a parry, and follow-ups against KEL?, AUBREY? and HERO? (2026-12-29)
+
+The user: "que omori no este haciendo la animacion de parrear todo el rato en la pelea de stranger y que en la secuencia
+del black space 18 pueda usar follow ups y se muestre la energy bar, si quieres puedes probar a ponerala a un 50% de
+transparencia en esa pelea para que se pueda poner encima de las barras de vida de los bosses".
+
+- After turning one of STRANGER's attacks aside OMORI stayed in the parry's last pose for twenty seconds (the clip is
+  DEFENSIVE RECOVERY's, which ends in that stance's guard and was held). It is now back as it was a quarter of a second
+  after the parry ends.
+- Against KEL?, AUBREY? and HERO? the ENERGY bar is up: at the top of the screen, half see-through, over their three
+  bars (the follow-up ready under it, and TERMINATE's kept wrath, the same; the ENERGY number itself stays solid). Its wheel's follow-ups are lit there as
+  anywhere (the server already let them be used; only the client hid the bar).
+- FRENZY runs where OMORI looks and takes no key to stop: going south it would leave the playground by the path it came
+  by and the fight would start over. Its run now stops at the playground's south end. One of the three driven or thrown
+  out of the playground (its last cut throws six blocks) glitches back onto it two seconds later.

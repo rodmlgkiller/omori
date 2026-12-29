@@ -877,12 +877,19 @@ final class BlackSpaceFoesTests {
                 && StrangerFight.duel().parried() == 1);
         serverCheck(30, "...and no harm done", player -> player.getHealth() == player.getMaxHealth()
                 && StrangerFight.duel().act() == com.omori.omorimod.stranger.StrangerDuel.Act.NONE);
+        step(1, () -> check("...its parry done, OMORI no longer in it",
+                com.omori.omorimod.client.StrangerDuelClient.moveForTests(mc.player.getId()).isEmpty()));
         serverCheck(1, "...OMORI's parry kept the battle on", player -> com.omori.omorimod.battle.OmoriBattle.get(player).inCombat());
         step(1, () -> mc.options.setCameraType(net.minecraft.client.CameraType.THIRD_PERSON_BACK));
         serverCheck(10, "(its attack again)", player -> StrangerFight.strikeForTests(player));
         step(9, () -> com.omori.omorimod.client.StrangerDuelClient.rightClickForTests());
         step(4, () -> screenshot("omoritest_duel_turned_3p.png"));
-        step(30, () -> mc.options.setCameraType(net.minecraft.client.CameraType.FIRST_PERSON));
+        step(30, () -> {
+            check("...seen from behind: its parry over, OMORI as it was",
+                    com.omori.omorimod.client.StrangerDuelClient.moveForTests(mc.player.getId()).isEmpty());
+            screenshot("omoritest_duel_after_parry_3p.png");
+        });
+        step(2, () -> mc.options.setCameraType(net.minecraft.client.CameraType.FIRST_PERSON));
         // The more of them, the faster it comes and the narrower the click's moment.
         serverCheck(1, "(as after ten parries; OMORI whole)", player -> {
             StrangerFight.duel().parriedForTests(10);
@@ -5086,6 +5093,7 @@ final class BlackSpaceFoesTests {
 
         FriendsTests.ballsOffThings(mc);
         FriendsTests.friendsFight(mc);
+        FriendsTests.followUps(mc);
         FacelessTests.opening(mc);
         FacelessTests.survival(mc);
         FacelessTests.running(mc);

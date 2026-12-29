@@ -6,6 +6,10 @@ import com.omori.omorimod.blackspace.BlackSpaceSequence;
 import com.omori.omorimod.client.BlackSpaceClient;
 import com.omori.omorimod.friends.FriendBoss;
 import com.omori.omorimod.friends.FriendsFight;
+import com.omori.omorimod.headspace.Headspace;
+import com.omori.omorimod.headspace.HsWorld;
+import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.world.phys.Vec3;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.world.entity.Entity;
@@ -34,9 +38,21 @@ public final class FriendsClient {
         return near || had() || BlackSpaceClient.droppedKey(FriendsFight.MAP) != null;
     }
 
-    /** Whether the three are fought here now (no ENERGY bar over theirs). */
+    /** Whether the three are fought here now (the ENERGY bar half see-through over theirs: EnergyBar). */
     public static boolean fightNear() {
         return fights;
+    }
+
+    /**
+     * {@code way} (where a follow-up takes {@code me} this tick) stopped at the playground's south while they are fought:
+     * FRENZY runs where OMORI looks with no key to stop it, and down the path it came by the fight would start over.
+     */
+    public static Vec3 keptIn(LocalPlayer me, Vec3 way) {
+        if (way.z <= 0 || !fights || Headspace.mapAt(me.getX(), me.getY(), me.getZ()) != FriendsFight.MAP) {
+            return way;
+        }
+        double edge = HsWorld.placement(FriendsFight.MAP).blockZ(FriendsFight.RUNS_STOP_ROW);
+        return me.getZ() > edge + 0.5 || me.getZ() + way.z <= edge ? way : new Vec3(way.x, way.y, Math.max(0, edge - me.getZ()));
     }
 
     @SubscribeEvent
