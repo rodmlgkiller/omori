@@ -1,6 +1,7 @@
 package com.omori.omorimod.client;
 
 import com.omori.omorimod.abyss.AbbiEntity;
+import com.omori.omorimod.client.stranger.CocoonRenderer;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.phys.Vec3;
 
@@ -22,7 +23,24 @@ final class DrawnOver {
     record Spot(Vec3 from, float tall, float wide, float top) {
     }
 
+    /** What is moved out from what wraps one keeps this far from the eyes. */
+    private static final double EYES = 0.3;
+
     private DrawnOver() {
+    }
+
+    /**
+     * What is drawn on the body of {@code entity}, as a rule {@code usual} blocks before its middle, {@code far} blocks from
+     * the eyes: how far before it then, further while something wraps it (STRANGER's vines), so that it is seen over that.
+     * Drawn {@link #shrink} its size there, it looks as big as ever.
+     */
+    static double before(LivingEntity entity, double usual, double far) {
+        double reach = CocoonRenderer.reachOver(entity);
+        return reach <= usual ? usual : Math.max(usual, Math.min(reach, far - EYES));
+    }
+
+    static float shrink(double usual, double before, double far) {
+        return before <= usual ? 1 : (float) ((far - before) / (far - usual));
     }
 
     /** Where what is drawn over {@code entity} goes. What is being shown over it already stays where it began. */
@@ -35,6 +53,7 @@ final class DrawnOver {
         if (entity instanceof AbbiEntity abbi) {
             return AbbiRenderer.spot(abbi, partialTick, now);
         }
-        return new Spot(Vec3.ZERO, entity.getBbHeight(), entity.getBbWidth(), entity.getBbHeight());
+        // (Wrapped in STRANGER's vines: what goes over its head goes over them.)
+        return new Spot(Vec3.ZERO, entity.getBbHeight(), entity.getBbWidth(), Math.max(entity.getBbHeight(), CocoonRenderer.topOver(entity)));
     }
 }

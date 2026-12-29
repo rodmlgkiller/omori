@@ -616,7 +616,7 @@ public final class MementoMori {
         going.carry = 0;
         going.total = SkillEffects.afterArmorOf(player, target, HARD * (knifeHit(player) * OmoriCombat.CRIT_MULTIPLIER + OmoriCombat.CRIT_BONUS));
         // (STRANGER may cover itself before its stabs: stranger/StrangerCocoon.)
-        StrangerFight.threatened(player, target, SkillEffects.expected(player, target, going.total, OmoriDamageTypes.SKILL_MEMENTO), EXEC_TICKS);
+        StrangerFight.threatened(player, target, SkillEffects.expected(player, target, going.total, OmoriDamageTypes.SKILL_MEMENTO), EXEC_LAST);
         float[] last = LAST.get(player.getUUID());
         if (last != null) {
             last[1] = going.total;

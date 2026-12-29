@@ -3,13 +3,26 @@ package com.omori.omorimod.client.stranger;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.omori.omorimod.OmoriMod;
+import com.omori.omorimod.client.BleedingMarkers;
+import com.omori.omorimod.client.EmotionAuras;
 import com.omori.omorimod.client.EntityOverlays;
+import com.omori.omorimod.client.FearEffects;
+import com.omori.omorimod.client.JuiceExhaustionMarkers;
+import com.omori.omorimod.client.JuiceLeakMarkers;
+import com.omori.omorimod.client.ObservedMarkers;
+import com.omori.omorimod.client.OverheadLines;
+import com.omori.omorimod.client.SkillAnimations;
+import com.omori.omorimod.client.SkillTargeting;
+import com.omori.omorimod.client.SlashEffects;
+import com.omori.omorimod.client.VulnerableMarkers;
 import com.omori.omorimod.network.StrangerCocoonPayload;
 import com.omori.omorimod.stranger.StrangerCocoon;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.model.EntityModel;
 import net.minecraft.client.renderer.LightTexture;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.RenderType;
+import net.minecraft.client.renderer.entity.LivingEntityRenderer;
 import net.minecraft.core.particles.BlockParticleOption;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.resources.ResourceLocation;
@@ -17,6 +30,7 @@ import net.minecraft.util.FastColor;
 import net.minecraft.util.Mth;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.api.distmarker.Dist;
@@ -49,6 +63,8 @@ public final class CocoonRenderer {
     private static final double HEIGHT = 2.35, WIDE = 0.8, DRY_WIDE = 1.05;
     private static final double TWIST = Math.toRadians(31), GRAVITY = 0.03;
     private static final int DARK = 0xFF3A2C26;
+    /** STRANGER's renderer while it is not drawn this frame, for what goes over it. */
+    private static LivingEntityRenderer<?, ?> unseen;
     /** What was last drawn over it while it was not (for tests). */
     private static EntityOverlays.Over over = EntityOverlays.Over.NOTHING;
 
@@ -189,15 +205,56 @@ public final class CocoonRenderer {
     }
 
     /**
-     * STRANGER itself is inside it: not drawn (until the vines drawing back are under its middle). Its bars and the
-     * numbers of what it takes still are, over the top of its vines.
+     * STRANGER itself is inside it: not drawn (until the vines drawing back are under its middle). All that is drawn over
+     * it still is, once its vines are ({@link #drawnOver}).
      */
     @SubscribeEvent(priority = EventPriority.HIGHEST)
     public static void onRenderLiving(RenderLivingEvent.Pre<?, ?> event) {
         if (cocoon != null && event.getEntity().getId() == cocoon.entity && hides(cocoon, event.getPartialTick())) {
             event.setCanceled(true);
-            over = EntityOverlays.draw(event.getEntity(), event.getPoseStack(), event.getMultiBufferSource(), event.getPartialTick());
+            unseen = event.getRenderer();
         }
+    }
+
+    /**
+     * What goes over it once it is drawn, which it was not: a skill's or a fear's animation and the knife's cuts (before the
+     * vines: {@link #reachOver}), OBSERVE's eye, the hand that picks it, its marks, lines and aura, its bars and the numbers
+     * of what it takes. Drawn after the vines, so that they show behind what is see-through of it. (Each called as the game
+     * would have; the event itself not sent: others undo there what they did before it was drawn.)
+     */
+    private static <T extends LivingEntity, M extends EntityModel<T>> void drawnOver(LivingEntity entity, LivingEntityRenderer<T, M> renderer,
+            float partial, PoseStack pose, MultiBufferSource buffers) {
+        int light = Minecraft.getInstance().getEntityRenderDispatcher().getPackedLightCoords(entity, partial);
+        RenderLivingEvent.Post<T, M> post = new RenderLivingEvent.Post<>(entity, renderer, partial, pose, buffers, light);
+        EmotionAuras.onRenderLiving(post);
+        SkillAnimations.onRenderLiving(post);
+        FearEffects.onRenderLiving(post);
+        SlashEffects.onRenderLiving(post);
+        ObservedMarkers.onRenderLiving(post);
+        SkillTargeting.onRenderLiving(post);
+        VulnerableMarkers.onRenderLiving(post);
+        BleedingMarkers.onRenderLiving(post);
+        JuiceLeakMarkers.onRenderLiving(post);
+        JuiceExhaustionMarkers.onRenderLiving(post);
+        OverheadLines.onRenderLiving(post);
+        over = EntityOverlays.draw(entity, pose, buffers, partial);
+    }
+
+    /**
+     * How far before {@code entity}'s middle what is drawn on its body has to be to be seen, past the vines wrapped round
+     * it and their thorns (0: not wrapped).
+     */
+    public static float reachOver(Entity entity) {
+        return wraps(entity) ? (float) ((cocoon.dry ? DRY_WIDE : WIDE) * 1.3 + 0.2) : 0;
+    }
+
+    /** How high over {@code entity}'s feet the vines wrapped round it go (0: not wrapped). */
+    public static float topOver(Entity entity) {
+        return wraps(entity) ? (float) (HEIGHT * grown(cocoon, 0) + 0.1) : 0;
+    }
+
+    private static boolean wraps(Entity entity) {
+        return cocoon != null && entity.getId() == cocoon.entity && cocoon.burst < 0 && grown(cocoon, 0) > 0.1F;
     }
 
     private static boolean hides(Cocoon it, float partial) {
@@ -276,6 +333,12 @@ public final class CocoonRenderer {
                 buffers.endBatch(RenderType.entityTranslucentEmissive(WHITE));
             }
         }
+        // (STRANGER, not drawn this frame: what goes over it, now.)
+        if (unseen != null && stranger instanceof LivingEntity living) {
+            drawnOver(living, unseen, partial, poseStack, buffers);
+            buffers.endLastBatch();
+        }
+        unseen = null;
         poseStack.popPose();
     }
 

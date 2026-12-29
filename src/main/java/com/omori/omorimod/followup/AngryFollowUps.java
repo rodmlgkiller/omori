@@ -609,7 +609,7 @@ public final class AngryFollowUps {
         going.letGo = false;
         going.carry = 0;
         going.total = SkillEffects.afterArmorOf(player, target, knifeHit(player) * TERMINATE_HARD * going.wrath);
-        StrangerFight.threatened(player, target, SkillEffects.expected(player, target, going.total, OmoriDamageTypes.SKILL_FRENZY), EXEC_TICKS);
+        StrangerFight.threatened(player, target, SkillEffects.expected(player, target, going.total, OmoriDamageTypes.SKILL_FRENZY), EXEC_RIP);
         float[] last = LAST_END.get(player.getUUID());
         if (last != null) {
             last[0] = going.wrath;

@@ -52,6 +52,7 @@ import net.neoforged.neoforge.event.tick.ServerTickEvent;
 import net.neoforged.neoforge.network.PacketDistributor;
 
 import javax.annotation.Nullable;
+import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
 
@@ -517,6 +518,12 @@ public final class FollowUps {
     /** Whether a follow-up has {@code target} now. */
     public static boolean on(LivingEntity target) {
         return RUNNING.values().stream().anyMatch(running -> running.target == target);
+    }
+
+    /** Whether one on {@code target} has a blow still to land that its player times (FINAL STRIKE's cuts). */
+    public static boolean coming(LivingEntity target) {
+        return RUNNING.values().stream().anyMatch(running -> running.target == target && running.timed != null
+                && Arrays.stream(running.timed.dealt).anyMatch(dealt -> dealt == 0));
     }
 
     /**

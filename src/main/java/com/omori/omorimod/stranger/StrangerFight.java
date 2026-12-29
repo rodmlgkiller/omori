@@ -353,6 +353,13 @@ public final class StrangerFight {
         }
     }
 
+    /** Its cocoon burst: at once its cacti, and its knees give way (as when the last of its skills spends its JUICE). */
+    static void collapses() {
+        if (brain != null) {
+            brain.collapse(fighters(one.serverLevel()).stream().filter(p -> !p.isCreative()).toList(), arena());
+        }
+    }
+
     /** A hit on its way as its cocoon burst: nothing of it. */
     @SubscribeEvent(priority = EventPriority.HIGHEST)
     public static void onDropped(LivingIncomingDamageEvent event) {
@@ -563,6 +570,13 @@ public final class StrangerFight {
     public static void juiceForTests(int current) {
         if (one != null) {
             JuiceUtil.setAndSync(one, JuiceUtil.get(one).withCurrent(current), false);
+        }
+    }
+
+    /** For tests: on its feet again at once, whatever of its knees giving way (or its clash) it was at. */
+    public static void upForTests() {
+        if (one != null) {
+            DUEL.stop(one);
         }
     }
 

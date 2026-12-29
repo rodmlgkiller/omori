@@ -313,13 +313,20 @@ public final class SlashEffects {
         // (Over most: by its hitbox. Over ABBI: in front of what of her was struck.)
         DrawnOver.Spot spot = DrawnOver.of(entity, event.getPartialTick());
         float tall = Math.max(1, spot.tall());
-        pose.translate(spot.from().x, spot.from().y + spot.tall() * 0.55, spot.from().z);
+        Vec3 anchor = spot.from().add(0, spot.tall() * 0.55, 0);
+        Vec3 toCamera = Minecraft.getInstance().gameRenderer.getMainCamera().getPosition()
+                .subtract(entity.getPosition(event.getPartialTick()).add(anchor));
+        // (Out of STRANGER's vines while it is wrapped in them, along the line of sight, and as big to the eyes as ever.)
+        double far = toCamera.length(), usual = spot.wide() * 0.7, out = DrawnOver.before(entity, usual, far);
+        float shrink = DrawnOver.shrink(usual, out, far);
+        Vec3 past = toCamera.normalize().scale(out - usual);
+        pose.translate(anchor.x + past.x, anchor.y + past.y, anchor.z + past.z);
         pose.mulPose(Minecraft.getInstance().getEntityRenderDispatcher().cameraOrientation());
         // Slightly in front of the entity, towards the camera, so the body doesn't hide it.
-        pose.translate(slash.aside * tall, slash.up * tall, spot.wide() * 0.7 + nearer);
+        pose.translate(slash.aside * tall * shrink, slash.up * tall * shrink, usual + nearer);
         pose.mulPose(Axis.ZP.rotation(slash.turn));
         Art art = slash.art;
-        float scale = tall * slash.size * (art == Art.SHEARS ? BASIL_WIDE / art.w : HEIGHT_PER_ENTITY_HEIGHT / art.h);
+        float scale = tall * slash.size * (art == Art.SHEARS ? BASIL_WIDE / art.w : HEIGHT_PER_ENTITY_HEIGHT / art.h) * shrink;
         pose.scale(scale, -scale, scale);
         // (Across the way the picture's slash goes: down and to its right, or to its left the other way round. A cut:
         // its slash's own middle where its frame's would be.)

@@ -35,7 +35,9 @@ import net.neoforged.neoforge.network.PacketDistributor;
  * JUICE (shown so: a JUICE number over it, its bars still there). At 0 JUICE it can still do it, at {@link #HEART_COST}
  * of its HEART. A damage past the JUICE it has left: the
  * vines burst as its dry cacti do (a fuse, then), every follow-up that has it cut short and whatever else was coming of
- * it dropped, its JUICE at 0 (none of it on its HEART). (network/StrangerCocoonPayload, client/stranger/CocoonRenderer.)
+ * it dropped, its JUICE at 0 (none of it on its HEART), and at once its cacti come up and its knees give way, as after
+ * the last of its skills (StrangerFight#collapses). With nothing more of the attack on its way, the vines come undone
+ * within a second of the last blow they took. (network/StrangerCocoonPayload, client/stranger/CocoonRenderer.)
  */
 public final class StrangerCocoon {
 
@@ -45,8 +47,11 @@ public final class StrangerCocoon {
     public static final float TIMES = 2;
     /** What covering itself at 0 JUICE takes of its HEART (it does not, if that would be its last). */
     public static final float HEART_COST = 100;
-    /** Ticks: its fuse once past its JUICE; it stays covered this long after what reached it last; at most. */
-    public static final int FUSE = 10, LINGERS = 30, LONGEST = 300;
+    /**
+     * Ticks: its fuse once past its JUICE; how long after the last blow it took it begins to come undone, nothing more of
+     * that on its way (the unravelling takes as long again: gone within a second); covered at most.
+     */
+    public static final int FUSE = 10, AFTER = 10, LONGEST = 300;
     /** Blocks: how far its burst reaches. */
     public static final double BLAST = 2.8;
 
@@ -54,8 +59,8 @@ public final class StrangerCocoon {
     public static boolean offForTests;
 
     private boolean covered, lit;
-    /** Ticks covered; covered until this tick of them at least; ticks to its burst. */
-    private int t, till, fuse;
+    /** Ticks covered; that of the last blow it took, or of the last an attack of OMORI's has still to land; ticks to its burst. */
+    private int t, last, fuse;
     /** Where it covered itself: it stays there. */
     private Vec3 spot = Vec3.ZERO;
     /** What was queued as it last burst (SkillEffects#queued): dropped if it comes for it. */
@@ -90,8 +95,8 @@ public final class StrangerCocoon {
     }
 
     /**
-     * An attack of an OMORI's is about to take {@code expected} of its HEART, over {@code ticks}: it covers itself if that
-     * is too much (and stays covered through it).
+     * An attack of an OMORI's is about to take {@code expected} of its HEART, its last blow due in {@code ticks}: it covers
+     * itself if that is too much (and stays covered through it).
      */
     void threatened(StrangerPlayer self, float expected, int ticks) {
         if (!covered) {
@@ -100,7 +105,7 @@ public final class StrangerCocoon {
             }
             cover(self);
         }
-        till = Math.max(till, t + ticks + LINGERS);
+        last = Math.max(last, t + ticks);
     }
 
     /**
@@ -117,7 +122,7 @@ public final class StrangerCocoon {
             }
             cover(self);
         }
-        till = Math.max(till, t + LINGERS);
+        last = Math.max(last, t);
         Juice juice = JuiceUtil.get(self);
         int takes = (int) Math.ceil(damage * TIMES - 1e-3F);
         // (Its number, as what it has become: of its JUICE, twice over, and whole though less of it is left.)
@@ -150,8 +155,7 @@ public final class StrangerCocoon {
     private void cover(StrangerPlayer self) {
         covered = true;
         lit = false;
-        t = fuse = 0;
-        till = LINGERS;
+        t = fuse = last = 0;
         covers++;
         StrangerArena arena = StrangerFight.arena();
         double floor = arena.ground(self.getX(), self.getZ(), self.getY());
@@ -196,9 +200,8 @@ public final class StrangerCocoon {
             }
             return;
         }
-        // (Covered through whatever follow-up has it, and a while after what reached it last.)
-        boolean followed = FollowUps.on(self) || HappyFollowUps.on(self) || AngryFollowUps.on(self) || MementoMori.on(self);
-        if (t >= LONGEST || !followed && t >= till) {
+        // (Undone a moment after the last blow it took, or was to; a follow-up whose blows its player times, through them.)
+        if (t >= LONGEST || t >= last + AFTER && !FollowUps.coming(self) && !HappyFollowUps.coming(self)) {
             covered = false;
             send(self, StrangerCocoonPayload.OPEN, 0);
             sound(self, "blackspace.se.ft_sand", 0.9F, 0.8F);
@@ -207,7 +210,7 @@ public final class StrangerCocoon {
 
     /**
      * Past its JUICE: its vines burst, as its dry cacti do; every follow-up that has it cut short, whatever else was
-     * coming of it dropped; its JUICE at 0.
+     * coming of it dropped; its JUICE at 0; and at once its cacti and its knees giving way (StrangerFight#collapses).
      */
     private void burst(StrangerPlayer self) {
         covered = lit = false;
@@ -240,6 +243,7 @@ public final class StrangerCocoon {
         level.sendParticles(ParticleTypes.SMOKE, middle.x, middle.y, middle.z, 24, 0.5, 0.6, 0.5, 0.04);
         level.playSound(null, self.getX(), self.getY() + 1, self.getZ(), SoundEvents.BONE_BLOCK_BREAK, SoundSource.HOSTILE, 1.5F, 0.5F);
         sound(self, "blackspace.se.ba_scatter", 1.1F, 0.8F);
+        StrangerFight.collapses();
     }
 
     /** Whether the queued effect running now ({@code running}: SkillEffects#running) was on its way as it last burst. */

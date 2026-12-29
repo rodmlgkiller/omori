@@ -398,6 +398,15 @@ public final class StrangerDuel {
         }
     }
 
+    /** Its cocoon burst: its knees give way anew, however far into that it was (from its gesture). */
+    void collapse(StrangerPlayer self) {
+        if (busy() && !held()) {
+            send(self, StrangerDuelPayload.STOP, null, 0, 0);
+            done();
+        }
+        exhaust();
+    }
+
     // ---------------------------------------------------------------- the clash
 
     /** Whether it and its player are held to each other now (nothing else reaches it, its player's keys held). */

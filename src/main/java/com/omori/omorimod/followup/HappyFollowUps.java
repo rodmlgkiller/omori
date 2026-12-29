@@ -195,6 +195,8 @@ public final class HappyFollowUps {
         boolean ownHurt;
         /** FRENZY: whether its target is driven on before it now (from its hit until that one is let go of: its last cut, its slip). */
         boolean drives;
+        /** TRICKSHOT, FRENZY: whether its last blow has fallen (its drop kick, its last cut). */
+        boolean struck;
 
         Going(FollowUp what, long began) {
             this.what = what;
@@ -380,9 +382,11 @@ public final class HappyFollowUps {
         going.until = now + THROW_AT + flies + (long) (2 * far / CHARGE_FROM) + 40;
         GOING.put(player.getUUID(), going);
         act(player, target, HappyActPayload.THROW, THROW_TICKS, flies);
-        // (STRANGER may cover itself before its knife and its kick: stranger/StrangerCocoon.)
+        // (STRANGER may cover itself before its knife and its kick, by what they would take: its kick the harder the further
+        // it has to run; stranger/StrangerCocoon.)
+        float kick = kickHits(power(target.position().subtract(player.position()).horizontalDistance() + KNIFE_SHOVES * 4.6));
         StrangerFight.threatened(player, target, SkillEffects.expected(player, target, knifeHit(player) * KNIFE_HARD, OmoriDamageTypes.SKILL_CERTAIN)
-                + SkillEffects.expected(player, target, knifeHit(player) * KICK_LEAST, OmoriDamageTypes.SKILL_CERTAIN), THROW_AT + flies);
+                + SkillEffects.expected(player, target, knifeHit(player) * kick, OmoriDamageTypes.SKILL_CERTAIN), THROW_AT + flies);
         SkillEffects.later(THROW_AT, () -> {
             if (GOING.get(player.getUUID()) != going) {
                 return;
@@ -437,6 +441,18 @@ public final class HappyFollowUps {
     /** Whether a follow-up has {@code target} now. */
     public static boolean on(LivingEntity target) {
         return GOING.values().stream().anyMatch(going -> going.target == target);
+    }
+
+    /**
+     * Whether one on {@code target} has a blow still to land that its player times: TRICKSHOT's kick after its knife,
+     * FRENZY's cuts and the last of them (stranger/StrangerCocoon).
+     */
+    public static boolean coming(LivingEntity target) {
+        return GOING.values().stream().anyMatch(going -> going.target == target && !going.struck && switch (going.what) {
+            case TRICKSHOT -> going.phase == THROWING || going.phase == FLYING || going.phase == STUCK || going.phase == KICKING;
+            case FRENZY -> going.phase == PUSHING || going.phase == FINISHING;
+            default -> false;
+        });
     }
 
     /** Every follow-up that has {@code target} is cut short (stranger/StrangerCocoon, its vines bursting). */
@@ -621,8 +637,13 @@ public final class HappyFollowUps {
     }
 
     /** How much of its most its drop kick is, by how far OMORI ran to it (0: {@link #TRICKSHOT_NEAREST}; 1: {@link #TRICKSHOT_FURTHEST}). */
-    private static float power(Going going) {
-        return (float) Math.max(0, Math.min(1, (going.ran - TRICKSHOT_NEAREST) / (TRICKSHOT_FURTHEST - TRICKSHOT_NEAREST)));
+    private static float power(double ran) {
+        return (float) Math.max(0, Math.min(1, (ran - TRICKSHOT_NEAREST) / (TRICKSHOT_FURTHEST - TRICKSHOT_NEAREST)));
+    }
+
+    /** What its drop kick is worth, in knife hits, at that {@code power}. */
+    private static float kickHits(float power) {
+        return KICK_LEAST + (KICK_MOST - KICK_LEAST) * power;
     }
 
     /**
@@ -644,7 +665,7 @@ public final class HappyFollowUps {
                 going.phase = KICKING;
                 going.phaseAt = now;
                 going.until = now + DROPKICK_TICKS;
-                act(player, target, HappyActPayload.DROPKICK, DROPKICK_TICKS, Math.round(power(going) * 100));
+                act(player, target, HappyActPayload.DROPKICK, DROPKICK_TICKS, Math.round(power(going.ran) * 100));
                 sound(player, SoundEvents.PLAYER_ATTACK_SWEEP, 1, 0.8F);
                 SkillEffects.later(KICK_AT, () -> kicks(player, going, target));
             }
@@ -662,7 +683,8 @@ public final class HappyFollowUps {
         if (GOING.get(player.getUUID()) != going) {
             return;
         }
-        float power = power(going);
+        going.struck = true;
+        float power = power(going.ran);
         // (A player its knife was in: let go of by its own client too, to be thrown.)
         release(going, true);
         steps(player, false);
@@ -672,7 +694,7 @@ public final class HappyFollowUps {
             return;
         }
         Vec3 away = target.position().subtract(going.from).multiply(1, 0, 1);
-        target.hurt(OmoriDamageTypes.source(player, OmoriDamageTypes.SKILL_CERTAIN), knifeHit(player) * (KICK_LEAST + (KICK_MOST - KICK_LEAST) * power));
+        target.hurt(OmoriDamageTypes.source(player, OmoriDamageTypes.SKILL_CERTAIN), knifeHit(player) * kickHits(power));
         com.omori.omorimod.effect.Vulnerable.over(player);
         sound(target, SoundEvents.PLAYER_ATTACK_KNOCKBACK, 1, 0.9F - 0.3F * power);
         sound(target, SoundEvents.PLAYER_ATTACK_CRIT, 0.8F, 0.8F);
@@ -942,6 +964,7 @@ public final class HappyFollowUps {
             if (GOING.get(player.getUUID()) != going || target == null) {
                 return;
             }
+            going.struck = true;
             // (A player it drove on: let go of by its own client too, to be thrown.)
             release(going, true);
             steps(player, false);

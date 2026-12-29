@@ -3270,3 +3270,23 @@ is expected to take 40.1 of STRANGER's HEART. Sheet: docs/stranger/church_21_coc
 
 Decision taken alone, to review: the number is the whole doubled blow even when less JUICE than that is left (the bar
 shows what is left).
+
+## The burst brings STRANGER down, and the vines let go sooner (2026-12-29)
+
+- When a blow past its JUICE bursts the vines, its recovery begins at once: its cacti come up and it goes down on its
+  knees, tired, then its HERBAL REMEDY, as after the last of its skills. Burst again while it is down, it begins anew.
+- With nothing more of the attack on its way, the vines begin to come undone half a second after the last blow they
+  took, and are gone within a second (they took up to two or three seconds, or as long as a follow-up went on). A
+  multi-hit attack (RED HANDS, FINAL STRIKE, MEMENTO MORI, TERMINATE) keeps them closed to its last blow; TRICKSHOT's
+  run between its knife and its kick, FRENZY's cuts and FINAL STRIKE's timed cuts too.
+
+Decision taken alone, to review: TRICKSHOT's knife and kick count as one attack, so the vines wait closed through
+OMORI's run (about a second).
+
+Then (the user: "que tampoco se corten los effectos visuales como la animacion del stab"): while STRANGER is wrapped in
+its vines it is not drawn, and what the game draws over it as it draws it was lost. It is now drawn after the vines all
+the same: a skill's animation (STAB, on the vines), the knife's cuts, a fear's, OBSERVE's eye, the hand that picks it, its
+marks, lines and emotion aura, as its bars and numbers. What goes over its head goes over the top of the vines.
+
+Fix (found by the test): STRANGER counted TRICKSHOT's kick at its least (two knife hits) however far OMORI would run,
+so a run long enough to take more than 40 in all did not make it cover itself. It now counts the kick by the run.

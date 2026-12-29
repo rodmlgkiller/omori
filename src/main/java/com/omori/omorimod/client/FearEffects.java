@@ -158,13 +158,16 @@ public final class FearEffects {
             }
             // (Over most: by its hitbox. Over ABBI: in front of what of her was before one's eyes as it began.)
             DrawnOver.Spot spot = DrawnOver.of(entity, event.getPartialTick());
-            float width = Math.max(1, spot.tall()) * WORLD_SIZE * scale(progress) / SCALE_TO;
-            PoseStack pose = event.getPoseStack();
-            pose.pushPose();
             Vec3 anchor = spot.from().add(0, spot.tall() / 2, 0);
             Vec3 toCamera = mc.gameRenderer.getMainCamera().getPosition()
                     .subtract(entity.getPosition(event.getPartialTick()).add(anchor));
-            pose.translate(anchor.x, anchor.y, anchor.z);
+            // (Out of STRANGER's vines while it is wrapped in them, and as big to the eyes as ever.)
+            double far = toCamera.length(), out = DrawnOver.before(entity, 0, far);
+            float width = Math.max(1, spot.tall()) * WORLD_SIZE * scale(progress) / SCALE_TO * DrawnOver.shrink(0, out, far);
+            PoseStack pose = event.getPoseStack();
+            pose.pushPose();
+            Vec3 past = toCamera.normalize().scale(out);
+            pose.translate(anchor.x + past.x, anchor.y + past.y, anchor.z + past.z);
             // Upright, turned towards the camera.
             pose.mulPose(Axis.YP.rotation((float) Mth.atan2(toCamera.x, toCamera.z)));
             Matrix4f matrix = pose.last().pose();

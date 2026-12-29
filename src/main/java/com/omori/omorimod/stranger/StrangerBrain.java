@@ -243,20 +243,15 @@ final class StrangerBrain {
             // (Its JUICE for one skill more: that one surely its cacti, and its knees give way. Else its cacti as any
             // other of its skills, when its old ones are gone.)
             boolean last = JuiceUtil.get(self).current() < 2 * StrangerDuel.COST;
-            if (last || cactiAsked || nextCacti <= 0 && !cacti.any()) {
-                self.swing(InteractionHand.MAIN_HAND, true);
-                cacti.sink();
-                cacti.call(self, arena, random());
-                spend();
-                cactiCalls++;
-                cactiAsked = false;
-                nextCacti = CACTI_EVERY + random().nextInt(CACTI_EVERY_MORE);
-                if (last) {
-                    StrangerFight.duel().exhaust();
-                    rest = REST;
-                } else {
-                    called(CACTI_CALLS);
-                }
+            if (last) {
+                raiseCacti(targets, arena);
+                StrangerFight.duel().exhaust();
+                rest = REST;
+                return;
+            }
+            if (cactiAsked || nextCacti <= 0 && !cacti.any()) {
+                raiseCacti(targets, arena);
+                called(CACTI_CALLS);
                 return;
             }
             if (sunflowersAsked || nextSunflowers <= 0 && !StrangerFight.sunflowers().any()) {
@@ -332,17 +327,11 @@ final class StrangerBrain {
         List<Runnable> ready = new ArrayList<>();
         Runnable chosen = null;
         Runnable field = () -> {
-            self.swing(InteractionHand.MAIN_HAND, true);
-            cacti.sink();
-            cacti.callDry(self, arena, random(), targets);
-            spend();
-            cactiCalls++;
-            cactiAsked = false;
-            nextCacti = sooner(CACTI_EVERY + random().nextInt(CACTI_EVERY_MORE));
+            raiseCacti(targets, arena);
             called(CACTI_CALLS);
         };
         if (last) {
-            field.run();
+            raiseCacti(targets, arena);
             casting = 0;
             StrangerFight.duel().exhaust();
             rest = REST;
@@ -391,6 +380,39 @@ final class StrangerBrain {
             casting = Math.min(casting, 16);
         }
         return true;
+    }
+
+    /** Its cacti called up (dried ones in its second phase), and their share of its JUICE taken. */
+    private void raiseCacti(List<ServerPlayer> targets, StrangerArena arena) {
+        CactusField cacti = StrangerFight.cacti();
+        self.swing(InteractionHand.MAIN_HAND, true);
+        cacti.sink();
+        boolean dry = StrangerFight.dry();
+        if (dry) {
+            cacti.callDry(self, arena, random(), targets);
+        } else {
+            cacti.call(self, arena, random());
+        }
+        spend();
+        cactiCalls++;
+        cactiAsked = false;
+        nextCacti = CACTI_EVERY + random().nextInt(CACTI_EVERY_MORE);
+        if (dry) {
+            nextCacti = sooner(nextCacti);
+        }
+    }
+
+    /**
+     * Its cocoon burst (StrangerCocoon), its JUICE gone at a stroke: its cacti at once, and its knees give way, as after
+     * the last of its skills.
+     */
+    void collapse(List<ServerPlayer> targets, StrangerArena arena) {
+        shots = casting = 0;
+        locked = false;
+        go(Vec3.ZERO, false, false);
+        raiseCacti(targets, arena);
+        StrangerFight.duel().collapse(self);
+        rest = REST;
     }
 
     /** Ticks of its second phase for {@code ticks} of its first. */

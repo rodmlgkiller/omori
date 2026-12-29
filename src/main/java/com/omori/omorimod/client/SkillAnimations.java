@@ -281,6 +281,15 @@ public final class SkillAnimations {
     /** Only touched on the client main thread. */
     private static final List<Playing> ACTIVE = new ArrayList<>();
 
+    /** For tests: the last one an animation was drawn over in the world (its id), and when (ms). */
+    private static int drawnOn = -1;
+    private static long drawnAt;
+
+    /** For tests: whether an animation has just been drawn over that one. */
+    public static boolean drawnOverForTests(int entity) {
+        return drawnOn == entity && Util.getMillis() - drawnAt < 200;
+    }
+
     /** For tests: how many animations are playing now. */
     public static int playingForTests() {
         return ACTIVE.size();
@@ -488,7 +497,6 @@ public final class SkillAnimations {
             anchorY = spot.top() + CASTER_GAP;
             towardsCamera = 0;
         }
-        float scale = width / animation.frameW;
         PoseStack pose = event.getPoseStack();
         pose.pushPose();
         Vec3 anchor = spot.from().add(0, anchorY, 0);
@@ -502,8 +510,13 @@ public final class SkillAnimations {
         }
         Vec3 toCamera = Minecraft.getInstance().gameRenderer.getMainCamera().getPosition()
                 .subtract(entity.getPosition(event.getPartialTick()).add(anchor));
-        // Moved towards the camera along the line of sight, so on screen the anchor stays exactly on its point.
-        Vec3 placed = anchor.add(toCamera.normalize().scale(towardsCamera));
+        // Moved towards the camera along the line of sight, so on screen the anchor stays exactly on its point; out of
+        // STRANGER's vines (and as big to the eyes as ever) while it is wrapped in them.
+        double far = toCamera.length(), nearer = animation.atBody ? DrawnOver.before(entity, towardsCamera, far) : towardsCamera;
+        float scale = width / animation.frameW * DrawnOver.shrink(towardsCamera, nearer, far);
+        Vec3 placed = anchor.add(toCamera.normalize().scale(nearer));
+        drawnOn = entity.getId();
+        drawnAt = Util.getMillis();
         pose.translate(placed.x, placed.y, placed.z);
         // Upright: turns around the vertical axis only, towards the camera.
         pose.mulPose(Axis.YP.rotation((float) Mth.atan2(toCamera.x, toCamera.z)));
