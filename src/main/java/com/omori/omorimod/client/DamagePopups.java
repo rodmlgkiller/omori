@@ -141,6 +141,19 @@ public final class DamagePopups {
         return SEEN[popup.ordinal()];
     }
 
+    /** For tests: the amount of the newest prop of that kind still up over that one, or -1: none. */
+    public static int newestForTests(int entityId, Popup popup) {
+        int amount = -1;
+        long newest = Long.MIN_VALUE;
+        for (Active active : ACTIVE) {
+            if (active.entityId() == entityId && active.popup() == popup && active.start() >= newest) {
+                newest = active.start();
+                amount = active.amount();
+            }
+        }
+        return amount;
+    }
+
     public static void forgetSeenForTests() {
         java.util.Arrays.fill(SEEN, 0);
     }

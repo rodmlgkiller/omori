@@ -3,6 +3,7 @@ package com.omori.omorimod.client.stranger;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.omori.omorimod.OmoriMod;
+import com.omori.omorimod.client.EntityOverlays;
 import com.omori.omorimod.network.StrangerCocoonPayload;
 import com.omori.omorimod.stranger.StrangerCocoon;
 import net.minecraft.client.Minecraft;
@@ -48,6 +49,8 @@ public final class CocoonRenderer {
     private static final double HEIGHT = 2.35, WIDE = 0.8, DRY_WIDE = 1.05;
     private static final double TWIST = Math.toRadians(31), GRAVITY = 0.03;
     private static final int DARK = 0xFF3A2C26;
+    /** What was last drawn over it while it was not (for tests). */
+    private static EntityOverlays.Over over = EntityOverlays.Over.NOTHING;
 
     /** One strand: its points (from STRANGER's feet, at width 1), how thick, how it is turned, its thorns. */
     private record Strand(List<Vec3> points, double half, double turned, List<Thorn> thorns) {
@@ -108,6 +111,7 @@ public final class CocoonRenderer {
             cocoon = new Cocoon(payload.stranger(), payload.dry(), payload.value() == 1 ? ticks - GROWS : ticks,
                     stranger == null ? Vec3.ZERO : stranger.position());
             closed++;
+            over = EntityOverlays.Over.NOTHING;
             return;
         }
         if (cocoon == null || cocoon.entity != payload.stranger()) {
@@ -184,11 +188,15 @@ public final class CocoonRenderer {
         cocoon = null;
     }
 
-    /** STRANGER itself is inside it: not drawn (until the vines drawing back are under its middle). */
+    /**
+     * STRANGER itself is inside it: not drawn (until the vines drawing back are under its middle). Its bars and the
+     * numbers of what it takes still are, over the top of its vines.
+     */
     @SubscribeEvent(priority = EventPriority.HIGHEST)
     public static void onRenderLiving(RenderLivingEvent.Pre<?, ?> event) {
         if (cocoon != null && event.getEntity().getId() == cocoon.entity && hides(cocoon, event.getPartialTick())) {
             event.setCanceled(true);
+            over = EntityOverlays.draw(event.getEntity(), event.getPoseStack(), event.getMultiBufferSource(), event.getPartialTick());
         }
     }
 
@@ -437,6 +445,11 @@ public final class CocoonRenderer {
     /** Whether it is hiding {@code stranger} now. */
     public static boolean hidesForTests(Entity stranger) {
         return cocoon != null && cocoon.entity == stranger.getId() && hides(cocoon, 0);
+    }
+
+    /** What was drawn over STRANGER, the last time it was not drawn itself. */
+    public static EntityOverlays.Over overForTests() {
+        return over;
     }
 
     public static int closedForTests() {

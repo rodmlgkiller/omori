@@ -3261,3 +3261,12 @@ Decisions taken alone, to review:
 Test: `church_stranger_cocoon` (new), `church_stranger_fight` (the clash won: 11 blocks off, a knife at its remedy
 reaches it, its parry sure or not) and `church_stranger_phase2`: 311 checks, 0 failures. A SAD STAB of a level-45 OMORI
 is expected to take 40.1 of STRANGER's HEART. Sheet: docs/stranger/church_21_cocoon.png.
+
+## STRANGER's cocoon keeps its bars and numbers (2026-12-29)
+
+- While it is covered, its HEART and JUICE bars stay over the vines, where they always are.
+- Each blow the vines take pops up over it as a JUICE damage, twice the blow (at 0 JUICE too, on the blow that bursts
+  them).
+
+Decision taken alone, to review: the number is the whole doubled blow even when less JUICE than that is left (the bar
+shows what is left).

@@ -9,6 +9,7 @@ import com.omori.omorimod.popup.Popup;
 import com.omori.omorimod.stats.InvulnerableSync;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.EntityAttachment;
 import net.minecraft.world.entity.LivingEntity;
@@ -43,16 +44,28 @@ public final class EntityOverlays {
     private EntityOverlays() {
     }
 
+    /** What was drawn over someone: a HEART bar, what its JUICE bar shows (-1: no JUICE bar), damage props. */
+    public record Over(boolean heart, int juice, boolean props) {
+        public static final Over NOTHING = new Over(false, -1, false);
+    }
+
     @SubscribeEvent
     public static void onRenderLiving(RenderLivingEvent.Post<?, ?> event) {
+        draw(event.getEntity(), event.getPoseStack(), event.getMultiBufferSource(), event.getPartialTick());
+    }
+
+    /**
+     * Draws what goes over {@code entity} (its damage props and bars), at the pose of its own drawing. Also for one who
+     * is not drawn itself (STRANGER inside its cocoon of vines: client/stranger/CocoonRenderer).
+     */
+    public static Over draw(LivingEntity entity, PoseStack pose, MultiBufferSource buffers, float partialTick) {
         Minecraft mc = Minecraft.getInstance();
         LocalPlayer me = mc.player;
-        LivingEntity entity = event.getEntity();
         // Your own props: an omori sees them over its portrait (and, in third person, its MISSes over itself too);
         // anyone else over itself, in third person.
         boolean omori = me != null && ClassUtil.hasClass(me, OmoriClassRules.OMORI);
         if (me == null || (entity == me && CameraFix.firstPerson()) || WorldFearClient.covered(entity) > 0.3F) {
-            return;
+            return Over.NOTHING;
         }
         Predicate<Popup> shown = entity == me && omori ? popup -> popup == Popup.MISS : popup -> true;
         // An omori sees health bars over everyone; everyone sees them over omori players. Damage props: everyone.
@@ -61,21 +74,20 @@ public final class EntityOverlays {
         boolean popups = DamagePopups.hasPopups(entity.getId(), shown);
         com.omori.omorimod.juice.Juice juice = juiceShown(entity, me);
         if (!bar && !popups && juice == null) {
-            return;
+            return Over.NOTHING;
         }
 
-        PoseStack pose = event.getPoseStack();
         pose.pushPose();
-        Vec3 nameTag = entity.getAttachments().getNullable(EntityAttachment.NAME_TAG, 0, entity.getViewYRot(event.getPartialTick()));
+        Vec3 nameTag = entity.getAttachments().getNullable(EntityAttachment.NAME_TAG, 0, entity.getViewYRot(partialTick));
         boolean showsName = entity instanceof Player || entity.shouldShowName();
         // (Over ABBI, lying across her lair: over what of her was struck.)
-        Vec3 from = DrawnOver.of(entity, event.getPartialTick()).from();
-        pose.translate(from.x, from.y + barHeight(entity, nameTag, event.getPartialTick()) + LIFT + (showsName ? NAME_TAG_LIFT : 0)
+        Vec3 from = DrawnOver.of(entity, partialTick).from();
+        pose.translate(from.x, from.y + barHeight(entity, nameTag, partialTick) + LIFT + (showsName ? NAME_TAG_LIFT : 0)
                 + (bar && juice != null ? JUICE_LIFT : 0), from.z);
         pose.mulPose(mc.getEntityRenderDispatcher().cameraOrientation());
         // Like name tags: y down, so sprite rows draw top to bottom. (0, 0) is the bottom centre of the bar.
         pose.scale(BLOCKS_PER_PIXEL, -BLOCKS_PER_PIXEL, BLOCKS_PER_PIXEL);
-        SpriteSink sink = SpriteSink.world(pose.last().pose(), event.getMultiBufferSource());
+        SpriteSink sink = SpriteSink.world(pose.last().pose(), buffers);
 
         int popupBottom = 0;
         if (juice != null) {
@@ -93,9 +105,9 @@ public final class EntityOverlays {
         // BleedingMarkers.reach), not in among it (the user's: "aparezcan mas arriva si el jugador tiene effectos que se
         // muestren encima de su cabeza como juice leak o observed ya que si no se solapan en esos casos").
         float marks = overMarksForTests ? BleedingMarkers.reach(entity) : 0;
-        double base = barHeight(entity, nameTag, event.getPartialTick()) + LIFT + (showsName ? NAME_TAG_LIFT : 0) + (bar && juice != null ? JUICE_LIFT : 0);
+        double base = barHeight(entity, nameTag, partialTick) + LIFT + (showsName ? NAME_TAG_LIFT : 0) + (bar && juice != null ? JUICE_LIFT : 0);
         if (marks > 0 && popups) {
-            double over = DrawnOver.of(entity, event.getPartialTick(), true).top() + marks + MARKS_GAP;
+            double over = DrawnOver.of(entity, partialTick, true).top() + marks + MARKS_GAP;
             popupBottom = Math.min(popupBottom, -Mth.ceil((over - base) / BLOCKS_PER_PIXEL));
         }
         if (popups) {
@@ -103,6 +115,7 @@ public final class EntityOverlays {
         }
         DamagePopups.drawOn(sink, entity.getId(), 0, popupBottom, shown);
         pose.popPose();
+        return new Over(bar, juice == null ? -1 : juice.current(), popups);
     }
 
     /** How far over the marks over its head its props begin (blocks). */

@@ -2087,11 +2087,16 @@ final class BlackSpaceFoesTests {
             stranger.invulnerableTime = 0;
             stranger.hurt(player.damageSources().playerAttack(player), 100);
             int juice = JuiceUtil.get(stranger).current();
+            count[2] = 999 - juice;
             LOGGER.info("[OMORITEST] a hit on its cocoon: HEART {}, JUICE {}", stranger.getHealth(), juice);
             return stranger.getHealth() == 999 && juice < 999 && juice > 999 - 201;
         });
         step(1, () -> screenshot("omoritest_cocoon_hit_0.png"));
         step(2, () -> screenshot("omoritest_cocoon_hit_1.png"));
+        step(5, () -> {
+            numberOverCocoon("its hit's number, as the JUICE it takes, and its bars over its vines", id[0], count[2]);
+            screenshot("omoritest_cocoon_number.png");
+        });
         serverCheck(10, "past its JUICE: it shakes, about to burst, still nothing off its HEART", player -> {
             var stranger = ChurchStranger.standing();
             count[1] = StrangerFight.cocoon().bursts();
@@ -2140,6 +2145,14 @@ final class BlackSpaceFoesTests {
                         && ChurchStranger.standing().getHealth() == 999);
         step(3, () -> screenshot("omoritest_cocoon_stab_cover.png"));
         step(8, () -> screenshot("omoritest_cocoon_stab_hit.png"));
+        serverUntil(40, "(the STAB lands on its vines)", player -> {
+            count[2] = 999 - JuiceUtil.get(ChurchStranger.standing()).current();
+            return count[2] > 0;
+        });
+        step(6, () -> {
+            numberOverCocoon("the STAB's number, as the JUICE it takes, and its bars over its vines", id[0], count[2]);
+            screenshot("omoritest_cocoon_stab_number.png");
+        });
         serverCheck(20, "...the STAB on its vines: nothing off its HEART, its JUICE twice over", player -> {
             var stranger = ChurchStranger.standing();
             int spent = 999 - JuiceUtil.get(stranger).current();
@@ -2174,6 +2187,11 @@ final class BlackSpaceFoesTests {
                 && ChurchStranger.standing().getHealth() == 899);
         serverUntil(60, "...and bursts on the STAB, nothing more off its HEART", player -> StrangerFight.cocoon().bursts() == count[1] + 1
                 && ChurchStranger.standing().getHealth() == 899);
+        step(3, () -> {
+            int shown = com.omori.omorimod.client.DamagePopups.newestForTests(id[0], com.omori.omorimod.popup.Popup.JUICE_DAMAGE);
+            LOGGER.info("[OMORITEST] the STAB on its vines at 0 JUICE shows {}", shown);
+            check("...with no JUICE left its number still shows, as JUICE", shown > 80);
+        });
         // Not if that HEART is its last.
         cocoonReady("sad", true);
         serverCheck(1, "(its JUICE at 0, 90 HEART left)", player -> {
@@ -2256,6 +2274,17 @@ final class BlackSpaceFoesTests {
         step(1, () -> com.omori.omorimod.stranger.StrangerCocoon.offForTests = true);
         commands(1, "followup energy 0", "emotion @s neutral", "effect clear @s", "vastforest church reset", "blackspace @s reset",
                 "execute in minecraft:overworld run tp @s 1000.5 -60 1000.5 0 0");
+    }
+
+    /**
+     * Over its cocoon, as drawn: its HEART bar, its JUICE bar at what it has left, and the newest number of a JUICE
+     * damage over it, {@code takes}. Client.
+     */
+    private static void numberOverCocoon(String what, int stranger, int takes) {
+        var over = com.omori.omorimod.client.stranger.CocoonRenderer.overForTests();
+        int shown = com.omori.omorimod.client.DamagePopups.newestForTests(stranger, com.omori.omorimod.popup.Popup.JUICE_DAMAGE);
+        LOGGER.info("[OMORITEST] over its cocoon: {}; the number {} (JUICE taken {})", over, shown, takes);
+        check("..." + what, over.heart() && over.props() && over.juice() == 999 - takes && shown == takes);
     }
 
     /** OMORI before it, both whole, feeling {@code emotion}; {@code strong}: its STAB well over 40 of STRANGER's HEART. */

@@ -32,7 +32,8 @@ import net.neoforged.neoforge.network.PacketDistributor;
 /**
  * STRANGER's cocoon of vines (the user, 2026-12-29): as a skill or a follow-up of OMORI's is about to take more than
  * {@link #LEAST} of its HEART, it wraps itself in vines that take every damage for it, at {@link #TIMES} as much of its
- * JUICE. At 0 JUICE it can still do it, at {@link #HEART_COST} of its HEART. A damage past the JUICE it has left: the
+ * JUICE (shown so: a JUICE number over it, its bars still there). At 0 JUICE it can still do it, at {@link #HEART_COST}
+ * of its HEART. A damage past the JUICE it has left: the
  * vines burst as its dry cacti do (a fuse, then), every follow-up that has it cut short and whatever else was coming of
  * it dropped, its JUICE at 0 (none of it on its HEART). (network/StrangerCocoonPayload, client/stranger/CocoonRenderer.)
  */
@@ -119,6 +120,8 @@ public final class StrangerCocoon {
         till = Math.max(till, t + LINGERS);
         Juice juice = JuiceUtil.get(self);
         int takes = (int) Math.ceil(damage * TIMES - 1e-3F);
+        // (Its number, as what it has become: of its JUICE, twice over, and whole though less of it is left.)
+        Popups.showAround(self, Popup.JUICE_DAMAGE, takes);
         if (!lit) {
             if (takes > juice.current()) {
                 lit = true;
@@ -132,7 +135,7 @@ public final class StrangerCocoon {
             }
         }
         if (juice.current() > 0) {
-            JuiceUtil.setAndSync(self, juice.withCurrent(Math.max(0, juice.current() - takes)));
+            JuiceUtil.setAndSync(self, juice.withCurrent(Math.max(0, juice.current() - takes)), false);
         }
         return 0;
     }
