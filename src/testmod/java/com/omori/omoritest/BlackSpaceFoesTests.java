@@ -1590,8 +1590,13 @@ final class BlackSpaceFoesTests {
             StrangerFight.stillForTests = false;
             return true;
         });
-        serverUntil(200, "a burst of dry vines, " + WiltedVines.LEAST_DRY + " to " + WiltedVines.MOST_DRY, player -> {
-            vines.addAll(StrangerFight.vines().liveForTests().keySet());
+        java.util.List<Long> came = new java.util.ArrayList<>();
+        serverUntil(500, "a burst of dry vines, " + WiltedVines.LEAST_DRY + " to " + WiltedVines.MOST_DRY, player -> {
+            for (WiltedVines.Vine vine : StrangerFight.vines().liveForTests().keySet()) {
+                if (vines.add(vine)) {
+                    came.add(player.serverLevel().getGameTime());
+                }
+            }
             int[] shots = StrangerFight.shotsForTests();
             boolean done = shots[1] == 0 && shots[0] >= WiltedVines.LEAST_DRY && shots[0] <= WiltedVines.MOST_DRY;
             if (done) {
@@ -1605,6 +1610,16 @@ final class BlackSpaceFoesTests {
                     && v.from().subtract(stranger.position()).horizontalDistance() > 1.5).count();
             LOGGER.info("[OMORITEST] {} dry vines seen, {} from the boards", vines.size(), rooted);
             return vines.size() >= 12 && vines.stream().allMatch(WiltedVines.Vine::dry) && rooted >= 2;
+        });
+        // (The user's: they come out at half the pace.)
+        serverCheck(1, "...one after another twice as far apart, each thread up twice as long", player -> {
+            long least = Long.MAX_VALUE;
+            for (int i = 1; i < came.size(); i++) {
+                least = Math.min(least, came.get(i) - came.get(i - 1));
+            }
+            LOGGER.info("[OMORITEST] the dry vines come at least {} ticks apart, {} of them over {} ticks", least, came.size(),
+                    came.get(came.size() - 1) - came.get(0));
+            return least >= 2 && vines.stream().allMatch(v -> v.telegraph() == 22);
         });
         // (The user's: half as fast growing out, twice as long coming apart.)
         serverCheck(1, "...grown at half the speed they had, and twice as long coming apart", player -> vines.stream()
@@ -1944,7 +1959,8 @@ final class BlackSpaceFoesTests {
         step(80, () -> screenshot("omoritest_dry_fight_1.png"));
         step(120, () -> screenshot("omoritest_dry_fight_2.png"));
         step(120, () -> screenshot("omoritest_dry_fight_3.png"));
-        serverCheck(200, "its skills come one after another, in no order", player -> {
+        // (A while longer: its vines, out at half the pace, hold it shooting them longer.)
+        serverCheck(400, "its skills come one after another, in no order", player -> {
             StrangerFight.stillForTests = true;
             int[] now = StrangerFight.callsForTests();
             int total = 0, kinds = 0;
@@ -1955,7 +1971,7 @@ final class BlackSpaceFoesTests {
                 kinds += of > 0 ? 1 : 0;
                 made.append(of).append(' ');
             }
-            LOGGER.info("[OMORITEST] in 640 ticks of its second phase, vines cacti gladioli roses tulips sunflowers: {}", made);
+            LOGGER.info("[OMORITEST] in 840 ticks of its second phase, vines cacti gladioli roses tulips sunflowers: {}", made);
             return kinds >= 4 && total >= 7;
         });
 

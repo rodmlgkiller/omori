@@ -3372,3 +3372,15 @@ a something que sea el mismo que stranger".
   comes down onto the knife from wherever it is.
 
 To note: early in the fight the shears' window is their whole wind-up, so the tendril's is too.
+
+## STRANGER: its second phase's vines come out at half the pace (2026-12-30)
+
+The user: "POdrias hacer que en la fase 2 las vines aparezcan el doble de lento".
+
+- Their thread shows for twice as long before they shoot (22 ticks, 11 before), and one comes after another twice as far
+  apart (2 to 6 ticks, now and then 18 to 28; 1 to 3 and 9 to 14 before).
+- Read as how they show up: their growing stays at the speed set before ("crecer una vez ya han aparecido"), as do their
+  hold, snap and crumbling.
+- So STRANGER stands shooting a volley about twice as long (some 6 s, 3 before), then till its last is gone, as before.
+  Its other skills' timers go on through that extra time (`StrangerBrain.waits`), so that they are not held back by it.
+  The test of its skills coming one after another watches 200 ticks longer (840).

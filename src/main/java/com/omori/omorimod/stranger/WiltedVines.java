@@ -53,8 +53,13 @@ public final class WiltedVines {
     public static final double SPEED = 0.75, BACK = 1.0;
     /** As many a call; ticks from one to the next: APART and up to APART_MORE - 1 more. */
     public static final int LEAST = 9, MOST = 14, APART = 3, APART_MORE = 6;
-    /** Dry: the thread; stuck before it snaps; ticks it is seen crumbling after (the user's: twice the 8 it had). */
-    public static final int TELEGRAPH_DRY = 11, HOLD_DRY = 9, CRUMBLES = 16;
+    /**
+     * Dry: the thread (the user's: twice the 11 it had, so they come out at half the pace); stuck before it snaps; ticks
+     * it is seen crumbling after (the user's: twice the 8 it had).
+     */
+    public static final int TELEGRAPH_DRY = 22, HOLD_DRY = 9, CRUMBLES = 16;
+    /** Dry: times as long from one to the next as its bursts had them (the user's: twice). */
+    public static final int SPACED_DRY = 2;
     /** Dry: blocks a tick shooting out (the user's: half the 1.05 it had; slower than a fresh one now). */
     public static final double SPEED_DRY = 0.525;
     /** Dry: as many a call. */

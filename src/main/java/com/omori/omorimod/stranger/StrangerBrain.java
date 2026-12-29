@@ -126,8 +126,7 @@ final class StrangerBrain {
         nextTulips = Math.max(nextTulips, TULIPS_EVERY);
     }
 
-    /** A tick at its attack with the shears (StrangerDuel): the time to its skills goes on. */
-
+    /** A tick its brain is busy (StrangerDuel's swing; its dry vines' extra time): the time to its skills goes on. */
     void waits() {
         rest = Math.max(0, rest - 1);
         nextCast--;
@@ -218,7 +217,11 @@ final class StrangerBrain {
             looks(target.getEyePosition(), TURNS);
         }
         if (shots > 0) {
-            // Standing, shooting them.
+            // Standing, shooting them. (Its second phase's come out at half the pace: in the extra of that time its other
+            // skills' go on, so that they come as often as they did.)
+            if (StrangerFight.dry() && self.tickCount % WiltedVines.SPACED_DRY != 0) {
+                waits();
+            }
             shoot(target, vines, arena);
             return;
         }
@@ -493,7 +496,7 @@ final class StrangerBrain {
         vines.cast(self, java.util.List.of(vine));
         shot++;
         nextShot = !dry ? WiltedVines.APART + random().nextInt(WiltedVines.APART_MORE)
-                : random().nextInt(5) == 0 ? 9 + random().nextInt(6) : 1 + random().nextInt(3);
+                : WiltedVines.SPACED_DRY * (random().nextInt(5) == 0 ? 9 + random().nextInt(6) : 1 + random().nextInt(3));
         if (--shots == 0) {
             // The last: it stands till it is back in it.
             called(vine.life());
