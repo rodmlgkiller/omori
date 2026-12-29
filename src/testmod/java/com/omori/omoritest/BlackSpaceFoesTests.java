@@ -3216,8 +3216,8 @@ final class BlackSpaceFoesTests {
         until(20, "(its window)", () -> com.omori.omorimod.client.StrangerDuelClient.opensInForTests() <= 0);
         step(1, com.omori.omorimod.client.StrangerDuelClient::rightClickForTests);
         serverUntil(10, "...turned aside", player -> StrangerFight.duel().act() == com.omori.omorimod.stranger.StrangerDuel.Act.REEL);
-        step(1, () -> check("...its attack faster: 12 ticks with none of OMORI's parries, its window no longer",
-                com.omori.omorimod.stranger.StrangerDuel.windUp(0, true) == 12 && com.omori.omorimod.stranger.StrangerDuel.window(0, true) <= 12));
+        step(1, () -> check("...its attack a little faster: 14 ticks with none of OMORI's parries (16 in its first phase), its window no longer",
+                com.omori.omorimod.stranger.StrangerDuel.windUp(0, true) == 14 && com.omori.omorimod.stranger.StrangerDuel.window(0, true) <= 14));
         // Its attack, seen from behind OMORI.
         step(40, () -> mc.options.setCameraType(net.minecraft.client.CameraType.THIRD_PERSON_BACK));
         serverCheck(20, "(its attack, seen)", player -> {
@@ -3239,11 +3239,20 @@ final class BlackSpaceFoesTests {
             before[0] = StrangerFight.duel().lashesForTests()[1];
             return StrangerFight.strikeForTests(player);
         });
+        int[] shears = new int[2];
         until(20, "(the shears' window)", () -> com.omori.omorimod.client.StrangerDuelClient.promptForTests()
                 && com.omori.omorimod.client.StrangerDuelClient.opensInForTests() <= 0);
-        step(1, com.omori.omorimod.client.StrangerDuelClient::rightClickForTests);
+        step(1, () -> {
+            System.arraycopy(com.omori.omorimod.client.StrangerDuelClient.comingForTests(), 0, shears, 0, 2);
+            com.omori.omorimod.client.StrangerDuelClient.rightClickForTests();
+        });
         until(10, "...and its SOMETHING's tendril comes: a second parry", () -> com.omori.omorimod.client.StrangerDuelClient.promptForTests()
                 && com.omori.omorimod.client.stranger.LashRenderer.reachForTests() > 0);
+        step(0, () -> {
+            int[] tendril = com.omori.omorimod.client.StrangerDuelClient.comingForTests();
+            LOGGER.info("[OMORITEST] the shears come in {} ticks, window {}; the tendril in {}, window {}", shears[0], shears[1], tendril[0], tendril[1]);
+            check("...timed as the shears: its blow as soon, the right click's moment as long", shears[0] > 0 && java.util.Arrays.equals(shears, tendril));
+        });
         step(4, () -> screenshot("omoritest_tired_lash_rear.png"));
         step(3, () -> screenshot("omoritest_tired_lash_coil.png"));
         until(20, "(its window)", () -> com.omori.omorimod.client.StrangerDuelClient.opensInForTests() <= 0);
@@ -3595,10 +3604,14 @@ final class BlackSpaceFoesTests {
         step(1, () -> com.omori.omorimod.client.StrangerDuelClient.pressForTests(org.lwjgl.glfw.GLFW.GLFW_KEY_SPACE));
         step(9, () -> {
             check("...BASIL's SOMETHING coming out round it", com.omori.omorimod.client.StrangerWounds.wrapForTests()
-                    && "wrapped".equals(move(mc)));
+                    && "fallen".equals(move(mc)));
+            standsOn(mc);
             shot("wrap1");
         });
-        step(12, () -> shot("wrap2"));
+        step(12, () -> {
+            standsOn(mc);
+            shot("wrap2");
+        });
         step(16, () -> shot("wrap3"));
         step(14, () -> shot("wrap4"));
         serverUntil(80,"...round it, the fight goes on: its JUICE whole, its HEART as the STAB left it", player ->
@@ -3607,6 +3620,8 @@ final class BlackSpaceFoesTests {
         step(2, () -> check("...OMORI its own again (" + phase() + ")", phase().startsWith("none")
                 && !com.omori.omorimod.client.StrangerDuelClient.lockedForTests()
                 && !com.omori.omorimod.client.StrangerDuelClient.clashScreenForTests()));
+        step(1, () -> check("...STRANGER in its own worn-out stance again (" + move(mc) + ")", "".equals(move(mc))
+                && com.omori.omorimod.client.StrangerDuelClient.wearyForTests(strangerId(mc))));
         // Its broken head and the SOMETHING from all round, and its black dripping.
         int[] bled = new int[2];
         step(1, () -> {
@@ -3727,6 +3742,14 @@ final class BlackSpaceFoesTests {
     }
 
     /** STRANGER's motion of the duel, as seen. */
+    /** STRANGER standing on as it was while BASIL's SOMETHING comes out round it: not doubled over, not lifted. */
+    private static void standsOn(Minecraft mc) {
+        float[] v = com.omori.omorimod.client.StrangerDuelClient.channelsForTests(strangerId(mc));
+        check("...no reaction of its own: standing on as it was", Math.abs(v[com.omori.omorimod.client.FollowUpMotion.ROOT_Y]) < 0.05F
+                && Math.abs(v[com.omori.omorimod.client.FollowUpMotion.TORSO_PITCH] - 0.24F) < 0.1F
+                && v[com.omori.omorimod.client.FollowUpMotion.L_LEG_PITCH] > -0.4F);
+    }
+
     private static String move(Minecraft mc) {
         return com.omori.omorimod.client.StrangerDuelClient.moveForTests(strangerId(mc));
     }

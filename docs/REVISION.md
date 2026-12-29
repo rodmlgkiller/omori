@@ -3356,3 +3356,19 @@ Decisions taken alone, to review: "un 20% menos" read as 20 points (75 % to 55 %
 of its JUICE only when it parries; the counter after a parry in the middle of its swing cannot be parried by it; it does
 not parry while its knees give way; OMORI not knocked back by its parry in this phase; the tendril's numbers; its head
 kept to one side in its skills' poses too.
+
+## STRANGER: no reaction to the SOMETHING; its second phase's attack and tendril timing (2026-12-29)
+
+The user: "Que al aparecer something stranger no tenga ninguna reaccion que se quede de pie como estaba, y haz sus
+ataques basicos muy ligeramente mas rapidos que en la primera fase no tan rapidos" and, mid-work, "y el timing de parry
+a something que sea el mismo que stranger".
+
+- BASIL's SOMETHING comes out round STRANGER with no motion of its own (before: doubled over, lifted limp, set down): it
+  stands on as it was, breathing, worn out.
+- Its second phase's shears: a wind-up 90 % of the first phase's (before 75 %): 14 ticks with none of OMORI's parries
+  (16 in the first phase), down to 7 (8).
+- The SOMETHING's tendril: its blow as soon as that of the swing of the shears that brought it, and the right click's
+  moment as long (before: always 16 ticks, a window of 8 at most). Its motion is paced to fit, and parried early it
+  comes down onto the knife from wherever it is.
+
+To note: early in the fight the shears' window is their whole wind-up, so the tendril's is too.

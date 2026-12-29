@@ -81,7 +81,7 @@ public final class StrangerDuelClient {
         ATTACK, STAGGER, PARRY, FALL, TIRED, REMEDY, RISE, BRACED, SHOVED, STAB_KICK, PUSHING, SLASH, STABBED,
         // (Under half its HEART: its second and third clashes, and what comes of the third.)
         LEAP, CAUGHT, BEARING, BLOCKING, TACKLE, TACKLED, PINNING, PINNED, PLUNGE, STABBED_DOWN, FURY, RECOILS, FALLEN,
-        AFTER, LOWERS, WRAPPED,
+        AFTER, LOWERS,
         // (Its second phase: its parry, with both arms.)
         GUARD
     }
@@ -138,7 +138,7 @@ public final class StrangerDuelClient {
                             StrangerMotion.fallen(t, v);
                         } else {
                             // (Getting up as it says it is tired: from then, to the frame.)
-                            StrangerMotion.risen(t, ticks - roseAt + t - (ticks - start), v);
+                            StrangerMotion.risen(t, start + t, ticks - roseAt + t - (ticks - start), v);
                         }
                     }
                     case AFTER -> StrangerMotion.after(t, v);
@@ -169,6 +169,10 @@ public final class StrangerDuelClient {
         boolean over() {
             if (clip == OMORI_PARRY) {
                 return (ticks - start) * pace > clip.length + PARRY_BACK;
+            }
+            // (STRANGER on the boards or getting up: till BASIL's SOMETHING is round it, then its own stance again.)
+            if (kind == Kind.FALLEN && wrapStart > start) {
+                return ticks - wrapStart > com.omori.omorimod.stranger.StrangerDuel.WRAPS;
             }
             // (One that holds its last pose waits for the next; not for ever.)
             return clip != null && (clip.out > 0 ? (ticks - start) * pace > clip.length + 1 : (ticks - start) * pace > clip.length + 400)
@@ -427,8 +431,8 @@ public final class StrangerDuelClient {
                 }
             }
             case StrangerDuelPayload.WRAP -> {
+                // (No reaction of its own to it, the user's: STRANGER stands on as it was.)
                 wrapStart = ticks;
-                start(stranger, Kind.WRAPPED, StrangerMotion.WRAPPED);
                 Move omori = MOVES.get(duelOmori);
                 if (omori != null && omori.kind == Kind.AFTER) {
                     start(duelOmori, Kind.LOWERS, StrangerMotion.LOWERS);
@@ -1701,6 +1705,11 @@ public final class StrangerDuelClient {
             channels(living, 0, v);
         }
         return v;
+    }
+
+    /** For tests: what its right click parries now, its ticks to the blow and the window's (0, 0: nothing). */
+    public static int[] comingForTests() {
+        return parryUntil == 0 ? new int[2] : new int[]{parryUntil - parryFrom, parryUntil - parryOpens};
     }
 
     /** For tests: its right click, as pressed. */

@@ -700,9 +700,9 @@ final class StrangerMotion {
 
     /**
      * Saying it is tired, {@code since} then: getting up off the boards ({@link #RISE_WEARY}), trembling, to stand worn
-     * out, breathing ({@code t}). Into {@code v}.
+     * out, breathing as its own stance does ({@code now}: the client's ticks; {@code t}: its motion's). Into {@code v}.
      */
-    static void risen(float t, float since, float[] v) {
+    static void risen(float t, float now, float since, float[] v) {
         RISE_WEARY.sample(Math.min(since, RISE_WEARY.length), v);
         if (since < 4) {
             float[] was = new float[CHANNELS];
@@ -715,7 +715,7 @@ final class StrangerMotion {
         float stood = FollowUpMotion.ease((since - RISE_WEARY.length + 6) / 12);
         if (stood > 0) {
             float[] worn = new float[CHANNELS];
-            weary(t, 0, 0, worn);
+            weary(now, 0, 0, worn);
             for (int c = 0; c < CHANNELS; c++) {
                 v[c] += (worn[c] - v[c]) * stood;
             }
@@ -739,14 +739,4 @@ final class StrangerMotion {
     /** ...and its own again, as BASIL's SOMETHING takes hold of STRANGER. */
     static final FollowUpMotion.Clip LOWERS = new FollowUpMotion.Maker().rest(0, AFTER).rest(StrangerDuel.WRAPS, pose())
             .clip(StrangerDuel.WRAPS, 0, 6, false, false);
-
-    /** BASIL's SOMETHING wrapping round it: doubled over in its grip, lifted limp off the boards, set on its feet. */
-    static final FollowUpMotion.Clip WRAPPED = new FollowUpMotion.Maker().rest(0, WEARY)
-            .pass(9, pose().torso(0.66F, 0, 0).head(0.62F, 0, 0).lArm(-0.72F, 0.42F, -0.1F, 1.3F).rArm(-0.72F, -0.42F, 0.1F, 1.3F)
-                    .lLeg(-0.75F, -0.06F, -0.1F, 1.3F).rLeg(-0.3F, 0.06F, 0.1F, 1.05F))
-            .rest(22, pose().torso(0.12F, 0, 0).head(0.72F, 0, 0.1F).lArm(0.22F, 0, -0.5F, 0.12F).rArm(0.22F, 0, 0.5F, 0.12F)
-                    .lLeg(-0.38F, 0, -0.05F, 0.55F).rLeg(-0.18F, 0, 0.05F, 0.3F).root(0, 0.32F, 0).ground(0))
-            .pass(34, pose().torso(0.36F, 0, 0).head(0.46F, 0, 0).lArm(-0.2F, 0, -0.28F, 0.3F).rArm(-0.2F, 0, 0.28F, 0.3F)
-                    .lLeg(-0.36F, 0, -0.05F, 0.6F).rLeg(0.2F, 0, 0.05F, 0.45F))
-            .rest(StrangerDuel.WRAPS, WEARY).clip(StrangerDuel.WRAPS, 0, 6, false, false);
 }

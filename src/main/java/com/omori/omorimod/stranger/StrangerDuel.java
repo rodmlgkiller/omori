@@ -79,19 +79,20 @@ public final class StrangerDuel {
     public static final int PARRY_JUICE_DRY = 15, BRACE = 13, BRACE_SLIDES = 8;
     public static final double BRACE_PUSH = 1.2;
     /**
-     * ...and its own attack (the user: "temblando y mas cansado pero a mas velocidad"): its wind-up this share of the
-     * first phase's, no shorter than this.
+     * ...and its own attack (the user: "temblando y mas cansado pero a mas velocidad", then "muy ligeramente mas rapidos
+     * que en la primera fase no tan rapidos"): its wind-up this share of the first phase's, no shorter than this.
      */
-    public static final float FASTER_DRY = 0.75F;
-    public static final int FASTEST_DRY = 6;
+    public static final float FASTER_DRY = 0.9F;
+    public static final int FASTEST_DRY = 7;
     /**
      * ...one time in four with a second blow to turn aside (the user: "vendra acompañada de un segundo parry a un ataque que
      * hara el something de basil con un tentaculo con un 25% de provabilidad"): its tendril rears up as the shears' blow is
-     * done with and lashes down ({@code LASH_WIND} ticks), turned aside by a right click in its last {@code LASH_WINDOW}
-     * at most; it draws back after; it reaches this far, and flings off about this far one it strikes.
+     * done with and lashes down, its wind-up and its right click's moment those of that swing of the shears (the user: "el
+     * timing de parry a something que sea el mismo que stranger"); it draws back after; it reaches this far, and flings off
+     * about this far one it strikes.
      */
     public static final float LASH_CHANCE = 0.25F;
-    public static final int LASH_WIND = 16, LASH_WINDOW = 8, LASH_ENDS = 9;
+    public static final int LASH_ENDS = 9;
     public static final double LASH_REACH = 5.5, LASH_PUSH = 3.8;
     /** Blocks a tick it steps back in as it swings again at once after a block, to within this of whom it swings at. */
     private static final double LUNGE_STEP = 0.16, LUNGE_TO = 2.2;
@@ -213,6 +214,8 @@ public final class StrangerDuel {
     private UUID again;
     /** Its swing begun again after a brace, not to be blocked off again; whether this swing brings the tendril after. */
     private boolean committed, lashes;
+    /** This swing's window for the right click; its tendril's wind-up, the same as the swing's that brought it. */
+    private int swingWindow = STRIKE, lashWind = STRIKE;
     /** The tendril's lash (ticks into it; -1: none), and whom it is at. */
     private int lash = -1;
     @Nullable
@@ -349,9 +352,10 @@ public final class StrangerDuel {
         begin(Act.STRIKE, target);
         committed = false;
         windUp = windUp(parried, wrapped);
+        swingWindow = window(parried, wrapped);
         lashes = wrapped && self.getRandom().nextFloat() < (lashForTests >= 0 ? lashForTests : LASH_CHANCE);
         // (The client starts BASIL's attack over whom it strikes as this gets to it, as fast as its own.)
-        send(self, StrangerDuelPayload.STRIKE, target, window(parried, wrapped), windUp);
+        send(self, StrangerDuelPayload.STRIKE, target, swingWindow, windUp);
         sound(self, SoundEvents.SHEEP_SHEAR, 0.7F, 1.4F * STRIKE / windUp);
         return true;
     }
@@ -382,7 +386,7 @@ public final class StrangerDuel {
             if (lashes) {
                 lash(self, player);
             }
-        } else if (lash >= 0 && lash < LASH_WIND + LATE && player.getUUID().equals(lashAt)) {
+        } else if (lash >= 0 && lash < lashWind + LATE && player.getUUID().equals(lashAt)) {
             turns++;
             parried++;
             lashTurned++;
@@ -405,7 +409,8 @@ public final class StrangerDuel {
         lash = 0;
         lashAt = target.getUUID();
         lashed++;
-        send(self, StrangerDuelPayload.LASH, target, Math.min(LASH_WINDOW, window(parried)), LASH_WIND);
+        lashWind = windUp;
+        send(self, StrangerDuelPayload.LASH, target, swingWindow, lashWind);
         sound(self, "blackspace.se.se_bs_scare2", 0.35F, 1.5F);
         sound(self, SoundEvents.SLIME_BLOCK_PLACE, 0.9F, 0.5F);
     }
@@ -438,13 +443,13 @@ public final class StrangerDuel {
     private void lashTick(StrangerPlayer self) {
         lash++;
         ServerPlayer at = lashAt == null ? null : self.serverLevel().getServer().getPlayerList().getPlayer(lashAt);
-        if (lash == LASH_WIND - 2) {
+        if (lash == lashWind - 2) {
             sound(self, SoundEvents.PLAYER_ATTACK_SWEEP, 1.1F, 0.55F);
         }
-        if (lash == LASH_WIND + LATE) {
+        if (lash == lashWind + LATE) {
             lashDown(self, at);
         }
-        if (lash >= LASH_WIND + LATE + LASH_ENDS) {
+        if (lash >= lashWind + LATE + LASH_ENDS) {
             lash = -1;
         }
     }
