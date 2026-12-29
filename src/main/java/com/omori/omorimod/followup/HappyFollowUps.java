@@ -14,6 +14,8 @@ import com.omori.omorimod.popup.Popup;
 import com.omori.omorimod.popup.Popups;
 import com.omori.omorimod.skill.OmoriDamageTypes;
 import com.omori.omorimod.skill.SkillEffects;
+import com.omori.omorimod.stranger.StrangerFight;
+
 import com.omori.omorimod.skill.SkillUtil;
 import com.omori.omorimod.sound.ModSounds;
 import net.minecraft.core.BlockPos;
@@ -378,6 +380,9 @@ public final class HappyFollowUps {
         going.until = now + THROW_AT + flies + (long) (2 * far / CHARGE_FROM) + 40;
         GOING.put(player.getUUID(), going);
         act(player, target, HappyActPayload.THROW, THROW_TICKS, flies);
+        // (STRANGER may cover itself before its knife and its kick: stranger/StrangerCocoon.)
+        StrangerFight.threatened(player, target, SkillEffects.expected(player, target, knifeHit(player) * KNIFE_HARD, OmoriDamageTypes.SKILL_CERTAIN)
+                + SkillEffects.expected(player, target, knifeHit(player) * KICK_LEAST, OmoriDamageTypes.SKILL_CERTAIN), THROW_AT + flies);
         SkillEffects.later(THROW_AT, () -> {
             if (GOING.get(player.getUUID()) != going) {
                 return;
@@ -426,6 +431,21 @@ public final class HappyFollowUps {
         if (told && target instanceof ServerPlayer other && !other.isRemoved()) {
             act(other, null, HappyActPayload.NONE, 0, 0);
             FollowUps.sync(other);
+        }
+    }
+
+    /** Whether a follow-up has {@code target} now. */
+    public static boolean on(LivingEntity target) {
+        return GOING.values().stream().anyMatch(going -> going.target == target);
+    }
+
+    /** Every follow-up that has {@code target} is cut short (stranger/StrangerCocoon, its vines bursting). */
+    public static void interrupt(ServerPlayer target) {
+        for (Map.Entry<UUID, Going> one : List.copyOf(GOING.entrySet())) {
+            ServerPlayer player = target.server.getPlayerList().getPlayer(one.getKey());
+            if (one.getValue().target == target && player != null) {
+                end(player, one.getValue(), true);
+            }
         }
     }
 
@@ -776,6 +796,9 @@ public final class HappyFollowUps {
         going.until = now + (long) Math.ceil(FrenzyChart.ends()) + FrenzyChart.waits(FrenzyChart.chord(), ping(player)) + 2;
         // (All its cuts together against its armor once, each its share of what is left: as FINAL STRIKE's.)
         going.cut = SkillEffects.afterArmorOf(player, target, knifeHit(player) * CUTS_WORTH) / (FrenzyChart.count() - 1);
+        // (All of it and its finish: STRANGER may cover itself before its cuts.)
+        StrangerFight.threatened(player, target, SkillEffects.expected(player, target, going.cut * (FrenzyChart.count() - 1)
+                + SkillEffects.afterArmorOf(player, target, knifeHit(player) * FINISH_WORTH), OmoriDamageTypes.SKILL_FRENZY), (int) (going.until - now));
         reach(player, 1);
         player.resetAttackStrengthTicker();
         if (target instanceof Mob mob && !mob.isNoAi()) {

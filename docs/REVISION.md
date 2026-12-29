@@ -3218,3 +3218,46 @@ Decisions taken alone, to review:
 - Their heads keep still too during those 8 seconds.
 
 Test: `church_stranger_dry`, `church_stranger_sunflowers`.
+
+## STRANGER's cocoon of vines; the clash won throws it far (2026-12-29)
+
+The user: "ahora quiero que stranger tenga otra habilidad con la que se cubrira con vines en un capullo absorbiendo todo
+el daño y multiplicandolo por 2 transformandolo en daño a su juice si el daño sobrepasa el juice que le queda
+explotaran las vines como los cactus de la fase 2 pero esta explosion cancelara animaciones normalmente incancelables de
+estar siendo golpeado por un followup y le dejara el juice a 0 a stranger pero sin pasar ese daño a la vida, stranger
+puede usar esta abilidad a 0 de juice pero hacerlo le gasta 100 de vida, stranger solo tirara esta habilidad cuando vaya
+a ser golpeado por una skill o followup de omori que fuera a quitarle mas de 40 de vida como daño final, por ejemplo un
+stab cuando  omori esta triste creo que llega a quitarle como 50 de vida a stranger, haz que en los clasheos normales en
+los que gana omori stranger sea empujado mucho mas pero ahora no tenga iframes al usar herbal remedy ni pueda hacer
+parry".
+
+The cocoon (stranger/StrangerCocoon, network/StrangerCocoonPayload, client/stranger/CocoonRenderer):
+- When: a skill or a follow-up of an OMORI's is about to take more than 40 of STRANGER's HEART. Seen coming (the average
+  of what it would take, after its DEFENSE: SkillEffects#warn and the follow-ups), it covers itself as the blow is cast,
+  before it lands; and again checked on the blow itself (LivingDamageEvent.Pre, what is left of it).
+- While covered: every damage on it goes to its JUICE twice over, none to its HEART; no knockback, throw or knockdown, no
+  harmful effect; it stands rooted, its shears and skills held back. It opens 1.5 s after the last thing that reached it,
+  never while a follow-up has it (15 s at most).
+- Past the JUICE it has: the vines shake, swell and redden over a red ring (2.8 blocks) for half a second, as its dry
+  cacti do, and burst: its JUICE at 0 and nothing of it on its HEART, every follow-up that has it cut short (both
+  sides: its pose and OMORI's), the hits of skills already on their way dropped, those beside it struck as by a cactus
+  (they bleed).
+- At 0 JUICE it can still cover itself, at 100 of its HEART (not if that is its last); then any blow bursts it.
+- Its picture: an egg of its vines (dry ones in the second phase) wound both ways from roots on the boards, with their
+  thorns and a dark core; STRANGER is not drawn inside.
+
+The clash won (a normal one, not the three of its second half): STRANGER is thrown 10 blocks (3.2 before), the two
+drifting over while they hold each other so there is room behind it. OMORI is let go at 1.2 s (1.8), it takes its
+HERBAL REMEDY at 1.9 s and is over at 3.9 s; from the moment OMORI is let go it does not parry and every hit reaches it.
+
+Decisions taken alone, to review:
+- The cocoon costs no JUICE of itself (only what it takes, twice over).
+- It cannot cover itself while held in a clash, nor during any HERBAL REMEDY (the punish window stays), nor at its
+  finale.
+- A STAB of a SAD OMORI of level 45 rolls 33 to 47 of STRANGER's HEART (40 on average, 36 runs), not 50: right at the
+  line. It covers itself for it as it is seen coming.
+- The burst's half second of warning, its 2.8 blocks and its strike (a cactus'), as the dry cacti have.
+
+Test: `church_stranger_cocoon` (new), `church_stranger_fight` (the clash won: 11 blocks off, a knife at its remedy
+reaches it, its parry sure or not) and `church_stranger_phase2`: 311 checks, 0 failures. A SAD STAB of a level-45 OMORI
+is expected to take 40.1 of STRANGER's HEART. Sheet: docs/stranger/church_21_cocoon.png.

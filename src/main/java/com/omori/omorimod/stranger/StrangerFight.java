@@ -48,6 +48,10 @@ import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.entity.living.LivingDamageEvent;
 import net.neoforged.neoforge.event.entity.living.LivingDeathEvent;
+import net.neoforged.neoforge.event.entity.living.LivingKnockBackEvent;
+import net.neoforged.neoforge.event.entity.living.MobEffectEvent;
+import com.omori.omorimod.skill.SkillEffects;
+
 import net.neoforged.neoforge.event.entity.living.LivingEvent;
 import org.joml.Vector3f;
 import net.neoforged.neoforge.event.entity.player.PlayerEvent;
@@ -105,6 +109,8 @@ public final class StrangerFight {
     private static final Tulips TULIP_ROWS = new Tulips();
     private static final SunflowerPatch SUNFLOWERS = new SunflowerPatch();
     private static final StrangerDuel DUEL = new StrangerDuel();
+    /** Its cocoon of vines against what would take too much of it. */
+    private static final StrangerCocoon COCOON = new StrangerCocoon();
     @Nullable
     private static StrangerPlayer one;
     @Nullable
@@ -314,9 +320,91 @@ public final class StrangerFight {
 
     // ---------------------------------------------------------------- the fight
 
+    // ---------------------------------------------------------------- its cocoon
+
+    public static StrangerCocoon cocoon() {
+        return COCOON;
+    }
+
+    /** Whether that is the STRANGER fought now. */
+    public static boolean fought(LivingEntity target) {
+        return one != null && target == one && one.fights();
+    }
+
+    /** Whether that is the STRANGER fought now, wrapped in its cocoon of vines. */
+    public static boolean covered(LivingEntity target) {
+        return fought(target) && COCOON.covered();
+    }
+
+    /**
+     * An attack of an OMORI's ({@code by}) is about to take {@code expected} of its HEART, over {@code ticks}: STRANGER
+     * covers itself if that is too much (StrangerCocoon).
+     */
+    public static void threatened(ServerPlayer by, LivingEntity target, float expected, int ticks) {
+        if (fought(target) && by != one && JuiceUtil.isOmori(by)) {
+            COCOON.threatened(one, expected, ticks);
+        }
+    }
+
+    /** It covers itself: what it was calling up left off. */
+    static void coversItself() {
+        if (brain != null) {
+            brain.interrupt();
+        }
+    }
+
+    /** A hit on its way as its cocoon burst: nothing of it. */
+    @SubscribeEvent(priority = EventPriority.HIGHEST)
+    public static void onDropped(LivingIncomingDamageEvent event) {
+        if (fought(event.getEntity()) && COCOON.dropped(SkillEffects.running())) {
+            event.setCanceled(true);
+        }
+    }
+
+    /** What is left of a hit on it after all else of it: nothing while it is covered (or covers itself for one too big). */
+    @SubscribeEvent(priority = EventPriority.LOWEST)
+    public static void onCovered(LivingDamageEvent.Pre event) {
+        if (fought(event.getEntity())) {
+            float left = COCOON.absorbs(one, event.getSource(), event.getNewDamage());
+            if (left != event.getNewDamage()) {
+                event.setNewDamage(left);
+                // (Nothing of it on its HEART: no number of it either.)
+                com.omori.omorimod.stats.OmoriCombat.showNothing(event.getEntity());
+            }
+        }
+    }
+
+    @SubscribeEvent
+    public static void onKnockedBack(LivingKnockBackEvent event) {
+        if (covered(event.getEntity())) {
+            event.setCanceled(true);
+        }
+    }
+
+    /** Nothing harmful gets to it through its vines. */
+    @SubscribeEvent
+    public static void onAfflicted(MobEffectEvent.Applicable event) {
+        if (covered(event.getEntity()) && !event.getEffectInstance().getEffect().value().isBeneficial()) {
+            event.setResult(MobEffectEvent.Applicable.Result.DO_NOT_APPLY);
+        }
+    }
+
+    @SubscribeEvent(priority = EventPriority.LOWEST)
+    public static void onServerTickDone(ServerTickEvent.Post event) {
+        if (one != null) {
+            COCOON.tick(one);
+        }
+    }
+
     /** Its own tick (StrangerPlayer), while it fights: what it does now. */
     public static void think(StrangerPlayer stranger) {
         if (stranger == one && brain != null) {
+            // (Wrapped in its vines: nothing else of its goes on.)
+            if (COCOON.covered()) {
+                stranger.zza = stranger.xxa = 0;
+                stranger.setSprinting(false);
+                return;
+            }
             DUEL.tick(stranger);
             // (Its duel may have ended the fight just now, the clash's slash taking its last HEART: over, no more of it.)
             if (brain == null) {
@@ -340,7 +428,7 @@ public final class StrangerFight {
 
     /** A hit on it (StrangerPlayer#hurt): whether its shears turn it aside, or it starts their clash (StrangerDuel). */
     public static boolean turnedAside(StrangerPlayer stranger, DamageSource source) {
-        return stranger == one && stranger.fights() && DUEL.turnedAside(stranger, source);
+        return stranger == one && stranger.fights() && !COCOON.covered() && DUEL.turnedAside(stranger, source);
     }
 
     /** What a player of STRANGER's does against it (network/StrangerDuelInputPayload): its right click or a key of the clash. */
@@ -362,6 +450,7 @@ public final class StrangerFight {
     public static void onStartTracking(PlayerEvent.StartTracking event) {
         if (event.getTarget() == one && one != null && event.getEntity() instanceof ServerPlayer player) {
             DUEL.tellState(one, player);
+            COCOON.tell(one, player);
         }
     }
 
@@ -498,6 +587,7 @@ public final class StrangerFight {
         DUEL.clear();
         DUEL.newFight();
         DUEL.tellState(stranger);
+        COCOON.stop(stranger);
         if (bar != null) {
             bar.removeAllPlayers();
         }
@@ -510,6 +600,7 @@ public final class StrangerFight {
 
     /** From nothing again: back where it stood, whole, its vines gone, waiting. */
     private static void again(StrangerPlayer stranger) {
+        COCOON.stop(stranger);
         DUEL.stop(stranger);
         DUEL.newFight();
         DUEL.tellState(stranger);
@@ -554,6 +645,7 @@ public final class StrangerFight {
 
     /** Its last HEART gone: beaten, for all who fought it; it goes to pieces. */
     private static void beat(StrangerPlayer stranger) {
+        COCOON.stop(stranger);
         DUEL.stop(stranger);
         stranger.setHealth(1);
         stranger.fights(false);
@@ -600,6 +692,7 @@ public final class StrangerFight {
         StrangerPlayer stranger = ChurchStranger.standing() != null ? ChurchStranger.standing() : LooseStranger.standing();
         if (stranger == null || stranger.isRemoved() || stranger != one) {
             if (one != null) {
+                COCOON.stop(one);
                 DUEL.stop(one);
                 over();
                 clearSkills(one.serverLevel());
@@ -664,6 +757,7 @@ public final class StrangerFight {
         DUEL.clear();
         over();
         if (one != null) {
+            COCOON.stop(one);
             clearSkills(one.serverLevel());
             SUNFLOWERS.clear(one.serverLevel());
         }

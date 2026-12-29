@@ -22,6 +22,7 @@ import com.omori.omorimod.network.FollowUpActPayload;
 import com.omori.omorimod.network.FollowUpStatePayload;
 import com.omori.omorimod.skill.OmoriDamageTypes;
 import com.omori.omorimod.skill.SkillEffects;
+import com.omori.omorimod.stranger.StrangerFight;
 import com.omori.omorimod.skill.SkillUtil;
 import com.omori.omorimod.sound.ModSounds;
 import com.omori.omorimod.stats.OmoriStats;
@@ -52,6 +53,8 @@ import net.neoforged.neoforge.network.PacketDistributor;
 
 import javax.annotation.Nullable;
 import java.util.HashMap;
+import java.util.List;
+
 import java.util.Map;
 import java.util.UUID;
 
@@ -511,6 +514,31 @@ public final class FollowUps {
         return SkillEffects.stillThere(target) && caster.isAlive() && !caster.isRemoved() && target.level() == caster.level();
     }
 
+    /** Whether a follow-up has {@code target} now. */
+    public static boolean on(LivingEntity target) {
+        return RUNNING.values().stream().anyMatch(running -> running.target == target);
+    }
+
+    /**
+     * Every follow-up that has {@code target} is cut short, and its lying knocked down over (stranger/StrangerCocoon,
+     * its vines bursting).
+     */
+    public static void interrupt(ServerPlayer target) {
+        for (Map.Entry<UUID, Running> one : List.copyOf(RUNNING.entrySet())) {
+            if (one.getValue().target == target) {
+                ServerPlayer caster = target.server.getPlayerList().getPlayer(one.getKey());
+                if (caster != null) {
+                    end(caster, one.getValue(), true);
+                } else {
+                    RUNNING.remove(one.getKey());
+                }
+            }
+        }
+        if (DOWN.remove(target.getUUID()) != null) {
+            act(target, null, FollowUpActPayload.NONE, 0);
+        }
+    }
+
     // ---------------------------------------------------------------- ATTACK AGAIN
 
     /**
@@ -521,6 +549,9 @@ public final class FollowUps {
      */
     private static void attackAgain(ServerPlayer caster, LivingEntity target) {
         Running running = begin(caster, target, FollowUp.ATTACK_AGAIN, FollowUpActPayload.ATTACK_AGAIN, AGAIN_TICKS);
+        // (STRANGER may cover itself before its cuts come: stranger/StrangerCocoon.)
+        StrangerFight.threatened(caster, target, AGAIN_CUTS.length * SkillEffects.expected(caster, target, again(caster), OmoriDamageTypes.SKILL),
+                AGAIN_CUTS[AGAIN_CUTS.length - 1]);
         // (The knife hit that set it off and its two cuts: one hit to VULNERABLE, over with the last of them.)
         Vulnerable.oneUse(caster, AGAIN_CUTS[AGAIN_CUTS.length - 1]);
         SkillUtil.showAnimation(caster, target, "followup:attack_again", 0);
@@ -529,9 +560,7 @@ public final class FollowUps {
             SkillEffects.later(AGAIN_CUTS[i], () -> {
                 running.letGo |= last;
                 if (both(caster, target) && caster.distanceToSqr(target) <= AGAIN_REACH * AGAIN_REACH) {
-                    // (LUCK on the scale ATTACK has in the attack damage attribute: a tenth of it, as LUCKY SLICE's.)
-                    float damage = (float) (caster.getAttributeValue(Attributes.ATTACK_DAMAGE) * 2 + OmoriStats.current(caster).luck() / 10) * (1 - AGAIN_LESS);
-                    if (target.hurt(OmoriDamageTypes.source(caster, OmoriDamageTypes.SKILL), damage)) {
+                    if (target.hurt(OmoriDamageTypes.source(caster, OmoriDamageTypes.SKILL), again(caster))) {
                         ModSounds.playAt(target, ModSounds.KNIFE_HIT);
                     }
                 }
@@ -540,6 +569,17 @@ public final class FollowUps {
                 }
             });
         }
+    }
+
+    /** What each of ATTACK AGAIN's cuts deals. */
+    private static float again(ServerPlayer caster) {
+        // (LUCK on the scale ATTACK has in the attack damage attribute: a tenth of it, as LUCKY SLICE's.)
+        return (float) (caster.getAttributeValue(Attributes.ATTACK_DAMAGE) * 2 + OmoriStats.current(caster).luck() / 10) * (1 - AGAIN_LESS);
+    }
+
+    /** What TRIP's shove deals. */
+    private static float shoving(ServerPlayer caster) {
+        return (float) (caster.getAttributeValue(Attributes.ATTACK_DAMAGE) + OmoriStats.current(caster).luck() / 10);
     }
 
     // ---------------------------------------------------------------- TRIP
@@ -557,6 +597,7 @@ public final class FollowUps {
      */
     private static void trip(ServerPlayer caster, LivingEntity target) {
         begin(caster, target, FollowUp.TRIP, FollowUpActPayload.TRIP, TRIP_TICKS);
+        StrangerFight.threatened(caster, target, SkillEffects.expected(caster, target, shoving(caster), OmoriDamageTypes.SKILL), TRIP_SHOVE);
         Vec3 to = target.position().subtract(caster.position()).multiply(1, 0, 1);
         Vec3 way = to.lengthSqr() < 1e-4 ? Vec3.directionFromRotation(0, caster.getYRot()) : to.normalize();
         SkillUtil.showAnimation(caster, target, "followup:trip", 0);
@@ -574,8 +615,7 @@ public final class FollowUps {
         if (!both(caster, target)) {
             return;
         }
-        float damage = (float) (caster.getAttributeValue(Attributes.ATTACK_DAMAGE) + OmoriStats.current(caster).luck() / 10);
-        if (!target.hurt(OmoriDamageTypes.source(caster, OmoriDamageTypes.SKILL), damage)) {
+        if (!target.hurt(OmoriDamageTypes.source(caster, OmoriDamageTypes.SKILL), shoving(caster))) {
             return;
         }
         caster.level().playSound(null, target.getX(), target.getY(), target.getZ(), TheAbyss.sound("something.se.ba_basic_attack_solid"), SoundSource.PLAYERS, 0.9F, 1);
@@ -627,6 +667,10 @@ public final class FollowUps {
      * the air before it comes down ({@link #DOWN_HARD_LANDS}), and as much longer down.
      */
     public static void down(ServerPlayer down, Entity by, boolean hard) {
+        // (Nothing knocks STRANGER down in its cocoon of vines.)
+        if (StrangerFight.covered(down)) {
+            return;
+        }
         int ticks = hard ? DOWN_HARD_TICKS : DOWN_TICKS;
         DOWN.put(down.getUUID(), (long) down.server.getTickCount() + ticks);
         ARMED.remove(down.getUUID());
@@ -636,6 +680,9 @@ public final class FollowUps {
 
     /** ...or thrown straight up by {@code by}'s TERMINATE's last cut: it comes down on its back from higher ({@link #DOWN_HIGH_LANDS}). */
     static void thrownUp(ServerPlayer down, Entity by) {
+        if (StrangerFight.covered(down)) {
+            return;
+        }
         DOWN.put(down.getUUID(), (long) down.server.getTickCount() + DOWN_HIGH_TICKS);
         ARMED.remove(down.getUUID());
         act(down, by, FollowUpActPayload.DOWN_HIGH, DOWN_HIGH_TICKS);
@@ -648,6 +695,9 @@ public final class FollowUps {
      * way it is meant to go, if any (TRIP's), kept to unless who did it is still before it that way.
      */
     static void thrown(LivingEntity by, LivingEntity target, double along, double up, @Nullable Vec3 meant) {
+        if (StrangerFight.covered(target)) {
+            return;
+        }
         Vec3 away = target.position().subtract(by.position()).multiply(1, 0, 1);
         away = away.lengthSqr() < 1e-4 ? Vec3.directionFromRotation(0, by.getYRot()) : away.normalize();
         // (TRIP: the way OMORI ran at it. If it is no longer before it by then, beside it or past it, that way all the same:
@@ -675,6 +725,8 @@ public final class FollowUps {
     private static void finalStrike(ServerPlayer caster, LivingEntity target) {
         int last = SkillEffects.finalStrikeLastCut();
         Running running = begin(caster, target, FollowUp.FINAL_STRIKE, FollowUpActPayload.FINAL_STRIKE, last + FINAL_STRIKE_AFTER);
+        StrangerFight.threatened(caster, target, SkillEffects.expectedFinalStrike(caster, target, FINAL_STRIKE_TIMES), last);
+
         // (The knife hit that set it off and all its cuts: one hit to VULNERABLE, over with the last of them: cutFalls.)
         Vulnerable.oneUse(caster, last + FINAL_STRIKE_AFTER);
         Timed timed = running.timed = new Timed();

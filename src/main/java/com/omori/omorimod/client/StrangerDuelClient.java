@@ -172,7 +172,8 @@ public final class StrangerDuelClient {
     private static long markAt;
     /** This client's OMORI in a clash or what ends it: with whom (-1: not), since when, how it ends (-1: still clashing). */
     private static int clashWith = -1;
-    private static int endStart, endWon = -1;
+    private static int endStart, endWon = -1, endOmori = -1;
+
     /**
      * Its right click parries until then (client ticks; 0: nothing coming), from {@link #parryOpens}; when the attack
      * began. Pressed before it opens: too early, that attack not to be turned aside any more.
@@ -397,10 +398,11 @@ public final class StrangerDuelClient {
                 boolean won = p.kind() == StrangerDuelPayload.WIN;
                 start(stranger, won ? Kind.SHOVED : Kind.STAB_KICK, won ? StrangerMotion.SHOVED : StrangerMotion.STAB_KICK);
                 start(other, won ? Kind.SLASH : Kind.STABBED, won ? StrangerMotion.SHOVE_SLASH : StrangerMotion.STABBED);
-                // (Until it is all over: others than its player are not told when that one is its own again.)
-                face(stranger, other, won ? com.omori.omorimod.stranger.StrangerDuel.WIN_OVER : com.omori.omorimod.stranger.StrangerDuel.LOSE_OVER);
+                // (Until it is all over, or won until OMORI is its own again: others than its player are not told when.)
+                face(stranger, other, won ? com.omori.omorimod.stranger.StrangerDuel.WIN_RELEASE : com.omori.omorimod.stranger.StrangerDuel.LOSE_OVER);
                 PUSHED.put(stranger, null);
                 PUSHED.put(other, null);
+                endOmori = other;
                 endStart = ticks;
                 endWon = won ? 1 : 0;
                 say = -1;
@@ -420,7 +422,14 @@ public final class StrangerDuelClient {
                 face(-1, -1, 0);
                 heldUntil = 0;
             }
-            case StrangerDuelPayload.STOP -> stop(mc, stranger);
+            case StrangerDuelPayload.STOP -> {
+                stop(mc, stranger);
+                // (Its attack broken off by its cocoon of vines: what was coming over that one, gone.)
+                if (p.other() >= 0) {
+                    SlashEffects.dropShears(p.other());
+                }
+            }
+
             default -> {
             }
         }
@@ -616,6 +625,10 @@ public final class StrangerDuelClient {
         }
         if (endWon == 1 && t == com.omori.omorimod.stranger.StrangerDuel.SLASH_AT) {
             slash(level);
+        }
+        // (OMORI its own again: no more dust behind it as it goes where it likes.)
+        if (endWon == 1 && t == com.omori.omorimod.stranger.StrangerDuel.WIN_RELEASE) {
+            PUSHED.remove(endOmori);
         }
         for (Map.Entry<Integer, Vec3> one : PUSHED.entrySet()) {
             if (level.getEntity(one.getKey()) instanceof LivingEntity living) {

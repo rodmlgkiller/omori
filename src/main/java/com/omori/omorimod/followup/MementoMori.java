@@ -15,6 +15,8 @@ import com.omori.omorimod.network.MementoStepPayload;
 import com.omori.omorimod.network.ShakePayload;
 import com.omori.omorimod.skill.OmoriDamageTypes;
 import com.omori.omorimod.skill.SkillEffects;
+import com.omori.omorimod.stranger.StrangerFight;
+
 import com.omori.omorimod.sound.ModSounds;
 import com.omori.omorimod.stats.OmoriCombat;
 import net.minecraft.core.BlockPos;
@@ -404,6 +406,22 @@ public final class MementoMori {
         }
     }
 
+    /** Whether a follow-up has {@code target} now. */
+    public static boolean on(LivingEntity target) {
+        return GOING.values().stream().anyMatch(going -> going.target == target);
+    }
+
+    /** Every follow-up that has {@code target} is cut short (stranger/StrangerCocoon, its vines bursting). */
+    public static void interrupt(ServerPlayer target) {
+        for (Map.Entry<UUID, Going> one : List.copyOf(GOING.entrySet())) {
+            ServerPlayer player = target.server.getPlayerList().getPlayer(one.getKey());
+            if (one.getValue().target == target && player != null) {
+                ended(player, 4);
+                end(player, one.getValue(), true);
+            }
+        }
+    }
+
     /** Whoever it held let go of: its mind back on; a player told so ({@code told}: its own lying there ends there). */
     private static void release(Going going, boolean told) {
         LivingEntity target = going.target;
@@ -597,6 +615,8 @@ public final class MementoMori {
         going.letGo = false;
         going.carry = 0;
         going.total = SkillEffects.afterArmorOf(player, target, HARD * (knifeHit(player) * OmoriCombat.CRIT_MULTIPLIER + OmoriCombat.CRIT_BONUS));
+        // (STRANGER may cover itself before its stabs: stranger/StrangerCocoon.)
+        StrangerFight.threatened(player, target, SkillEffects.expected(player, target, going.total, OmoriDamageTypes.SKILL_MEMENTO), EXEC_TICKS);
         float[] last = LAST.get(player.getUUID());
         if (last != null) {
             last[1] = going.total;

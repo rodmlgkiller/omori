@@ -116,15 +116,23 @@ public final class StrangerDuel {
     public static final int BLACK_AT = 16, STAB_FROM = 24, STRIKE_AT = 37, CLEAR_AT = 66, LINE_ONE = 84, LINE_WAIT = 100, WRAPS = 70;
     /** The damage of that STAB (the user's). */
     public static final int FINAL_DAMAGE = 143;
-    /** Winning: when the slash lands, its throw back, when the HERBAL REMEDY begins, when the player is its own again, when it is over (ticks). */
-    public static final int SLASH_AT = 14, THROWN = 16, WIN_REMEDY = 30, WIN_RELEASE = 36, WIN_OVER = 76;
+    /**
+     * Winning: when the slash lands, over how long it throws it back (SLIDE), when the HERBAL REMEDY begins, when the player
+     * is its own again (from then on nothing keeps a hit off STRANGER, nor does it parry), when it is over (ticks).
+     * THROWN: the kick's, when losing.
+     */
+    public static final int SLASH_AT = 14, THROWN = 16, SLIDE = 22, WIN_REMEDY = 38, WIN_RELEASE = 24, WIN_OVER = WIN_REMEDY + HERBAL;
     /** Losing: when the stab lands, the kick, the remedy, the player's own again, over (ticks). */
     public static final int STAB_AT = 8, KICK_AT = 18, LOSE_REMEDY = 24, LOSE_RELEASE = 36, LOSE_OVER = 66;
     /** Damage of OMORI's slash (at least, and as much more at most); of the stab, of its target's most HEART. */
     public static final int SLASH_LEAST = 50, SLASH_MORE = 25;
     public static final float STAB_SHARE = 0.4F;
-    /** Blocks: the slash's throw, the kick's. */
-    private static final double THROW = 3.2, KICK = 3.5;
+    /**
+     * Blocks: the slash's throw (the user, 2026-12-29: "que stranger sea empujado mucho mas"; it was 3.2), the kick's; the
+     * ticks of the clash over which the two drift to where there is room for that throw.
+     */
+    private static final double THROW = 10, KICK = 3.5;
+    private static final int DRIFT = 24;
 
     public enum Act { NONE, STRIKE, REEL, GIVE, FALL, TIRED, HERBAL, RISE, CLASH, WIN, LOSE, LEAP, STABDOWN, FINALE }
 
@@ -137,7 +145,7 @@ public final class StrangerDuel {
     private UUID other;
     private float score;
     private int key, mark, presses;
-    private Vec3 anchor = Vec3.ZERO, axis = new Vec3(0, 0, 1), selfFrom = Vec3.ZERO, otherFrom = Vec3.ZERO;
+    private Vec3 anchor = Vec3.ZERO, anchorFrom = Vec3.ZERO, axis = new Vec3(0, 0, 1), selfFrom = Vec3.ZERO, otherFrom = Vec3.ZERO;
     private boolean healed;
     /** For tests: hits of its targets it turned aside; of its own its targets turned aside; what its last slash took. */
     private int parries, turns;
@@ -297,13 +305,39 @@ public final class StrangerDuel {
         t = 0;
     }
 
+    // ---------------------------------------------------------------- its cocoon (StrangerCocoon)
+
+    /**
+     * Whether it may cover itself now: free, at its attack, or thrown off it, or giving way, tired or getting up; not held
+     * with its player, and not at its HERBAL REMEDY (the user wants it open to hits then).
+     */
+    boolean coversNow() {
+        return switch (act) {
+            case NONE, STRIKE, REEL, GIVE, FALL, TIRED, RISE -> true;
+            default -> false;
+        };
+    }
+
+    /** It covers itself: its attack broken off (and what was seen of it coming). */
+    void covers(StrangerPlayer self) {
+        if (act != Act.STRIKE && act != Act.REEL) {
+            return;
+        }
+        ServerPlayer at = other == null ? null : self.serverLevel().getServer().getPlayerList().getPlayer(other);
+        send(self, StrangerDuelPayload.STOP, at, 0, 0);
+        done();
+    }
+
     // ---------------------------------------------------------------- hits on it
+
 
     /** A hit on it: whether it is turned aside (a parry, the clash's start, or nothing reaching it as it clashes). */
     boolean turnedAside(StrangerPlayer self, DamageSource source) {
         if (held()) {
-            return !source.is(OmoriDamageTypes.DUEL);
+            // (The clash won and its player let go: thrown back, at its remedy, every hit reaches it.)
+            return !(act == Act.WIN && t >= WIN_RELEASE) && !source.is(OmoriDamageTypes.DUEL);
         }
+
         if (!(source.getDirectEntity() instanceof ServerPlayer player) || player == self || !source.is(DamageTypes.PLAYER_ATTACK)
                 || self.invulnerableTime > 10) {
             return false;
@@ -384,7 +418,9 @@ public final class StrangerDuel {
         Vec3 to = player.position().subtract(self.position()).multiply(1, 0, 1);
         axis = to.lengthSqr() < 1e-4 ? Vec3.directionFromRotation(0, self.getYRot()) : to.normalize();
         double floor = arena.ground(self.getX(), self.getZ(), self.getY());
-        anchor = room(new Vec3(self.getX(), Double.isNaN(floor) ? self.getY() : floor, self.getZ()), arena);
+        anchorFrom = new Vec3(self.getX(), Double.isNaN(floor) ? self.getY() : floor, self.getZ());
+        // (Not at once where there is room: the two drift there as they clash, place.)
+        anchor = room(anchorFrom, arena);
         send(self, StrangerDuelPayload.CLASH, player, score, round);
         place(self, player, arena);
         clang(self, contact(self, player), 18);
@@ -399,21 +435,26 @@ public final class StrangerDuel {
         clang(self, contact(self, player), 22);
     }
 
-    /** Its spot for the clash: shifted along it so there is room behind both (on the boards, the ground) for what follows. */
+    /**
+     * Its spot for the clash: shifted along it so there is room behind both (on the boards, the ground) for what follows;
+     * the one clash alone, whose slash throws it far back, as much room behind STRANGER as that takes, if the room ahead
+     * of them allows it.
+     */
     private Vec3 room(Vec3 at, StrangerArena arena) {
+        double back = round == 0 ? THROW + 1.2 : 1.6;
         double behind = reach(at, axis.scale(-1), arena), ahead = reach(at, axis, arena);
         double shift = 0;
-        if (behind < 1.6) {
-            shift = 1.6 - behind;
+        if (behind < back) {
+            shift = Math.max(1.6 - behind, Math.max(0, Math.min(back - behind, ahead - (APART + 2.0))));
         } else if (ahead < APART + 2.0) {
-            shift = -Math.min(behind - 1.6, APART + 2.0 - ahead);
+            shift = -Math.min(behind - back, APART + 2.0 - ahead);
         }
         return arena.toward(at, at.add(axis.scale(shift)));
     }
 
     /** How far from {@code at} that way there is room (to the boards' edge, or a wall or drop). */
     private static double reach(Vec3 at, Vec3 way, StrangerArena arena) {
-        Vec3 end = arena.toward(at, at.add(way.scale(8)));
+        Vec3 end = arena.toward(at, at.add(way.scale(16)));
         return Math.max(0, (end.x - at.x) * way.x + (end.z - at.z) * way.z);
     }
 
@@ -431,9 +472,11 @@ public final class StrangerDuel {
             put(player, lie);
             return;
         }
-        Vec3 middle = anchor.add(axis.scale(APART / 2 - (score - 0.5) * 0.9));
-        stand(self, arena.toward(anchor, middle.subtract(axis.scale(APART / 2))), player.position());
-        put(player, arena.toward(anchor, middle.add(axis.scale(APART / 2))));
+        Vec3 spot = anchorFrom.lerp(anchor, ease(t / (float) DRIFT));
+        Vec3 middle = spot.add(axis.scale(APART / 2 - (score - 0.5) * 0.9));
+        stand(self, arena.toward(spot, middle.subtract(axis.scale(APART / 2))), player.position());
+        put(player, arena.toward(spot, middle.add(axis.scale(APART / 2))));
+
     }
 
     /** One of the clash's keys ({@code k}: 0 A, 1 S, 2 D), by its player. */
@@ -831,13 +874,16 @@ public final class StrangerDuel {
                 near = arena.toward(otherFrom, otherFrom.subtract(axis.scale(0.4)));
         Vec3 at = selfFrom.lerp(shoved, ease(t / 6F));
         if (t > SLASH_AT) {
-            at = shoved.lerp(arena.toward(shoved, shoved.subtract(axis.scale(THROW))), out((t - SLASH_AT) / (float) THROWN));
+            at = shoved.lerp(arena.toward(shoved, shoved.subtract(axis.scale(THROW))), out((t - SLASH_AT) / (float) SLIDE));
         }
         Vec3 mine = otherFrom.lerp(near, ease(t / 6F));
         if (t > SLASH_AT - 2) {
             mine = near.lerp(arena.toward(near, near.subtract(axis.scale(0.55))), ease((t - SLASH_AT + 2) / 6F));
         }
-        stand(self, at, mine);
+        // (Thrown back until it comes to rest; from then on it is where a hit may take it.)
+        if (t <= SLASH_AT + SLIDE) {
+            stand(self, at, mine);
+        }
         if (t <= WIN_RELEASE) {
             put(player, mine);
             place(player);
@@ -862,6 +908,8 @@ public final class StrangerDuel {
         }
         if (t == WIN_RELEASE) {
             release(player, self);
+            // (The user, 2026-12-29: from here on nothing keeps a hit off it, and it does not parry: turnedAside.)
+            self.invulnerableTime = 0;
         }
         if (t >= WIN_OVER) {
             done();

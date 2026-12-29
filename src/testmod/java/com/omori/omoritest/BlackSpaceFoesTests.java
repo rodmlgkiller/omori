@@ -1095,6 +1095,23 @@ final class BlackSpaceFoesTests {
         });
         step(5, () -> screenshot("omoritest_duel_thrown.png"));
         step(17, () -> screenshot("omoritest_duel_win_remedy.png"));
+        serverCheck(1, "...thrown far off; at its HERBAL REMEDY a hit reaches it, and it has no parry", player -> {
+            var stranger = ChurchStranger.standing();
+            Vec3 away = player.position().subtract(stranger.position()).multiply(1, 0, 1);
+            double far = away.length();
+            Vec3 at = stranger.position().add(away.normalize().scale(1.9));
+            player.connection.teleport(at.x, stranger.getY(), at.z, yawTo(away.scale(-1)), 8);
+            // (Its parry sure, were it there.)
+            com.omori.omorimod.stranger.StrangerDuel.chanceForTests = 1;
+            float was = stranger.getHealth();
+            stranger.invulnerableTime = 0;
+            KnifeTests.fullSwing(player);
+            player.attack(stranger);
+            com.omori.omorimod.stranger.StrangerDuel.chanceForTests = 0;
+            LOGGER.info("[OMORITEST] STRANGER thrown {} blocks from OMORI; a knife at its remedy takes {}", far, was - stranger.getHealth());
+            return far > 6 && stranger.getHealth() < was && StrangerFight.duel().act() == com.omori.omorimod.stranger.StrangerDuel.Act.WIN;
+        });
+
         serverUntil(80, "...it takes its HERBAL REMEDY and gets up, its JUICE back", player ->
                 StrangerFight.duel().act() == com.omori.omorimod.stranger.StrangerDuel.Act.NONE
                         && JuiceUtil.get(ChurchStranger.standing()).current() == 999);
@@ -1177,6 +1194,8 @@ final class BlackSpaceFoesTests {
             StrangerFight.stillForTests = false;
             // (Its parry off: every hit below lands. Its own part further down.)
             com.omori.omorimod.stranger.StrangerDuel.chanceForTests = 0;
+            // (And its cocoon: its own part.)
+            com.omori.omorimod.stranger.StrangerCocoon.offForTests = true;
         });
         commands(20, "blackspace @s sequence 19");
         serverCheck(40, "(in SNOWY HILL, an OMORI of level 45)", player -> {
@@ -2004,6 +2023,264 @@ final class BlackSpaceFoesTests {
             StrangerFight.holdForTests = false;
         });
         commands(1, "blackspace @s reset", "effect clear @s");
+    }
+
+    /**
+     * Its COCOON (the user, 2026-12-29), a part of its own (-Psections=church_stranger_cocoon): about to lose more than 40
+     * of its HEART to a skill or a follow-up of OMORI's, it wraps itself in its vines, which take every damage for it at
+     * twice as much of its JUICE; past it they burst as its dry cacti do, cutting the follow-up on it short; at 0 JUICE,
+     * at 100 of its HEART.
+     */
+    private static void strangersCocoon(Minecraft mc) {
+        section("church_stranger_cocoon");
+        onItsStage();
+        step(1, () -> {
+            com.omori.omorimod.stranger.StrangerCocoon.offForTests = false;
+            StrangerFight.stillForTests = true;
+        });
+        int[] id = new int[1], count = new int[3];
+        float[] heart = new float[1];
+        // Its picture, from all round (covered by its own way in, a long time).
+        commands(1, "gamemode creative");
+        step(1, () -> mc.options.hideGui = true);
+        serverCheck(5, "(seen from before it and aside)", player -> {
+            id[0] = ChurchStranger.standing().getId();
+            viewOf(player, 1.8, 2.8, 0.5, 14);
+            return true;
+        });
+        serverCheck(30, "(it covers itself, as before a blow of 999)", player -> {
+            count[0] = StrangerFight.cocoon().covers();
+            StrangerFight.threatened(player, ChurchStranger.standing(), 999, 500);
+            return StrangerFight.cocoon().covered() && StrangerFight.cocoon().covers() == count[0] + 1;
+        });
+        for (int i = 0; i < 5; i++) {
+            int n = i;
+            step(i == 0 ? 1 : 2, () -> screenshot("omoritest_cocoon_grow_" + n + ".png"));
+        }
+        step(10, () -> {
+            check("...seen wrapped in its vines, not drawn inside them",
+                    com.omori.omorimod.client.stranger.CocoonRenderer.shownForTests()
+                            && com.omori.omorimod.client.stranger.CocoonRenderer.hidesForTests(mc.level.getEntity(id[0])));
+            screenshot("omoritest_cocoon_whole.png");
+        });
+        serverCheck(1, "(from its side)", player -> {
+            viewOf(player, 3, 0.2, 0.3, 10);
+            return true;
+        });
+        step(15, () -> screenshot("omoritest_cocoon_side.png"));
+        serverCheck(1, "(from behind)", player -> {
+            viewOf(player, 0.8, -2.8, 0.6, 14);
+            return true;
+        });
+        step(15, () -> screenshot("omoritest_cocoon_behind.png"));
+        serverCheck(1, "(from over it)", player -> {
+            viewOf(player, 1.2, 1.4, 3.2, 60);
+            return true;
+        });
+        step(15, () -> screenshot("omoritest_cocoon_above.png"));
+        serverCheck(1, "(before it again)", player -> {
+            viewOf(player, 1.8, 2.8, 0.5, 14);
+            return true;
+        });
+        serverCheck(20, "a hit on it: nothing off its HEART, its JUICE paying for it", player -> {
+            var stranger = ChurchStranger.standing();
+            stranger.invulnerableTime = 0;
+            stranger.hurt(player.damageSources().playerAttack(player), 100);
+            int juice = JuiceUtil.get(stranger).current();
+            LOGGER.info("[OMORITEST] a hit on its cocoon: HEART {}, JUICE {}", stranger.getHealth(), juice);
+            return stranger.getHealth() == 999 && juice < 999 && juice > 999 - 201;
+        });
+        step(1, () -> screenshot("omoritest_cocoon_hit_0.png"));
+        step(2, () -> screenshot("omoritest_cocoon_hit_1.png"));
+        serverCheck(10, "past its JUICE: it shakes, about to burst, still nothing off its HEART", player -> {
+            var stranger = ChurchStranger.standing();
+            count[1] = StrangerFight.cocoon().bursts();
+            StrangerFight.juiceForTests(1);
+            stranger.invulnerableTime = 0;
+            stranger.hurt(player.damageSources().playerAttack(player), 100);
+            return StrangerFight.cocoon().lit() && stranger.getHealth() == 999 && JuiceUtil.get(stranger).current() == 0;
+        });
+        for (int i = 0; i < 4; i++) {
+            int n = i;
+            step(2, () -> screenshot("omoritest_cocoon_lit_" + n + ".png"));
+        }
+        serverUntil(10, "...they burst, its JUICE at 0", player -> StrangerFight.cocoon().bursts() == count[1] + 1
+                && !StrangerFight.cocoon().covered() && ChurchStranger.standing().getHealth() == 999);
+        for (int i = 0; i < 4; i++) {
+            int n = i;
+            step(i == 0 ? 1 : 3, () -> screenshot("omoritest_cocoon_burst_" + n + ".png"));
+        }
+        step(20, () -> check("...seen burst and gone", com.omori.omorimod.client.stranger.CocoonRenderer.burstForTests() >= 1
+                && !com.omori.omorimod.client.stranger.CocoonRenderer.shownForTests()));
+        step(1, () -> mc.options.hideGui = false);
+        // Only for what would take more than 40 of its HEART; then it covers itself before the blow lands.
+        commands(1, "gamemode survival", "followup stage unlocked");
+        step(1, () -> PacketDistributor.sendToServer(new EquipSkillPayload(1, "stab")));
+        serverCheck(20, "(STAB equipped)", player -> SkillUtil.get(player).skill(1) == Skill.STAB);
+        cocoonReady("neutral", false);
+        serverCheck(1, "(its covers counted)", player -> {
+            count[0] = StrangerFight.cocoon().covers();
+            return true;
+        });
+        castStab(mc);
+        serverCheck(30, "a STAB that takes little of it: no cocoon", player -> StrangerFight.cocoon().covers() == count[0]
+                && ChurchStranger.standing().getHealth() < 999);
+        cocoonReady("sad", false);
+        serverCheck(2, "(what a SAD STAB is expected to take of it)", player -> {
+            float attack = (float) player.getAttributeValue(net.minecraft.world.entity.ai.attributes.Attributes.ATTACK_DAMAGE);
+            float expected = com.omori.omorimod.skill.SkillEffects.expected(player, ChurchStranger.standing(), attack * 2,
+                    com.omori.omorimod.skill.OmoriDamageTypes.SKILL_PIERCING);
+            LOGGER.info("[OMORITEST] a SAD STAB of a level 45 OMORI is expected to take {} of STRANGER's HEART (ATTACK {})", expected, attack);
+            return expected > 30 && expected < 60;
+        });
+        cocoonReady("sad", true);
+        castStab(mc);
+        serverUntil(8, "one that would take too much: it covers itself as the STAB is cast, before it lands", player ->
+                StrangerFight.cocoon().covered() && JuiceUtil.get(ChurchStranger.standing()).current() == 999
+                        && ChurchStranger.standing().getHealth() == 999);
+        step(3, () -> screenshot("omoritest_cocoon_stab_cover.png"));
+        step(8, () -> screenshot("omoritest_cocoon_stab_hit.png"));
+        serverCheck(20, "...the STAB on its vines: nothing off its HEART, its JUICE twice over", player -> {
+            var stranger = ChurchStranger.standing();
+            int spent = 999 - JuiceUtil.get(stranger).current();
+            LOGGER.info("[OMORITEST] a SAD STAB on the cocoon takes {} of its JUICE (HEART {})", spent, stranger.getHealth());
+            return stranger.getHealth() == 999 && spent > 80 && spent < 600;
+        });
+        serverUntil(100, "...then they draw back", player -> !StrangerFight.cocoon().covered());
+        step(15, () -> check("...seen gone, STRANGER drawn again", !com.omori.omorimod.client.stranger.CocoonRenderer.shownForTests()));
+        // Past the JUICE it has left: they burst on the STAB, pricking OMORI beside it.
+        cocoonReady("sad", true);
+        serverCheck(1, "(its JUICE down to 10)", player -> {
+            StrangerFight.juiceForTests(10);
+            count[1] = StrangerFight.cocoon().bursts();
+            return true;
+        });
+        castStab(mc);
+        serverUntil(60, "a STAB past its JUICE bursts them: nothing off its HEART, its JUICE at 0", player ->
+                StrangerFight.cocoon().bursts() == count[1] + 1 && ChurchStranger.standing().getHealth() == 999
+                        && JuiceUtil.get(ChurchStranger.standing()).current() == 0);
+        step(2, () -> screenshot("omoritest_cocoon_burst_stab.png"));
+        serverCheck(1, "...pricking OMORI beside it, who bleeds", player -> player.getHealth() < player.getMaxHealth()
+                && player.hasEffect(com.omori.omorimod.effect.ModEffects.BLEEDING));
+        // At 0 JUICE: still, at 100 of its HEART.
+        cocoonReady("sad", true);
+        serverCheck(1, "(its JUICE at 0)", player -> {
+            StrangerFight.juiceForTests(0);
+            count[1] = StrangerFight.cocoon().bursts();
+            return true;
+        });
+        castStab(mc);
+        serverUntil(10, "at 0 JUICE it covers itself all the same, at 100 of its HEART", player -> StrangerFight.cocoon().covered()
+                && ChurchStranger.standing().getHealth() == 899);
+        serverUntil(60, "...and bursts on the STAB, nothing more off its HEART", player -> StrangerFight.cocoon().bursts() == count[1] + 1
+                && ChurchStranger.standing().getHealth() == 899);
+        // Not if that HEART is its last.
+        cocoonReady("sad", true);
+        serverCheck(1, "(its JUICE at 0, 90 HEART left)", player -> {
+            StrangerFight.juiceForTests(0);
+            ChurchStranger.standing().setHealth(90);
+            count[0] = StrangerFight.cocoon().covers();
+            return true;
+        });
+        castStab(mc);
+        serverCheck(30, "...not if 100 HEART is all it has left: the STAB lands", player -> StrangerFight.cocoon().covers() == count[0]
+                && ChurchStranger.standing().getHealth() < 90);
+
+        // A follow-up that holds it (MEMENTO MORI): the burst cuts it short.
+        cocoonReady("sad", false);
+        commands(1, "followup energy 10");
+        serverCheck(2, "(MEMENTO MORI begun: sat down)", com.omori.omorimod.followup.MementoMori::beginForTests);
+        for (int word = 0; word < com.omori.omorimod.followup.MementoMori.PHRASES_EACH; word++) {
+            serverCheck(4, "(a word typed)", com.omori.omorimod.followup.MementoMori::typeForTests);
+        }
+        serverUntil(80, "(up, its hit ahead of it)", player -> com.omori.omorimod.followup.MementoMori.phaseForTests(player) == 1);
+        step(30, () -> {
+        });
+        serverCheck(2, "(before it again; its JUICE down to 10)", player -> {
+            facing(player, 2.2);
+            StrangerFight.juiceForTests(10);
+            count[1] = StrangerFight.cocoon().bursts();
+            return true;
+        });
+        serverUntil(60, "(its knife hit lands and sets MEMENTO MORI off)", player -> {
+            if (com.omori.omorimod.followup.MementoMori.phaseForTests(player) == 2) {
+                return true;
+            }
+            var stranger = ChurchStranger.standing();
+            stranger.invulnerableTime = 0;
+            KnifeTests.fullSwing(player);
+            player.attack(stranger);
+            return com.omori.omorimod.followup.MementoMori.phaseForTests(player) == 2;
+        });
+        serverCheck(1, "it covers itself from the MEMENTO MORI about to come", player -> StrangerFight.cocoon().covered());
+        step(4, () -> screenshot("omoritest_cocoon_memento.png"));
+        serverUntil(80, "...past its JUICE the vines burst and cut the MEMENTO MORI short", player -> {
+            var stranger = ChurchStranger.standing();
+            boolean cut = StrangerFight.cocoon().bursts() == count[1] + 1 && !com.omori.omorimod.followup.MementoMori.on(stranger)
+                    && com.omori.omorimod.followup.MementoMori.phaseForTests(player) == -1;
+            if (cut) {
+                heart[0] = stranger.getHealth();
+            }
+            return cut;
+        });
+        step(5, () -> screenshot("omoritest_cocoon_memento_burst.png"));
+        step(5, () -> check("...neither of them going through it any more", com.omori.omorimod.client.MementoClient.actForTests(mc.player) == -1
+                && com.omori.omorimod.client.MementoClient.actForTests(mc.level.getEntity(id[0])) == -1));
+        serverCheck(60, "...its stabs still to come dropped: nothing more off its HEART, its JUICE at 0", player -> {
+            var stranger = ChurchStranger.standing();
+            LOGGER.info("[OMORITEST] MEMENTO MORI cut short: HEART {} (at the burst {}), JUICE {}", stranger.getHealth(), heart[0],
+                    JuiceUtil.get(stranger).current());
+            return stranger.getHealth() == heart[0] && heart[0] > 900 && JuiceUtil.get(stranger).current() == 0;
+        });
+        // Its dry ones, in its second phase.
+        commands(1, "gamemode creative");
+        step(1, () -> mc.options.hideGui = true);
+        serverCheck(5, "(its second phase at once)", player -> {
+            ChurchStranger.standing().setHealth(999);
+            StrangerFight.dryForTests();
+            viewOf(player, 1.8, 2.8, 0.5, 14);
+            return StrangerFight.dry();
+        });
+        serverCheck(60, "(covered, dry)", player -> {
+            StrangerFight.threatened(player, ChurchStranger.standing(), 999, 100);
+            return StrangerFight.cocoon().covered();
+        });
+        step(12, () -> screenshot("omoritest_cocoon_dry.png"));
+        serverCheck(1, "(from its side)", player -> {
+            viewOf(player, 3, 0.2, 0.3, 10);
+            return true;
+        });
+        step(12, () -> screenshot("omoritest_cocoon_dry_side.png"));
+        step(1, () -> mc.options.hideGui = false);
+        commands(1, "gamemode survival");
+        step(1, () -> com.omori.omorimod.stranger.StrangerCocoon.offForTests = true);
+        commands(1, "followup energy 0", "emotion @s neutral", "effect clear @s", "vastforest church reset", "blackspace @s reset",
+                "execute in minecraft:overworld run tp @s 1000.5 -60 1000.5 0 0");
+    }
+
+    /** OMORI before it, both whole, feeling {@code emotion}; {@code strong}: its STAB well over 40 of STRANGER's HEART. */
+    private static void cocoonReady(String emotion, boolean strong) {
+        serverUntil(200, "(its STAB ready again)", player -> com.omori.omorimod.skill.SkillTimers.cooldownTicks(player, Skill.STAB) == 0
+                && com.omori.omorimod.skill.SkillTimers.busyTicks(player) == 0);
+        serverCheck(8, "(OMORI whole before it)", player -> {
+            facing(player, 2.2);
+            var juice = JuiceUtil.get(player);
+            JuiceUtil.setAndSync(player, juice.withCurrent(juice.max()));
+            StrangerFight.juiceForTests(com.omori.omorimod.stranger.StrangerConfig.juice());
+            if (strong) {
+                player.addEffect(new net.minecraft.world.effect.MobEffectInstance(net.minecraft.world.effect.MobEffects.DAMAGE_BOOST,
+                        600, 2, false, false));
+            }
+            return true;
+        });
+        commands(1, "emotion @s " + emotion);
+    }
+
+    /** STAB cast at what is before OMORI. */
+    private static void castStab(Minecraft mc) {
+        step(2, () -> mc.setScreen(new SkillWheelScreen()));
+        step(1, () -> press(org.lwjgl.glfw.GLFW.GLFW_KEY_2));
+        step(3, () -> net.minecraft.client.KeyMapping.click(mc.options.keyAttack.getKey()));
     }
 
     /**
@@ -5188,6 +5465,7 @@ final class BlackSpaceFoesTests {
         strangersTulips(mc);
         strangersDry(mc);
         strangersSunflowers(mc);
+        strangersCocoon(mc);
 
 
         section("headspace_decor");

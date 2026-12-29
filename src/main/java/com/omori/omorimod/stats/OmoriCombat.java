@@ -69,6 +69,13 @@ public final class OmoriCombat {
         SHOWN_AS.put(target, amount);
     }
 
+    /** ...or as nothing: none of it is to be taken (stranger/StrangerCocoon). */
+    public static void showNothing(LivingEntity target) {
+        SHOWN_AS.remove(target);
+        CRITICAL_HITS.remove(target);
+    }
+
+
     private OmoriCombat() {
     }
 
@@ -139,8 +146,29 @@ public final class OmoriCombat {
                 ModSounds.playAt(target, ModSounds.CRITICAL_HIT);
             }
         }
-        // ATTACK DOWN / MOCKED (MOCK on an ANGRY foe): it hits weaker, whoever it hits. They don't add up: like OMORI,
-        // ATTACK never goes lower than -30%. DEFENSE DOWN: the target takes more.
+        double mocked = statMultipliers(source, target);
+        if (!omoriInvolved && emotion == 1 && mocked == 1) {
+            return;
+        }
+        // While the target is still invulnerable from the last hit, vanilla only lets a stronger hit through: the variance
+        // takes its lowest value then, so an equal hit never beats the one that opened the window (even a low roll).
+        boolean inIframes = target.invulnerableTime > HURT_COOLDOWN_TICKS && !event.getSource().is(DamageTypeTags.BYPASSES_COOLDOWN);
+        double variance = !omoriInvolved || event.getSource().is(OmoriDamageTypes.FIXED_DAMAGE) ? 1
+                : inIframes ? 1 - VARIANCE : 1 + (random.nextDouble() * 2 - 1) * VARIANCE;
+        if (critical || counted) {
+            CRITICAL_HITS.add(target);
+        }
+        double amount = event.getAmount() * emotion * mocked * (critical ? CRIT_MULTIPLIER : 1) * variance;
+        event.setAmount(DamageSanity.check((float) (amount + (critical ? CRIT_BONUS : 0)), event.getAmount(),
+                "incoming damage", target, event.getSource()));
+    }
+
+    /**
+     * What ATTACK down (or MOCKED) and up of who hits, DEFENSE down and up of whom it hits, and SNO-CONEs make of a hit:
+     * ATTACK DOWN / MOCKED (MOCK on an ANGRY foe): it hits weaker, whoever it hits. They don't add up: like OMORI, ATTACK
+     * never goes lower than -30%. DEFENSE DOWN: the target takes more.
+     */
+    private static double statMultipliers(@javax.annotation.Nullable Entity source, LivingEntity target) {
         double mocked = 1;
         if (source instanceof LivingEntity attackerEntity) {
             mocked = Math.min(StatDowns.multiplier(attackerEntity, ModEffects.ATTACK_DOWN),
@@ -159,24 +187,22 @@ public final class OmoriCombat {
         if (target.hasEffect(ModEffects.SNO_CONE)) {
             mocked /= 1 + ModEffects.SNO_CONE_BOOST;
         }
-        if (!omoriInvolved && emotion == 1 && mocked == 1) {
-            return;
-        }
-        // While the target is still invulnerable from the last hit, vanilla only lets a stronger hit through: the variance
-        // takes its lowest value then, so an equal hit never beats the one that opened the window (even a low roll).
-        boolean inIframes = target.invulnerableTime > HURT_COOLDOWN_TICKS && !event.getSource().is(DamageTypeTags.BYPASSES_COOLDOWN);
-        double variance = !omoriInvolved || event.getSource().is(OmoriDamageTypes.FIXED_DAMAGE) ? 1
-                : inIframes ? 1 - VARIANCE : 1 + (random.nextDouble() * 2 - 1) * VARIANCE;
-        if (critical || counted) {
-            CRITICAL_HITS.add(target);
-        }
-        double amount = event.getAmount() * emotion * mocked * (critical ? CRIT_MULTIPLIER : 1) * variance;
-        event.setAmount(DamageSanity.check((float) (amount + (critical ? CRIT_BONUS : 0)), event.getAmount(),
-                "incoming damage", target, event.getSource()));
+        return mocked;
     }
 
     /**
-     * Whether a skill of an omori player hits {@code target}: OMORI's HIT chance (in %, lowered by HAPPY, ECSTATIC,
+     * What {@code damage} of a skill of {@code attacker}'s comes to on {@code target} before its armor, on average (no
+     * variance, no critical by LUCK): the emotions, the stats up and down, and its critical hit if it always is one.
+     */
+    public static float expectedIncoming(LivingEntity attacker, LivingEntity target, float damage, boolean critical) {
+        double amount = damage * EmotionCombat.damageMultiplier(EmotionUtil.get(attacker), EmotionUtil.get(target))
+                * statMultipliers(attacker, target) * (critical ? CRIT_MULTIPLIER : 1);
+        return (float) amount + (critical ? CRIT_BONUS : 0);
+    }
+
+    /**
+     * Whether a skill of an omori player hits {@code target}: OMORI's HIT chance
+ (in %, lowered by HAPPY, ECSTATIC,
      * MANIC). A miss shows the MISS prop and sound.
      */
     private static boolean rollSkillHit(ServerPlayer attacker, LivingEntity target) {

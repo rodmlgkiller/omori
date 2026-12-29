@@ -181,8 +181,20 @@ final class StrangerBrain {
         nextSunflowers = Math.max(nextSunflowers, SUNFLOWERS_EVERY);
     }
 
+    /** It covers itself (StrangerCocoon): what it was calling up or shooting left off, and a moment before the next. */
+    void interrupt() {
+        if (shots > 0) {
+            nextCast = EVERY + random().nextInt(EVERY_MORE);
+        }
+        shots = casting = 0;
+        locked = false;
+        rest = Math.max(rest, StrangerFight.dry() ? REST_DRY : REST);
+        go(Vec3.ZERO, false, false);
+    }
+
     void tick(List<ServerPlayer> targets, StrangerArena arena) {
         WiltedVines vines = StrangerFight.vines();
+
         CactusField cacti = StrangerFight.cacti();
         Gladius gladius = StrangerFight.gladius();
         Roses roses = StrangerFight.roses();

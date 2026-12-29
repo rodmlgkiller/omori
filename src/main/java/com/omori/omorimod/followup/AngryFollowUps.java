@@ -15,6 +15,8 @@ import com.omori.omorimod.network.ShakePayload;
 import com.omori.omorimod.network.SlashPayload;
 import com.omori.omorimod.skill.OmoriDamageTypes;
 import com.omori.omorimod.skill.SkillEffects;
+import com.omori.omorimod.stranger.StrangerFight;
+
 import com.omori.omorimod.sound.ModSounds;
 import com.omori.omorimod.stats.OmoriCombat;
 import net.minecraft.core.particles.ParticleTypes;
@@ -279,6 +281,12 @@ public final class AngryFollowUps {
             LAST_CUT.put(player.getUUID(), new int[]{-1});
             act(player, null, AngryActPayload.LACERATE, LACERATION_TICKS, 0);
             sound(player, "angry.laceration_wind", 0.9F, 1);
+            // (STRANGER may cover itself before its cut: stranger/StrangerCocoon.)
+            for (LivingEntity target : player.level().getEntitiesOfClass(LivingEntity.class, player.getBoundingBox().inflate(LACERATION_DEEP + 2),
+                    e -> StrangerFight.fought(e) && lacerated(player, e))) {
+                StrangerFight.threatened(player, target,
+                        SkillEffects.expected(player, target, knifeHit(player) * LACERATION_HARD, OmoriDamageTypes.SKILL), LACERATION_CUTS);
+            }
             SkillEffects.later(LACERATION_CUTS, () -> lacerate(player, going));
         } else {
             Going going = new Going(what, GUARDING, now, now + GUARD_TICKS);
@@ -304,6 +312,22 @@ public final class AngryFollowUps {
         }
         if (!player.isRemoved() && player.connection != null) {
             FollowUps.sync(player);
+        }
+    }
+
+    /** Whether a follow-up has {@code target} now. */
+    public static boolean on(LivingEntity target) {
+        return GOING.values().stream().anyMatch(going -> going.target == target);
+    }
+
+    /** Every follow-up that has {@code target} is cut short (stranger/StrangerCocoon, its vines bursting). */
+    public static void interrupt(ServerPlayer target) {
+        for (Map.Entry<UUID, Going> one : List.copyOf(GOING.entrySet())) {
+            ServerPlayer player = target.server.getPlayerList().getPlayer(one.getKey());
+            if (one.getValue().target == target && player != null) {
+                ended(player, 3);
+                end(player, one.getValue(), true);
+            }
         }
     }
 
@@ -425,6 +449,8 @@ public final class AngryFollowUps {
         going.target = target;
         GOING.put(player.getUUID(), going);
         act(player, target, AngryActPayload.STAB, STAB_TICKS, 0);
+        // (STRANGER may cover itself before its stab: stranger/StrangerCocoon.)
+        StrangerFight.threatened(player, target, SkillEffects.expected(player, target, knifeHit(player) * STAB_HARD, OmoriDamageTypes.SKILL), STAB_AT);
         sound(player, SoundEvents.PLAYER_ATTACK_SWEEP, 0.8F, 1.7F);
         // (The knife hit that set it off and its stab: one hit to VULNERABLE, if its target was so already; over with its stab.)
         Vulnerable.oneUse(player, STAB_AT);
@@ -583,6 +609,7 @@ public final class AngryFollowUps {
         going.letGo = false;
         going.carry = 0;
         going.total = SkillEffects.afterArmorOf(player, target, knifeHit(player) * TERMINATE_HARD * going.wrath);
+        StrangerFight.threatened(player, target, SkillEffects.expected(player, target, going.total, OmoriDamageTypes.SKILL_FRENZY), EXEC_TICKS);
         float[] last = LAST_END.get(player.getUUID());
         if (last != null) {
             last[0] = going.wrath;
