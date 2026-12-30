@@ -21,6 +21,7 @@ import net.minecraft.client.renderer.entity.player.PlayerRenderer;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.client.resources.PlayerSkin;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.util.Mth;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.EventPriority;
@@ -126,9 +127,16 @@ public final class StrangerWounds {
                 getParentModel().body.translateAndRotate(pose);
                 // (The creature's frame: x STRANGER's left, y up from its hips, z before it; in the drawing's pixels.)
                 pose.translate(0, HIPS / 16, 0);
+                // (Bent far over, down on its hands and knees, it does not tip over with its torso: about its hips still.)
+                float[] stoop = StrangerDuelClient.stoop(player, partialTick);
+                pose.mulPose(Axis.XP.rotation(-Mth.clamp((stoop[0] - 0.6F) * 1.5F, 0, 1.2F)));
+                // (Down on its knees, it draws in: smaller, a little back and lower, so STRANGER is seen past it.)
+                float low = Mth.clamp((10.5F - stoop[1]) / 4.5F, 0, 1), size = 1 - 0.24F * low;
+                pose.translate(0, 1.5F * low / 16, 4 * low / 16);
                 pose.mulPose(Axis.XP.rotationDegrees(180));
-                pose.scale(BasilSomethingRound.SCALE / 16, BasilSomethingRound.SCALE / 16, BasilSomethingRound.SCALE / 16);
-                BasilSomethingRound.draw(buffers, pose, time, wrapped);
+                float scale = BasilSomethingRound.SCALE * size / 16;
+                pose.scale(scale, scale, scale);
+                BasilSomethingRound.draw(buffers, pose, time, wrapped, (stoop[1] - 1.5F * low) / size);
 
                 pose.popPose();
             }

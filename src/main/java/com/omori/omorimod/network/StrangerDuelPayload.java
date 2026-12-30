@@ -58,12 +58,19 @@ public record StrangerDuelPayload(int kind, int stranger, int other, float value
      * aside by a right click in its last {@code value}; and that it was.
      */
     public static final int LASH = 22, LASH_TURNED = 23;
+    /**
+     * Its second phase's JUICE spent: down on its hands and knees, BASIL's SOMETHING's tendrils over it, until its HERBAL
+     * ({@link #FROM_ALL_FOURS}) or its RISE (the same).
+     */
+    public static final int DRAIN = 24;
 
     /** {@link #STATE}: its right eye's side broken open; BASIL's SOMETHING round it. */
     public static final int BROKEN = 1, WRAPPED = 2;
 
     /** {@link #HERBAL}'s ways: on its knees; rising after being slashed; standing after its kick. */
     public static final int KNEELING = 0, RISING = 1, STANDING = 2;
+    /** ...and, slower, up from its hands and knees; RISE's {@code next} too when it gets up from them. */
+    public static final int FROM_ALL_FOURS = 3;
 
     public static final Type<StrangerDuelPayload> TYPE =
             new Type<>(ResourceLocation.fromNamespaceAndPath(OmoriMod.MOD_ID, "stranger_duel"));

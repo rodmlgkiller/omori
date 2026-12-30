@@ -121,6 +121,12 @@ final class StrangerMotion {
 
     /** ...chewing: its head bobbing at each bite (ticks 7, 9, 12, 15), then lifted (its hearts). */
     private static FollowUpMotion.Clip eating(FollowUpMotion.Pose from, FollowUpMotion.Pose at, FollowUpMotion.Pose end) {
+        return eating(from, null, at, end);
+    }
+
+    /** ...the same, by way of {@code by} (at tick 2.5) if it is far from its eating. */
+    private static FollowUpMotion.Clip eating(FollowUpMotion.Pose from, FollowUpMotion.Pose by, FollowUpMotion.Pose at,
+                                              FollowUpMotion.Pose end) {
         FollowUpMotion.Pose bite = at.copy();
         bite.v[HEAD_PITCH] += 0.12F;
         FollowUpMotion.Pose chew = at.copy();
@@ -128,7 +134,11 @@ final class StrangerMotion {
         FollowUpMotion.Pose relief = end.copy();
         relief.v[HEAD_PITCH] -= 0.3F;
         relief.v[TORSO_PITCH] -= 0.08F;
-        return new FollowUpMotion.Maker().rest(0, from).rest(5, at).pass(7, bite).pass(8, chew).pass(9, bite).pass(10.5F, chew)
+        FollowUpMotion.Maker maker = new FollowUpMotion.Maker().rest(0, from);
+        if (by != null) {
+            maker.pass(2.5F, by);
+        }
+        return maker.rest(5, at).pass(7, bite).pass(8, chew).pass(9, bite).pass(10.5F, chew)
                 .pass(12, bite).pass(13.5F, chew).pass(15, bite).rest(19, chew).rest(StrangerDuel.RESTORES + 3, relief)
                 .rest(StrangerDuel.HERBAL, end).clip(StrangerDuel.HERBAL, 0, 0, false, false);
     }
@@ -739,4 +749,68 @@ final class StrangerMotion {
     /** ...and its own again, as BASIL's SOMETHING takes hold of STRANGER. */
     static final FollowUpMotion.Clip LOWERS = new FollowUpMotion.Maker().rest(0, AFTER).rest(StrangerDuel.WRAPS, pose())
             .clip(StrangerDuel.WRAPS, 0, 6, false, false);
+
+    // ---------------------------------------------------------------- its JUICE spent in its second phase (2026-12-30)
+
+    /** Ticks it takes to drop onto its hands and knees. */
+    static final int DRAINS = 16;
+
+    /** Down on its hands and knees: its thighs upright, its shins back, its chest low over its hands, its head hung. */
+    private static final FollowUpMotion.Pose ALL_FOURS = pose().torso(1.22F, 0, 0.02F).head(0.98F, 0, 0.1F)
+            .lArm(-1.2F, 0.08F, -0.12F, 0.2F).rArm(-1.26F, -0.06F, 0.12F, 0.24F)
+            .lLeg(-0.08F, 0.03F, -0.09F, 1.62F).rLeg(-0.02F, -0.03F, 0.09F, 1.6F);
+
+    /** Its knees go and it drops on them (the user: "caera de rodillas"), then forward onto its hands, catching itself. */
+    static final FollowUpMotion.Clip DRAIN = new FollowUpMotion.Maker().rest(0, WEARY)
+            .pass(4, pose().torso(0.18F, 0, 0.04F).head(0.34F, 0, 0.3F).lArm(-0.15F, 0, -0.14F, 0.2F).rArm(-0.15F, 0, 0.14F, 0.2F)
+                    .lLeg(-0.55F, 0, -0.06F, 1.1F).rLeg(-0.45F, 0, 0.06F, 1.0F))
+            .pass(8, pose().torso(0.5F, 0, 0.03F).head(0.55F, 0, 0.2F).lArm(-0.72F, 0.05F, -0.2F, 0.35F).rArm(-0.78F, -0.05F, 0.2F, 0.35F)
+                    .lLeg(-0.1F, 0.03F, -0.09F, 1.72F).rLeg(-0.06F, -0.03F, 0.09F, 1.72F))
+            .pass(12, pose().torso(1.34F, 0, 0.02F).head(1.25F, 0, 0.1F).lArm(-1.25F, 0.08F, -0.14F, 0.55F).rArm(-1.3F, -0.08F, 0.14F, 0.6F)
+                    .lLeg(-0.08F, 0.03F, -0.09F, 1.62F).rLeg(-0.02F, -0.03F, 0.09F, 1.6F))
+            .rest(DRAINS, ALL_FOURS).clip(DRAINS, 0, 0, false, false).blows(new float[]{8, 12}, 0.6F, 0.8F);
+
+    /** ...there, heaving, shaking all over, its arms hardly holding it. Into {@code v}. */
+    static void drained(float t, float[] v) {
+        if (t < DRAINS) {
+            DRAIN.sample(t, v);
+        } else {
+            System.arraycopy(ALL_FOURS.v, 0, v, 0, CHANNELS);
+        }
+        float in = FollowUpMotion.ease((t - 8) / 8);
+        float breath = (float) Math.sin(t * 0.34F), lag = (float) Math.sin(t * 0.34F - 0.7F);
+        v[TORSO_PITCH] += 0.05F * in * breath;
+        v[HEAD_PITCH] += 0.07F * in * lag;
+        v[HEAD_ROLL] += 0.05F * in * (float) Math.sin(t * 2.3F);
+        v[L_ELBOW] += 0.14F * in * (0.5F + 0.5F * breath);
+        v[R_ELBOW] += 0.14F * in * (0.5F + 0.5F * lag);
+        tremble(t * 1.25F, 2.0F * in, v, L_ARM_PITCH);
+        tremble(t * 1.25F + 2, 1.4F * in, v, R_ARM_PITCH);
+    }
+
+    /** Pushing itself up off its hands onto its knees. */
+    private static final FollowUpMotion.Pose PUSHED_UP = pose().torso(0.62F, 0, 0.02F).head(0.6F, 0, 0.14F)
+            .lArm(-0.9F, 0.06F, -0.16F, 0.3F).rArm(-1.1F, -0.1F, 0.14F, 0.9F)
+            .lLeg(-0.1F, 0.04F, -0.09F, 1.68F).rLeg(-0.08F, -0.04F, 0.09F, 1.66F);
+
+    /** Its remedy then: up onto its knees off its hands, the leaf to its mouth, chewed; eased (played slower). */
+    static final FollowUpMotion.Clip REMEDY_DRAINED = eating(ALL_FOURS, PUSHED_UP, EATING, KNEEL_EASED);
+
+    /** Up from its hands without it: back onto its knees, a foot under it, up, to stand worn out. */
+    static final FollowUpMotion.Clip RISE_DRAINED = new FollowUpMotion.Maker().rest(0, ALL_FOURS)
+            .pass(4, pose().torso(0.7F, 0, 0).head(0.5F, 0, 0.2F).lArm(-0.8F, 0, -0.15F, 0.35F).rArm(-0.85F, 0, 0.15F, 0.35F)
+                    .lLeg(-0.2F, 0.03F, -0.08F, 1.7F).rLeg(-0.15F, -0.03F, 0.08F, 1.7F))
+            .pass(8, pose().torso(0.5F, 0, 0.02F).head(0.3F, 0, 0.3F).lArm(-0.55F, 0, -0.2F, 0.4F).rArm(-0.95F, -0.1F, 0.15F, 0.65F)
+                    .lLeg(-1.45F, 0.03F, -0.06F, 1.5F).rLeg(0.35F, -0.03F, 0.06F, 1.75F))
+            .pass(12, pose().torso(0.34F, 0, 0.05F).head(0.3F, 0, 0.36F).lArm(-0.25F, 0, -0.1F, 0.18F).rArm(-0.35F, 0, 0.1F, 0.25F)
+                    .lLeg(-0.62F, 0.02F, -0.05F, 0.8F).rLeg(0.24F, 0, 0.04F, 0.55F))
+            .rest(StrangerDuel.RISES, WEARY).clip(StrangerDuel.RISES, 0, 4, false, false);
+
+    /** ...and up off its knees after it, to stand worn out. */
+    static final FollowUpMotion.Clip RISE_WORN = new FollowUpMotion.Maker().rest(0, KNEEL_EASED)
+            .pass(5, pose().torso(0.5F, 0, 0).head(0.24F, 0, 0.2F).lArm(-0.55F, 0, -0.2F, 0.4F).rArm(-0.95F, -0.1F, 0.15F, 0.65F)
+                    .lLeg(-1.45F, 0.03F, -0.06F, 1.5F).rLeg(0.35F, -0.03F, 0.06F, 1.75F))
+            .pass(11, pose().torso(0.3F, 0, 0.05F).head(0.28F, 0, 0.36F).lArm(-0.25F, 0, -0.12F, 0.2F).rArm(-0.32F, 0, 0.12F, 0.28F)
+                    .lLeg(-0.62F, 0.02F, -0.05F, 0.8F).rLeg(0.24F, 0, 0.04F, 0.55F))
+            .rest(StrangerDuel.RISES, WEARY).clip(StrangerDuel.RISES, 0, 4, false, false);
 }

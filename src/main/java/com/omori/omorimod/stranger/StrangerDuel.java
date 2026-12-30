@@ -42,6 +42,10 @@ import java.util.UUID;
  * {@link #PARRY_CHANCE} of the time, pushing its attacker off a little ({@link #turnedAside}).</li>
  * <li>Its JUICE spent on its skills, the last its cacti: its knees give way, it stays down tired for 7 seconds, takes its
  * HERBAL REMEDY, and gets up ({@link #exhaust}).</li>
+ * <li>In its second phase (the user, 2026-12-30), no cacti: down on its hands and knees, trembling, neither parrying nor
+ * to be clashed with, BASIL's SOMETHING's tendrils over it (a quarter of each hit gets to it) and screaming, LITTLE ONES
+ * and common SOMETHINGS dug up about ({@link StrangerCall}); its LITTLE ONES all gone, it gets up, first taking its
+ * HERBAL REMEDY, slower, if they did not give it back {@link #DRAINED_UP_TO} of its JUICE.</li>
  * <li>Down, a blow of an OMORI's knife starts a clash of knife and shears: its player presses A, S, D in order against
  * STRANGER's pushing ({@link #key}). Won, OMORI shoves it and slashes it across, throwing it far back; lost, STRANGER
  * stabs OMORI and kicks it away; either way it takes its HERBAL REMEDY and gets up.</li>
@@ -131,6 +135,16 @@ public final class StrangerDuel {
     public static final int GIVES = 8, FALLS = 12, TIRED = 140, RISES = 16;
     /** Ticks of its HERBAL REMEDY; when its JUICE is back (its hearts). */
     public static final int HERBAL = 40, RESTORES = 22;
+    /**
+     * Its second phase's JUICE spent (the user, 2026-12-30): ticks from its fall to its SOMETHING's scream and call;
+     * between its screams; at least, at most, down on its hands and knees; what of each hit gets to it then ("un 75%
+     * menos de daño").
+     */
+    public static final int DRAIN_CALLS = 10, DRAIN_SCREAMS = 70, DRAIN_LEAST = 60, DRAIN_MOST = 900;
+    public static final float SHELTERED = 0.25F;
+    /** ...and its remedy then: how fast ("un 25% mas lento", its sounds as much lower), and the JUICE it gives up to. */
+    public static final float SLOW_PACE = 0.8F;
+    public static final int DRAINED_UP_TO = 250;
     /** The clash: blocks between the two. */
     public static final double APART = 1.45;
     /**
@@ -180,7 +194,7 @@ public final class StrangerDuel {
     private static final double THROW = 10, KICK = 3.5;
     private static final int DRIFT = 24;
 
-    public enum Act { NONE, STRIKE, REEL, BRACE, GIVE, FALL, TIRED, HERBAL, RISE, CLASH, WIN, LOSE, LEAP, STABDOWN, FINALE }
+    public enum Act { NONE, STRIKE, REEL, BRACE, GIVE, FALL, TIRED, HERBAL, RISE, CLASH, WIN, LOSE, LEAP, STABDOWN, FINALE, DRAINED }
 
     /** For tests: how often it turns a hit aside instead ({@link #PARRY_CHANCE}); negative: as it does. */
     public static float chanceForTests = -1;
@@ -195,6 +209,8 @@ public final class StrangerDuel {
     private int key, mark, presses;
     private Vec3 anchor = Vec3.ZERO, anchorFrom = Vec3.ZERO, axis = new Vec3(0, 0, 1), selfFrom = Vec3.ZERO, otherFrom = Vec3.ZERO;
     private boolean healed;
+    /** Whether its remedy is the slow one of its second phase's (no HEART, its JUICE up to DRAINED_UP_TO). */
+    private boolean slow;
     /** For tests: hits of its targets it turned aside; of its own its targets turned aside; what its last slash took. */
     private int parries, turns;
     /** OMORI's parries of its attack in this fight; the ticks of the attack it is at. */
@@ -509,8 +525,8 @@ public final class StrangerDuel {
             return false;
         }
         boolean omori = JuiceUtil.isOmori(player);
-        // (On the floor: from its knees going until its JUICE is back.)
-        if (omori && (act == Act.FALL || act == Act.TIRED || act == Act.HERBAL && !healed)) {
+        // (On the floor: from its knees going until its JUICE is back; never in its second phase.)
+        if (omori && !wrapped && (act == Act.FALL || act == Act.TIRED || act == Act.HERBAL && !healed)) {
             clash(self, player);
             return true;
         }
@@ -619,11 +635,16 @@ public final class StrangerDuel {
 
     // ---------------------------------------------------------------- its juice spent
 
-    /** Its last skill used: its knees give way after its gesture. */
+    /** Its last skill used: its knees give way after its gesture (in its second phase, at once, onto its hands). */
     void exhaust() {
         if (!busy()) {
-            begin(Act.GIVE, null);
+            begin(wrapped ? Act.DRAINED : Act.GIVE, null);
         }
+    }
+
+    /** Whether it is down on its hands and knees, its SOMETHING's tendrils over it. */
+    public boolean sheltered() {
+        return act == Act.DRAINED;
     }
 
     /** Its cocoon burst: its knees give way anew, however far into that it was (from its gesture). */
@@ -825,9 +846,10 @@ public final class StrangerDuel {
                     remedy(self, StrangerDuelPayload.KNEELING);
                 }
             }
+            case DRAINED -> drainedTick(self);
             case HERBAL -> {
                 remedies(self, t);
-                if (t >= HERBAL) {
+                if (t >= paced(HERBAL)) {
                     next(Act.RISE);
                     send(self, StrangerDuelPayload.RISE, null, 0, 0);
                 }
@@ -1229,21 +1251,81 @@ public final class StrangerDuel {
         }
     }
 
+    // ---------------------------------------------------------------- its second phase's JUICE spent
+
+    /** Down on its hands and knees, sheltered: its SOMETHING screams and calls help up, until its LITTLE ONES are gone. */
+    private void drainedTick(StrangerPlayer self) {
+        self.setDeltaMovement(Vec3.ZERO);
+        if (t == 1) {
+            send(self, StrangerDuelPayload.DRAIN, null, 0, 0);
+            sound(self, SoundEvents.PLAYER_BIG_FALL, 1, 0.7F);
+        }
+        if (t == DRAIN_CALLS) {
+            scream(self, 1);
+            StrangerFight.call(self);
+        } else if (t > DRAIN_CALLS && (t - DRAIN_CALLS) % DRAIN_SCREAMS == 0) {
+            scream(self, 0.55F);
+        }
+        if (t % 24 == 16) {
+            sound(self, SoundEvents.PLAYER_BREATH, 0.9F, 0.55F + self.getRandom().nextFloat() * 0.05F);
+        }
+        if (t == DRAIN_MOST) {
+            StrangerFight.called().hurry();
+        }
+        if (t >= DRAIN_LEAST && StrangerFight.called().over()) {
+            recovers(self);
+        }
+    }
+
+    /** Its SOMETHING screaming. */
+    private static void scream(StrangerPlayer self, float volume) {
+        sound(self, "blackspace.se.se_bs_little_scream", 1.6F * volume, 0.5F + self.getRandom().nextFloat() * 0.08F);
+        sound(self, "something.se.se_bs_scare5", 1.0F * volume, 0.68F + self.getRandom().nextFloat() * 0.08F);
+        // (Ink off the boards about it, not over it.)
+        self.serverLevel().sendParticles(ParticleTypes.SQUID_INK, self.getX(), self.getY() + 0.05, self.getZ(), 14, 1.1, 0.02, 1.1, 0.02);
+
+    }
+
+    /** Its LITTLE ONES gone: up again, with its slow remedy first if they did not give it back enough of its JUICE. */
+    private void recovers(StrangerPlayer self) {
+        if (JuiceUtil.get(self).current() < DRAINED_UP_TO) {
+            next(Act.HERBAL);
+            healed = heals = false;
+            slow = true;
+            remedy(self, StrangerDuelPayload.FROM_ALL_FOURS);
+        } else {
+            next(Act.RISE);
+            send(self, StrangerDuelPayload.RISE, null, 0, StrangerDuelPayload.FROM_ALL_FOURS);
+        }
+    }
+
     // ---------------------------------------------------------------- its remedy
 
     private void remedy(StrangerPlayer self, int way) {
         send(self, StrangerDuelPayload.HERBAL, null, 0, way);
-        sound(self, "mari.cook", 0.9F, 1);
+        sound(self, "mari.cook", 0.9F, pitch());
+    }
+
+    /** How high its remedy's sounds: lower when it is slow. */
+    private float pitch() {
+        return slow ? SLOW_PACE : 1;
+    }
+
+    /** That tick of its remedy, as slow as it is taken. */
+    private int paced(int at) {
+        return slow ? Math.round(at / SLOW_PACE) : at;
     }
 
     private void remedies(StrangerPlayer self, int since) {
-        if (since == 7 || since == 9 || since == 12 || since == 15) {
-            sound(self, "mari.munch", 0.9F, 1);
+        if (since == paced(7) || since == paced(9) || since == paced(12) || since == paced(15)) {
+            sound(self, "mari.munch", 0.9F, pitch());
         }
-        if (since == RESTORES) {
+        if (since == paced(RESTORES)) {
             healed = true;
-            sound(self, "mari.heart_heal", 1, 0.8F);
-            JuiceUtil.setAndSync(self, JuiceUtil.get(self).withCurrent(StrangerConfig.juice()));
+            sound(self, "mari.heart_heal", 1, 0.8F * pitch());
+            Juice juice = JuiceUtil.get(self);
+            JuiceUtil.setAndSync(self, juice.withCurrent(slow ? Math.max(juice.current(), Math.min(DRAINED_UP_TO, StrangerConfig.juice()))
+                    : StrangerConfig.juice()));
             // (Under half its HEART: back up to 550 of 999. Its healing is its own: LivingHealEvent is shut.)
             float to = healsTo(self);
             if (heals && self.getHealth() < to) {
@@ -1272,6 +1354,7 @@ public final class StrangerDuel {
         other = null;
         round = 0;
         line = 0;
+        slow = false;
     }
 
     /** Whatever goes on is over (the fight won, begun again, its player gone). */

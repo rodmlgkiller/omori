@@ -29,7 +29,7 @@ import java.util.UUID;
  * Its second phase (BASIL's SOMETHING round it, everything of its dried up: the user, 2026-12-28, "mas difficiles y
  * desordenados"): its skills come sooner and in no set order, now and then one on the heels of another; its vines shoot
  * in bursts, some out of the ground about whom it is after; its tulips cross from two sides at once; its sunflowers drop
- * little ones that come back to it.
+ * little ones that come back to it. Its JUICE spent, no cacti then: down on its hands and knees at once (StrangerDuel).
  */
 final class StrangerBrain {
 
@@ -322,15 +322,14 @@ final class StrangerBrain {
         Roses roses = StrangerFight.roses();
         Tulips tulips = StrangerFight.tulips();
         WiltedVines vines = StrangerFight.vines();
-        boolean last = JuiceUtil.get(self).current() < 2 * StrangerDuel.COST;
         List<Runnable> ready = new ArrayList<>();
         Runnable chosen = null;
         Runnable field = () -> {
             raiseCacti(targets, arena);
             called(CACTI_CALLS);
         };
-        if (last) {
-            raiseCacti(targets, arena);
+        // (No JUICE for another: no cacti in this phase (the user, 2026-12-30); down on its hands and knees.)
+        if (JuiceUtil.get(self).current() < StrangerDuel.COST) {
             casting = 0;
             StrangerFight.duel().exhaust();
             rest = REST;
@@ -403,13 +402,16 @@ final class StrangerBrain {
 
     /**
      * Its cocoon burst (StrangerCocoon), its JUICE gone at a stroke: its cacti at once, and its knees give way, as after
-     * the last of its skills.
+     * the last of its skills (in its second phase, no cacti: onto its hands and knees).
      */
     void collapse(List<ServerPlayer> targets, StrangerArena arena) {
         shots = casting = 0;
         locked = false;
         go(Vec3.ZERO, false, false);
-        raiseCacti(targets, arena);
+        if (!StrangerFight.dry()) {
+            raiseCacti(targets, arena);
+        }
+
         StrangerFight.duel().collapse(self);
         rest = REST;
     }

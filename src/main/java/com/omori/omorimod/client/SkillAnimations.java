@@ -251,9 +251,14 @@ public final class SkillAnimations {
         return times;
     }
 
-    /** STRANGER's HERBAL REMEDY over it (client/StrangerDuelClient). */
-    static void herbal(int entityId) {
-        ACTIVE.add(new Playing(HERBAL_REMEDY, entityId, Util.getMillis(), 0xFFFFFFFF));
+    /** ...the same, as slow as it takes it with its JUICE spent in its second phase (StrangerDuel.SLOW_PACE). */
+    private static final Animation HERBAL_REMEDY_SLOW = new Animation(OmoriSprites.rl("textures/effect/herbal_remedy.png"),
+            123, 149, Arrays.stream(herbalTimes()).map(ms -> Math.round(ms / com.omori.omorimod.stranger.StrangerDuel.SLOW_PACE)).toArray(),
+            true, 61, 65, 0.85F, 0.3F);
+
+    /** STRANGER's HERBAL REMEDY over it (client/StrangerDuelClient), slowly or not. */
+    static void herbal(int entityId, boolean slow) {
+        ACTIVE.add(new Playing(slow ? HERBAL_REMEDY_SLOW : HERBAL_REMEDY, entityId, Util.getMillis(), 0xFFFFFFFF));
     }
 
     /** HACK AWAY's animations start this much ahead of the cast (see partsOf). */

@@ -29,8 +29,10 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerBossEvent;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.server.level.TicketType;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundSource;
+import net.minecraft.tags.DamageTypeTags;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.damagesource.DamageTypes;
 import net.minecraft.util.Mth;
@@ -114,6 +116,13 @@ public final class StrangerFight {
     private static final StrangerDuel DUEL = new StrangerDuel();
     /** Its cocoon of vines against what would take too much of it. */
     private static final StrangerCocoon COCOON = new StrangerCocoon();
+    /** What its SOMETHING calls up to it in its second phase, its JUICE spent. */
+    private static final StrangerCall CALLED = new StrangerCall();
+    /**
+     * Keeps the ground about it ticking while it fights, so that what comes out of it (LITTLE ONES, SOMETHINGs) moves even
+     * if the game is slow to (after teleports one after another, chunks by the player can stay not ticking for a while).
+     */
+    private static final TicketType<Integer> FIGHTS = TicketType.create("omori_stranger_fight", Integer::compareTo, 100);
     @Nullable
     private static StrangerPlayer one;
     @Nullable
@@ -168,6 +177,15 @@ public final class StrangerFight {
 
     public static StrangerDuel duel() {
         return DUEL;
+    }
+
+    public static StrangerCall called() {
+        return CALLED;
+    }
+
+    /** Its SOMETHING calls help up out of the floor about it (StrangerDuel). */
+    static void call(StrangerPlayer self) {
+        CALLED.call(self, arena(), fighters(self.serverLevel()).stream().filter(p -> !p.isCreative()).toList(), self.getRandom());
     }
 
     @Nullable
@@ -379,10 +397,16 @@ public final class StrangerFight {
         }
     }
 
-    /** What is left of a hit on it after all else of it: nothing while it is covered (or covers itself for one too big). */
+    /**
+     * What is left of a hit on it after all else of it: a quarter under its SOMETHING's tendrils; nothing while it is
+     * covered (or covers itself for one too big).
+     */
     @SubscribeEvent(priority = EventPriority.LOWEST)
     public static void onCovered(LivingDamageEvent.Pre event) {
         if (fought(event.getEntity())) {
+            if (DUEL.sheltered() && !event.getSource().is(DamageTypeTags.BYPASSES_INVULNERABILITY)) {
+                event.setNewDamage(event.getNewDamage() * StrangerDuel.SHELTERED);
+            }
             float left = COCOON.absorbs(one, event.getSource(), event.getNewDamage());
             if (left != event.getNewDamage()) {
                 event.setNewDamage(left);
@@ -394,7 +418,7 @@ public final class StrangerFight {
 
     @SubscribeEvent
     public static void onKnockedBack(LivingKnockBackEvent event) {
-        if (covered(event.getEntity())) {
+        if (covered(event.getEntity()) || fought(event.getEntity()) && DUEL.sheltered()) {
             event.setCanceled(true);
         }
     }
@@ -644,6 +668,7 @@ public final class StrangerFight {
         clearSkills(stranger.serverLevel());
         CACTI.clear();
         SUNFLOWERS.clear(stranger.serverLevel());
+        CALLED.clear(stranger.serverLevel());
     }
 
     /**
@@ -686,6 +711,7 @@ public final class StrangerFight {
         over();
         clearSkills(level);
         CACTI.sink();
+        CALLED.clear(level);
         falling = FALLS;
         sound(stranger, "blackspace.se.se_bs_scare2", 1.0F, 0.8F);
     }
@@ -724,6 +750,7 @@ public final class StrangerFight {
                 clearSkills(one.serverLevel());
                 CACTI.clear();
                 SUNFLOWERS.clear(one.serverLevel());
+                CALLED.clear(one.serverLevel());
                 falling = 0;
             }
             one = stranger == null || stranger.isRemoved() ? null : stranger;
@@ -772,6 +799,11 @@ public final class StrangerFight {
             there.forEach(bar::addPlayer);
         }
         List<ServerPlayer> struck = there.stream().filter(p -> !p.isCreative()).toList();
+        if (one.tickCount % 20 == 0) {
+            one.serverLevel().getChunkSource().addRegionTicket(FIGHTS, one.chunkPosition(), 4, one.getId());
+        }
+        CALLED.tick(one, struck);
+
         VINES.tick(one, struck);
         GLADII.tick(one, struck);
         ROSES.tick(one, struck);
@@ -786,8 +818,10 @@ public final class StrangerFight {
             COCOON.stop(one);
             clearSkills(one.serverLevel());
             SUNFLOWERS.clear(one.serverLevel());
+            CALLED.clear(one.serverLevel());
         }
         CACTI.clear();
+
         falling = 0;
         one = null;
     }

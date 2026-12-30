@@ -430,6 +430,15 @@ public class SomethingMob extends OmoriFoe {
         xpReward = 0;
     }
 
+    /**
+     * Called up in STRANGER's fight (stranger/StrangerCall): summoned, and after nobody of its own accord (not STRANGER,
+     * a player too, nor its LITTLE ONES): after whom that fight says.
+     */
+    public void calledByStranger() {
+        markSummoned();
+        targetSelector.removeAllGoals(goal -> true);
+    }
+
     @Override
     public boolean givesNothing() {
         return summoned;

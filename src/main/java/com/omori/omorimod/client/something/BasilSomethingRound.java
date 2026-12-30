@@ -98,6 +98,13 @@ public final class BasilSomethingRound {
         new BasilSomethingRound(pose, time, grown).draw(buffers);
     }
 
+    /** ...with the floor under hips only {@code hips} of STRANGER's pixels high (down on its knees): its tendrils on it. */
+    public static void draw(MultiBufferSource buffers, PoseStack pose, float time, float grown, float hips) {
+        BasilSomethingRound round = new BasilSomethingRound(pose, time, grown);
+        round.model.ground = FOOT + hips / SCALE - 2;
+        round.draw(buffers);
+    }
+
     private void draw(MultiBufferSource buffers) {
         pose.pushPose();
         float breath = 1 + 0.015F * (float) Math.sin(time * 0.045F);

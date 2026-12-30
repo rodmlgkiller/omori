@@ -3406,3 +3406,42 @@ entendido eso?".
   ticks after the right click on the shears). But the client ignored a right click in the bar's first 4 ticks (against a
   second press of the shears' parry, from when the tendril came at once): in truth the option came at 0.7 s. That is
   gone: the tendril's parry is taken as soon as its window is open, as the shears'.
+
+## STRANGER: its second phase's JUICE spent: hands and knees, LITTLE ONES and SOMETHINGs (2026-12-30)
+
+The user: "en la fase 2 al quedarse sin juice stranger sin summonear los cactuse caera de rodillas con las manos en el
+suelo y temblando y dejara de parrear en ese momento something hara ruidos de gritos y comenzaran a salir escarbando del
+suelo a cierta distancia little ones 5-10 en posiciones aleatorias, que intentaran ir a curar a stranger, ademas saldran
+escarbando del suelo 1-2 variantes communes de something como las que hay en el abbys pero con el nivel del jugador
+omori, something cubrira parcialmente a stranger con los tentaculos haciendo que reciba un 75% menos de daño, cuando
+todos los little ones esten muertos o se hayan gastado al curar, stranger se recuperara con el juice que tenga, si los
+somethings no le llevaron por encima de 250 de juice se comera herbal remedy y se levantara del suelo, ese herbal remedy
+sera un 25% mas lento y su audio sonara mas grave y lento este herbal remedy no curara vida y solo subira el juice hasta
+250, en esta fase ya no estara la oportunidad de clashear a stranger".
+
+- In its second phase, with less JUICE than a skill takes (50), it calls no cacti: it drops onto its hands and knees
+  (`StrangerDuel.Act.DRAINED`), shaking and heaving. No parry, no clash (none at all in this phase), a quarter of each
+  hit (`SHELTERED`), not knocked back. Its cocoon burst leads here too, without cacti. The first phase is as it was.
+- BASIL's SOMETHING screams (the LITTLE ONE's cry slowed, and a shriek), again every 3.5 s, and puts three tendrils over
+  it (`LashRenderer.shelter`), drawn back as it gets up. The creature round its hips stays level as it bends over
+  (instead of tipping over with its torso, which hid it all), and while it is on its knees it draws in (a quarter
+  smaller, a little back and down) so STRANGER is seen past it; its tendrils on the boards.
+
+- While it fights, the ground about it is kept ticking (a chunk ticket): after teleports one after another the game can be
+  slow to, and the LITTLE ONES would stand where they came out (seen in the tests).
+
+- `StrangerCall`: 5 to 10 LITTLE ONES dig their way up 6 to 13 blocks about it (1.5 s each) and go to it (+20 HEART,
+  +50 JUICE each, as before). One or two of THE ABYSS's common SOMETHINGs (ANGI, LILLI, MERCI) dig up too, at the
+  level of the nearest OMORI fighting, after OMORI; nothing for beating them; they stay till beaten, never more than two
+  at once, and go with the fight.
+- Once all that call's LITTLE ONES are gone (beaten, or taken): under 250 of JUICE, its HERBAL REMEDY, taking 25% longer,
+  its sounds lower and slower, no HEART, its JUICE up to 250; and up. At 250 or more, up without it.
+- A safety: after 45 s any LITTLE ONE still about (stuck somewhere) is gone.
+- Tested by `-Psections=church_stranger_drained`.
+
+Decided alone, to be confirmed:
+
+- "Sin juice": under a skill's 50 (the first phase's last cacti come under 100).
+- "Si los somethings no le llevaron por encima de 250": read as the LITTLE ONES (the common SOMETHINGs go after OMORI,
+  they give it nothing).
+- Only that call's LITTLE ONES count: those its dried sunflowers drop go on as before.

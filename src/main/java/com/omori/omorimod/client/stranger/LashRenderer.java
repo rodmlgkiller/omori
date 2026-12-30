@@ -24,7 +24,9 @@ import java.util.Map;
  * In STRANGER's second phase, after a parry of its shears, the tendril of BASIL's SOMETHING that comes at the same target
  * (the user, 2026-12-29: "vendra acompañada de un segundo parry a un ataque que hara el something de basil con un
  * tentaculo"): out of its flank and up over its head, held there trembling, then whipped down at its target; knocked
- * back if parried, through and past its target if not; drawn back in.
+ * back if parried, through and past its target if not; drawn back in. And (the user, 2026-12-30: "something cubrira
+ * parcialmente a stranger con los tentaculos") its shelter as STRANGER is down on its hands and knees, its JUICE
+ * spent: tendrils up over it and down to the floor all round, partly covering it, until it gets up.
  */
 @EventBusSubscriber(modid = OmoriMod.MOD_ID, value = Dist.CLIENT)
 public final class LashRenderer {
@@ -53,6 +55,36 @@ public final class LashRenderer {
     }
 
     private static final Map<Integer, Lash> LASHES = new HashMap<>();
+
+    /** Its shelter over one: since when (client time), and since when drawn back (-1: not). */
+    private static final class Shelter {
+        final float start;
+        float end = -1;
+
+        Shelter(float start) {
+            this.start = start;
+        }
+    }
+
+    private static final Map<Integer, Shelter> SHELTERS = new HashMap<>();
+    /**
+     * Its arches: the root by the hips, two points of the way, the tip on the floor (forward, up, right: blocks from the
+     * hips of STRANGER on its hands and knees, facing forward, its head ahead of it).
+     */
+    private static final double[][][] ARCHES = {
+            // (Over its shoulders, down to the floor before each hand, and over its head, ahead; its flanks have the
+            // tendrils of the creature round its hips already.)
+            {{-0.3, 0.15, 0.15}, {0.0, 0.9, 0.45}, {0.7, 0.9, 0.62}, {1.15, -0.4, 0.7}},
+            {{-0.3, 0.15, -0.15}, {-0.1, 0.95, -0.5}, {0.6, 0.95, -0.68}, {1.05, -0.4, -0.8}},
+            {{-0.3, 0.2, 0.0}, {0.0, 1.15, 0.08}, {0.95, 1.1, -0.05}, {1.5, -0.4, -0.22}}};
+
+    /** Blocks its hips are over the floor, on its hands and knees; thickness at the root of an arch; ticks out, in. */
+    private static final double LOW = 0.37;
+    private static final float ARCH_THICK = 9, ARCH_OUT = 14, ARCH_IN = 10;
+
+    /** For tests: how many arches were drawn last, and when. */
+    private static int drawnArches;
+    private static long archesAt;
     /** For tests: how far out it was drawn last (0: not). */
     private static float drawnReach;
     private static long drawnAt;
@@ -76,6 +108,25 @@ public final class LashRenderer {
     /** Broken off (that STRANGER stopped, or clashing). */
     public static void clear(int stranger) {
         LASHES.remove(stranger);
+        SHELTERS.remove(stranger);
+    }
+
+    /** Its tendrils up over that STRANGER now, down on its hands and knees. */
+    public static void shelter(int stranger) {
+        SHELTERS.put(stranger, new Shelter(StrangerDuelClient.time(0)));
+    }
+
+    /** ...drawn back: it is getting up. */
+    public static void unshelter(int stranger) {
+        Shelter shelter = SHELTERS.get(stranger);
+        if (shelter != null && shelter.end < 0) {
+            shelter.end = StrangerDuelClient.time(0);
+        }
+    }
+
+    /** For tests: how many arches of its shelter were drawn just now. */
+    public static int archesForTests() {
+        return net.minecraft.Util.getMillis() - archesAt < 250 ? drawnArches : 0;
     }
 
     public static float reachForTests() {
@@ -85,16 +136,18 @@ public final class LashRenderer {
     @SubscribeEvent
     public static void onLogout(ClientPlayerNetworkEvent.LoggingOut event) {
         LASHES.clear();
+        SHELTERS.clear();
     }
 
     @SubscribeEvent
     public static void onRender(RenderLevelStageEvent event) {
-        if (event.getStage() != RenderLevelStageEvent.Stage.AFTER_BLOCK_ENTITIES || LASHES.isEmpty()) {
+        if (event.getStage() != RenderLevelStageEvent.Stage.AFTER_BLOCK_ENTITIES || LASHES.isEmpty() && SHELTERS.isEmpty()) {
             return;
         }
         Minecraft mc = Minecraft.getInstance();
         if (mc.level == null) {
             LASHES.clear();
+            SHELTERS.clear();
             return;
         }
         float partial = event.getPartialTick().getGameTimeDeltaPartialTick(false);
@@ -129,7 +182,50 @@ public final class LashRenderer {
             drawnReach = reach;
             drawnAt = net.minecraft.Util.getMillis();
         }
+        for (Iterator<Map.Entry<Integer, Shelter>> it = SHELTERS.entrySet().iterator(); it.hasNext(); ) {
+            Map.Entry<Integer, Shelter> one = it.next();
+            Shelter shelter = one.getValue();
+            Entity stranger = mc.level.getEntity(one.getKey());
+            if (stranger == null || shelter.end >= 0 && now - shelter.end > ARCH_IN) {
+                it.remove();
+                continue;
+            }
+            arches(buffers, pose, camera, stranger, partial, now, shelter);
+        }
         buffers.endBatch(com.omori.omorimod.client.Cubes.type());
+    }
+
+    /** Its shelter's arches over {@code stranger}, growing out one after another, swaying; drawn back after. */
+    private static void arches(MultiBufferSource buffers, PoseStack pose, Vec3 camera, Entity stranger, float partial, float now,
+                               Shelter shelter) {
+        Vec3 hips = stranger.getPosition(partial).add(0, LOW, 0);
+        float yaw = stranger instanceof net.minecraft.world.entity.LivingEntity living
+                ? Mth.rotLerp(partial, living.yBodyRotO, living.yBodyRot) : stranger.getYRot();
+        Vec3 f = Vec3.directionFromRotation(0, yaw), u = new Vec3(0, 1, 0), r = f.cross(u);
+        float back = shelter.end < 0 ? 1 : 1 - ease((now - shelter.end) / ARCH_IN);
+        int drawn = 0;
+        pose.pushPose();
+        pose.translate(hips.x - camera.x, hips.y - camera.y, hips.z - camera.z);
+        pose.scale(PIXEL, PIXEL, PIXEL);
+        for (int i = 0; i < ARCHES.length; i++) {
+            float reach = ease((now - shelter.start - i * 1.3F) / ARCH_OUT) * back;
+            if (reach <= 0) {
+                continue;
+            }
+            float[][] way = new float[ARCHES[i].length][];
+            for (int k = 0; k < way.length; k++) {
+                double[] p = ARCHES[i][k];
+                // (Its middle swaying, breathing; its root and its tip where they are.)
+                double sway = k == 1 || k == 2 ? 0.05 : 0;
+                way[k] = pixels(at(f, u, r, p[0] + sway * Math.sin(now * 0.09 + i * 2.1 + k),
+                        p[1] + sway * Math.sin(now * 0.13 + i * 1.3 + k * 2), p[2] + sway * Math.sin(now * 0.11 + i * 0.7 + k)));
+            }
+            BasilSomethingRound.lash(buffers, pose, now + i * 9, way, ARCH_THICK, reach);
+            drawn++;
+        }
+        pose.popPose();
+        drawnArches = drawn;
+        archesAt = net.minecraft.Util.getMillis();
     }
 
     /** How long it takes to rear up over STRANGER's head, {@code blow} ticks before its blow. */

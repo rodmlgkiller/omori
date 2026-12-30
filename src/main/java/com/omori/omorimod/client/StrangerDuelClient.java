@@ -82,8 +82,8 @@ public final class StrangerDuelClient {
         // (Under half its HEART: its second and third clashes, and what comes of the third.)
         LEAP, CAUGHT, BEARING, BLOCKING, TACKLE, TACKLED, PINNING, PINNED, PLUNGE, STABBED_DOWN, FURY, RECOILS, FALLEN,
         AFTER, LOWERS,
-        // (Its second phase: its parry, with both arms.)
-        GUARD
+        // (Its second phase: its parry, with both arms; on its hands and knees, its JUICE spent.)
+        GUARD, DRAINED
     }
 
     /** OMORI's motions of its second and third clashes (gone with it, when it is its own again). */
@@ -128,6 +128,7 @@ public final class StrangerDuelClient {
                 float winning = (score - 0.5F) * 2;
                 switch (kind) {
                     case TIRED -> StrangerMotion.tired(t, v);
+                    case DRAINED -> StrangerMotion.drained(t, v);
                     case BRACED -> StrangerMotion.braced(t, winning, v);
                     case BEARING -> StrangerMotion.bearing(t, winning, v);
                     case BLOCKING -> StrangerMotion.blocking(t, -winning, v);
@@ -343,12 +344,28 @@ public final class StrangerDuelClient {
             }
             case StrangerDuelPayload.FALL -> start(stranger, Kind.FALL, StrangerMotion.FALL);
             case StrangerDuelPayload.TIRED -> start(stranger, Kind.TIRED, null);
-            case StrangerDuelPayload.HERBAL -> {
-                start(stranger, Kind.REMEDY, p.next() == StrangerDuelPayload.KNEELING ? StrangerMotion.REMEDY_KNEELING
-                        : p.next() == StrangerDuelPayload.RISING ? StrangerMotion.REMEDY_RISING : StrangerMotion.REMEDY_STANDING);
-                SkillAnimations.herbal(stranger);
+            case StrangerDuelPayload.DRAIN -> {
+                start(stranger, Kind.DRAINED, null);
+                com.omori.omorimod.client.stranger.LashRenderer.shelter(stranger);
             }
-            case StrangerDuelPayload.RISE -> start(stranger, Kind.RISE, StrangerMotion.RISE);
+            case StrangerDuelPayload.HERBAL -> {
+                boolean slow = p.next() == StrangerDuelPayload.FROM_ALL_FOURS;
+                Move eats = start(stranger, Kind.REMEDY, slow ? StrangerMotion.REMEDY_DRAINED
+                        : p.next() == StrangerDuelPayload.KNEELING ? StrangerMotion.REMEDY_KNEELING
+                        : p.next() == StrangerDuelPayload.RISING ? StrangerMotion.REMEDY_RISING : StrangerMotion.REMEDY_STANDING);
+                if (slow) {
+                    eats.pace = com.omori.omorimod.stranger.StrangerDuel.SLOW_PACE;
+                    com.omori.omorimod.client.stranger.LashRenderer.unshelter(stranger);
+                }
+                SkillAnimations.herbal(stranger, slow);
+            }
+            case StrangerDuelPayload.RISE -> {
+                boolean worn = mc.level.getEntity(stranger) instanceof LivingEntity living && weary(living);
+                start(stranger, Kind.RISE, p.next() == StrangerDuelPayload.FROM_ALL_FOURS ? StrangerMotion.RISE_DRAINED
+                        : worn ? StrangerMotion.RISE_WORN : StrangerMotion.RISE);
+                com.omori.omorimod.client.stranger.LashRenderer.unshelter(stranger);
+            }
+
             case StrangerDuelPayload.CLASH -> {
                 score = p.value();
                 key = mark = presses = 0;
@@ -1064,8 +1081,23 @@ public final class StrangerDuelClient {
         return fore.conjugate(new Quaternionf()).transform(d.set(d.x, -d.y, -d.z)).normalize();
     }
 
+    /**
+     * For its SOMETHING round its hips (StrangerWounds): how far its torso leans forward now (radians) and how high its
+     * hips are off the floor (its model's pixels): 0 and 12 as it stands.
+     */
+    static float[] stoop(LivingEntity who, float partial) {
+        float[] v = new float[CHANNELS];
+        float w = acting(who) ? channels(who, partial, v) : 0;
+        if (w <= 0) {
+            return new float[]{0, 12};
+        }
+        return new float[]{v[FollowUpMotion.TORSO_PITCH] * w,
+                12 + (v[ROOT_Y] * w - FollowUpMotion.drop(v) * legs(who, w, partial)) * 16};
+    }
+
     @SubscribeEvent(priority = EventPriority.LOWEST, receiveCanceled = true)
     public static void onRenderLivingPre(RenderLivingEvent.Pre<?, ?> event) {
+
         LivingEntity entity = event.getEntity();
         if (event.isCanceled() || !acting(entity)) {
             return;
