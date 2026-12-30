@@ -281,8 +281,7 @@ public final class Roses {
             for (int i = 0; i < call.bushes.size(); i++) {
                 Bush bush = call.bushes.get(i);
                 if (age == bush.delay + MARKED) {
-                    level.sendParticles(com.omori.omorimod.effect.ModParticles.STAGE_DUST.get(),
-                            bush.at.x, bush.at.y + 0.1, bush.at.z, 6, 0.25, 0.05, 0.25, 0.08);
+                    StrangerDust.burst(level, bush.at.x, bush.at.y + 0.04, bush.at.z, 0.2, 6);
                     if (i % 4 == 0) {
                         play(level, bush.at, "blackspace.se.se_tree_rustle", 0.5F, 1.1F);
                     }
@@ -293,8 +292,7 @@ public final class Roses {
                 if (bush.dry && !bush.path.isEmpty() && bush.rolled(age) > 0 && bush.rolled(age) < bush.rollTicks()) {
                     Vec3 at = bush.where(age);
                     if (now % 3 == 0) {
-                        level.sendParticles(com.omori.omorimod.effect.ModParticles.STAGE_DUST.get(), at.x, at.y + 0.08, at.z, 3, 0.15,
-                                0.02, 0.15, 0.04);
+                        StrangerDust.burst(level, at.x, at.y + 0.04, at.z, 0.12, 3);
                     }
                     if ((now + i * 3) % 16 == 0) {
                         play(level, at, "whitespace.mess_paper", 0.35F, 1.3F);

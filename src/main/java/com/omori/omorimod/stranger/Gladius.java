@@ -314,8 +314,7 @@ public final class Gladius {
                 if (s.cast.dry) {
                     play(level, blade, "angry.crunch", 0.9F, 0.7F);
                 }
-                level.sendParticles(com.omori.omorimod.effect.ModParticles.STAGE_DUST.get(), blade.x,
-                        blade.y + 0.1, blade.z, 14, 0.2, 0.05, 0.2, 0.1);
+                StrangerDust.burst(level, blade.x, blade.y + 0.04, blade.z, 0.15, 14);
             }
             for (int i = 0; i < s.cast.flowers.size(); i++) {
                 Flower flower = s.cast.flowers.get(i);
@@ -326,8 +325,7 @@ public final class Gladius {
                                 0.6F + level.random.nextFloat() * 0.3F);
                         play(level, at, "blackspace.se.se_tree_rustle", 0.35F, 1.3F);
                     }
-                    level.sendParticles(com.omori.omorimod.effect.ModParticles.STAGE_DUST.get(), at.x,
-                            at.y + 0.1, at.z, 8, 0.15, 0.05, 0.15, 0.08);
+                    StrangerDust.burst(level, at.x, at.y + 0.04, at.z, 0.12, 8);
                 }
                 if (s.cast.dry && age == flower.delay + GROWS + STANDS_DRY && i % 2 == 0) {
                     level.playSound(null, flower.at.x, flower.at.y, flower.at.z, SoundEvents.BAMBOO_BREAK, SoundSource.HOSTILE, 0.7F,

@@ -3456,3 +3456,30 @@ Decided alone, to be confirmed:
 - "Atascado": 2 s without getting on. The 20 s are counted from when each LITTLE ONE comes out; the ones given up on
   dig down and are gone.
 
+
+## STRANGER: its line at 650, the dust of the floor, braced too long (2026-12-30)
+
+The user: "ahora la animacion del clash que lleva a la fase 2 ocurrira cuando stranger tenga menos de 650 de vida en vez
+de 500, Y que ahora al salir de el suelo las particulas que generen los something y los little ones sean las mismas que
+genera stranger al ser empuujado y levantar polvo, y otra cosa, cuando stranger se queda sin juice note que si le pegas
+muy seguido no le da tiempo a iniciar la secuencia de los little ones porque se stunea todo el rato haz que active la
+secuencia aun asi si lleva mas de 4 segundos siendo stuneado de esta manera". And then: "y que las pariculas del suelo
+del escenario tambien sean de ese tipo".
+
+- `WEAK_SHARE` 650 of 999 (was 500). Its remedy's fill stays at 550 (`HEALS_SHARE`): between 550 and 650 it gives its
+  JUICE only.
+- One kind of floor dust (`STAGE_DUST`): thrown just the way it is sent, a little bigger or smaller each, as from
+  STRANGER's feet (`stranger/StrangerDust.burst`, out and up all round). Used by what its call digs up (and a stuck
+  LITTLE ONE's burrow: no more floor-block bits and ink there), its cacti, GLADIUS, roses, tulips (their trail under the
+  floor going that way) and sunflowers. Off the stage, bits of the ground there.
+- The stun: in its second phase every parry is a brace, busy, and hit after hit re-braces it, so its brain never got to
+  its call. With under a skill's JUICE and not yet down for more than 4 s (`StrangerDuel.HELD_TOO_LONG`), it breaks off
+  its brace, swing or tendril and goes down (`goesDown`).
+- Tests: church_stranger_drained (brace after brace, down at 82 ticks; the dust as they dig), church_stranger_phase2
+  (at 640, the first of three; the remedy gives no HEART), church_stranger_fight, _tulips and _sunflowers.
+
+Decided alone, to be confirmed:
+
+- The remedy not raised with the line (it could fill to 700, say, if wanted).
+- The 4 s count from its JUICE falling short, whatever held it.
+- "Las particulas del suelo del escenario": what breaks up through the floor; petals, twigs and ink as before.

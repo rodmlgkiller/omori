@@ -3135,6 +3135,9 @@ final class BlackSpaceFoesTests {
         serverUntil(600, "with no JUICE left for a skill, its brain calls no cacti: down on its hands and knees",
                 player -> StrangerFight.duel().act() == com.omori.omorimod.stranger.StrangerDuel.Act.DRAINED);
         step(1, () -> check("...not one cactus called", !StrangerFight.cacti().any()));
+        // (The boards' dust, as its feet raise it: what digs up out of the floor throws it up (the user, 2026-12-30).)
+        int[] dust = new int[1];
+        step(1, () -> dust[0] = com.omori.omorimod.client.StageDustParticle.madeForTests());
         step(3, () -> {
         });
         commands(1, "gamemode creative");
@@ -3177,6 +3180,8 @@ final class BlackSpaceFoesTests {
                 && StrangerFight.called().somethings().size() == 2
                 && StrangerFight.called().somethings().stream().noneMatch(Mob::isNoAi));
         step(4, () -> screenshot("omoritest_drained_out.png"));
+        step(1, () -> check("...the dust of the boards thrown up as they dug (" + (com.omori.omorimod.client.StageDustParticle.madeForTests()
+                - dust[0]) + " bits)", com.omori.omorimod.client.StageDustParticle.madeForTests() - dust[0] > 200));
         step(1, () -> check("...its SOMETHING's tendrils over it",
                 com.omori.omorimod.client.stranger.LashRenderer.archesForTests() == 3));
 
@@ -3306,7 +3311,6 @@ final class BlackSpaceFoesTests {
             return true;
         });
         serverUntil(200, "walled in, it digs down to come up elsewhere", player -> pair[0].burrows() > 0 && !pair[0].isRemoved());
-
         serverCheck(1, "(its walls gone)", player -> {
             walls.forEach(player.serverLevel()::setBlockAndUpdate);
             return true;
@@ -3323,11 +3327,43 @@ final class BlackSpaceFoesTests {
         serverUntil(60, "...into the floor and gone", player -> pair[1].isRemoved());
         serverUntil(150, "...and STRANGER on its feet", player -> StrangerFight.duel().act()
                 == com.omori.omorimod.stranger.StrangerDuel.Act.NONE);
+        // Braced hit after hit, its call never came: 4 s so, and it goes down all the same (the user, 2026-12-30).
+        long[] since = new long[1];
+        int[] hits = new int[1];
+        serverCheck(10, "(OMORI before it, hitting it over and over as its JUICE is gone)", player -> {
+            facing(player, 2);
+            com.omori.omorimod.stranger.StrangerDuel.chanceForTests = 1;
+            var stranger = ChurchStranger.standing();
+            stranger.invulnerableTime = 0;
+            player.attack(stranger);
+            StrangerFight.juiceForTests(0);
+            StrangerFight.stillForTests = false;
+            since[0] = player.serverLevel().getGameTime();
+            return StrangerFight.duel().act() == com.omori.omorimod.stranger.StrangerDuel.Act.BRACE;
+        });
+        serverUntil(140, "...braced hit after hit, it goes down all the same", player -> {
+            if (StrangerFight.duel().act() == com.omori.omorimod.stranger.StrangerDuel.Act.DRAINED) {
+                return true;
+            }
+            if (++hits[0] % 5 == 0) {
+                var stranger = ChurchStranger.standing();
+                stranger.invulnerableTime = 0;
+                player.attack(stranger);
+            }
+            return false;
+        });
+        serverCheck(1, "...after 4 s of it, not before", player -> {
+            long took = player.serverLevel().getGameTime() - since[0];
+            com.omori.omorimod.stranger.StrangerDuel.chanceForTests = 0;
+            LOGGER.info("[OMORITEST] braced for {} ticks before it went down ({} hits)", took, 1 + hits[0] / 5);
+            return took >= 75 && took <= 95;
+        });
+        serverUntil(60, "...and calls its LITTLE ONES", player -> !StrangerFight.called().little().isEmpty());
+        step(8, () -> screenshot("omoritest_drained_braced_down.png"));
         // The fight begun again: all of it gone.
         step(1, () -> {
             held[0] = false;
             com.omori.omorimod.stranger.StrangerCall.littleForTests = 0;
-
             com.omori.omorimod.stranger.StrangerCall.somethingsForTests = 0;
         });
         commands(1, "blackspace stranger");
@@ -3751,6 +3787,20 @@ final class BlackSpaceFoesTests {
      * FURIOUS, the STAB in the black, 143, its right eye's side broken, its lines, BASIL's SOMETHING round it.
      */
     private static void strangersSecondHalf(Minecraft mc) {
+        // Its line is 650 now (the user, 2026-12-30): at 640 the clashes are the three, its remedy (up to 550) gives none.
+        serverCheck(20, "(at 640 of 999, under its line of 650; its knees again, OMORI before it)", player -> {
+            facing(player, 2);
+            ChurchStranger.standing().setHealth(640);
+            StrangerFight.exhaustForTests();
+            return true;
+        });
+        serverUntil(80, "(down)", player -> StrangerFight.duel().act() == com.omori.omorimod.stranger.StrangerDuel.Act.TIRED);
+        clashStarts();
+        step(2, () -> check("...at 640, the first of three (" + phase() + ")", phase().equals("clash 1")));
+        fumbling(200, "(keys out of order: STRANGER takes it)", () -> phase().startsWith("none"));
+        serverUntil(150, "...its remedy after it: its JUICE whole, its HEART as it was", player ->
+                StrangerFight.duel().act() == com.omori.omorimod.stranger.StrangerDuel.Act.NONE
+                        && JuiceUtil.get(ChurchStranger.standing()).current() == 999 && ChurchStranger.standing().getHealth() == 640);
         // Left to its remedy.
         underHalf();
         serverUntil(250, "under half, left to its HERBAL REMEDY: its JUICE whole and its HEART up to 550", player ->

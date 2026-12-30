@@ -22,8 +22,6 @@ import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.model.HumanoidModel;
 import net.minecraft.client.model.geom.ModelPart;
 import net.minecraft.client.multiplayer.ClientLevel;
-import net.minecraft.client.particle.Particle;
-import net.minecraft.client.particle.TerrainParticle;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.client.player.AbstractClientPlayer;
 import net.minecraft.network.chat.Component;
@@ -79,7 +77,7 @@ public final class StrangerDuelClient {
 
     private enum Kind {
         ATTACK, STAGGER, PARRY, FALL, TIRED, REMEDY, RISE, BRACED, SHOVED, STAB_KICK, PUSHING, SLASH, STABBED,
-        // (Under half its HEART: its second and third clashes, and what comes of the third.)
+        // (Low in HEART: its second and third clashes, and what comes of the third.)
         LEAP, CAUGHT, BEARING, BLOCKING, TACKLE, TACKLED, PINNING, PINNED, PLUNGE, STABBED_DOWN, FURY, RECOILS, FALLEN,
         AFTER, LOWERS,
         // (Its second phase: its parry, with both arms; on its hands and knees, its JUICE spent.)
@@ -219,7 +217,7 @@ public final class StrangerDuelClient {
     /** Those the duel stands facing each other (client ticks): STRANGER to whom it strikes or clashes with. */
     private static int facing = -1, facingWho = -1, facingUntil;
 
-    // (Under half its HEART.)
+    // (Low in HEART.)
     /** The clash's round now, since when; where this client's player is in it, since when. */
     private static int round, roundStart;
     private static Phase phase = Phase.NONE;
@@ -807,10 +805,7 @@ public final class StrangerDuelClient {
     }
 
     private static void dust(ClientLevel level, double x, double y, double z, double dx, double dy, double dz) {
-        TerrainParticle particle = StageDustParticle.bit(level, x, y, z, 0, 0, 0);
-        particle.setParticleSpeed(dx, dy, dz);
-        Particle shown = particle.scale(0.8F + level.random.nextFloat() * 0.5F);
-        Minecraft.getInstance().particleEngine.add(shown);
+        Minecraft.getInstance().particleEngine.add(StageDustParticle.thrown(level, x, y, z, dx, dy, dz));
         dust++;
     }
 

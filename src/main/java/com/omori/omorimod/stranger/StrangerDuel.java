@@ -50,8 +50,8 @@ import java.util.UUID;
  * <li>Down, a blow of an OMORI's knife starts a clash of knife and shears: its player presses A, S, D in order against
  * STRANGER's pushing ({@link #key}). Won, OMORI shoves it and slashes it across, throwing it far back; lost, STRANGER
  * stabs OMORI and kicks it away; either way it takes its HERBAL REMEDY and gets up.</li>
- * <li>Under half its HEART (the user, 2026-12-28): its remedy, left alone or after a clash it wins, gives it its HEART
- * back up to 550 too. And a clash it loses does not end in the slash: it throws itself at OMORI again, harder, then
+ * <li>Low in HEART (the user, 2026-12-28): its remedy, left alone or after a clash it wins, gives it its HEART
+ * up to 550 too, if it has less. And a clash it loses does not end in the slash: it throws itself at OMORI again, harder, then
  * once more, on top of it, the shears raised to the sky, OMORI on its back seeing it from its own eyes. That third
  * one cannot be won; held 7 seconds, OMORI turns FURIOUS, the screen goes black and only OMORI's STAB is seen,
  * into where STRANGER's right eye was: 143 critical. STRANGER lies with that side of its head broken open, bleeding
@@ -149,8 +149,8 @@ public final class StrangerDuel {
     /** The clash: blocks between the two. */
     public static final double APART = 1.45;
     /**
-     * The user (2026-12-28): the clashes much harder. By round (0: the one clash alone; 1 to 3: the three under half
-     * its HEART): what a right key adds to OMORI's share, STRANGER's push a second as it begins and how much more
+     * The user (2026-12-28): the clashes much harder. By round (0: the one clash alone; 1 to 3: the three when low in
+     * HEART): what a right key adds to OMORI's share, STRANGER's push a second as it begins and how much more
      * each second after, ticks before it pushes. To take the first takes some 8 keys a second (it was 4), the second
      * some 9; the third, holding it 7 seconds, some 8.
      */
@@ -162,8 +162,12 @@ public final class StrangerDuel {
     /** The third: OMORI's share at most (never won); ticks held for its end; when STRANGER says it hates. */
     public static final float PIN_MOST = 0.8F;
     public static final int PIN_HOLDS = 140, HATE_AT = 50;
-    /** Of its most HEART: under this it is in its second phase; its remedy then gives it back up to this (500 and 550 of 999). */
-    public static final float WEAK_SHARE = 500F / 999F, HEALS_SHARE = 550F / 999F;
+    /**
+     * Of its most HEART: under WEAK_SHARE (650 of 999; the user, 2026-12-30: "cuando stranger tenga menos de 650 de vida
+     * en vez de 500") its clashes are the three that lead to its second phase, and its remedy fills it up to HEALS_SHARE
+     * (550) if it has less.
+     */
+    public static final float WEAK_SHARE = 650F / 999F, HEALS_SHARE = 550F / 999F;
     /** To the second clash: thrown off (ticks 0-8), its leap begun, landing on OMORI's knife, the clash. */
     public static final int LEAP_FROM = 14, LEAP_LANDS = 22, LEAP_TWO = 30;
     /** To the third: its lunge begun, OMORI down, the shears raised, coming down, the clash. */
@@ -217,7 +221,7 @@ public final class StrangerDuel {
     /** OMORI's parries of its attack in this fight; the ticks of the attack it is at. */
     private int parried, windUp = STRIKE;
     private float slashed, stabbed, finalTook;
-    /** The clash's round; whether it began under half HEART; whether this remedy gives HEART back. */
+    /** The clash's round; whether it began low in HEART; whether this remedy gives HEART back. */
     private int round;
     private boolean weakClash, heals;
     /** Its right eye broken open and BASIL's SOMETHING round it, for the rest of the fight. */
@@ -352,12 +356,12 @@ public final class StrangerDuel {
         return finalTook;
     }
 
-    /** Whether it is under half its HEART. */
+    /** Whether it is low in HEART. */
     static boolean weak(StrangerPlayer self) {
         return self.getHealth() < self.getMaxHealth() * WEAK_SHARE - 0.001F;
     }
 
-    /** The HEART its remedy gives it back up to, under half. */
+    /** The HEART its remedy gives it back up to, then. */
     public static float healsTo(StrangerPlayer self) {
         return Math.round(self.getMaxHealth() * HEALS_SHARE);
     }
@@ -492,7 +496,7 @@ public final class StrangerDuel {
         };
     }
 
-    /** It covers itself: its attack broken off (and what was seen of it coming), its tendril too. */
+    /** Its attack broken off (and what was seen of it coming), its tendril too: as it covers itself, or goes down spent. */
     void covers(StrangerPlayer self) {
         if (act != Act.STRIKE && act != Act.REEL && act != Act.BRACE && !lashing()) {
             return;
@@ -641,6 +645,34 @@ public final class StrangerDuel {
         if (!busy()) {
             begin(wrapped ? Act.DRAINED : Act.GIVE, null);
         }
+    }
+
+    /**
+     * Ticks of its second phase with less JUICE than a skill takes and not yet down: hit after hit can hold it braced,
+     * and its brain never gets to call (the user, 2026-12-30: "no le da tiempo a iniciar la secuencia de los little
+     * ones porque se stunea todo el rato"). Past HELD_TOO_LONG of them ("mas de 4 segundos") it goes down all the same.
+     */
+    public static final int HELD_TOO_LONG = 80;
+    private int spentFor;
+
+    /** Counted each tick of it (StrangerFight#think): whether that has gone on too long. */
+    boolean heldTooLong(StrangerPlayer self) {
+        boolean waiting = wrapped && (act == Act.NONE || act == Act.STRIKE || act == Act.REEL || act == Act.BRACE)
+                && JuiceUtil.get(self).current() < COST;
+        spentFor = waiting ? spentFor + 1 : 0;
+        return spentFor > HELD_TOO_LONG;
+    }
+
+    /** It goes down to call at once: its swing, its brace, its tendril broken off. */
+    void goesDown(StrangerPlayer self) {
+        // (Something of it coming at its target: called off there too. A brace alone blends into the fall.)
+        if (act == Act.STRIKE || lashing()) {
+            covers(self);
+        } else {
+            quiet();
+        }
+        spentFor = 0;
+        exhaust();
     }
 
     /** Whether it is down on its hands and knees, its SOMETHING's tendrils over it. */
@@ -1271,7 +1303,6 @@ public final class StrangerDuel {
             sound(self, SoundEvents.PLAYER_BREATH, 0.9F, 0.55F + self.getRandom().nextFloat() * 0.05F);
         }
         if (t >= DRAIN_LEAST && StrangerFight.called().over()) {
-
             recovers(self);
         }
     }
@@ -1325,7 +1356,7 @@ public final class StrangerDuel {
             Juice juice = JuiceUtil.get(self);
             JuiceUtil.setAndSync(self, juice.withCurrent(slow ? Math.max(juice.current(), Math.min(DRAINED_UP_TO, StrangerConfig.juice()))
                     : StrangerConfig.juice()));
-            // (Under half its HEART: back up to 550 of 999. Its healing is its own: LivingHealEvent is shut.)
+            // (Low in HEART: back up to 550 of 999. Its healing is its own: LivingHealEvent is shut.)
             float to = healsTo(self);
             if (heals && self.getHealth() < to) {
                 Popups.showAround(self, Popup.HP_HEAL, Popup.displayAmount(to - self.getHealth()));
@@ -1367,6 +1398,7 @@ public final class StrangerDuel {
     void clear() {
         quiet();
         score = 0;
+        spentFor = 0;
         healed = heals = weakClash = false;
     }
 

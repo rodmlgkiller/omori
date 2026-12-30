@@ -283,7 +283,7 @@ final class StrangerMotion {
             .clip(StrangerDuel.LOSE_RELEASE, 0, 4, true, false)
             .blows(new float[]{StrangerDuel.STAB_AT, StrangerDuel.KICK_AT}, 1.0F, 1.4F);
 
-    // ---------------------------------------------------------------- under half its HEART: its second clash
+    // ---------------------------------------------------------------- low in HEART: its second clash
 
     /** STRANGER bearing down on OMORI's knife, stood over it, both hands on the shears. */
     private static final FollowUpMotion.Pose BEARING = pose().torso(0.42F, 0.08F, 0).head(0.22F, -0.04F, 0)

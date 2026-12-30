@@ -33,7 +33,7 @@ import org.joml.Vector3f;
 import org.joml.Vector4f;
 
 /**
- * STRANGER under half its HEART (the user, 2026-12-28). After OMORI's STAB: "con el lado del ojo derecho completamente
+ * STRANGER low in HEART (the user, 2026-12-28). After OMORI's STAB: "con el lado del ojo derecho completamente
  * destrozado del avatar no solo en sprite si no que tambien en el modelo, ahora ese lado que estara agujereado goteara
  * un liquido negro": its head drawn voxel by voxel, a jagged hole where its right eye and the side of it were, torn and
  * black inside, pieces of it hanging, black strands running out, its left eye still lit. And "saldra el something de

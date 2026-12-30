@@ -9,7 +9,6 @@ import com.omori.omorimod.something.SomethingEntities;
 import com.omori.omorimod.something.SomethingKind;
 import com.omori.omorimod.something.SomethingMob;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.particles.BlockParticleOption;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -21,8 +20,6 @@ import net.minecraft.util.RandomSource;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.MobSpawnType;
-import net.minecraft.world.level.block.Blocks;
-import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.bus.api.SubscribeEvent;
@@ -55,6 +52,8 @@ public final class StrangerCall {
     public static final int LITTLE_DIGS = 30, SOMETHING_DIGS = 44;
     /** Ticks a LITTLE ONE has to reach STRANGER (the user, 2026-12-30: "si tarda mas de 20 segundos"). */
     public static final int REACHES_IN = 400;
+    /** Bits of dust thrown up at once, every 3 ticks, by a LITTLE ONE's hole and by a SOMETHING's. */
+    private static final int DUST = 5, BIG_DUST = 12;
     /** THE ABYSS's common ones. */
     private static final SomethingKind[] KINDS = {SomethingKind.ANGI, SomethingKind.LILLI, SomethingKind.MERCI};
     /** On its SOMETHINGS: gone with the fight, and never to come back out of a saved world. */
@@ -241,17 +240,14 @@ public final class StrangerCall {
         return true;
     }
 
-    /** The floor breaking where one digs at {@code spot}, its {@code t}th tick; {@code big}: a SOMETHING's hole. */
+    /**
+     * The floor breaking where one digs at {@code spot}, its {@code t}th tick: the dust STRANGER's feet raise as it is
+     * pushed back, thrown out all round (the user, 2026-12-30: "las mismas que genera stranger al ser empuujado y
+     * levantar polvo"); {@code big}: a SOMETHING's hole.
+     */
     static void dust(ServerLevel world, Vec3 spot, int t, boolean big) {
         if (t % 3 == 1) {
-            BlockState floor = world.getBlockState(BlockPos.containing(spot.x, spot.y - 0.1, spot.z));
-            if (floor.isAir()) {
-                floor = Blocks.DARK_OAK_PLANKS.defaultBlockState();
-            }
-            double wide = big ? 0.45 : 0.2;
-            world.sendParticles(new BlockParticleOption(ParticleTypes.BLOCK, floor), spot.x, spot.y + 0.05, spot.z,
-                    big ? 14 : 6, wide, 0.02, wide, 0.12);
-            world.sendParticles(ParticleTypes.SQUID_INK, spot.x, spot.y + 0.08, spot.z, big ? 4 : 1, wide, 0.04, wide, 0.01);
+            StrangerDust.burst(world, spot.x, spot.y + 0.04, spot.z, big ? 0.4 : 0.14, big ? BIG_DUST : DUST);
         }
         if (t % 7 == 1) {
             sound(world, spot, SoundEvents.ROOTED_DIRT_BREAK, big ? 1.1F : 0.7F, big ? 0.55F : 0.85F);
@@ -271,7 +267,6 @@ public final class StrangerCall {
             boolean choosy = tries < 300;
             double angle = random.nextDouble() * Math.PI * 2;
             double far = Mth.lerp(random.nextDouble(), choosy ? 4 : 1.5, choosy ? 8 : 4);
-
             double x = self.getX() + Math.cos(angle) * far, z = self.getZ() + Math.sin(angle) * far;
             double y = arena.holds(x, z, 1) ? arena.ground(x, z, self.getY()) : Double.NaN;
             if (Double.isNaN(y) || Math.abs(y - self.getY()) > 4 || !room(world, x, y, z)) {

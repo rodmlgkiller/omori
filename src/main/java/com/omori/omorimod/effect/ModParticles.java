@@ -36,8 +36,9 @@ public final class ModParticles {
 
     /**
      * A bit of the RECITAL STAGE's boards (the user, 2026-12-27: "que las particulas del suelo del escenario sean oak wood
-     * sin saturacion y oscurecidas para tener el tono del suelo"): broken off where STRANGER's cacti, gladioli and roses
-     * come up through them (and from the feet skidding out of its clash) (client/StageDustParticle).
+     * sin saturacion y oscurecidas para tener el tono del suelo"), thrown just the way it is sent, a little bigger or
+     * smaller each (client/StageDustParticle): from STRANGER's feet as it is pushed back or lands, and (the user,
+     * 2026-12-30) wherever something of its breaks up through the floor (stranger/StrangerDust).
      */
     public static final DeferredHolder<ParticleType<?>, SimpleParticleType> STAGE_DUST = PARTICLES.register("stage_dust", () -> new SimpleParticleType(false));
 

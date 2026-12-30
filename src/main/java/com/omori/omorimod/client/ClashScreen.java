@@ -28,7 +28,7 @@ import java.util.Set;
  * OMORI's (its knife) and its black one STRANGER's (the GARDEN SHEARS), the two crossed and trembling where they meet,
  * throwing sparks; under it A, S and D, the one to press next lit, pressed in order again and again. The two fight behind it.
  * <p>
- * Under half its HEART (2026-12-28), the third is on its back: the screen reddening at its edges and shaking as STRANGER
+ * Low in HEART (2026-12-28), the third is on its back: the screen reddening at its edges and shaking as STRANGER
  * grows stronger, "I hate you" over it; the part of the bar OMORI can never take is not marked (the user's). Held 7
  * seconds: black, only OMORI's STAB into
  * where its eye was, the screen red for a moment, 143 critical; then what it says, read with a key or a click.

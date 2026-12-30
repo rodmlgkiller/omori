@@ -452,6 +452,12 @@ public final class StrangerFight {
             if (brain == null) {
                 return;
             }
+            // (Its second phase's JUICE spent and hit after hit holding it braced: past 4 s it goes down to call anyway.)
+            if (!stillForTests && DUEL.heldTooLong(stranger)) {
+                brain.interrupt();
+                DUEL.goesDown(stranger);
+                return;
+            }
             if (DUEL.busy()) {
                 // (At its attack, or thrown off it, the time to its skills goes on.)
                 if (DUEL.act() == StrangerDuel.Act.STRIKE || DUEL.act() == StrangerDuel.Act.REEL

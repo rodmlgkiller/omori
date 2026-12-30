@@ -4,24 +4,18 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.omori.omorimod.OmoriMod;
 import com.omori.omorimod.client.StrangerSweepPose;
-import com.omori.omorimod.effect.ModParticles;
 import com.omori.omorimod.network.TulipsPayload;
-import com.omori.omorimod.stranger.StrangerArena;
+import com.omori.omorimod.stranger.StrangerDust;
 import com.omori.omorimod.stranger.Tulips;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.renderer.LightTexture;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.RenderType;
-import net.minecraft.core.BlockPos;
-import net.minecraft.core.particles.BlockParticleOption;
 import net.minecraft.core.particles.DustParticleOptions;
-import net.minecraft.core.particles.ParticleOptions;
-import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
 import net.minecraft.util.RandomSource;
-import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
@@ -146,12 +140,7 @@ public final class TulipsRenderer {
             boolean rising = age == row.at(), sinking = age == row.at() + Tulips.RISES + Tulips.STANDS;
             if (rising || sinking) {
                 for (Vec3 at : row.tulips()) {
-                    ParticleOptions dirt = dirt(level, at);
-                    for (int i = rising ? 3 : 1; i > 0; i--) {
-                        double a = random.nextDouble() * Math.PI * 2;
-                        level.addParticle(dirt, at.x + Math.cos(a) * 0.2, at.y + 0.05, at.z + Math.sin(a) * 0.2,
-                                Math.cos(a) * 0.6, rising ? 1.4 + random.nextDouble() : 0.6, Math.sin(a) * 0.6);
-                    }
+                    StrangerDust.burst(level, at.x, at.y + 0.04, at.z, 0.2, rising ? 3 : 1);
                 }
             }
             // Under the ground to the next row: puffs of it going that way.
@@ -163,20 +152,13 @@ public final class TulipsRenderer {
                 for (int i = 0; i < 5; i++) {
                     int j = random.nextInt(row.tulips().size());
                     Vec3 a = row.tulips().get(j), b = next.get(Math.min(j, next.size() - 1)), at = a.lerp(b, way);
-                    level.addParticle(dirt(level, at), at.x + (random.nextDouble() - 0.5) * 0.3, at.y + 0.05,
-                            at.z + (random.nextDouble() - 0.5) * 0.3, cast.way().x * 0.4, 0.8, cast.way().z * 0.4);
+                    double fast = 0.04 + random.nextDouble() * 0.06;
+                    StrangerDust.throwOne(level, at.x + (random.nextDouble() - 0.5) * 0.3, at.y + 0.04,
+                            at.z + (random.nextDouble() - 0.5) * 0.3, cast.way().x * fast, 0.04 + random.nextDouble() * 0.09,
+                            cast.way().z * fast);
                 }
             }
         }
-    }
-
-    /** What comes up with them: splinters of the boards on the stage, else the ground's own crumbs. */
-    private static ParticleOptions dirt(ClientLevel level, Vec3 at) {
-        if (StrangerArena.onStage(level, at.x, at.y, at.z)) {
-            return ModParticles.STAGE_DUST.get();
-        }
-        BlockState ground = level.getBlockState(BlockPos.containing(at.x, at.y - 0.05, at.z));
-        return ground.isAir() ? ModParticles.STAGE_DUST.get() : new BlockParticleOption(ParticleTypes.BLOCK, ground);
     }
 
     @SubscribeEvent

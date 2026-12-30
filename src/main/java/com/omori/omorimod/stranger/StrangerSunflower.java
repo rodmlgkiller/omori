@@ -343,12 +343,7 @@ public final class StrangerSunflower extends Entity {
         int age = age();
         boolean moving = age < RISES || age >= sinksAt() && age < sinksAt() + SINKS;
         if (moving) {
-            var boards = com.omori.omorimod.effect.ModParticles.STAGE_DUST.get();
-            for (int i = 0; i < 3; i++) {
-                double a = random.nextDouble() * Math.PI * 2, r = 0.25 + random.nextDouble() * 0.2;
-                level().addParticle(boards, getX() + Math.cos(a) * r, getY() + 0.05, getZ() + Math.sin(a) * r,
-                        Math.cos(a) * 0.6, 1.0 + random.nextDouble(), Math.sin(a) * 0.6);
-            }
+            StrangerDust.burst(level(), getX(), getY() + 0.04, getZ(), 0.35, 3);
         }
         if (cut() && age >= cutAt() && !strewn) {
             strewn = true;

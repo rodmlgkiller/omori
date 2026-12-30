@@ -14,7 +14,7 @@ import static com.omori.omorimod.client.AngryOwnEyes.UP;
 import static com.omori.omorimod.client.AngryOwnEyes.key;
 
 /**
- * STRANGER under half its HEART, its third clash and what ends it, as OMORI's own player sees them (the user,
+ * STRANGER low in HEART, its third clash and what ends it, as OMORI's own player sees them (the user,
  * 2026-12-28: "en esta parte la camara del jugador estara en primera persona"): its two arms before its own eyes, moment
  * by moment, made as client/AngryOwnEyes' takes are (its knife arm a right arm, its other one said the same way and
  * drawn the other way round), on the same ticks as the motions others see (client/StrangerMotion). Its knife held across
