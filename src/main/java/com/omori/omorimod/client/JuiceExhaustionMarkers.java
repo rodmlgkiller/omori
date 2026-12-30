@@ -2,9 +2,8 @@ package com.omori.omorimod.client;
 
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
+import com.omori.omorimod.classes.OmoriUnmask;
 import com.omori.omorimod.OmoriMod;
-import com.omori.omorimod.classes.ClassUtil;
-import com.omori.omorimod.classes.OmoriClassRules;
 import com.omori.omorimod.network.JuiceExhaustionPayload;
 import net.minecraft.Util;
 import net.minecraft.client.Minecraft;
@@ -80,7 +79,7 @@ public final class JuiceExhaustionMarkers {
     /** Whether this client's player sees its heart over that one now: an omori player, of another that has it. */
     public static boolean shown(LivingEntity entity) {
         Minecraft mc = Minecraft.getInstance();
-        return mc.player != null && entity != mc.player && has(entity.getId()) && ClassUtil.hasClass(mc.player, OmoriClassRules.OMORI);
+        return mc.player != null && entity != mc.player && has(entity.getId()) && OmoriUnmask.looksOmori(mc.player);
     }
 
     /** How far through a beat its heart is, that long after it was told to (0 to 1 and back, twice: its second smaller), or 0. */

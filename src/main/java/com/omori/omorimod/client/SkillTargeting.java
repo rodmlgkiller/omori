@@ -4,9 +4,8 @@ import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.math.Axis;
+import com.omori.omorimod.classes.OmoriUnmask;
 import com.omori.omorimod.OmoriMod;
-import com.omori.omorimod.classes.ClassUtil;
-import com.omori.omorimod.classes.OmoriClassRules;
 import com.omori.omorimod.followup.FollowUp;
 import com.omori.omorimod.followup.HappyFollowUps;
 import com.omori.omorimod.network.UseFollowUpPayload;
@@ -184,7 +183,7 @@ public final class SkillTargeting {
         if (!active()) {
             return;
         }
-        if (player == null || !player.isAlive() || !ClassUtil.hasClass(player, OmoriClassRules.OMORI)) {
+        if (player == null || !player.isAlive() || !OmoriUnmask.looksOmori(player)) {
             stop();
             return;
         }

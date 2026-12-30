@@ -4,6 +4,7 @@ import com.mojang.blaze3d.platform.GlStateManager;
 import com.mojang.blaze3d.platform.NativeImage;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.logging.LogUtils;
+import com.omori.omorimod.classes.OmoriUnmask;
 import com.omori.omorimod.OmoriClientConfig;
 import com.omori.omorimod.OmoriMod;
 import com.omori.omorimod.juice.JuiceUtil;
@@ -80,7 +81,7 @@ public final class OmoriGuiStyle {
     /** Whether the screens are in OMORI's style now. */
     public static boolean active() {
         Minecraft mc = Minecraft.getInstance();
-        return mc.player != null && OmoriClientConfig.OMORI_GUIS.get() && JuiceUtil.isOmori(mc.player);
+        return mc.player != null && OmoriClientConfig.OMORI_GUIS.get() && OmoriUnmask.looksOmori(mc.player);
     }
 
     /** GuiGraphicsMixin: what a picture drawn on the screen is drawn from. */

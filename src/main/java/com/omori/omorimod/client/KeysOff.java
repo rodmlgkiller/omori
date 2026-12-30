@@ -51,7 +51,7 @@ public final class KeysOff {
             return;
         }
         Minecraft mc = Minecraft.getInstance();
-        boolean off = mc.player == player && mc.getCameraEntity() != null && mc.getCameraEntity() != player && !offForTests;
+        boolean off = mc.player == player && mc.getCameraEntity() != null && (mc.getCameraEntity() != player || LastStandClient.locked()) && !offForTests;
         if (off) {
             player.xxa = 0;
             player.yya = 0;

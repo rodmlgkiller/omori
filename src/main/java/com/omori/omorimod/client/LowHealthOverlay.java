@@ -1,9 +1,8 @@
 package com.omori.omorimod.client;
 
 import com.mojang.blaze3d.systems.RenderSystem;
+import com.omori.omorimod.classes.OmoriUnmask;
 import com.omori.omorimod.OmoriMod;
-import com.omori.omorimod.classes.ClassUtil;
-import com.omori.omorimod.classes.OmoriClassRules;
 import com.omori.omorimod.sound.ModSounds;
 import net.minecraft.Util;
 import net.minecraft.client.DeltaTracker;
@@ -58,7 +57,7 @@ public final class LowHealthOverlay {
     }
 
     private static boolean omori(@Nullable LocalPlayer player) {
-        return player != null && player.isAlive() && ClassUtil.hasClass(player, OmoriClassRules.OMORI) && !player.isCreative()
+        return player != null && player.isAlive() && OmoriUnmask.looksOmori(player) && !player.isCreative()
                 && !player.isSpectator();
     }
 

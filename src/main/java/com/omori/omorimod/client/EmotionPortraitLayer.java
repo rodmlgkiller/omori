@@ -2,10 +2,9 @@ package com.omori.omorimod.client;
 
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.PoseStack;
+import com.omori.omorimod.classes.OmoriUnmask;
 import com.omori.omorimod.OmoriClientConfig;
 import com.omori.omorimod.OmoriMod;
-import com.omori.omorimod.classes.ClassUtil;
-import com.omori.omorimod.classes.OmoriClassRules;
 import com.omori.omorimod.emotion.Emotion;
 import com.omori.omorimod.emotion.EmotionUtil;
 import com.omori.omorimod.juice.Juice;
@@ -64,6 +63,10 @@ public final class EmotionPortraitLayer {
     /** OMORI's "did not succumb" and TOAST faces and their backgrounds (from OmoriSource, see tools/DefeatAssets.java). */
     private static final ResourceLocation EXTRA_FACES = OmoriSprites.rl("textures/battle/omori_extra_faces.png");
     private static final ResourceLocation EXTRA_BACKS = OmoriSprites.rl("textures/battle/faceset_extra.png");
+    /** SUNNY's AFRAID and STRESSED OUT (tools/LastStandArt.java), STRANGER's last stand's. */
+    private static final ResourceLocation SUNNY_FACES = OmoriSprites.rl("textures/battle/sunny_faces.png");
+    /** For tests: the face drawn last (as {@code extra} of {@link #draw}). */
+    private static int drawnExtra = -1;
     /** The PLOT ARMOR badge's gap to the frame. */
     private static final int BADGE_GAP = 2;
 
@@ -84,23 +87,39 @@ public final class EmotionPortraitLayer {
         event.registerBelow(VanillaGuiLayers.CHAT, LAYER_ID, EmotionPortraitLayer::render);
     }
 
+    /** For tests: the face it drew last (as {@code extra} of {@link #draw}; -1: its emotion's). */
+    public static int drawnExtraForTests() {
+        return drawnExtra;
+    }
+
     private static void render(GuiGraphics graphics, DeltaTracker deltaTracker) {
         Minecraft mc = Minecraft.getInstance();
         LocalPlayer player = mc.player;
         if (player == null || mc.options.hideGui || !OmoriClientConfig.SHOW_PORTRAIT.get()
-                || !ClassUtil.hasClass(player, OmoriClassRules.OMORI)) {
+                || !OmoriUnmask.looksOmori(player)) {
             return;
         }
 
         // Being taken back to WHITE SPACE: its TOAST face (UNCONSCIOUS); just saved by its PLOT ARMOR: "did not
         // succumb" (OmoriSource: statusFaceIndex 3, statusBackIndex 11 while $gameTemp._secondChance).
         int extra = DefeatClient.taken() ? 1 : PlotArmorClient.justSaved() ? 0 : -1;
-        draw(graphics, EmotionUtil.get(player), player.hurtTime > 0, extra, player.getHealth(), player.getMaxHealth(), JuiceUtil.get(player),
+        Emotion emotion = EmotionUtil.get(player);
+        boolean hurt = player.hurtTime > 0;
+        // STRANGER's last stand: AFRAID, then SUNNY's faces and OMORI's one after another (LastStandClient#face).
+        int felled = LastStandClient.face();
+        if (felled >= 0) {
+            extra = 2 + felled;
+            emotion = felled == 2 ? Emotion.STRESSED_OUT : Emotion.AFRAID;
+            hurt = false;
+        }
+        drawnExtra = extra;
+        draw(graphics, emotion, hurt, extra, player.getHealth(), player.getMaxHealth(), JuiceUtil.get(player),
                 player.getId(), true);
     }
 
     /**
-     * The portrait at the screen's bottom left: {@code emotion}'s, hurt or not, OMORI's {@code extra} face (-1: none), that
+     * The portrait at the screen's bottom left: {@code emotion}'s, hurt or not, OMORI's {@code extra} face (-1: none; 0
+     * "did not succumb", 1 TOAST, 2 AFRAID; 3, 4: SUNNY's AFRAID and STRESSED OUT), that
      * HEART and JUICE, the skills of {@code entityId} played over its face. {@code own}: the player's own (its PLOT ARMOR's
      * badge, its damage props too); else someone else's, as TV GIRL's TV shows it (TvStreamScreen).
      */
@@ -125,7 +144,7 @@ public final class EmotionPortraitLayer {
         RenderSystem.enableBlend();
         RenderSystem.defaultBlendFunc();
 
-        if (extra >= 0) {
+        if (extra == 0 || extra == 1) {
             graphics.blit(EXTRA_BACKS, WINDOW_X, WINDOW_Y, extra * 100 + BG_INSET_U, BG_INSET_V, WINDOW_W, WINDOW_H, 200, 100);
             graphics.blit(EXTRA_FACES, WINDOW_X, WINDOW_Y, animationFrame * 106 + FACE_INSET_U, extra * 106 + FACE_INSET_V,
                     WINDOW_W, WINDOW_H, 318, 212);
@@ -133,10 +152,17 @@ public final class EmotionPortraitLayer {
             graphics.blit(EMOTIONS, WINDOW_X, WINDOW_Y,
                     BG_COLUMN_U[sprites.bgColumn()] + BG_INSET_U, BG_ROW_V[sprites.bgRow()] + BG_INSET_V,
                     WINDOW_W, WINDOW_H, EMOTIONS_W, EMOTIONS_H);
-            graphics.blit(FACES, WINDOW_X, WINDOW_Y,
-                    FACE_COLUMN_U[face.group() * FACE_FRAMES + animationFrame] + FACE_INSET_U,
-                    FACE_ROW_V0 + FACE_ROW_STRIDE * face.row() + FACE_INSET_V,
-                    WINDOW_W, WINDOW_H, FACES_W, FACES_H);
+            if (extra >= 2) {
+                ResourceLocation faces = extra == 2 ? EXTRA_FACES : SUNNY_FACES;
+                int row = extra == 2 ? 0 : extra - 3;
+                graphics.blit(faces, WINDOW_X, WINDOW_Y, animationFrame * 106 + FACE_INSET_U, row * 106 + FACE_INSET_V,
+                        WINDOW_W, WINDOW_H, 318, 212);
+            } else {
+                graphics.blit(FACES, WINDOW_X, WINDOW_Y,
+                        FACE_COLUMN_U[face.group() * FACE_FRAMES + animationFrame] + FACE_INSET_U,
+                        FACE_ROW_V0 + FACE_ROW_STRIDE * face.row() + FACE_INSET_V,
+                        WINDOW_W, WINDOW_H, FACES_W, FACES_H);
+            }
         }
         // A skill being cast (SAD POEM's book...) plays over the face.
         SkillAnimations.drawOnPortrait(graphics, entityId, WINDOW_X, WINDOW_Y, WINDOW_W, WINDOW_H);

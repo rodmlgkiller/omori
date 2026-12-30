@@ -1308,7 +1308,7 @@ public final class StrangerDuel {
     }
 
     /** Its SOMETHING screaming. */
-    private static void scream(StrangerPlayer self, float volume) {
+    static void scream(StrangerPlayer self, float volume) {
         sound(self, "blackspace.se.se_bs_little_scream", 1.6F * volume, 0.5F + self.getRandom().nextFloat() * 0.08F);
         sound(self, "something.se.se_bs_scare5", 1.0F * volume, 0.68F + self.getRandom().nextFloat() * 0.08F);
         // (Ink off the boards about it, not over it.)

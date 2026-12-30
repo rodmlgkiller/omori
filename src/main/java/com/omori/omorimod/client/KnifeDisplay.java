@@ -1,5 +1,6 @@
 package com.omori.omorimod.client;
 
+import com.omori.omorimod.classes.OmoriUnmask;
 import com.omori.omorimod.item.KnifeRules;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.LivingEntity;
@@ -23,7 +24,7 @@ public final class KnifeDisplay {
             return ItemStack.EMPTY;
         }
         // Without its knife (not found yet in WHITE SPACE): just what it really holds.
-        if (!(entity instanceof Player player) || !KnifeRules.isOmori(player)
+        if (!(entity instanceof Player player) || !OmoriUnmask.looksOmori(player)
                 || !KnifeRules.isKnife(player.getInventory().getItem(KnifeRules.KNIFE_SLOT))
                 || (player.isUsingItem() && player.getUsedItemHand() == InteractionHand.MAIN_HAND)) {
             return real;

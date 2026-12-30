@@ -2,12 +2,11 @@ package com.omori.omorimod.client;
 
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.PoseStack;
+import com.omori.omorimod.classes.OmoriUnmask;
 import com.omori.omorimod.OmoriClientConfig;
 import com.omori.omorimod.OmoriMod;
 import com.omori.omorimod.battle.BattleState;
 import com.omori.omorimod.battle.OmoriBattle;
-import com.omori.omorimod.classes.ClassUtil;
-import com.omori.omorimod.classes.OmoriClassRules;
 import net.minecraft.Util;
 import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.Minecraft;
@@ -66,7 +65,7 @@ public final class EnergyBar {
      * their bars ({@link #alpha}): its follow-ups are used on them.
      */
     private static boolean here(LocalPlayer player) {
-        return ClassUtil.hasClass(player, OmoriClassRules.OMORI) && !com.omori.omorimod.fear.FearArena.isIn(player.level())
+        return OmoriUnmask.looksOmori(player) && !com.omori.omorimod.fear.FearArena.isIn(player.level())
                 && !com.omori.omorimod.stalker.SomethingChase.isIn(player.level())
                 && !com.omori.omorimod.client.kitekid.KiteKidClient.fightNear() && !AbyssClient.fighting();
     }

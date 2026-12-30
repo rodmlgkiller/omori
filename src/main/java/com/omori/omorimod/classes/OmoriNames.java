@@ -13,10 +13,10 @@ import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 import net.neoforged.neoforge.server.ServerLifecycleHooks;
 
 /**
- * OMORI players in the player list (OmoriNamesConfig.tabList), and in the chat and every message naming them: deaths,
- * joining, their skills... (OmoriNamesConfig.chat: their display name): their own name struck through in gray, the name
- * OMORI players go by after it. Told again when a player's class changes (ClassUtil.sync) or the config does. (Their
- * name tags: client/OmoriNameTags.)
+ * OMORI players (but one seen as of no OMORI class, OmoriUnmask) in the player list (OmoriNamesConfig.tabList), and in
+ * the chat and every message naming them: deaths, joining, their skills... (OmoriNamesConfig.chat: their display
+ * name): their own name struck through in gray, the name OMORI players go by after it. Told again when a player's class
+ * changes (ClassUtil.sync) or the config does. (Their name tags: client/OmoriNameTags.)
  */
 @EventBusSubscriber(modid = OmoriMod.MOD_ID)
 public final class OmoriNames {
@@ -35,7 +35,7 @@ public final class OmoriNames {
     @SubscribeEvent
     public static void onTabListName(PlayerEvent.TabListNameFormat event) {
         Player player = event.getEntity();
-        if (!com.omori.omorimod.twoside.MirrorOmori.is(player) && OmoriNamesConfig.tabList() && ClassUtil.hasClass(player, OmoriClassRules.OMORI)) {
+        if (!com.omori.omorimod.twoside.MirrorOmori.is(player) && OmoriNamesConfig.tabList() && OmoriUnmask.looksOmori(player)) {
             event.setDisplayName(struck(player));
         }
     }
@@ -43,7 +43,7 @@ public final class OmoriNames {
     @SubscribeEvent
     public static void onName(PlayerEvent.NameFormat event) {
         Player player = event.getEntity();
-        if (!com.omori.omorimod.twoside.MirrorOmori.is(player) && OmoriNamesConfig.chat() && ClassUtil.hasClass(player, OmoriClassRules.OMORI)) {
+        if (!com.omori.omorimod.twoside.MirrorOmori.is(player) && OmoriNamesConfig.chat() && OmoriUnmask.looksOmori(player)) {
             event.setDisplayname(struck(player));
         }
     }

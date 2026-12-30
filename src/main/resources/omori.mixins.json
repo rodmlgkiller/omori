@@ -20,6 +20,7 @@
   "client": [
     "client.AbstractButtonMixin",
     "client.AbstractClientPlayerMixin",
+    "client.ChatComponentMixin",
     "client.AbstractContainerScreenMixin",
     "client.AbstractWidgetMixin",
     "client.CameraAccessor",

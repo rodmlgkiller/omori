@@ -1,6 +1,7 @@
 package com.omori.omorimod.client;
 
 import com.mojang.blaze3d.systems.RenderSystem;
+import com.omori.omorimod.classes.OmoriUnmask;
 import com.omori.omorimod.OmoriClientConfig;
 import com.omori.omorimod.OmoriMod;
 import com.omori.omorimod.battle.OmoriBattle;
@@ -8,8 +9,6 @@ import com.omori.omorimod.clams.ClamsUtil;
 import com.omori.omorimod.charm.Charm;
 import com.omori.omorimod.charm.CharmData;
 import com.omori.omorimod.charm.CharmUtil;
-import com.omori.omorimod.classes.ClassUtil;
-import com.omori.omorimod.classes.OmoriClassRules;
 import com.omori.omorimod.emotion.EmotionUtil;
 import com.omori.omorimod.exp.OmoriExp;
 import com.omori.omorimod.hector.HectorSettings;
@@ -202,7 +201,7 @@ public class OmoriMenuScreen extends Screen {
     @Override
     public void tick() {
         LocalPlayer player = Minecraft.getInstance().player;
-        if (player == null || !ClassUtil.hasClass(player, OmoriClassRules.OMORI)) {
+        if (player == null || !OmoriUnmask.looksOmori(player)) {
             onClose();
         }
     }

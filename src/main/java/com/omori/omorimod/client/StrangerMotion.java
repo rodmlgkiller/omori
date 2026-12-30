@@ -806,6 +806,49 @@ final class StrangerMotion {
                     .lLeg(-0.62F, 0.02F, -0.05F, 0.8F).rLeg(0.24F, 0, 0.04F, 0.55F))
             .rest(StrangerDuel.RISES, WEARY).clip(StrangerDuel.RISES, 0, 4, false, false);
 
+    // ---------------------------------------------------------------- its last stand (2026-12-30)
+
+    /** Raised on its hands, its chest off the boards, its head up (its eyes turned on whom it speaks to: StrangerDuelClient). */
+    private static final FollowUpMotion.Pose LOOKING = pose().torso(0.86F, 0, 0.02F).head(0.3F, 0, 0.14F)
+            .lArm(-0.95F, 0.1F, -0.16F, 0.08F).rArm(-1.0F, -0.08F, 0.16F, 0.1F)
+            .lLeg(-0.08F, 0.03F, -0.09F, 1.62F).rLeg(-0.02F, -0.03F, 0.09F, 1.6F);
+
+    /** From {@link #drained} up to {@link #LOOKING}, {@code t} ticks into it. Into {@code v}. */
+    static void looking(float t, float[] v) {
+        drained(DRAINS + 40 + t, v);
+        float[] up = new float[CHANNELS];
+        System.arraycopy(LOOKING.v, 0, up, 0, CHANNELS);
+        float breath = (float) Math.sin(t * 0.2F);
+        up[TORSO_PITCH] += 0.025F * breath;
+        up[HEAD_ROLL] += 0.03F * (float) Math.sin(t * 0.07F);
+        float k = FollowUpMotion.ease(t / 9F);
+        for (int c : new int[]{TORSO_PITCH, TORSO_ROLL, HEAD_PITCH, HEAD_ROLL, L_ARM_PITCH, L_ARM_PITCH + 1, L_ARM_PITCH + 2, L_ELBOW,
+                R_ARM_PITCH, R_ARM_PITCH + 1, R_ARM_PITCH + 2, R_ELBOW}) {
+            v[c] += (up[c] - v[c]) * k;
+        }
+    }
+
+    /** On both knees, upright, its arms slack at its sides (what it looks at, its own eyes' way). */
+    private static final FollowUpMotion.Pose FELLED_DOWN = pose().torso(-0.05F, 0, 0).head(0, 0, 0)
+            .lArm(0.08F, 0, -0.17F, 0.12F).rArm(0.1F, 0, 0.17F, 0.12F)
+            .lLeg(0.0F, 0.02F, -0.07F, 1.6F).rLeg(0.03F, -0.02F, 0.07F, 1.57F);
+
+    /** Under STRANGER's light, its knees go and it drops on them (the user: "lo hara caer de rodillas al suelo"). */
+    static final FollowUpMotion.Clip FELLED = new FollowUpMotion.Maker().rest(0, pose())
+            .pass(4, pose().torso(0.18F, 0, 0.03F).head(0.18F, 0, 0.08F).lArm(-0.1F, 0, -0.14F, 0.2F).rArm(-0.12F, 0, 0.14F, 0.2F)
+                    .lLeg(-0.45F, 0, -0.04F, 0.9F).rLeg(-0.35F, 0, 0.04F, 0.8F))
+            .pass(9, pose().torso(0.1F, 0, 0).head(0.22F, 0, 0).lArm(-0.05F, 0, -0.22F, 0.25F).rArm(-0.05F, 0, 0.22F, 0.25F)
+                    .lLeg(0.0F, 0.02F, -0.07F, 1.66F).rLeg(0.03F, -0.02F, 0.07F, 1.64F))
+            .pass(13, pose().torso(0.2F, 0, 0).head(0.14F, 0, 0).lArm(0.02F, 0, -0.2F, 0.2F).rArm(0.02F, 0, 0.2F, 0.2F)
+                    .lLeg(0.0F, 0.02F, -0.07F, 1.58F).rLeg(0.03F, -0.02F, 0.07F, 1.55F))
+            .rest(20, FELLED_DOWN).clip(20, 2, 0, false, false).blows(new float[]{9}, 0.6F, 0.6F);
+
+    /** ...and up off them again. */
+    static final FollowUpMotion.Clip GOT_UP = new FollowUpMotion.Maker().rest(0, FELLED_DOWN)
+            .pass(6, pose().torso(0.4F, 0, 0).head(0.1F, 0, 0).lArm(-0.3F, 0, -0.15F, 0.3F).rArm(-0.45F, 0, 0.15F, 0.45F)
+                    .lLeg(-1.4F, 0, -0.04F, 1.5F).rLeg(0.3F, 0, 0.04F, 1.6F))
+            .rest(16, pose()).clip(16, 0, 4, false, false);
+
     /** ...and up off its knees after it, to stand worn out. */
     static final FollowUpMotion.Clip RISE_WORN = new FollowUpMotion.Maker().rest(0, KNEEL_EASED)
             .pass(5, pose().torso(0.5F, 0, 0).head(0.24F, 0, 0.2F).lArm(-0.55F, 0, -0.2F, 0.4F).rArm(-0.95F, -0.1F, 0.15F, 0.65F)

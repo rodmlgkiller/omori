@@ -118,6 +118,8 @@ public final class StrangerFight {
     private static final StrangerCocoon COCOON = new StrangerCocoon();
     /** What its SOMETHING calls up to it in its second phase, its JUICE spent. */
     private static final StrangerCall CALLED = new StrangerCall();
+    /** The end of its second phase, as far as it goes yet. */
+    private static final StrangerLastStand LAST = new StrangerLastStand();
     /**
      * Keeps the ground about it ticking while it fights, so that what comes out of it (LITTLE ONES, SOMETHINGs) moves even
      * if the game is slow to (after teleports one after another, chunks by the player can stay not ticking for a while).
@@ -177,6 +179,10 @@ public final class StrangerFight {
 
     public static StrangerDuel duel() {
         return DUEL;
+    }
+
+    public static StrangerLastStand last() {
+        return LAST;
     }
 
     public static StrangerCall called() {
@@ -370,7 +376,7 @@ public final class StrangerFight {
      * covers itself if that is too much (StrangerCocoon).
      */
     public static void threatened(ServerPlayer by, LivingEntity target, float expected, int ticks) {
-        if (fought(target) && by != one && JuiceUtil.isOmori(by)) {
+        if (fought(target) && by != one && !LAST.on() && JuiceUtil.isOmori(by)) {
             COCOON.threatened(one, floored(one, expected), ticks);
         }
     }
@@ -383,8 +389,12 @@ public final class StrangerFight {
      * vida"): its first phase's, until its head is broken open on its way into its second; 0 otherwise.
      */
     public static float floor(StrangerPlayer stranger) {
-        float floor = Math.round(stranger.getMaxHealth() * FLOOR_SHARE);
-        return stranger == one && !DUEL.broken() && stranger.getHealth() >= floor ? floor : 0;
+        if (stranger != one) {
+            return 0;
+        }
+        // (Its second phase: never under 20, its last stand's.)
+        float floor = !DUEL.broken() ? Math.round(stranger.getMaxHealth() * FLOOR_SHARE) : DUEL.wrapped() ? StrangerLastStand.FLOOR : 0;
+        return floor > 0 && stranger.getHealth() >= floor ? floor : 0;
     }
 
     /** As much of {@code damage} about to come off its HEART as leaves it on its {@link #floor}. */
@@ -440,7 +450,7 @@ public final class StrangerFight {
 
     @SubscribeEvent
     public static void onKnockedBack(LivingKnockBackEvent event) {
-        if (covered(event.getEntity()) || fought(event.getEntity()) && DUEL.sheltered()) {
+        if (covered(event.getEntity()) || fought(event.getEntity()) && (DUEL.sheltered() || LAST.on())) {
             event.setCanceled(true);
         }
     }
@@ -463,6 +473,15 @@ public final class StrangerFight {
     /** Its own tick (StrangerPlayer), while it fights: what it does now. */
     public static void think(StrangerPlayer stranger) {
         if (stranger == one && brain != null) {
+            // (Its last stand: nothing else of its goes on.)
+            if (LAST.on()) {
+                LAST.tick(stranger);
+                return;
+            }
+            if (DUEL.wrapped() && stranger.getHealth() <= StrangerLastStand.FLOOR + 0.5F) {
+                lastStand(stranger);
+                return;
+            }
             // (Wrapped in its vines: nothing else of its goes on.)
             if (COCOON.covered()) {
                 stranger.zza = stranger.xxa = 0;
@@ -503,12 +522,12 @@ public final class StrangerFight {
 
     /** A hit on it (StrangerPlayer#hurt): whether its shears turn it aside, or it starts their clash (StrangerDuel). */
     public static boolean turnedAside(StrangerPlayer stranger, DamageSource source) {
-        return stranger == one && stranger.fights() && !COCOON.covered() && DUEL.turnedAside(stranger, source);
+        return stranger == one && stranger.fights() && !COCOON.covered() && !LAST.on() && DUEL.turnedAside(stranger, source);
     }
 
     /** What a player of STRANGER's does against it (network/StrangerDuelInputPayload): its right click or a key of the clash. */
     public static void input(ServerPlayer player, int input) {
-        if (one == null || !one.fights() || player.level() != one.level()) {
+        if (one == null || !one.fights() || player.level() != one.level() || LAST.on()) {
             return;
         }
         if (input == StrangerDuelInputPayload.PARRY) {
@@ -526,6 +545,7 @@ public final class StrangerFight {
         if (event.getTarget() == one && one != null && event.getEntity() instanceof ServerPlayer player) {
             DUEL.tellState(one, player);
             COCOON.tell(one, player);
+            LAST.tell(one, player);
         }
     }
 
@@ -680,9 +700,25 @@ public final class StrangerFight {
         sound(stranger, "blackspace.se.se_bs_shocking", 1.0F, 1.0F);
     }
 
+    /** Its last stand begins: all of its own put away, its HEART at the least 20. */
+    private static void lastStand(StrangerPlayer stranger) {
+        ServerLevel level = stranger.serverLevel();
+        DUEL.stop(stranger);
+        COCOON.stop(stranger);
+        if (brain != null) {
+            brain.interrupt();
+        }
+        clearSkills(level);
+        CACTI.sink();
+        CALLED.clear(level);
+        stranger.setHealth(Math.max(stranger.getHealth(), StrangerLastStand.FLOOR));
+        LAST.begin(stranger);
+    }
+
     /** From nothing again: back where it stood, whole, its vines gone, waiting. */
     private static void again(StrangerPlayer stranger) {
         COCOON.stop(stranger);
+        LAST.clear(stranger.server, stranger);
         DUEL.stop(stranger);
         DUEL.newFight();
         DUEL.tellState(stranger);
@@ -730,6 +766,7 @@ public final class StrangerFight {
     private static void beat(StrangerPlayer stranger) {
         COCOON.stop(stranger);
         DUEL.stop(stranger);
+        LAST.clear(stranger.server, stranger);
         stranger.setHealth(1);
         stranger.fights(false);
         ServerLevel level = stranger.serverLevel();
@@ -780,6 +817,7 @@ public final class StrangerFight {
                 DUEL.stop(one);
                 over();
                 clearSkills(one.serverLevel());
+                LAST.clear(one.server, one);
                 CACTI.clear();
                 SUNFLOWERS.clear(one.serverLevel());
                 CALLED.clear(one.serverLevel());
@@ -844,6 +882,7 @@ public final class StrangerFight {
 
     @SubscribeEvent
     public static void onServerStopping(ServerStoppingEvent event) {
+        LAST.clear(event.getServer(), one);
         DUEL.clear();
         over();
         if (one != null) {

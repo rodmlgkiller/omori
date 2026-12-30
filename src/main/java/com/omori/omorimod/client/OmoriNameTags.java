@@ -4,6 +4,7 @@ import com.omori.omorimod.OmoriMod;
 import com.omori.omorimod.classes.ClassUtil;
 import com.omori.omorimod.classes.OmoriClassRules;
 import com.omori.omorimod.classes.OmoriNamesConfig;
+import com.omori.omorimod.classes.OmoriUnmask;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.player.Player;
 import net.neoforged.api.distmarker.Dist;
@@ -25,6 +26,9 @@ public final class OmoriNameTags {
     public static net.minecraft.client.resources.PlayerSkin tabSkin(net.minecraft.client.multiplayer.PlayerInfo info,
                                                                   net.minecraft.client.resources.PlayerSkin skin) {
         java.util.UUID id = info.getProfile().getId();
+        if (Unmasked.plain(id)) {
+            return skin;
+        }
         if (com.omori.omorimod.headspace.StrangerPlayer.is(id)) {
             return AvatarSkins.stranger(false);
         }
@@ -56,8 +60,13 @@ public final class OmoriNameTags {
             return;
         }
         // (OMORI?: its own name.)
-        if (event.getEntity() instanceof Player player && !com.omori.omorimod.twoside.MirrorOmori.is(player) && OmoriNamesConfig.nameTag() && ClassUtil.hasClass(player, OmoriClassRules.OMORI)) {
-            event.setContent(Component.literal(OmoriNamesConfig.name()));
+        if (event.getEntity() instanceof Player player && !com.omori.omorimod.twoside.MirrorOmori.is(player) && ClassUtil.hasClass(player, OmoriClassRules.OMORI)) {
+            if (OmoriUnmask.plain(player)) {
+                // (Seen as of no OMORI class: its own.)
+                event.setContent(Component.literal(player.getGameProfile().getName()));
+            } else if (OmoriNamesConfig.nameTag()) {
+                event.setContent(Component.literal(OmoriNamesConfig.name()));
+            }
         }
         if (event.getEntity() == net.minecraft.client.Minecraft.getInstance().player && Cinematic.playing()) {
             // (Its own film: no name over it.)

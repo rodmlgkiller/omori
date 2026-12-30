@@ -1,9 +1,8 @@
 package com.omori.omorimod.client;
 
 import com.mojang.blaze3d.vertex.PoseStack;
+import com.omori.omorimod.classes.OmoriUnmask;
 import com.omori.omorimod.OmoriMod;
-import com.omori.omorimod.classes.ClassUtil;
-import com.omori.omorimod.classes.OmoriClassRules;
 import com.omori.omorimod.network.InvulnerablePayload;
 import com.omori.omorimod.popup.Popup;
 import com.omori.omorimod.stats.InvulnerableSync;
@@ -63,13 +62,13 @@ public final class EntityOverlays {
         LocalPlayer me = mc.player;
         // Your own props: an omori sees them over its portrait (and, in third person, its MISSes over itself too);
         // anyone else over itself, in third person.
-        boolean omori = me != null && ClassUtil.hasClass(me, OmoriClassRules.OMORI);
+        boolean omori = me != null && OmoriUnmask.looksOmori(me);
         if (me == null || (entity == me && CameraFix.firstPerson()) || WorldFearClient.covered(entity) > 0.3F) {
             return Over.NOTHING;
         }
         Predicate<Popup> shown = entity == me && omori ? popup -> popup == Popup.MISS : popup -> true;
         // An omori sees health bars over everyone; everyone sees them over omori players. Damage props: everyone.
-        boolean overOmori = entity instanceof Player other && ClassUtil.hasClass(other, OmoriClassRules.OMORI);
+        boolean overOmori = entity instanceof Player other && OmoriUnmask.looksOmori(other);
         boolean bar = (omori || overOmori) && entity != me && showsHealthBar(entity, me);
         boolean popups = DamagePopups.hasPopups(entity.getId(), shown);
         com.omori.omorimod.juice.Juice juice = juiceShown(entity, me);
@@ -137,8 +136,8 @@ public final class EntityOverlays {
         Vec3 nameTag = entity.getAttachments().getNullable(EntityAttachment.NAME_TAG, 0, entity.getViewYRot(partialTick));
         boolean showsName = entity instanceof Player || entity.shouldShowName();
         double top = barHeight(entity, nameTag, partialTick) + LIFT + (showsName ? NAME_TAG_LIFT : 0);
-        boolean omori = ClassUtil.hasClass(me, OmoriClassRules.OMORI);
-        boolean overOmori = entity instanceof Player other && ClassUtil.hasClass(other, OmoriClassRules.OMORI);
+        boolean omori = OmoriUnmask.looksOmori(me);
+        boolean overOmori = entity instanceof Player other && OmoriUnmask.looksOmori(other);
         boolean bar = (omori || overOmori) && entity != me && showsHealthBar(entity, me);
         boolean juice = juiceShown(entity, me) != null;
         return top + (bar || juice ? OmoriSprites.SLOT_H * BLOCKS_PER_PIXEL + 0.06 : 0) + (bar && juice ? JUICE_LIFT : 0);
@@ -163,8 +162,8 @@ public final class EntityOverlays {
         if (me == null || entity == me) {
             return false;
         }
-        boolean omori = ClassUtil.hasClass(me, OmoriClassRules.OMORI);
-        boolean overOmori = entity instanceof Player other && ClassUtil.hasClass(other, OmoriClassRules.OMORI);
+        boolean omori = OmoriUnmask.looksOmori(me);
+        boolean overOmori = entity instanceof Player other && OmoriUnmask.looksOmori(other);
         return (omori || overOmori) && showsHealthBar(entity, me);
     }
 

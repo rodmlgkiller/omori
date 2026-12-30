@@ -130,7 +130,19 @@ public final class BasilSomethingRound {
      * {@code reach} of it out, {@code thick} at its root; its cubes into {@code buffers}.
      */
     public static void lash(MultiBufferSource buffers, PoseStack pose, float time, float[][] way, float thick, float reach) {
+        lash(buffers, pose, time, way, thick, reach, LIMB, LIMB_DARK, LIMB_TIP, false);
+    }
+
+    /** The same of its own colours; {@code anywhere}: under the hips' floor too (a floor below them). */
+    public static void lash(MultiBufferSource buffers, PoseStack pose, float time, float[][] way, float thick, float reach, int limb,
+                            int limbDark, int limbTip, boolean anywhere) {
         BasilSomethingRound round = new BasilSomethingRound(pose, time, 1);
+        round.model.limb = limb;
+        round.model.limbDark = limbDark;
+        round.model.limbTip = limbTip;
+        if (anywhere) {
+            round.model.ground = 100000;
+        }
         float[][] points = new float[way.length][];
         for (int i = 0; i < way.length; i++) {
             points[i] = point(way[i][0], way[i][1], way[i][2]);

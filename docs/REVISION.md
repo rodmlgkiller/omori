@@ -3512,3 +3512,53 @@ Decided alone, to be confirmed:
 - The finale's own STAB (143) still goes under 500: it is the way into the second phase.
 - A player of another class cannot finish it: its first phase ends only in OMORI's clashes.
 - Already under 500 (only tests leave it so), hits go on as before.
+
+## STRANGER: its last stand at 20, and OMORI seen as of no class (2026-12-30)
+
+The user: "en la fase 2 stranger no podra bajar de 20 de vida, cuando llegue a 20 de vida se caera al suelo con la misma
+animacion de la parte de los little ones pero esta vez solo saldra un indicador de area de peligro alrededor de stranger,
+1 segundo despues something gritara y con sus tentaculos golpeara a todas las direcciones alrededor de stanger sin que
+something deje de atacar aparecera una segunda area el doble de grande y dos segundos despues somehting atacara con mas
+potencia tambien en ese area despues otra area el doble de grande que esa y something atacara con mucha mas potencia
+haciendo hasta temblar la camara y que caigan effectos de escombros, este ultimo ataque durara 5 segundos y a medida que
+avanza something dejara muchos tentaculos clavados en paredes techos y suelos antes de terminar el ataque despues
+stranger seguira en el suelo durante 10 segundos pero cuando el jugador se acerque a 15 bloques de el stranger dira \"I
+have you now\" y levantara la cabeza mirando al jugador medio segundo despues pasara a una cutscene en la que el jugador
+mirara hacia arriva donde unos tentaculos de stranger abriran una grieta en el techo dejando ver un vacio rojo brillante
+que dejara entrar un foco de luz roja que envolvera completamente al jugador y lo hara caer de rodillas al suelo, en ese
+momento la expresion de omori se pondra en afraid y alternara rapidamente por la de sunny en afraid y stressed out
+haciendo temblar toda la hud, entonces empezara a alternarse la hud de un jugador no omori con la del jugador omori
+parpadeando hasta que se quede en la de el jugador no omori, cada vez que la hud cambie tambien cambiara el effecto visual
+del nombre del jugador cambiando de omori al suyo original tanto en el tabulador como en el chat y en la tag del jugador
+affectando tambien a su skin al mismo tiempo, despues de unos momentos asi el jugador vera y se vera como si no fuera un
+jugador con la classe omori, por ahora haz hasta aqui mientras yo pienso el resto".
+
+- Second phase: it cannot be taken under 20 (`/kill` still can). There, all of its own put away, down on its hands and
+  knees as at its LITTLE ONES' (`stranger/StrangerLastStand`).
+- Three red rings on the boards (3.75, 7.5, 15 blocks), its SOMETHING's tendrils lashing all round to each ring's edge:
+  the first 1 s after its ring, then every 15 ticks; the second ring 1 s later, lashed from 2 s after it; the third the
+  same, for 5 s every 10 ticks, the camera shaken, rubble falling, and tendrils left stuck in floor, walls and ceiling.
+  A blow takes 5 %, 7 % or 7 % of a level 45 OMORI's HEART (x1.2, STRESSED OUT), after DEFENSE, and throws OMORI out.
+- Down until OMORI is within 15 blocks (at the least 2 s after the attack; after 10 s it speaks to the nearest anyway):
+  it raises its head, "I have you now"; half a second later the cutscene: from OMORI's own eyes, turned up; its tendrils
+  tear the ceiling open onto a red void; its light; on its knees; AFRAID, then SUNNY's faces (AFRAID, STRESSED OUT, cut
+  from OMORI's battle faces: `tools/LastStandArt.java`) with the HUD shaking; then HUD, name (player list, chat, name
+  tag) and skin flickering between OMORI's and the player's own until they stay the player's own.
+- From then: OMORI's HUD, faces, font, menu, keys, markers and name gone; the game's HEART, food and XP bars. Only what
+  is seen changes: its class, stats, HEART and damage stay OMORI's. OMORI again when the fight begins again, on death, or
+  on leaving the world.
+- Downloaded from github.com/Escartem/OmoriSource (the user's yes): `01_FA_OMORI_BATTLE.png` (459 KB),
+  `01_OMORI_BATTLE.png` (703 KB), `States.json` (253 KB).
+- Tests: church_stranger_last (the whole of it, and the reset after).
+
+Decided alone, to be confirmed:
+
+- The rings' sizes, the waves' damage and how often, and the throw.
+- Standing inside all of it to the end can defeat OMORI; dodging the first two rings leaves the third survivable, and
+  the far end of the stage is outside even the third (15 blocks).
+- The tendrils left stuck that would hide the crack draw back into STRANGER as it is torn open.
+- After 10 s with nobody near it speaks to the nearest anyway.
+- The crack is torn a little before OMORI, toward STRANGER, 9 blocks up.
+- The cutscene is all from OMORI's own eyes: its own skin and name tag change for others' eyes, not seen on screen.
+- "I have you now" also in Spanish: "Ya te tengo".
+- Where it goes on from here is for the user to say: STRANGER stays down, the fight neither won nor lost.

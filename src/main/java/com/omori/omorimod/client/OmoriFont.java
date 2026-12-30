@@ -1,9 +1,8 @@
 package com.omori.omorimod.client;
 
+import com.omori.omorimod.classes.OmoriUnmask;
 import com.omori.omorimod.OmoriClientConfig;
 import com.omori.omorimod.OmoriMod;
-import com.omori.omorimod.classes.ClassUtil;
-import com.omori.omorimod.classes.OmoriClassRules;
 import net.minecraft.client.Minecraft;
 import net.minecraft.network.chat.Style;
 import net.minecraft.resources.ResourceLocation;
@@ -50,6 +49,6 @@ public final class OmoriFont {
     public static void onClientTick(ClientTickEvent.Post event) {
         Minecraft mc = Minecraft.getInstance();
         replacingDefault = mc.player != null && OmoriClientConfig.USE_OMORI_FONT.get()
-                && ClassUtil.hasClass(mc.player, OmoriClassRules.OMORI);
+                && OmoriUnmask.looksOmori(mc.player);
     }
 }

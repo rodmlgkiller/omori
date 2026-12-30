@@ -374,7 +374,7 @@ public final class FollowUpClient {
         Act mine = me == null ? null : ACTS.get(me.getId());
         // (And a HAPPY OMORI's: client/HappyClient; an ANGRY one's: client/AngryClient; a SAD one's MEMENTO MORI: client/MementoClient.)
         return mine != null && !mine.over() && !stuck(mine.act) || HappyClient.locked() || AngryClient.locked() || MementoClient.locked()
-                || StrangerDuelClient.locked();
+                || StrangerDuelClient.locked() || LastStandClient.locked();
     }
 
     /** Whether this client's player is held by a faceless one: its keys to move do nothing. */

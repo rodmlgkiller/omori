@@ -1,7 +1,6 @@
 package com.omori.omorimod.mixin.client;
 
 import com.omori.omorimod.client.AvatarSkins;
-import com.omori.omorimod.item.KnifeRules;
 import net.minecraft.client.player.AbstractClientPlayer;
 import net.minecraft.client.resources.PlayerSkin;
 import org.spongepowered.asm.mixin.Mixin;
@@ -24,7 +23,7 @@ public abstract class AbstractClientPlayerMixin {
             cir.setReturnValue(com.omori.omorimod.client.AvatarSkins.stranger(com.omori.omorimod.client.StrangerDuelClient.broken(player)));
             return;
         }
-        if (KnifeRules.isOmori(player)) {
+        if (com.omori.omorimod.classes.OmoriUnmask.looksOmori(player)) {
             PlayerSkin skin = AvatarSkins.of(player, cir.getReturnValue());
             if (com.omori.omorimod.twoside.MirrorOmori.is(player)) {
                 skin = AvatarSkins.cracked(skin);

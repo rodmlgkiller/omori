@@ -1,9 +1,8 @@
 package com.omori.omorimod.client;
 
 import com.mojang.blaze3d.platform.InputConstants;
+import com.omori.omorimod.classes.OmoriUnmask;
 import com.omori.omorimod.OmoriMod;
-import com.omori.omorimod.classes.ClassUtil;
-import com.omori.omorimod.classes.OmoriClassRules;
 import com.omori.omorimod.sound.ModSounds;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
@@ -46,7 +45,7 @@ public final class OmoriKeys {
     public static void onClientTick(ClientTickEvent.Post event) {
         Minecraft mc = Minecraft.getInstance();
         // (Held still in a follow-up, FollowUpClient: none of its menus either.)
-        boolean omori = mc.player != null && ClassUtil.hasClass(mc.player, OmoriClassRules.OMORI) && !FollowUpClient.locked() && !HappyClient.busy() && !AngryClient.busy() && !SadClient.busy() && !MementoClient.busy();
+        boolean omori = mc.player != null && OmoriUnmask.looksOmori(mc.player) && !FollowUpClient.locked() && !HappyClient.busy() && !AngryClient.busy() && !SadClient.busy() && !MementoClient.busy();
         while (SKILLS.consumeClick()) {
             if (mc.screen == null && omori) {
                 if (SkillTargeting.active()) {

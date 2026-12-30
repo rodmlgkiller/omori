@@ -3,6 +3,7 @@ package com.omori.omorimod.client;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.math.Axis;
+import com.omori.omorimod.classes.OmoriUnmask;
 import com.omori.omorimod.OmoriMod;
 import com.omori.omorimod.item.KnifeRules;
 import com.omori.omorimod.sound.ModSounds;
@@ -70,7 +71,7 @@ public final class MiningSlashes {
         Minecraft mc = Minecraft.getInstance();
         long now = Util.getMillis();
         ACTIVE.removeIf(slash -> slash.frame(now) < 0);
-        if (mc.player == null || mc.level == null || mc.gameMode == null || mc.isPaused() || !KnifeRules.isOmori(mc.player)) {
+        if (mc.player == null || mc.level == null || mc.gameMode == null || mc.isPaused() || !OmoriUnmask.looksOmori(mc.player)) {
             digging = null;
             return;
         }

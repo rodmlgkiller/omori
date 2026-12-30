@@ -2,6 +2,7 @@ package com.omori.omorimod.client;
 
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.PoseStack;
+import com.omori.omorimod.classes.OmoriUnmask;
 import com.omori.omorimod.OmoriClientConfig;
 import com.omori.omorimod.OmoriMod;
 import com.omori.omorimod.classes.ClassUtil;
@@ -10,6 +11,9 @@ import com.omori.omorimod.exp.OmoriExp;
 import com.omori.omorimod.exp.OmoriLevels;
 import com.omori.omorimod.juice.Juice;
 import com.omori.omorimod.juice.JuiceUtil;
+import net.minecraft.Util;
+import net.minecraft.world.item.ArmorItem;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
@@ -38,10 +42,19 @@ public final class OmoriStatusBars {
     private static final ResourceLocation JUICE_LAYER = OmoriSprites.rl("juice_bar");
     private static final ResourceLocation EXP_BAR_LAYER = OmoriSprites.rl("exp_bar");
     private static final ResourceLocation EXP_LEVEL_LAYER = OmoriSprites.rl("exp_level");
+    private static final ResourceLocation PLAIN_LAYER = OmoriSprites.rl("plain_hearts");
     /** Vanilla layers omori players don't see: replaced by the ones above, or (armor) just hidden. */
     private static final Set<ResourceLocation> HIDDEN_LAYERS = Set.of(VanillaGuiLayers.PLAYER_HEALTH,
             VanillaGuiLayers.FOOD_LEVEL, VanillaGuiLayers.EXPERIENCE_BAR, VanillaGuiLayers.EXPERIENCE_LEVEL,
             VanillaGuiLayers.ARMOR_LEVEL);
+    /** ...and of one seen as of no OMORI class (OmoriUnmask), only those whose values are too big to show so. */
+    private static final Set<ResourceLocation> PLAIN_HIDDEN = Set.of(VanillaGuiLayers.PLAYER_HEALTH, VanillaGuiLayers.ARMOR_LEVEL);
+    private static final ResourceLocation HEART_BACK = ResourceLocation.withDefaultNamespace("hud/heart/container"),
+            HEART_FULL = ResourceLocation.withDefaultNamespace("hud/heart/full"), HEART_HALF = ResourceLocation.withDefaultNamespace("hud/heart/half"),
+            ARMOR_EMPTY = ResourceLocation.withDefaultNamespace("hud/armor_empty"),
+            ARMOR_FULL = ResourceLocation.withDefaultNamespace("hud/armor_full"), ARMOR_HALF = ResourceLocation.withDefaultNamespace("hud/armor_half");
+    /** For tests: how many frames its own hearts were drawn so. */
+    private static int plainDrawn;
 
     private static final int BAR_W = OmoriSprites.BAR_W, BAR_H = OmoriSprites.SLOT_H;
     /** Half the hotbar width: hearts start at center - 91, hunger ends at center + 91. */
@@ -65,6 +78,7 @@ public final class OmoriStatusBars {
         event.registerAbove(VanillaGuiLayers.FOOD_LEVEL, JUICE_LAYER, OmoriStatusBars::renderJuice);
         event.registerAbove(VanillaGuiLayers.EXPERIENCE_BAR, EXP_BAR_LAYER, OmoriStatusBars::renderExpBar);
         event.registerAbove(VanillaGuiLayers.EXPERIENCE_LEVEL, EXP_LEVEL_LAYER, OmoriStatusBars::renderExpLevel);
+        event.registerAbove(VanillaGuiLayers.PLAYER_HEALTH, PLAIN_LAYER, OmoriStatusBars::renderPlain);
     }
 
     /**
@@ -74,7 +88,8 @@ public final class OmoriStatusBars {
     @SubscribeEvent
     public static void onRenderLayer(RenderGuiLayerEvent.Pre event) {
         LocalPlayer player = Minecraft.getInstance().player;
-        if (HIDDEN_LAYERS.contains(event.getName()) && player != null && ClassUtil.hasClass(player, OmoriClassRules.OMORI)) {
+        if (player != null && ClassUtil.hasClass(player, OmoriClassRules.OMORI)
+                && (OmoriUnmask.plain(player) ? PLAIN_HIDDEN : HIDDEN_LAYERS).contains(event.getName())) {
             event.setCanceled(true);
         }
     }
@@ -84,7 +99,7 @@ public final class OmoriStatusBars {
         Minecraft mc = Minecraft.getInstance();
         LocalPlayer player = mc.player;
         if (player == null || mc.options.hideGui || mc.getCameraEntity() != player
-                || !ClassUtil.hasClass(player, OmoriClassRules.OMORI)) {
+                || !OmoriUnmask.looksOmori(player)) {
             return null;
         }
         return player;
@@ -102,6 +117,49 @@ public final class OmoriStatusBars {
         LocalPlayer player = omoriPlayer();
         return player != null && player.jumpableVehicle() == null && mc.gameMode != null && mc.gameMode.hasExperience()
                 ? player : null;
+    }
+
+    /** For tests: how many frames its own hearts were drawn, seen as of no OMORI class. */
+    public static int plainDrawnForTests() {
+        return plainDrawn;
+    }
+
+    /**
+     * The hearts and armor of one seen as of no OMORI class: ten hearts by how much of its HEART is left (its HEART
+     * itself would be hundreds), its armor by what it wears (its DEFENSE is armor otherwise unworn).
+     */
+    private static void renderPlain(GuiGraphics graphics, DeltaTracker deltaTracker) {
+        Minecraft mc = Minecraft.getInstance();
+        LocalPlayer player = mc.player;
+        if (player == null || mc.options.hideGui || mc.gameMode == null || !mc.gameMode.canHurtPlayer()
+                || mc.getCameraEntity() != player || !ClassUtil.hasClass(player, OmoriClassRules.OMORI) || !OmoriUnmask.plain(player)) {
+            return;
+        }
+        plainDrawn++;
+        Gui gui = mc.gui;
+        int left = graphics.guiWidth() / 2 - HOTBAR_HALF_W, y = graphics.guiHeight() - gui.leftHeight;
+        int halves = Mth.ceil(player.getHealth() / Math.max(1, player.getMaxHealth()) * 20);
+        for (int i = 0; i < 10; i++) {
+            int shake = halves <= 4 ? (int) ((i * 7919L + Util.getMillis() / 100) % 3) - 1 : 0;
+            graphics.blitSprite(HEART_BACK, left + i * 8, y + shake, 9, 9);
+            if (halves >= i * 2 + 1) {
+                graphics.blitSprite(halves == i * 2 + 1 ? HEART_HALF : HEART_FULL, left + i * 8, y + shake, 9, 9);
+            }
+        }
+        gui.leftHeight += VANILLA_ROW_STEP;
+        int armor = 0;
+        for (ItemStack piece : player.getInventory().armor) {
+            if (piece.getItem() instanceof ArmorItem item) {
+                armor += item.getDefense();
+            }
+        }
+        if (armor > 0) {
+            for (int i = 0; i < 10; i++) {
+                graphics.blitSprite(armor >= i * 2 + 2 ? ARMOR_FULL : armor == i * 2 + 1 ? ARMOR_HALF : ARMOR_EMPTY,
+                        left + i * 8, graphics.guiHeight() - gui.leftHeight, 9, 9);
+            }
+            gui.leftHeight += VANILLA_ROW_STEP;
+        }
     }
 
     private static void renderHeart(GuiGraphics graphics, DeltaTracker deltaTracker) {

@@ -81,7 +81,9 @@ public final class StrangerDuelClient {
         LEAP, CAUGHT, BEARING, BLOCKING, TACKLE, TACKLED, PINNING, PINNED, PLUNGE, STABBED_DOWN, FURY, RECOILS, FALLEN,
         AFTER, LOWERS,
         // (Its second phase: its parry, with both arms; on its hands and knees, its JUICE spent.)
-        GUARD, DRAINED
+        GUARD, DRAINED,
+        // (Its last stand: it looks up at whom it speaks to; one falls on their knees, and gets up.)
+        LOOKS, FELLED, GOT_UP
     }
 
     /** OMORI's motions of its second and third clashes (gone with it, when it is its own again). */
@@ -127,6 +129,7 @@ public final class StrangerDuelClient {
                 switch (kind) {
                     case TIRED -> StrangerMotion.tired(t, v);
                     case DRAINED -> StrangerMotion.drained(t, v);
+                    case LOOKS -> StrangerMotion.looking(t, v);
                     case BRACED -> StrangerMotion.braced(t, winning, v);
                     case BEARING -> StrangerMotion.bearing(t, winning, v);
                     case BLOCKING -> StrangerMotion.blocking(t, -winning, v);
@@ -166,6 +169,10 @@ public final class StrangerDuelClient {
         }
 
         boolean over() {
+            if (kind == Kind.LOOKS) {
+                // (Until its fight begins again: lastOver.)
+                return false;
+            }
             if (clip == OMORI_PARRY) {
                 return (ticks - start) * pace > clip.length + PARRY_BACK;
             }
@@ -994,6 +1001,61 @@ public final class StrangerDuelClient {
         return w;
     }
 
+    // ---------------------------------------------------------------- its last stand
+
+    /** Whom STRANGER looks up at (their entity). */
+    private static int looksAt = -1;
+
+    /** STRANGER raises its head to look at that one. */
+    public static void lastLooks(int stranger, int at) {
+        looksAt = at;
+        start(stranger, Kind.LOOKS, null);
+    }
+
+    /** That player falls on their knees. */
+    public static void felled(int player) {
+        start(player, Kind.FELLED, StrangerMotion.FELLED);
+    }
+
+    /** ...and gets up. */
+    public static void gotUp(int player) {
+        Move move = MOVES.get(player);
+        if (move != null && move.kind == Kind.FELLED) {
+            start(player, Kind.GOT_UP, StrangerMotion.GOT_UP);
+        }
+    }
+
+    /** Its last stand over: STRANGER's and theirs gone. */
+    public static void lastOver(int stranger, int[] players) {
+        looksAt = -1;
+        MOVES.remove(stranger);
+        for (int id : players) {
+            Move move = MOVES.get(id);
+            if (move != null && (move.kind == Kind.FELLED || move.kind == Kind.GOT_UP)) {
+                MOVES.remove(id);
+            }
+        }
+    }
+
+    /** Its eyes on whom it looks at, more than its neck's usual reach (on its hands and knees, one looks up so). */
+    private static void eyesOn(HumanoidModel<?> model, LivingEntity entity, float partial) {
+        Move move = MOVES.get(entity.getId());
+        Entity at = move == null || move.kind != Kind.LOOKS || entity.level().getEntity(looksAt) == null ? null
+                : entity.level().getEntity(looksAt);
+        if (at == null) {
+            return;
+        }
+        Vec3 from = entity.getPosition(partial).add(0, 0.85, 0), to = at.getPosition(partial).add(0, at.getEyeHeight(), 0).subtract(from);
+        float yaw = (float) Math.toDegrees(Math.atan2(-to.x, to.z));
+        float body = Mth.rotLerp(partial, entity.yBodyRotO, entity.yBodyRot);
+        float pitch = (float) -Math.atan2(to.y, Math.hypot(to.x, to.z));
+        float k = FollowUpMotion.ease(move.time(partial) / 9F);
+        model.head.xRot = Mth.lerp(k, model.head.xRot, Mth.clamp(pitch, model.body.xRot - 1.25F, model.body.xRot + 0.4F));
+        model.head.yRot = Mth.lerp(k, model.head.yRot, Mth.clamp((float) Math.toRadians(Mth.wrapDegrees(yaw - body)), -0.9F, 0.9F));
+        model.head.zRot = 0.12F * k;
+        model.hat.copyFrom(model.head);
+    }
+
     /** Its pose (DefeatClient's chain): its knees' and elbows' bends (and the turn of its shears, if any: toForearm), or null. */
     static float[] pose(HumanoidModel<?> model, LivingEntity entity, float ageInTicks) {
         float partial = ageInTicks - entity.tickCount;
@@ -1003,6 +1065,7 @@ public final class StrangerDuelClient {
             return null;
         }
         float[] bends = FollowUpClient.posed(model, v, w, legs(entity, w, partial));
+        eyesOn(model, entity, partial);
         float[] aim = shearsAim(entity, partial);
         if (aim == null || aim[0] <= 0.001F) {
             return bends;
