@@ -1712,9 +1712,21 @@ final class BlackSpaceFoesTests {
                     .findFirst().orElse(null);
             return struck[0] != null;
         });
-        serverCheck(1, "a blow lights its fuse: it will burst at once", player -> {
+        serverCheck(1, "a blow half drawn lights its fuse: it will burst at once", player -> {
+            player.resetAttackStrengthTicker();
             player.attack(struck[0]);
-            return struck[0].fuse() - struck[0].tickCount <= StrangerCactus.WARNS;
+            return !struck[0].isRemoved() && struck[0].fuse() - struck[0].tickCount <= StrangerCactus.WARNS;
+        });
+        step(30, () -> {
+        });
+        serverCheck(1, "a blow fully charged cuts down one about to burst, before it can", player -> {
+            var one = StrangerFight.cacti().cacti().stream().filter(c -> !c.isRemoved() && c.stands()).findFirst().orElse(null);
+            if (one == null) {
+                return false;
+            }
+            one.light(one.tickCount + 8);
+            player.attack(one);
+            return one.isRemoved() && !one.bursting();
         });
         // (Its pictures.)
         commands(1, "gamemode creative");
@@ -2287,6 +2299,33 @@ final class BlackSpaceFoesTests {
         // (With no JUICE left it takes to its remedy, which nothing breaks off: on its feet again first.)
         onItsFeet();
 
+        // Its first phase never takes it under 500 (the user, 2026-12-30): not by any blow, nor by paying for a cocoon.
+        serverCheck(1, "its first phase: blows of 10000 at 520 take it to 500, no further", player -> {
+            var stranger = ChurchStranger.standing();
+            com.omori.omorimod.stranger.StrangerDuel.chanceForTests = 0;
+            stranger.setHealth(520);
+            stranger.invulnerableTime = 0;
+            stranger.hurt(player.damageSources().playerAttack(player), 10000);
+            float once = stranger.getHealth();
+            stranger.invulnerableTime = 0;
+            stranger.hurt(player.damageSources().playerAttack(player), 10000);
+            com.omori.omorimod.stranger.StrangerDuel.chanceForTests = -1;
+            LOGGER.info("[OMORITEST] its HEART after blows of 10000 at 520: {} then {}", once, stranger.getHealth());
+            return once == 500 && stranger.getHealth() == 500;
+        });
+        cocoonReady("sad", true);
+        serverCheck(1, "(its JUICE at 0, 560 HEART)", player -> {
+            StrangerFight.juiceForTests(0);
+            ChurchStranger.standing().setHealth(560);
+            count[0] = StrangerFight.cocoon().covers();
+            return true;
+        });
+        castStab(mc);
+        serverUntil(30, "...no cocoon it could only pay for under 500: the STAB lands", player ->
+                StrangerFight.cocoon().covers() == count[0] && ChurchStranger.standing().getHealth() < 560
+                        && ChurchStranger.standing().getHealth() >= 500);
+        onItsFeet();
+
         // A follow-up with a blow still to come keeps it covered: TRICKSHOT's knife, and after its run its kick.
         cocoonReady("manic", true);
         // (Stronger: from so far its knife and kick at their least.)
@@ -2473,7 +2512,10 @@ final class BlackSpaceFoesTests {
             var stranger = ChurchStranger.standing();
             stranger.invulnerableTime = 0;
             KnifeTests.fullSwing(player);
+            // (Not parried: each parry takes of its JUICE, and at none its cocoon costs it HEART.)
+            com.omori.omorimod.stranger.StrangerDuel.chanceForTests = 0;
             player.attack(stranger);
+            com.omori.omorimod.stranger.StrangerDuel.chanceForTests = -1;
             return com.omori.omorimod.followup.MementoMori.phaseForTests(player) == 2;
         });
         serverCheck(1, "it covers itself from the MEMENTO MORI about to come", player -> StrangerFight.cocoon().covered());

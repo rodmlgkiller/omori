@@ -85,6 +85,16 @@ public final class StrangerPlayer extends TestPlayer {
         return fights && !com.omori.omorimod.stranger.StrangerFight.turnedAside(this, source) && super.hurt(source, amount);
     }
 
+    /** Whatever a hit on it came to in the end, its first phase's never takes it under its floor (StrangerFight#floor). */
+    @Override
+    protected void actuallyHurt(net.minecraft.world.damagesource.DamageSource source, float amount) {
+        float floor = com.omori.omorimod.stranger.StrangerFight.floor(this);
+        super.actuallyHurt(source, amount);
+        if (getHealth() < floor && !source.is(net.minecraft.tags.DamageTypeTags.BYPASSES_INVULNERABILITY)) {
+            setHealth(floor);
+        }
+    }
+
     /** No fall hurts it (out of its egg it jumps about whatever ground there is). */
     @Override
     public boolean causeFallDamage(float distance, float multiplier, net.minecraft.world.damagesource.DamageSource source) {

@@ -19,6 +19,7 @@ import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.Mth;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.damagesource.DamageSource;
+import net.minecraft.world.damagesource.DamageTypes;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityDimensions;
 import net.minecraft.world.entity.EntityType;
@@ -358,7 +359,12 @@ public final class StrangerCactus extends Entity {
         float hit = charge >= 0.95F ? 1 : Mth.clamp(charge, 0, 1);
         charge = 1;
         if (dry()) {
-            // (Brittle: any blow sets it off, a moment to step back from it.)
+            // (A blow of the hand fully charged cuts it down before it can burst, about to or not (the user, 2026-12-30);
+            // brittle: any other sets it off, a moment to step back from it.)
+            if (hit >= 1 && source.is(DamageTypes.PLAYER_ATTACK)) {
+                cut(level, BREAKS);
+                return true;
+            }
             light(tickCount + (hit >= 0.95F ? 10 : WARNS));
             level.playSound(null, getX(), getY() + 0.5, getZ(), SoundEvents.BAMBOO_BREAK, SoundSource.HOSTILE, 1.0F, 0.6F);
             return true;
@@ -375,7 +381,7 @@ public final class StrangerCactus extends Entity {
         }
         float cut = cut() + hit;
         entityData.set(CUT, cut);
-        BlockParticleOption chips = new BlockParticleOption(ParticleTypes.BLOCK, Blocks.CACTUS.defaultBlockState());
+        BlockParticleOption chips = new BlockParticleOption(ParticleTypes.BLOCK, (dry() ? Blocks.DEAD_BUSH : Blocks.CACTUS).defaultBlockState());
         double y = getY() + getBbHeight() * 0.55;
         level.sendParticles(chips, getX(), y, getZ(), 6 + Math.round(10 * hit), getBbWidth() * 0.3, getBbHeight() * 0.2, getBbWidth() * 0.3, 0.1);
         level.playSound(null, getX(), getY() + 0.5, getZ(), SoundEvents.WOOL_HIT, SoundSource.HOSTILE, 1.0F, 0.7F);

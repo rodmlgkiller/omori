@@ -371,8 +371,26 @@ public final class StrangerFight {
      */
     public static void threatened(ServerPlayer by, LivingEntity target, float expected, int ticks) {
         if (fought(target) && by != one && JuiceUtil.isOmori(by)) {
-            COCOON.threatened(one, expected, ticks);
+            COCOON.threatened(one, floored(one, expected), ticks);
         }
+    }
+
+    /** Its first phase: what of its HEART it is never taken under (500 of 999). */
+    public static final float FLOOR_SHARE = 500F / 999F;
+
+    /**
+     * The HEART it cannot be taken under now (the user, 2026-12-30: "que en la fase 1 stranger no pueda bajar de 500 de
+     * vida"): its first phase's, until its head is broken open on its way into its second; 0 otherwise.
+     */
+    public static float floor(StrangerPlayer stranger) {
+        float floor = Math.round(stranger.getMaxHealth() * FLOOR_SHARE);
+        return stranger == one && !DUEL.broken() && stranger.getHealth() >= floor ? floor : 0;
+    }
+
+    /** As much of {@code damage} about to come off its HEART as leaves it on its {@link #floor}. */
+    public static float floored(StrangerPlayer stranger, float damage) {
+        float floor = floor(stranger);
+        return floor <= 0 ? damage : Math.min(damage, stranger.getHealth() - floor);
     }
 
     /** It covers itself: what it was calling up left off. */
@@ -412,6 +430,10 @@ public final class StrangerFight {
                 event.setNewDamage(left);
                 // (Nothing of it on its HEART: no number of it either.)
                 com.omori.omorimod.stats.OmoriCombat.showNothing(event.getEntity());
+            }
+            // (Its first phase: not under its floor. A command's kill goes through.)
+            if (event.getEntity() instanceof StrangerPlayer stranger && !event.getSource().is(DamageTypeTags.BYPASSES_INVULNERABILITY)) {
+                event.setNewDamage(floored(stranger, event.getNewDamage()));
             }
         }
     }

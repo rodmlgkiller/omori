@@ -3493,3 +3493,22 @@ segundos sin lanzar nada", and "esta parte no necesita testeo yo lo pruevo": com
   (`StrangerBrain.HELD_BACK`), one of them comes while it stays braced: a ready one, else one whose timer is not yet up,
   its vines if nothing else can; a volley goes on to its last vine. It costs its JUICE as ever; short of it, none, and
   it goes down to call as before.
+
+## STRANGER: never under 500 in its first phase; a charged blow breaks a dry cactus (2026-12-30)
+
+The user: "que en la fase 1 stranger no pueda bajar de 500 de vida, y en la fase 2 golpear un cactus que fuera a explotar
+con un golpe basico completamente cargado lo rompa sin que explote".
+
+- First phase (until its head is broken open by the finale's STAB): no hit nor bleeding takes it under 500
+  (`StrangerFight.floor`); its cocoon only at no JUICE if paying its 100 leaves it at 500 or more; a follow-up counts for
+  its cocoon by what it would really take.
+- Second phase: a dry cactus struck by a basic attack fully charged is cut down, lit or not, and does not burst. Less
+  charged, or a skill, sets it off as before.
+- Tests: church_stranger_cocoon (10000 at 520 leaves 500; no cocoon it could not pay; the MEMENTO MORI check no longer
+  left to a random parry) and church_stranger_dry (half drawn lights it, fully charged breaks one about to burst).
+
+Decided alone, to be confirmed:
+
+- The finale's own STAB (143) still goes under 500: it is the way into the second phase.
+- A player of another class cannot finish it: its first phase ends only in OMORI's clashes.
+- Already under 500 (only tests leave it so), hits go on as before.

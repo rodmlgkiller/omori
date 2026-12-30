@@ -92,7 +92,9 @@ public final class StrangerCocoon {
         if (offForTests || covered || !self.fights() || self.isDeadOrDying() || !StrangerFight.duel().coversNow()) {
             return false;
         }
-        return JuiceUtil.get(self).current() > 0 || self.getHealth() > HEART_COST;
+        // (At no JUICE, at its price: not its last HEART, nor, its first phase's, under its floor.)
+        return JuiceUtil.get(self).current() > 0
+                || self.getHealth() > HEART_COST && self.getHealth() - HEART_COST >= StrangerFight.floor(self);
     }
 
     /**
@@ -118,7 +120,7 @@ public final class StrangerCocoon {
             return damage;
         }
         if (!covered) {
-            if (damage <= LEAST || !omorisAttack(self, source) || !may(self)) {
+            if (StrangerFight.floored(self, damage) <= LEAST || !omorisAttack(self, source) || !may(self)) {
                 return damage;
             }
             cover(self);

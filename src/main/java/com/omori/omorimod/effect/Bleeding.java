@@ -79,6 +79,10 @@ public final class Bleeding {
             return;
         }
         float has = entity.getHealth(), lost = loses(entity, has);
+        // (STRANGER's first phase: not under its floor.)
+        if (entity instanceof com.omori.omorimod.headspace.StrangerPlayer stranger) {
+            lost = com.omori.omorimod.stranger.StrangerFight.floored(stranger, lost);
+        }
         if (lost <= 0) {
             return;
         }
