@@ -464,6 +464,10 @@ public final class StrangerFight {
                         || DUEL.act() == StrangerDuel.Act.BRACE || DUEL.lashing()) {
                     brain.waits();
                 }
+                // (Held braced by hit after hit, a skill of its comes out of it all the same now and then.)
+                if (DUEL.act() == StrangerDuel.Act.BRACE && !stillForTests) {
+                    brain.braced(fighters(stranger.serverLevel()).stream().filter(p -> !p.isCreative()).toList(), arena());
+                }
                 return;
             }
             if (stillForTests) {

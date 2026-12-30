@@ -3483,3 +3483,13 @@ Decided alone, to be confirmed:
 - The remedy not raised with the line (it could fill to 700, say, if wanted).
 - The 4 s count from its JUICE falling short, whatever held it.
 - "Las particulas del suelo del escenario": what breaks up through the floor; petals, twigs and ink as before.
+
+## STRANGER: braced, its skills come all the same (2026-12-30)
+
+The user: "haz que la fase 2 al estar stuneado al recibir golpes stranger siga lanzando abilidades si lleva mas de 5
+segundos sin lanzar nada", and "esta parte no necesita testeo yo lo pruevo": compiled, not tried in the game.
+
+- Braced (its second phase's parry) and more than 5 s since it last threw a skill (each vine counts)
+  (`StrangerBrain.HELD_BACK`), one of them comes while it stays braced: a ready one, else one whose timer is not yet up,
+  its vines if nothing else can; a volley goes on to its last vine. It costs its JUICE as ever; short of it, none, and
+  it goes down to call as before.

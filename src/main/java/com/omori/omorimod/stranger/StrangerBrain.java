@@ -57,6 +57,8 @@ final class StrangerBrain {
     private static final float DRY_SOONER = 0.65F, DOUBLES = 0.3F, ROOTED = 0.45F;
     private static final int REST_DRY = 14, AGAIN_DRY = 6, VINES_DRY = 30, GLADIUS_DRY = 70, ROSE_DRY = 110, TULIPS_DRY = 150,
             CACTI_DRY = 220, SUNFLOWERS_DRY = 90;
+    /** Its second phase, held braced: ticks without one of its skills thrown, past which one comes all the same. */
+    static final int HELD_BACK = 100;
     /** Blocks: how near and far the one it is after is, for its gladioli; how near, for its roses. */
     private static final double GLADIUS_FROM = 2.5, GLADIUS_TO = 14, ROSE_NEAR = 8;
     /** How near it cuts from (blocks, centre to centre), and nearer than which it steps back. */
@@ -76,6 +78,9 @@ final class StrangerBrain {
     private int shots, shot, nextShot;
     /** Driven into the boards or sending its tulips: it looks where they go, not after anyone. */
     private boolean locked;
+    /** Ticks since it last threw one of its skills (each vine counts); whether its vines are coming out of it braced. */
+    private int unthrown;
+    private boolean pressed;
     private UUID after;
     /** Where the one it is after was, the last few ticks (where it is going). */
     private final ArrayDeque<Vec3> was = new ArrayDeque<>();
@@ -86,8 +91,8 @@ final class StrangerBrain {
 
     /** Its second phase begins: its skills' timers anew, its vines first. */
     void withers() {
-        casting = rest = shots = 0;
-        locked = false;
+        casting = rest = shots = unthrown = 0;
+        locked = pressed = false;
         nextCast = VINES_DRY;
         nextGladius = GLADIUS_DRY;
         nextRose = ROSE_DRY;
@@ -108,7 +113,8 @@ final class StrangerBrain {
 
     /** For tests: its skills' timers as at the fight's start. */
     void freshForTests() {
-        casting = rest = shots = 0;
+        casting = rest = shots = unthrown = 0;
+        pressed = false;
         cactiAsked = tulipsAsked = vinesAsked = gladiusAsked = roseAsked = sunflowersAsked = false;
         nextCast = FIRST;
         nextGladius = GLADIUS_FIRST;
@@ -128,6 +134,7 @@ final class StrangerBrain {
 
     /** A tick at its attack or its tendril's (StrangerDuel): the time to its skills goes on. */
     void waits() {
+        unthrown++;
         rest = Math.max(0, rest - 1);
         nextCast--;
         nextGladius--;
@@ -186,9 +193,63 @@ final class StrangerBrain {
             nextCast = EVERY + random().nextInt(EVERY_MORE);
         }
         shots = casting = 0;
-        locked = false;
+        locked = pressed = false;
         rest = Math.max(rest, StrangerFight.dry() ? REST_DRY : REST);
         go(Vec3.ZERO, false, false);
+    }
+
+    /**
+     * Its second phase, braced against the hits on it (StrangerFight#think): hit after hit can hold it so, and none of its
+     * skills comes (the user, 2026-12-30: "al estar stuneado al recibir golpes stranger siga lanzando abilidades si lleva
+     * mas de 5 segundos sin lanzar nada"). More than 5 s without one, one comes all the same, braced as it is; its vines,
+     * then or held up, go on to the last of them.
+     */
+    void braced(List<ServerPlayer> targets, StrangerArena arena) {
+        ServerPlayer target = follows(targets);
+        if (target == null || !StrangerFight.dry() || !pressed && unthrown <= HELD_BACK) {
+            return;
+        }
+        if (shots > 0) {
+            pressed = true;
+            shoot(target, StrangerFight.vines(), arena);
+            return;
+        }
+        pressed = false;
+        // (Its JUICE short of one: none; down it goes, as ever (StrangerDuel#heldTooLong).)
+        if (JuiceUtil.get(self).current() < StrangerDuel.COST) {
+            return;
+        }
+        double far = target.position().subtract(self.position()).horizontalDistance();
+        float yaw = self.getYRot(), pitch = self.getXRot();
+        // (One that is ready; else one that is not yet, its timer or no.)
+        if (!dryCall(targets, target, far, arena, false)) {
+            dryCall(targets, target, far, arena, true);
+        }
+        // (Not left standing to call it after, nor turned from who is at it.)
+        casting = 0;
+        locked = false;
+        self.setYRot(yaw);
+        self.setYHeadRot(yaw);
+        self.setXRot(pitch);
+        pressed = shots > 0;
+    }
+
+    /** Whom it is after now, the nearest, noting where they have been the last few ticks; or null. */
+    private ServerPlayer follows(List<ServerPlayer> targets) {
+        ServerPlayer target = targets.stream().min(Comparator.comparingDouble(p -> p.distanceToSqr(self))).orElse(null);
+        if (target == null) {
+            was.clear();
+            return null;
+        }
+        if (!target.getUUID().equals(after)) {
+            after = target.getUUID();
+            was.clear();
+        }
+        was.addLast(target.position());
+        while (was.size() > 6) {
+            was.removeFirst();
+        }
+        return target;
     }
 
     void tick(List<ServerPlayer> targets, StrangerArena arena) {
@@ -199,18 +260,10 @@ final class StrangerBrain {
         Roses roses = StrangerFight.roses();
         Tulips tulips = StrangerFight.tulips();
         go(Vec3.ZERO, false, false);
-        ServerPlayer target = targets.stream().min(Comparator.comparingDouble(p -> p.distanceToSqr(self))).orElse(null);
+        unthrown++;
+        ServerPlayer target = follows(targets);
         if (target == null) {
-            was.clear();
             return;
-        }
-        if (!target.getUUID().equals(after)) {
-            after = target.getUUID();
-            was.clear();
-        }
-        was.addLast(target.position());
-        while (was.size() > 6) {
-            was.removeFirst();
         }
         locked &= casting > 0;
         if (!locked) {
@@ -235,7 +288,7 @@ final class StrangerBrain {
         Vec3 to = target.position().subtract(self.position()).multiply(1, 0, 1);
         double far = to.horizontalDistance();
         if (rest == 0 && StrangerFight.dry()) {
-            if (dryCall(targets, target, far, arena)) {
+            if (dryCall(targets, target, far, arena, false)) {
                 return;
             }
         } else if (rest == 0) {
@@ -314,9 +367,9 @@ final class StrangerBrain {
 
     /**
      * Its second phase's next skill, if one is ready: any of them, in no order (its last still its cacti; a test's asked
-     * for first); now and then another on its heels.
+     * for first); now and then another on its heels. {@code anyTime}: whatever their timers, its vines if nothing else.
      */
-    private boolean dryCall(List<ServerPlayer> targets, ServerPlayer target, double far, StrangerArena arena) {
+    private boolean dryCall(List<ServerPlayer> targets, ServerPlayer target, double far, StrangerArena arena, boolean anyTime) {
         CactusField cacti = StrangerFight.cacti();
         Gladius gladius = StrangerFight.gladius();
         Roses roses = StrangerFight.roses();
@@ -337,37 +390,40 @@ final class StrangerBrain {
         }
         if (cactiAsked) {
             chosen = field;
-        } else if (nextCacti <= 0 && !cacti.any()) {
+        } else if ((anyTime || nextCacti <= 0) && !cacti.any()) {
             ready.add(field);
         }
         if (sunflowersAsked) {
             chosen = () -> grow(targets, arena);
-        } else if (nextSunflowers <= 0 && !StrangerFight.sunflowers().any()) {
+        } else if ((anyTime || nextSunflowers <= 0) && !StrangerFight.sunflowers().any()) {
             ready.add(() -> grow(targets, arena));
         }
         if (tulipsAsked) {
             chosen = () -> send(target, tulips, arena);
-        } else if (nextTulips <= 0 && !tulips.any() && (far <= TULIPS_TO || !(arena instanceof StrangerArena.Wild))) {
+        } else if ((anyTime || nextTulips <= 0) && !tulips.any() && (far <= TULIPS_TO || !(arena instanceof StrangerArena.Wild))) {
             ready.add(() -> send(target, tulips, arena));
         }
         if (roseAsked) {
             chosen = () -> bloom(target, roses, arena);
-        } else if (nextRose <= 0 && !roses.any() && !roses.gripped(target.getUUID()) && far <= ROSE_NEAR) {
+        } else if ((anyTime || nextRose <= 0) && !roses.any() && !roses.gripped(target.getUUID()) && far <= ROSE_NEAR) {
             ready.add(() -> bloom(target, roses, arena));
         }
         if (gladiusAsked) {
             chosen = () -> stab(target, gladius, arena);
-        } else if (nextGladius <= 0 && !gladius.any() && far >= GLADIUS_FROM && far <= GLADIUS_TO) {
+        } else if ((anyTime || nextGladius <= 0) && !gladius.any() && far >= GLADIUS_FROM && far <= GLADIUS_TO) {
             ready.add(() -> stab(target, gladius, arena));
         }
         if (vinesAsked) {
             chosen = () -> call(target, vines, arena);
-        } else if (nextCast <= 0 && !vines.any()) {
+        } else if ((anyTime || nextCast <= 0) && !vines.any()) {
             ready.add(() -> call(target, vines, arena));
         }
         if (chosen == null) {
             if (ready.isEmpty()) {
-                return false;
+                if (!anyTime) {
+                    return false;
+                }
+                ready.add(() -> call(target, vines, arena));
             }
             chosen = ready.get(random().nextInt(ready.size()));
         }
@@ -406,7 +462,7 @@ final class StrangerBrain {
      */
     void collapse(List<ServerPlayer> targets, StrangerArena arena) {
         shots = casting = 0;
-        locked = false;
+        locked = pressed = false;
         go(Vec3.ZERO, false, false);
         if (!StrangerFight.dry()) {
             raiseCacti(targets, arena);
@@ -453,6 +509,7 @@ final class StrangerBrain {
 
     /** What one of its skills takes of its JUICE. */
     private void spend() {
+        unthrown = 0;
         Juice juice = JuiceUtil.get(self);
         JuiceUtil.setAndSync(self, juice.withCurrent(Math.max(0, juice.current() - StrangerDuel.COST)));
     }
@@ -492,10 +549,12 @@ final class StrangerBrain {
                 : WiltedVines.aimed(self.position(), target.position(), going, shot % 3 == 2, under, random());
         self.swing(InteractionHand.MAIN_HAND, true);
         vines.cast(self, java.util.List.of(vine));
+        unthrown = 0;
         shot++;
         nextShot = !dry ? WiltedVines.APART + random().nextInt(WiltedVines.APART_MORE)
                 : WiltedVines.SPACED_DRY * (random().nextInt(5) == 0 ? 9 + random().nextInt(6) : 1 + random().nextInt(3));
         if (--shots == 0) {
+            pressed = false;
             // The last: it stands till it is back in it.
             called(vine.life());
             nextCast = EVERY + random().nextInt(EVERY_MORE);
