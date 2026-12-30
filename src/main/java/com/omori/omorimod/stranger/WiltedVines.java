@@ -62,8 +62,8 @@ public final class WiltedVines {
     public static final int SPACED_DRY = 2;
     /** Dry: blocks a tick shooting out (the user's: half the 1.05 it had; slower than a fresh one now). */
     public static final double SPEED_DRY = 0.525;
-    /** Dry: as many a call. */
-    public static final int LEAST_DRY = 14, MOST_DRY = 20;
+    /** Dry: as many a call (the user's: half the 14 to 20 it had). */
+    public static final int LEAST_DRY = 7, MOST_DRY = 10;
     /** Dry: how near the end of one that snaps its splinters reach (blocks), and of a vine's hit what they take. */
     public static final double SNAP_REACH = 1.1;
     public static final float SNAP_SHARE = 0.75F;

@@ -1609,7 +1609,7 @@ final class BlackSpaceFoesTests {
             long rooted = vines.stream().filter(v -> v.from().y < stranger.getY() + 0.6
                     && v.from().subtract(stranger.position()).horizontalDistance() > 1.5).count();
             LOGGER.info("[OMORITEST] {} dry vines seen, {} from the boards", vines.size(), rooted);
-            return vines.size() >= 12 && vines.stream().allMatch(WiltedVines.Vine::dry) && rooted >= 2;
+            return vines.size() >= WiltedVines.LEAST_DRY && vines.stream().allMatch(WiltedVines.Vine::dry) && rooted >= 1;
         });
         // (The user's: they come out at half the pace.)
         serverCheck(1, "...one after another twice as far apart, each thread up twice as long", player -> {
@@ -1959,7 +1959,7 @@ final class BlackSpaceFoesTests {
         step(80, () -> screenshot("omoritest_dry_fight_1.png"));
         step(120, () -> screenshot("omoritest_dry_fight_2.png"));
         step(120, () -> screenshot("omoritest_dry_fight_3.png"));
-        // (A while longer: its vines, out at half the pace, hold it shooting them longer.)
+        // (With margin: some of its calls hold it standing a while.)
         serverCheck(400, "its skills come one after another, in no order", player -> {
             StrangerFight.stillForTests = true;
             int[] now = StrangerFight.callsForTests();
@@ -3247,12 +3247,14 @@ final class BlackSpaceFoesTests {
         step(1, () -> mc.options.setCameraType(net.minecraft.client.CameraType.FIRST_PERSON));
 
         // Its SOMETHING's tendril after its shears, parried.
-        int[] before = new int[1];
+        int[] before = new int[1], sentBefore = new int[1];
+        long[] gapAt = new long[2];
         serverCheck(40, "(OMORI before it, the tendril sure)", player -> {
             com.omori.omorimod.stranger.StrangerDuel.chanceForTests = 0;
             com.omori.omorimod.stranger.StrangerDuel.lashForTests = 1;
             facing(player, 2.5);
             before[0] = StrangerFight.duel().lashesForTests()[1];
+            sentBefore[0] = StrangerFight.duel().lashesForTests()[0];
             return StrangerFight.strikeForTests(player);
         });
         int[] shears = new int[2];
@@ -3262,6 +3264,18 @@ final class BlackSpaceFoesTests {
             System.arraycopy(com.omori.omorimod.client.StrangerDuelClient.comingForTests(), 0, shears, 0, 2);
             com.omori.omorimod.client.StrangerDuelClient.rightClickForTests();
         });
+        // (The user's: half a second between the two.)
+        serverUntil(10, "(the shears turned aside, no tendril yet)", player -> {
+            gapAt[0] = player.serverLevel().getGameTime();
+            return StrangerFight.duel().act() == com.omori.omorimod.stranger.StrangerDuel.Act.REEL
+                    && StrangerFight.duel().lashesForTests()[0] == sentBefore[0];
+        });
+        serverUntil(30, "(its tendril)", player -> {
+            gapAt[1] = player.serverLevel().getGameTime();
+            return StrangerFight.duel().lashesForTests()[0] > sentBefore[0];
+        });
+        step(0, () -> check("...half a second after the parry (" + (gapAt[1] - gapAt[0]) + " ticks)",
+                gapAt[1] - gapAt[0] >= 8 && gapAt[1] - gapAt[0] <= 12));
         until(10, "...and its SOMETHING's tendril comes: a second parry", () -> com.omori.omorimod.client.StrangerDuelClient.promptForTests()
                 && com.omori.omorimod.client.stranger.LashRenderer.reachForTests() > 0);
         step(0, () -> {
@@ -3279,22 +3293,28 @@ final class BlackSpaceFoesTests {
             check("...OMORI's knife up into it", "parry".equals(com.omori.omorimod.client.StrangerDuelClient.moveForTests(mc.player.getId())));
             screenshot("omoritest_tired_lash_recoil.png");
         });
-        // Left to land: it hurts and flings OMORI.
+        // Left to land, the shears too: the tendril half a second after their blow; it hurts and flings OMORI.
         float[] hp = new float[1];
         Vec3[] was = new Vec3[1];
         serverCheck(40, "(again, left to land)", player -> {
             facing(player, 2.5);
             before[0] = StrangerFight.duel().lashesForTests()[2];
+            sentBefore[0] = StrangerFight.duel().lashesForTests()[0];
+            hp[0] = player.getHealth();
             return StrangerFight.strikeForTests(player);
         });
-        until(20, "(the shears' window)", () -> com.omori.omorimod.client.StrangerDuelClient.promptForTests()
-                && com.omori.omorimod.client.StrangerDuelClient.opensInForTests() <= 0);
-        step(1, com.omori.omorimod.client.StrangerDuelClient::rightClickForTests);
-        serverUntil(10, "(the tendril coming)", player -> {
+        serverUntil(30, "(the shears land)", player -> {
+            gapAt[0] = player.serverLevel().getGameTime();
+            return player.getHealth() < hp[0] && StrangerFight.duel().lashesForTests()[0] == sentBefore[0];
+        });
+        serverUntil(30, "(its tendril)", player -> {
+            gapAt[1] = player.serverLevel().getGameTime();
             hp[0] = player.getHealth();
             was[0] = player.position();
-            return StrangerFight.duel().lashing();
+            return StrangerFight.duel().lashesForTests()[0] > sentBefore[0];
         });
+        step(0, () -> check("...half a second after the blow too (" + (gapAt[1] - gapAt[0]) + " ticks)",
+                gapAt[1] - gapAt[0] >= 8 && gapAt[1] - gapAt[0] <= 12));
         // (Seen from its right, its tendril's side.)
         step(1, () -> {
             var stranger = (net.minecraft.world.entity.LivingEntity) mc.level.getEntity(strangerId(mc));

@@ -3384,3 +3384,15 @@ The user: "POdrias hacer que en la fase 2 las vines aparezcan el doble de lento"
 - So STRANGER stands shooting a volley about twice as long (some 6 s, 3 before), then till its last is gone, as before.
   Its other skills' timers go on through that extra time (`StrangerBrain.waits`), so that they are not held back by it.
   The test of its skills coming one after another watches 200 ticks longer (840).
+
+## STRANGER: half a second before the SOMETHING's tendril; half as many dry vines (2026-12-30)
+
+The user: "podrias hacer que haya un intervalo de 0.5 segundos entre el ataque basico de stranger y el followup de
+something?, el ataque de vines lanze la mitad de vines en la segunda fase".
+
+- The tendril rears up 10 ticks (`StrangerDuel.LASH_GAP`) after the shears' blow is done with, landed or turned aside;
+  it came at once before. In those ticks STRANGER does nothing else (no swing, no skill, no walking).
+- Its second phase's vines: 7 to 10 a call (14 to 20 before); their thread and spacing as set today (twice as long and
+  apart).
+- With half as many, a volley takes it about as long as before the half pace (some 3 s), so its other skills' timers no
+  longer go on through it (that was for the extra time).
