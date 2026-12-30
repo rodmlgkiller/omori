@@ -4,7 +4,6 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.omori.omorimod.client.LastStandClient;
 import com.omori.omorimod.stranger.StrangerLastStand;
-import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.core.particles.BlockParticleOption;
@@ -33,12 +32,22 @@ import static com.omori.omorimod.client.stranger.LastStandDraw.mix;
  * en el techo comienzen a agitarse y el techo se empieze a agritar hasta fracturarse como si estubiera hecho de cristal
  * dejando una fractura similar a esta", with a picture of a red break in a sky: a long ragged hole of three lobes, its rim
  * a bright pink red in chunks, darker red in flat pieces within, a white light at its middle and two lesser ones with a
- * streak across each, small shards of glass about it and thin white cracks out from it).
+ * streak across each, small shards of glass about it and thin white cracks out from it). And then (the same day): "que a
+ * traves de la grieta se ve a un vacio rojo como un parallax como el que hay en esta imagen en el que habra ojas de arbol
+ * negras y secas en pequeñas cantidades callendo por dentro y saliendo de la grieta", with a picture of a window whose
+ * panes are one flat red behind black bars.
  *
  * <p>Here: cracks of light spread over the ceiling from where each tendril went into it, a burst at a time
  * ({@link StrangerLastStand#CRACKING}), until they have drawn all of what is to fall, in pieces; then it breaks
- * ({@link StrangerLastStand#SHATTER}): its pieces come down, tumbling, from its middle out, and what is left is the hole,
- * as the picture has it. Flat, on the ceiling: long the way {@link LastStandClient#axis} says.
+ * ({@link StrangerLastStand#SHATTER}): its pieces come down, tumbling, from its middle out, and what is left is the hole:
+ * long the way {@link LastStandClient#axis} says, its rim as the first picture has it.
+ *
+ * <p>Through it, a void of one flat red, far behind the ceiling: the ceiling has a thickness (its far side's inner
+ * wall is seen, more of it the more from aside one looks), and dead leaves, black, fall in that void at every depth:
+ * each is seen only where the eye's own line to it goes through the hole, so they slide behind its rim as one walks
+ * (what is beyond the ceiling is laid on the ceiling as seen from the eye, and cut to the hole: nothing of it shows
+ * past the rim, with no ceiling there to hide it). Those that come down to the hole fall through it into the room,
+ * down to the boards, lie there a while and are gone.
  */
 final class LastStandFracture {
 
@@ -73,6 +82,22 @@ final class LastStandFracture {
     private static boolean broken;
     private static int tinkled = -99;
 
+    /** A three-cornered piece of the hole (along and across from the ceiling's middle), and the box it is in. */
+    private record Wedge(double[] a, double[] b, double[] c, double turn, double u0, double v0, double u1, double v1) {
+    }
+
+    /** The hole: every piece of it, from its middle to each side of its rim; and the box all of it is in. */
+    private static final List<Wedge> HOLE = new ArrayList<>();
+    private static final double[] HOLE_BOX = new double[4];
+    /** The void's red: one flat colour (the user's picture: its window's panes). */
+    private static final int VOID = 0xC61100;
+    /** How thick the ceiling is where it broke (blocks): its inner wall, seen from aside. */
+    private static final double THICK = 0.34;
+    /** What is cut to the hole reaches this far past each piece's sides (blocks), so that no line shows between two. */
+    private static final double LAP = 0.006;
+    /** For tests: the leaves seen beyond it last, and those out of it in the room. */
+    private static int leavesBeyond, leavesOut;
+
     private LastStandFracture() {
     }
 
@@ -82,6 +107,16 @@ final class LastStandFracture {
         builtFor = -1;
         broken = false;
         tinkled = -99;
+        HOLE.clear();
+        leavesBeyond = leavesOut = 0;
+    }
+
+    static int leavesBeyond() {
+        return leavesBeyond;
+    }
+
+    static int leavesOut() {
+        return leavesOut;
     }
 
     static int shards() {
@@ -169,6 +204,23 @@ final class LastStandFracture {
             IN[i] = new double[]{OUT[i][0] * in, OUT[i][1] * in};
         }
         middle = new double[]{0.3 * (hash(seed, 0, 105) - 0.5), 0.2 * (hash(seed, 0, 106) - 0.5)};
+        HOLE.clear();
+        HOLE_BOX[0] = HOLE_BOX[1] = Double.MAX_VALUE;
+        HOLE_BOX[2] = HOLE_BOX[3] = -Double.MAX_VALUE;
+        for (int i = 0; i < CORNERS; i++) {
+            double[] p = OUT[i], q = OUT[(i + 1) % CORNERS];
+            double turn = cross(middle, p, q);
+            if (Math.abs(turn) < 1e-9) {
+                continue;
+            }
+            HOLE.add(new Wedge(middle, p, q, Math.signum(turn), Math.min(middle[0], Math.min(p[0], q[0])) - LAP,
+                    Math.min(middle[1], Math.min(p[1], q[1])) - LAP, Math.max(middle[0], Math.max(p[0], q[0])) + LAP,
+                    Math.max(middle[1], Math.max(p[1], q[1])) + LAP));
+            HOLE_BOX[0] = Math.min(HOLE_BOX[0], p[0]);
+            HOLE_BOX[1] = Math.min(HOLE_BOX[1], p[1]);
+            HOLE_BOX[2] = Math.max(HOLE_BOX[2], p[0]);
+            HOLE_BOX[3] = Math.max(HOLE_BOX[3], p[1]);
+        }
 
         // (The rim's corners nearest a tendril are reached first.)
         List<double[]> from = new ArrayList<>();
@@ -432,14 +484,23 @@ final class LastStandFracture {
 
     /** All of it, at that tick of the cutscene; how far cracked it is, and how far open (0 to 1 each). */
     static float[] draw(MultiBufferSource.BufferSource buffers, PoseStack.Pose pose, float t, float partial) {
+        leavesBeyond = leavesOut = 0;
         if (builtFor < 0 || t < StrangerLastStand.STIR) {
             return new float[]{0, 0};
         }
         float open = t < StrangerLastStand.SHATTER ? 0 : ease((t - StrangerLastStand.SHATTER) / 6F);
+        List<Leaf> within = new ArrayList<>(), out = new ArrayList<>();
         if (open > 0) {
-            beyond(buffers.getBuffer(LastStandDraw.sheer()), pose, t);
+            gather(t, within, out);
+            // The void; what falls in it; the ceiling's own thickness before that; its rim before all.
+            beyond(buffers.getBuffer(LastStandDraw.sheer()), pose);
             buffers.endBatch(LastStandDraw.sheer());
-            rim(buffers.getBuffer(LastStandDraw.sheer()), pose, t);
+            if (!within.isEmpty()) {
+                leavesBeyond = leavesBeyond(buffers.getBuffer(leafType()), pose, within);
+                buffers.endBatch(leafType());
+            }
+            walls(buffers.getBuffer(LastStandDraw.sheer()), pose);
+            rim(buffers.getBuffer(LastStandDraw.sheer()), pose);
             buffers.endBatch(LastStandDraw.sheer());
         }
         VertexConsumer sheer = buffers.getBuffer(LastStandDraw.sheer());
@@ -454,6 +515,15 @@ final class LastStandFracture {
         if (!SHARDS.isEmpty()) {
             pieces(buffers.getBuffer(LastStandDraw.sheer()), pose, partial);
             buffers.endBatch(LastStandDraw.sheer());
+        }
+        if (!out.isEmpty()) {
+            VertexConsumer leaves = buffers.getBuffer(leafType());
+            for (Leaf l : out) {
+                LastStandDraw.quad(leaves, pose, l.at.add(l.v).subtract(l.u), BLACK, l.at.add(l.v).add(l.u), BLACK, l.at.subtract(l.v).add(l.u),
+                        BLACK, l.at.subtract(l.v).subtract(l.u), BLACK);
+            }
+            buffers.endBatch(leafType());
+            leavesOut = out.size();
         }
         return new float[]{cracked(t), open};
     }
@@ -480,94 +550,339 @@ final class LastStandFracture {
         }
     }
 
-    /** What is beyond it: red, in flat pieces, darker and lighter; its rim's the brightest. */
-    private static void beyond(VertexConsumer out, PoseStack.Pose pose, float t) {
-        long seed = LastStandClient.attackAt() * 17 + 5;
-        for (int i = 0; i < CORNERS; i++) {
-            int j = (i + 1) % CORNERS;
-            Vec3 o0 = at(OUT[i], 0.02), o1 = at(OUT[j], 0.02), m0 = at(MID[i], 0.02), m1 = at(MID[j], 0.02), i0 = at(IN[i], 0.02), i1 = at(IN[j], 0.02);
-            Vec3 c = at(middle, 0.02);
-            // (Each piece its own red, slowly breathing.)
-            int rim = shade(seed, i, 0, t, 0xF23A5E, 0xFF86A0), rim2 = shade(seed, i, 1, t, 0xE8284E, 0xFF6C8A);
-            int deep = shade(seed, i, 2, t, 0x8A0A1C, 0xC0162E), deep2 = shade(seed, i, 3, t, 0x9C0E22, 0xCE1E36);
-            int core = shade(seed, i, 4, t, 0xB81428, 0xE22C44);
-            boolean way = hash(LastStandClient.attackAt() * 31 + 7, i, 136) < 0.5F;
-            if (way) {
-                LastStandDraw.triangle(out, pose, m0, rim, m1, rim, o1, rim);
-                LastStandDraw.triangle(out, pose, m0, rim2, o1, rim2, o0, rim2);
-                LastStandDraw.triangle(out, pose, i0, deep, i1, deep, m0, deep);
-                LastStandDraw.triangle(out, pose, i1, deep2, m1, deep2, m0, deep2);
-            } else {
-                LastStandDraw.triangle(out, pose, m1, rim, o1, rim, o0, rim);
-                LastStandDraw.triangle(out, pose, m0, rim2, m1, rim2, o0, rim2);
-                LastStandDraw.triangle(out, pose, i0, deep, i1, deep, m1, deep);
-                LastStandDraw.triangle(out, pose, i0, deep2, m1, deep2, m0, deep2);
-            }
-            LastStandDraw.triangle(out, pose, c, core, i0, core, i1, core);
+    /** What is beyond it: a void, one flat red all over. */
+    private static void beyond(VertexConsumer out, PoseStack.Pose pose) {
+        int red = argb(1, VOID);
+        for (Wedge w : HOLE) {
+            LastStandDraw.triangle(out, pose, at(w.a, 0.02), red, at(w.b, 0.02), red, at(w.c, 0.02), red);
         }
     }
 
-    private static int shade(long seed, int i, int which, float t, int dark, int light) {
-        float k = hash(seed, i, 190 + which);
-        k = Mth.clamp(k + 0.12F * Mth.sin(t * 0.045F + (i * 5 + which) * 1.3F), 0, 1);
-        return argb(1, mix(dark, light, k));
-    }
-
-    /** Its rim: a hot line along it, the edges of its pieces within, and the teeth of the ceiling left in it. */
-    private static void rim(VertexConsumer out, PoseStack.Pose pose, float t) {
+    /** The teeth of the ceiling left in its rim, here and there: dark against the red. */
+    private static void rim(VertexConsumer out, PoseStack.Pose pose) {
         long seed = LastStandClient.attackAt() * 19 + 11;
         Vec3 down = new Vec3(0, -1, 0);
         for (int i = 0; i < CORNERS; i++) {
             int j = (i + 1) % CORNERS;
-            Vec3 o0 = at(OUT[i], 0.035), o1 = at(OUT[j], 0.035), m0 = at(MID[i], 0.03), m1 = at(MID[j], 0.03), i0 = at(IN[i], 0.03), i1 = at(IN[j], 0.03);
-            LastStandDraw.line(out, pose, m0, m1, down, 0.03, argb(0.55F, 0xFFA2B6));
-            LastStandDraw.line(out, pose, i0, i1, down, 0.022, argb(0.4F, 0xFF5E78));
-            LastStandDraw.line(out, pose, m0, i0, down, 0.02, argb(0.32F, 0xFF5E78));
-            // (A tooth of it still in place, here and there: dark against the red.)
             if (hash(seed, i, 200) < 0.4F) {
                 double f = 0.8 + 0.12 * hash(seed, i, 201), along = 0.25 + 0.5 * hash(seed, i, 202);
                 Vec3 tip = at(Mth.lerp(along, OUT[i][0], OUT[j][0]) * f, Mth.lerp(along, OUT[i][1], OUT[j][1]) * f, 0.04);
                 Vec3 a = at(OUT[i], 0.04), b = at(OUT[j], 0.04);
-                LastStandDraw.triangle(out, pose, a, argb(1, 0x08060A), b, argb(1, 0x08060A), tip, argb(1, 0x1C0A12));
+                LastStandDraw.triangle(out, pose, a, argb(1, 0x08060A), b, argb(1, 0x08060A), tip, argb(1, 0x14070B));
                 LastStandDraw.line(out, pose, a, tip, down, 0.02, argb(0.7F, 0xFF9AB0));
             }
         }
     }
 
     /**
-     * Its lights (added over it): what glows round its rim, its white middle and its two lesser lights, a streak across
-     * each (across the screen, whoever looks), and the white of its breaking.
+     * Its lights (added over it): the hot line of its rim, and the white of its breaking, gone in a moment. (No light of
+     * its own within it: the void is one red.)
      */
     private static void lights(VertexConsumer out, PoseStack.Pose pose, float t) {
         float since = t - StrangerLastStand.SHATTER, open = ease(since / 6F);
-        float beat = 0.9F + 0.1F * Mth.sin(t * 0.21F);
         for (int i = 0; i < CORNERS; i++) {
-            int j = (i + 1) % CORNERS;
-            Vec3 o0 = at(OUT[i], 0.045), o1 = at(OUT[j], 0.045);
-            Vec3 f0 = at(OUT[i][0] * 1.22, OUT[i][1] * 1.3, 0.045), f1 = at(OUT[j][0] * 1.22, OUT[j][1] * 1.3, 0.045);
-            int near = argb(0.42F * open * beat, 0xFF2440), none = 0x00FF2440;
-            LastStandDraw.quad(out, pose, o0, near, o1, near, f1, none, f0, none);
-            LastStandDraw.line(out, pose, o0, o1, new Vec3(0, -1, 0), 0.05, argb(0.6F * open, 0xFF9CB4));
+            LastStandDraw.line(out, pose, at(OUT[i], 0.045), at(OUT[(i + 1) % CORNERS], 0.045), new Vec3(0, -1, 0), 0.05, argb(0.6F * open, 0xFF9CB4));
         }
-        Vec3 left = new Vec3(Minecraft.getInstance().gameRenderer.getMainCamera().getLeftVector());
-        // (Its middle, and one toward each end.)
-        double[][] where = {{middle[0], middle[1], 1}, {-LONG * 0.6, 0.12, 0.42}, {LONG * 0.58, -0.1, 0.5}};
-        for (double[] w : where) {
-            float size = (float) w[2] * open * beat;
-            Vec3 c = at(w[0], w[1], 0.05);
-            disc(out, pose, w[0], w[1], 1.75 * size, 1.2 * size, argb(0.7F, 0xFF8A3C), 0x00FF2020);
-            disc(out, pose, w[0], w[1], 0.95 * size, 0.62 * size, argb(1, 0xFFF2C8), 0x00FFC060);
-            disc(out, pose, w[0], w[1], 0.5 * size, 0.33 * size, argb(1, 0xFFFFFF), argb(0.4F, 0xFFFFE0));
-            for (int side = -1; side <= 1; side += 2) {
-                LastStandDraw.ribbon(out, pose, c, 0.075 * size, argb(0.9F, 0xFFF0E0), c.add(left.scale(side * 3.1 * size)), 0.006, 0x00FF6060);
-                LastStandDraw.ribbon(out, pose, c, 0.2 * size, argb(0.3F, 0xFF5050), c.add(left.scale(side * 1.9 * size)), 0.02, 0x00FF2020);
-            }
-        }
-        // (As it breaks: white over all of it, gone in a moment.)
         float burst = since < 8 ? (1 - since / 8F) * (1 - since / 8F) : 0;
         if (burst > 0) {
             disc(out, pose, 0, 0, LONG * 1.5, WIDE * 2.6, argb(burst, 0xFFE6EA), 0x00FF3050);
         }
+    }
+
+    // ---------------------------------------------------------------- what is beyond it, seen through it
+
+    private static double cross(double[] o, double[] p, double[] q) {
+        return (p[0] - o[0]) * (q[1] - o[1]) - (p[1] - o[1]) * (q[0] - o[0]);
+    }
+
+    /** Where the eye's line to that point (over the ceiling) goes through the ceiling: along and across from its middle. */
+    private static double[] onto(Vec3 eye, Vec3 point) {
+        double roof = LastStandClient.crack().y;
+        return flat(eye.add(point.subtract(eye).scale((roof - eye.y) / (point.y - eye.y))));
+    }
+
+    /** What of that piece of the ceiling's plane (its corners in turn, none of them turning in) is in that piece of the hole. */
+    private static List<double[]> cut(List<double[]> piece, Wedge w) {
+        double[][] corners = {w.a, w.b, w.c};
+        List<double[]> now = piece;
+        for (int e = 0; e < 3 && now.size() >= 3; e++) {
+            double[] p = corners[e], q = corners[(e + 1) % 3];
+            double least = -LAP * Math.hypot(q[0] - p[0], q[1] - p[1]);
+            List<double[]> next = new ArrayList<>(now.size() + 2);
+            for (int i = 0; i < now.size(); i++) {
+                double[] from = now.get(i), to = now.get((i + 1) % now.size());
+                double f = cross(p, q, from) * w.turn - least, g = cross(p, q, to) * w.turn - least;
+                if (f >= 0) {
+                    next.add(from);
+                }
+                if (f >= 0 != g >= 0) {
+                    double k = f / (f - g);
+                    next.add(new double[]{from[0] + (to[0] - from[0]) * k, from[1] + (to[1] - from[1]) * k});
+                }
+            }
+            now = next;
+        }
+        return now;
+    }
+
+    /** Whether a piece in that box can be in that piece of the hole at all. */
+    private static boolean apart(double[] box, Wedge w) {
+        return box[2] < w.u0 || box[0] > w.u1 || box[3] < w.v0 || box[1] > w.v1;
+    }
+
+    private static double[] box(List<double[]> piece) {
+        double[] box = {Double.MAX_VALUE, Double.MAX_VALUE, -Double.MAX_VALUE, -Double.MAX_VALUE};
+        for (double[] p : piece) {
+            box[0] = Math.min(box[0], p[0]);
+            box[1] = Math.min(box[1], p[1]);
+            box[2] = Math.max(box[2], p[0]);
+            box[3] = Math.max(box[3], p[1]);
+        }
+        return box;
+    }
+
+    /**
+     * The ceiling's thickness: the inner wall of its far side (from wherever one looks: the near side's is behind the
+     * ceiling itself), dark, each stretch of the rim its own shade.
+     */
+    private static void walls(VertexConsumer out, PoseStack.Pose pose) {
+        Vec3 eye = LastStandDraw.eye;
+        double tall = LastStandClient.crack().y - eye.y;
+        if (tall < 0.3) {
+            return;
+        }
+        long seed = LastStandClient.attackAt() * 23 + 13;
+        double[] e = flat(eye);
+        double near = tall / (tall + THICK);
+        for (int i = 0; i < CORNERS; i++) {
+            double[] a = OUT[i], b = OUT[(i + 1) % CORNERS];
+            // (Its inner face is toward the hole's middle: seen from that side of it only.)
+            if (cross(a, b, middle) * cross(a, b, e) <= 0) {
+                continue;
+            }
+            List<double[]> wall = List.of(a, b, new double[]{e[0] + (b[0] - e[0]) * near, e[1] + (b[1] - e[1]) * near},
+                    new double[]{e[0] + (a[0] - e[0]) * near, e[1] + (a[1] - e[1]) * near});
+            double[] box = box(wall);
+            int colour = argb(1, mix(0x12040A, 0x36090E, hash(seed, i, 320)));
+            for (Wedge w : HOLE) {
+                if (apart(box, w)) {
+                    continue;
+                }
+                List<double[]> piece = cut(wall, w);
+                for (int k = 1; k + 1 < piece.size(); k++) {
+                    LastStandDraw.triangle(out, pose, at(piece.get(0), 0.026), colour, at(piece.get(k), 0.026), colour, at(piece.get(k + 1), 0.026), colour);
+                }
+            }
+        }
+    }
+
+    // ---------------------------------------------------------------- its leaves
+
+    private static final net.minecraft.resources.ResourceLocation LEAF = net.minecraft.resources.ResourceLocation
+            .fromNamespaceAndPath(com.omori.omorimod.OmoriMod.MOD_ID, "textures/effect/dry_leaf.png");
+    private static final int BLACK = 0xFF000000;
+    /**
+     * The dead leaves of the void (the user: "ojas de arbol negras y secas en pequeñas cantidades"): counted in columns of
+     * it this wide (blocks), so many to each, beginning this far over the ceiling. Some ten of them are seen through the
+     * hole at once, and one comes out of it every three seconds or so. Big up there, for dead leaves (0.8 to 1.3 blocks:
+     * they are seen from the boards, a dozen blocks under them, against a void with nothing to tell its size by), and
+     * smaller and smaller as they come down through the room, a leaf's own size on its boards ({@link #SMALL} of that).
+     */
+    private static final double COLUMN = 5, DEEP = 7, SMALL = 0.36;
+    private static final int TO_EACH = 11;
+    /** Ticks one lies on the boards, and then takes to be gone. */
+    private static final float LIES = 70, GONE = 18;
+    /** How far within the rim one has to come down to fall through the hole (blocks): whole, touching nothing of it. */
+    private static final double WHOLE = 0.7;
+
+    /** A leaf at one moment: its middle, and half of it along and across (blocks). */
+    private record Leaf(Vec3 at, Vec3 u, Vec3 v) {
+    }
+
+    private static net.minecraft.client.renderer.RenderType leafType() {
+        return net.minecraft.client.renderer.RenderType.entityCutoutNoCull(LEAF);
+    }
+
+    /**
+     * Every leaf there is to see at that tick of the cutscene: those {@code within} the void (over the ceiling) that the
+     * eye might see through the hole, and those {@code out} of it, in the room.
+     */
+    private static void gather(float t, List<Leaf> within, List<Leaf> out) {
+        Vec3 eye = LastStandDraw.eye, c = LastStandClient.crack();
+        double floor = LastStandClient.min().y, tall = c.y - eye.y;
+        // The columns of the void seen through the hole from here: over the hole itself, and on from there away from the eye.
+        double x0 = Double.MAX_VALUE, z0 = Double.MAX_VALUE, x1 = -Double.MAX_VALUE, z1 = -Double.MAX_VALUE;
+        for (int i = 0; i < CORNERS; i++) {
+            Vec3 corner = at(OUT[i], 0);
+            for (int deep = 0; deep < 2; deep++) {
+                double grow = deep == 0 || tall < 0.3 ? 1 : Math.min(7, (tall + DEEP) / tall);
+                double x = eye.x + (corner.x - eye.x) * grow - c.x, z = eye.z + (corner.z - eye.z) * grow - c.z;
+                x0 = Math.min(x0, x);
+                z0 = Math.min(z0, z);
+                x1 = Math.max(x1, x);
+                z1 = Math.max(z1, z);
+            }
+        }
+        int cx0 = (int) Math.floor((x0 - 1.7) / COLUMN), cx1 = (int) Math.floor((x1 + 1.7) / COLUMN);
+        int cz0 = (int) Math.floor((z0 - 1.7) / COLUMN), cz1 = (int) Math.floor((z1 + 1.7) / COLUMN);
+        if ((long) (cx1 - cx0 + 1) * (cz1 - cz0 + 1) > 900) {
+            return;
+        }
+        for (int cx = cx0; cx <= cx1; cx++) {
+            for (int cz = cz0; cz <= cz1; cz++) {
+                for (int n = 0; n < TO_EACH; n++) {
+                    Leaf leaf = leaf(cx, cz, n, t, floor);
+                    if (leaf == null) {
+                        continue;
+                    }
+                    if (leaf.at.y <= c.y) {
+                        out.add(leaf);
+                    } else if (tall >= 0.3) {
+                        within.add(leaf);
+                    }
+                }
+            }
+        }
+    }
+
+    /**
+     * One leaf of one column of the void at that tick of the cutscene (null: not to be seen). Each falls again and again:
+     * from high in the void, swaying, turning over and over, down to the ceiling; if it comes to the hole there, whole,
+     * on through it and down to the boards, where it lies a while; if not, it is gone before it gets there.
+     */
+    private static Leaf leaf(int cx, int cz, int n, float t, double floor) {
+        Vec3 c = LastStandClient.crack();
+        long key = LastStandClient.attackAt() * 31 + cx * 73856093L + cz * 19349663L + n * 83492791L;
+        double speed = 0.045 + 0.025 * hash(key, 1, 301);
+        double crosses = DEEP / speed, lands = (DEEP + c.y - floor) / speed, all = lands + LIES + GONE + 6;
+        double time = t + 6000 + hash(key, 2, 302) * all;
+        long turn = (long) Math.floor(time / all);
+        double age = time - turn * all;
+        long now = key * 1000003L + turn;
+        double x0 = (cx + hash(now, 3, 303)) * COLUMN, z0 = (cz + hash(now, 4, 304)) * COLUMN;
+        double sway = 0.45 + 0.6 * hash(now, 5, 305), w1 = 0.03 + 0.03 * hash(now, 6, 306), w2 = 0.03 + 0.03 * hash(now, 7, 307);
+        double p1 = hash(now, 8, 308) * Math.PI * 2, p2 = hash(now, 9, 309) * Math.PI * 2;
+        boolean through = whole(flat(new Vec3(c.x + x0 + sway * Math.sin(w1 * crosses + p1), c.y, c.z + z0 + sway * Math.cos(w2 * crosses + p2))));
+        // (Out of it only once it is broken: what came down on the ceiling before stayed on it.)
+        if (age >= crosses && (!through || t - (age - crosses) < StrangerLastStand.SHATTER + 3)) {
+            return null;
+        }
+        double big = ease((float) (age / 22));
+        if (!through) {
+            big *= 1 - ease((float) ((age - crosses + 30) / 30));
+        }
+        if (age > lands + LIES) {
+            big *= 1 - ease((float) ((age - lands - LIES) / GONE));
+        }
+        if (big <= 0.02) {
+            return null;
+        }
+        double fallen = Math.min(age, lands), size = (0.4 + 0.25 * hash(key, 10, 310)) * big;
+        double x = x0 + sway * Math.sin(w1 * fallen + p1), z = z0 + sway * Math.cos(w2 * fallen + p2), y = c.y + DEEP - speed * fallen;
+        size *= 1 - (1 - SMALL) * ease((float) ((c.y - y) / (c.y - floor)));
+        // Turning over and over about an axis of its own (as the dead leaves about STRANGER: DryAirRenderer).
+        double spin = fallen * (0.07 + 0.09 * hash(now, 11, 311)) + p1, tilt = Math.sin(spin * 0.7) * 1.2;
+        Vec3 u = new Vec3(Math.cos(spin), Math.sin(spin * 1.3) * 0.5, Math.sin(spin)).normalize();
+        Vec3 v = new Vec3(-Math.sin(spin) * Math.sin(tilt), Math.cos(tilt), Math.cos(spin) * Math.sin(tilt));
+        if (age > lands) {
+            // On the boards: flat, in a few ticks.
+            float flat = ease((float) ((age - lands) / 5));
+            u = u.lerp(new Vec3(Math.cos(p2), 0, Math.sin(p2)), flat);
+            v = v.lerp(new Vec3(-Math.sin(p2), 0, Math.cos(p2)), flat);
+            y = floor + 0.014 + 0.012 * hash(key, 12, 312);
+        }
+        if (u.lengthSqr() < 1e-4) {
+            return null;
+        }
+        u = u.normalize();
+        v = v.subtract(u.scale(v.dot(u)));
+        if (v.lengthSqr() < 1e-4) {
+            return null;
+        }
+        return new Leaf(new Vec3(c.x + x, y, c.z + z), u.scale(size), v.normalize().scale(size));
+    }
+
+    /** Whether a leaf coming down there (along and across from the ceiling's middle) falls through the hole whole. */
+    private static boolean whole(double[] p) {
+        if (HOLE.isEmpty() || !within(p)) {
+            return false;
+        }
+        for (int i = 0; i < CORNERS; i++) {
+            double[] a = OUT[i], b = OUT[(i + 1) % CORNERS];
+            double du = b[0] - a[0], dv = b[1] - a[1], k = Mth.clamp(((p[0] - a[0]) * du + (p[1] - a[1]) * dv) / (du * du + dv * dv), 0, 1);
+            if (Math.hypot(p[0] - a[0] - du * k, p[1] - a[1] - dv * k) < WHOLE) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    /**
+     * Those in the void, as the eye sees them through the hole: each laid on the ceiling where the eye's lines to it go
+     * through, cut to the hole, with what of its picture is there. How many were seen at all.
+     */
+    private static int leavesBeyond(VertexConsumer out, PoseStack.Pose pose, List<Leaf> leaves) {
+        Vec3 eye = LastStandDraw.eye;
+        int seen = 0;
+        for (Leaf l : leaves) {
+            Vec3[] corners = {l.at.add(l.v).subtract(l.u), l.at.add(l.v).add(l.u), l.at.subtract(l.v).add(l.u), l.at.subtract(l.v).subtract(l.u)};
+            Vec3 normal = l.u.cross(l.v), to = l.at.subtract(eye);
+            // (Edge on to the eye: nothing of it to see.)
+            if (Math.abs(to.normalize().dot(normal.normalize())) < 0.04) {
+                continue;
+            }
+            List<double[]> laid = new ArrayList<>(4);
+            boolean over = true;
+            for (Vec3 corner : corners) {
+                over &= corner.y > eye.y + 0.2;
+                laid.add(over ? onto(eye, corner) : new double[2]);
+            }
+            if (!over) {
+                continue;
+            }
+            double[] box = box(laid);
+            if (box[2] < HOLE_BOX[0] || box[0] > HOLE_BOX[2] || box[3] < HOLE_BOX[1] || box[1] > HOLE_BOX[3]) {
+                continue;
+            }
+            double uu = l.u.lengthSqr(), vv = l.v.lengthSqr(), reach = to.dot(normal);
+            boolean any = false;
+            for (Wedge w : HOLE) {
+                if (apart(box, w)) {
+                    continue;
+                }
+                List<double[]> piece = cut(laid, w);
+                if (piece.size() < 3) {
+                    continue;
+                }
+                // Each corner of what is left: where on the ceiling, and where of the leaf's picture the eye's line meets it.
+                Vec3[] where = new Vec3[piece.size()];
+                float[][] picture = new float[piece.size()][];
+                boolean lost = false;
+                for (int k = 0; k < where.length && !lost; k++) {
+                    where[k] = at(piece.get(k), 0.012);
+                    Vec3 line = where[k].subtract(eye);
+                    double along = line.dot(normal);
+                    lost = Math.abs(along) < 1e-9;
+                    if (!lost) {
+                        Vec3 on = eye.add(line.scale(reach / along)).subtract(l.at);
+                        picture[k] = new float[]{(float) Mth.clamp((on.dot(l.u) / uu + 1) / 2, 0.002, 0.998),
+                                (float) Mth.clamp((1 - on.dot(l.v) / vv) / 2, 0.002, 0.998)};
+                    }
+                }
+                if (lost) {
+                    continue;
+                }
+                for (int k = 1; k + 1 < where.length; k++) {
+                    LastStandDraw.textured(out, pose, where[0], picture[0][0], picture[0][1], where[k], picture[k][0], picture[k][1],
+                            where[k + 1], picture[k + 1][0], picture[k + 1][1], BLACK);
+                }
+                any = true;
+            }
+            if (any) {
+                seen++;
+            }
+        }
+        return seen;
     }
 
     /** A soft oval of light on the ceiling: that colour at its middle, the other at its edge. */

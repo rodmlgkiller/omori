@@ -3592,9 +3592,28 @@ final class BlackSpaceFoesTests {
         });
         serverUntil(20, "within 15: it looks up at OMORI and speaks", player ->
                 last.stage() == com.omori.omorimod.stranger.StrangerLastStand.Stage.SPEAKS);
-        step(8, () -> {
+        int[] fov = new int[1];
+        step(5, () -> {
             screenshot("omoritest_last_line.png");
             check("...its head raised to OMORI", "looks".equals(com.omori.omorimod.client.StrangerDuelClient.moveForTests(strangerId(mc))));
+            // (Closer, for the picture: what OMORI sees of it.)
+            fov[0] = mc.options.fov().get();
+            mc.options.fov().set(30);
+        });
+        step(3, () -> {
+            var drawn = com.omori.omorimod.client.stranger.LastStandRenderer.drawnForTests();
+            Vec3 head = com.omori.omorimod.client.StrangerDuelClient.headSeen(), eyes = mc.gameRenderer.getMainCamera().getPosition();
+            Vec3 at = mc.level.getEntity(strangerId(mc)).position();
+            LOGGER.info("[OMORITEST] its head at {} from its feet, {} blocks from OMORI's eyes; {} tendrils before it, {} bowed aside",
+                    head == null ? null : head.subtract(at), head == null ? -1 : head.distanceTo(eyes), drawn[6], drawn[7]);
+            LOGGER.info("[OMORITEST] OMORI's eyes {} from its feet; its body turned {}", eyes.subtract(at),
+                    ((net.minecraft.world.entity.LivingEntity) mc.level.getEntity(strangerId(mc))).yBodyRot);
+            check("...none of its SOMETHING's tendrils before its head, from OMORI's eyes (" + drawn[6] + " before it, " + drawn[7]
+                    + " bowed aside, " + drawn[2] + " stuck; of those round its hips " + drawn[10] + " before it, " + drawn[11]
+                    + " bowed aside; of its arches " + drawn[12] + " before it, " + drawn[13] + " bowed aside)",
+                    head != null && drawn[6] == 0 && drawn[2] > 20 && drawn[10] == 0 && drawn[12] == 0);
+            screenshot("omoritest_last_line_close.png");
+            mc.options.fov().set(fov[0]);
         });
         serverUntil(20, "...half a second on, the cutscene", player -> last.stage() == com.omori.omorimod.stranger.StrangerLastStand.Stage.CUTSCENE);
         java.util.function.Supplier<Float> cut = () -> com.omori.omorimod.client.LastStandClient.cutAge(0);
@@ -3634,6 +3653,7 @@ final class BlackSpaceFoesTests {
             var screen = com.omori.omorimod.client.LastStandClient.screenForTests();
             check("...the ceiling open, the red beyond it on the whole room (open " + drawn[4] + ", light " + screen[1] + ")", drawn[4] >= 1
                     && screen[1] > 0.9F);
+            check("...dead leaves falling in the void beyond it (" + drawn[8] + " seen through the break)", drawn[8] >= 1);
             screenshot("omoritest_last_light.png");
         });
         until(30, "(down on its knees)", () -> cut.get() >= 84);
@@ -3711,7 +3731,20 @@ final class BlackSpaceFoesTests {
             String[] chat = chatShown(mc);
             check("...what it said before under its own name, nothing struck through (" + chat[1] + ")", chat[0].contains("I am still here")
                     && chat[1].isEmpty());
+            var left = com.omori.omorimod.client.stranger.LastStandRenderer.drawnForTests();
+            check("...its eyes back on STRANGER: its head still clear of the tendrils (" + left[6] + " before it, " + left[7]
+                    + " bowed aside; of those round its hips " + left[10] + " before it, " + left[11] + " bowed aside; of its arches "
+                    + left[12] + " before it, " + left[13] + " bowed aside)",
+                    com.omori.omorimod.client.StrangerDuelClient.headSeen() != null && left[6] == 0 && left[10] == 0 && left[12] == 0);
             screenshot("omoritest_last_after.png");
+        });
+        step(1, () -> {
+            fov[0] = mc.options.fov().get();
+            mc.options.fov().set(30);
+        });
+        step(3, () -> {
+            screenshot("omoritest_last_after_close.png");
+            mc.options.fov().set(fov[0]);
         });
         serverCheck(1, "...so the server has it too", player -> player.getDisplayName().getString().equals(player.getGameProfile().getName())
                 && com.omori.omorimod.classes.OmoriUnmask.heldForTests(player.getUUID()));
@@ -3730,8 +3763,20 @@ final class BlackSpaceFoesTests {
             var screen = com.omori.omorimod.client.LastStandClient.screenForTests();
             check("...the ceiling left broken, its red still on the room, less (open " + left[4] + ", light " + screen[1] + ")", left[4] >= 1
                     && screen[1] > 0.3F && screen[1] < 0.6F);
+        });
+        until(500, "(a dead leaf out of the break, in the room)", () -> com.omori.omorimod.client.stranger.LastStandRenderer.drawnForTests()[9] >= 1);
+        step(30, () -> {
+            var left = com.omori.omorimod.client.stranger.LastStandRenderer.drawnForTests();
+            check("...dead leaves in the void, and come out of the break into the room (" + left[8] + " seen beyond, " + left[9]
+                    + " out)", left[8] >= 1 && left[9] >= 1);
             screenshot("omoritest_last_break_below.png");
         });
+        // (The same from two steps aside: what is beyond the break moved against its rim.)
+        serverCheck(1, "(two blocks aside)", player -> {
+            viewOf(player, 6.0, 4.5, 0.2, -52);
+            return true;
+        });
+        step(8, () -> screenshot("omoritest_last_break_below_aside.png"));
         serverCheck(1, "(from a corner)", player -> {
             viewOf(player, 8.5, 8.5, 0.5, -24);
             return true;
@@ -3742,6 +3787,34 @@ final class BlackSpaceFoesTests {
             return true;
         });
         step(12, () -> screenshot("omoritest_last_break_high.png"));
+        // (STRANGER itself from near, before it and from each side: its head clear of its SOMETHING's tendrils.)
+        double[][] near = {{0, 3.4}, {1.9, 2.8}, {-1.9, 2.8}, {3.3, 0.7}, {0.6, 6.5}};
+        String[] named = {"front", "left", "right", "side", "far"};
+        for (int i = 0; i < near.length; i++) {
+            double[] from = near[i];
+            String name = named[i];
+            serverCheck(1, "(STRANGER from near: " + name + ")", player -> {
+                viewOf(player, from[0], from[1], 0, 10);
+                var stranger = ChurchStranger.standing();
+                LOGGER.info("[OMORITEST] STRANGER turned {} (its body {}), seen from {}", stranger.getYRot(), stranger.yBodyRot,
+                        player.position().subtract(stranger.position()));
+                return true;
+            });
+            step(14, () -> {
+                var seen = com.omori.omorimod.client.stranger.LastStandRenderer.drawnForTests();
+                check("...from there (" + name + ") none of the tendrils before its head (" + seen[6] + " before it, " + seen[7]
+                        + " bowed aside; of its own SOMETHING's " + seen[10] + " before it, " + seen[11] + " bowed aside; of its arches "
+                        + seen[12] + " before it, " + seen[13] + " bowed aside)",
+                        com.omori.omorimod.client.StrangerDuelClient.headSeen() != null && seen[6] == 0 && seen[10] == 0 && seen[12] == 0);
+                screenshot("omoritest_last_near_" + name + ".png");
+                fov[0] = mc.options.fov().get();
+                mc.options.fov().set(34);
+            });
+            step(3, () -> {
+                screenshot("omoritest_last_near_" + name + "_close.png");
+                mc.options.fov().set(fov[0]);
+            });
+        }
         step(1, () -> mc.options.hideGui = false);
         serverCheck(1, "(on its own feet again)", player -> {
             player.setGameMode(net.minecraft.world.level.GameType.SURVIVAL);

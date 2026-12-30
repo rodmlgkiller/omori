@@ -245,8 +245,11 @@ public final class StrangerDuelClient {
     private static int flagsId = -1, flags;
     private static int wrapStart = -100000;
     /** Where its right eye is in the world (its layers say each frame), when last seen; where its broken head bleeds from. */
-    private static Vec3 eyeAt = Vec3.ZERO, dripAt = Vec3.ZERO;
-    private static int eyeSeen = -1000, dripSeen = -1000;
+    private static Vec3 eyeAt = Vec3.ZERO, dripAt = Vec3.ZERO, headAt = Vec3.ZERO;
+    /** Where its SOMETHING's back was last drawn in the world (null: not since the fight was begun again). */
+    @Nullable
+    private static Vec3 backAt;
+    private static int eyeSeen = -1000, dripSeen = -1000, headSeen = -1000;
     /** Where the eye was on the screen as it went black (of its width and height). */
     private static float eyeX = 0.5F, eyeY = 0.4F;
     /** For tests: black drops of its broken head so far. */
@@ -1569,7 +1572,8 @@ public final class StrangerDuelClient {
         flagsId = -1;
         flags = 0;
         wrapStart = -100000;
-        leapStart = eyeSeen = dripSeen = -1000;
+        leapStart = eyeSeen = dripSeen = headSeen = -1000;
+        backAt = null;
         ownView(Minecraft.getInstance(), false);
         if (chasing) {
             chasing = false;
@@ -1656,6 +1660,32 @@ public final class StrangerDuelClient {
     public static void eyeAt(Vec3 at) {
         eyeAt = at;
         eyeSeen = ticks;
+    }
+
+    /** Where the middle of its head is in the world, this frame. */
+    public static void headAt(Vec3 at) {
+        headAt = at;
+        headSeen = ticks;
+    }
+
+    /** Where the middle of its head was last drawn in the world; null if it has not been of late. */
+    @Nullable
+    public static Vec3 headSeen() {
+        return ticks - headSeen <= 3 ? headAt : null;
+    }
+
+    /** Where the back of its SOMETHING is in the world, this frame. */
+    public static void backAt(Vec3 at) {
+        backAt = at;
+    }
+
+    /**
+     * Where the back of its SOMETHING was last drawn in the world (it is not drawn while STRANGER is out of sight: where
+     * it was then holds, as it does not go from there); null: not since the fight was begun again.
+     */
+    @Nullable
+    public static Vec3 backSeen() {
+        return backAt;
     }
 
     /** Where its broken head bleeds from in the world, this frame. */

@@ -30,6 +30,15 @@ final class BasilSomethingModel {
     int limb, limbDark, limbTip;
     /** What is being drawn: its cubes, then the pieces of the drawing (one buffer at a time: taking one ends the other). */
     VertexConsumer cubes, sprites;
+    /**
+     * What none of its tendrils is to be before, for whoever looks (null: nothing): their eyes and what they are to see,
+     * both laid as its sticks are (pixels from the middle of the hips, y up); how far round the middle of that is kept
+     * clear of them for those eyes, how near it any may come at all; and whether its branches keep to that too.
+     */
+    @javax.annotation.Nullable
+    Vector3f eye, seen;
+    float round, near;
+    boolean keeps;
 
     /** To draw at {@code time} (ticks). */
     BasilSomethingModel(PoseStack pose, float time) {
@@ -80,6 +89,42 @@ final class BasilSomethingModel {
     }
 
 
+    /**
+     * How clear of what is to be seen a tendril along {@code way} is (pixels, as at it; under 0: some of it is before it
+     * for those eyes, or closer beside it than {@code round}, or nearer it than {@code near} whoever looks): as wide as
+     * it is and as far as it writhes.
+     */
+    float clearOf(float[][] way, float thick, float round, float near) {
+        float least = Float.MAX_VALUE;
+        if (eye == null || seen == null) {
+            return least;
+        }
+        Vector3f sight = new Vector3f(seen).sub(eye);
+        float far = sight.length();
+        if (far < 1e-3F) {
+            return least;
+        }
+        sight.div(far);
+        for (int i = 1; i <= PARTS * 2; i++) {
+            float u = i / (PARTS * 2F);
+            if (u > reach) {
+                break;
+            }
+            Vector3f at = along(way, u);
+            at.y = Math.max(roof, Math.min(at.y, ground));
+            at.set(at.x - MIDDLE, FOOT - at.y, at.z);
+            float half = thick * (1 - 0.78F * u) / 2 + 2 + 9 * u * u;
+            least = Math.min(least, at.distance(seen) - half - near);
+            at.sub(eye);
+            float along = at.dot(sight);
+            if (along > 0.02F * far && along < far) {
+                float off = at.sub(sight.x * along, sight.y * along, sight.z * along).length();
+                least = Math.min(least, (off - half) * far / along - round);
+            }
+        }
+        return least;
+    }
+
     /** A short branch off {@code at}, going on the way {@code dir} but turned aside, {@code share} as long as the way. */
     private void fork(Vector3f at, Vector3f dir, float[][] way, float thick, int seed, float share) {
         Vector3f root = along(way, 0), end = along(way, 1);
@@ -90,7 +135,13 @@ final class BasilSomethingModel {
         float turn = (hash(seed, 1) - 0.5F) * 1.6F, lift = (hash(seed, 2) - 0.5F) * 1.2F;
         Vector3f to = new Vector3f(d).add(side.mul(turn)).add(up.mul(lift)).normalize().mul(length);
         float[][] branch = {{at.x, at.y, at.z}, {at.x + to.x * 0.5F + side.x * 0.1F * length, at.y + to.y * 0.5F, at.z + to.z * 0.5F}, {at.x + to.x, at.y + to.y, at.z + to.z}};
+        float all = reach;
+        if (keeps) {
+            // (None of it before what is to be seen: all the shorter the nearer it would come to that.)
+            reach = all * Math.max(0, Math.min(1, clearOf(branch, thick * 0.8F, round, near) / 6));
+        }
         tendril(branch, thick * 0.8F, seed, false);
+        reach = all;
     }
 
     /** How far a point {@code u} of the way along a tendril is moved now, on each axis: more the farther out. */

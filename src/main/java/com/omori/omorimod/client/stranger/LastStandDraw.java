@@ -99,6 +99,15 @@ final class LastStandDraw {
         quad(out, pose, a, ca, b, cb, c, cc, c, cc);
     }
 
+    /** A piece of a picture between three corners: where of the picture each is (0 to 1 across and down). */
+    static void textured(VertexConsumer out, PoseStack.Pose pose, Vec3 a, float ua, float va, Vec3 b, float ub, float vb, Vec3 c, float uc,
+                         float vc, int colour) {
+        vertex(out, pose, a, colour, ua, va);
+        vertex(out, pose, b, colour, ub, vb);
+        vertex(out, pose, c, colour, uc, vc);
+        vertex(out, pose, c, colour, uc, vc);
+    }
+
     private static void vertex(VertexConsumer out, PoseStack.Pose pose, Vec3 at, int colour, float u, float v) {
         out.addVertex(pose, (float) (at.x - eye.x), (float) (at.y - eye.y), (float) (at.z - eye.z)).setColor(colour).setUv(u, v)
                 .setOverlay(OverlayTexture.NO_OVERLAY).setLight(LightTexture.FULL_BRIGHT).setNormal(pose, 0, 1, 0);

@@ -3609,3 +3609,57 @@ Decided alone, to be confirmed:
   begins again).
 - The sounds were chosen unheard: glass breaking (the game's and BLACK SPACE's), "vulnerable.break", the SOMETHING's
   bite, engulf and creature sounds, rumbles, swishes, a firework's blast high for the snaps.
+
+## STRANGER's last stand: its head clear of the tendrils, a flat red void with dead leaves beyond the break, OMORI's own AFRAID face (2026-12-30)
+
+The user, with a picture (a dark room; its window's panes one flat red behind black bars, a boy's outline before it):
+"que los tentaculos de something se queden de manera que no tapen la cabeza de stranger para que el jugador la pueda ver
+en la cinematica y que a traves de la grieta se ve a un vacio rojo como un parallax como el que hay en esta imagen en el
+que habra ojas de arbol negras y secas en pequeñas cantidades callendo por dentro y saliendo de la grieta". And, while
+that was being done: "porcierto omori si tiene una cara de afraid la puedes encontrar aqui
+https://static.wikia.nocookie.net/omori/images/2/21/OMORI_AFRAID_%28UNUSED%29.gif/revision/latest?cb=20211217073636".
+
+- None of its SOMETHING's tendrils before STRANGER's head, of each kind of them there is:
+  - Those left stuck (`LastStandRenderer.stickOut`, `root`): all out of its SOMETHING's back as it is drawn
+    (`StrangerDuelClient.backSeen`: behind its hips, its head bowed forward well before them), up together as a trunk
+    (2.1 to 3.4 blocks) and only from high over it out and down to where each is stuck (those of the ceiling straight up
+    to it): none lies low about its body.
+  - And for whoever looks (each client for its own eyes, each tick from the third ring on: `LastStandRenderer.part`,
+    `clearOf`): one that still crosses between their eyes and its head (as it is, and as it will be once lifted to
+    them), or comes nearer it than half a block, is bowed aside by as little as clears it (0.6 of a block round its
+    middle, as seen), eased; one that no bow clears lets go and is drawn back in. Nor does any go through the eyes of
+    whoever looks.
+  - Those of the SOMETHING round its hips (`BasilSomethingRound.parted`, `BasilSomethingModel.clearOf`), only while its
+    last stand is on: the same, a limb bowed by up to 72 of its pixels or drawn in, its forks cut short.
+  - The arches it holds over STRANGER on its hands and knees (`LashRenderer`): in its last stand laid away from its head
+    (`LAST_ARCHES`: out over each flank and down beside its hips, and over its back, down behind it) instead of over its
+    shoulders and its head; bowed for whoever looks as the others, should one still cross.
+  - Not for one who looks along its body from behind (within 30 degrees of its line from head to hips): its own body
+    hides its head from there.
+- Beyond the break (`LastStandFracture`): one flat red (#C61100, the picture's), a backdrop behind the ceiling: no
+  facets, lights, streaks nor halo any more. The ceiling given a thickness (0.34 of a block) whose far inner wall shows
+  as one looks up aslant. The rim's bright line, the cracks round it, the shards and the white burst as they were.
+- Dead leaves in it (the mod's own dry leaf, drawn black): each falls from 7 blocks beyond the ceiling, turning and
+  swaying, seen only through the break while beyond it (ten to fifteen at once); one in a few comes down through it whole
+  (one every three seconds or so), on down through the room, to lie on the boards 3.5 s and be gone. 0.8 to 1.3 blocks
+  across in the void (to be seen from the boards), smaller as they come down (36 % of that on the boards).
+- OMORI's AFRAID face: its own, which the game has and never shows (the wiki's "OMORI AFRAID (UNUSED)"): row 7 of
+  `01_OMORI_BATTLE.png`, cut by `tools/LastStandArt.java` into `textures/battle/omori_afraid.png`. It was the face of its
+  second chance on the AFRAID background. Its portrait's face too whenever it is AFRAID (the mod's OMORI cannot be,
+  `EmotionUtil.canFeel`: this cutscene is where it is seen).
+- Downloads: none. The face is in the sheet fetched from OmoriSource for the round before; the wiki's picture (106x106)
+  was only looked at in the browser, to find which row it is.
+- Tests: church_stranger_last (its head clear of every kind of tendril from OMORI's eyes at its line and after the
+  cutscene, and from five places near it; the leaves beyond the break and out of it; the face), church_stranger_drained
+  (its arches over it as ever outside its last stand).
+
+Decided alone, to be confirmed:
+
+- In its last stand the arches of its shelter stand at its flanks and behind it, no longer over it.
+- A tendril that would cross before its head bows aside for whoever looks: two players see them part each for their
+  own eyes.
+- All that was within the break before (facets, lights, streaks, halo) is gone for the flat red.
+- The leaves: how many, their size (large in the void, small in the room), that they lie 3.5 s; no sound of theirs.
+  The dry air's own leaves of its second phase, orange, still drift about the stage as before.
+- OMORI's AFRAID face for any AFRAID portrait of OMORI's, not only this cutscene's; STRESSED OUT, which OMORI has no
+  face for, keeps the neutral one.

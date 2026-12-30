@@ -114,6 +114,7 @@ public final class StrangerWounds {
             pose.pushPose();
             getParentModel().head.translateAndRotate(pose);
             StrangerDuelClient.eyeAt(world(pose, -1.5F, -3, -4));
+            StrangerDuelClient.headAt(world(pose, 0, -4, 0));
             if (broken) {
                 headAt = net.minecraft.Util.getMillis();
                 StrangerDuelClient.dripAt(world(pose, -1.8F, -1.5F, -4.2F));
@@ -136,7 +137,12 @@ public final class StrangerWounds {
                 pose.mulPose(Axis.XP.rotationDegrees(180));
                 float scale = BasilSomethingRound.SCALE * size / 16;
                 pose.scale(scale, scale, scale);
-                BasilSomethingRound.draw(buffers, pose, time, wrapped, (stoop[1] - 1.5F * low) / size);
+                // (Its back: what it leaves stuck in the room in its last stand comes out of there. And in that stand
+                // none of its own tendrils before STRANGER's head, for whoever looks.)
+                StrangerDuelClient.backAt(place(pose, BasilSomethingRound.BACK_X, BasilSomethingRound.BACK_Y, BasilSomethingRound.BACK_Z));
+                Vec3 head = LastStandClient.attackAt() >= 0 && LastStandClient.stranger() == player.getId() ? StrangerDuelClient.headSeen() : null;
+                BasilSomethingRound.draw(buffers, pose, time, wrapped, (stoop[1] - 1.5F * low) / size,
+                        head == null ? null : head.subtract(Minecraft.getInstance().gameRenderer.getMainCamera().getPosition()).toVector3f());
 
                 pose.popPose();
             }
@@ -144,7 +150,12 @@ public final class StrangerWounds {
     }
 
     private static Vec3 world(PoseStack pose, float x, float y, float z) {
-        Vector4f at = pose.last().pose().transform(new Vector4f(x / 16, y / 16, z / 16, 1));
+        return place(pose, x / 16, y / 16, z / 16);
+    }
+
+    /** A point of the pose's own units in the world. */
+    private static Vec3 place(PoseStack pose, float x, float y, float z) {
+        Vector4f at = pose.last().pose().transform(new Vector4f(x, y, z, 1));
         return Minecraft.getInstance().gameRenderer.getMainCamera().getPosition().add(at.x, at.y, at.z);
     }
 

@@ -65,6 +65,12 @@ public final class EmotionPortraitLayer {
     private static final ResourceLocation EXTRA_BACKS = OmoriSprites.rl("textures/battle/faceset_extra.png");
     /** SUNNY's AFRAID and STRESSED OUT (tools/LastStandArt.java), STRANGER's last stand's. */
     private static final ResourceLocation SUNNY_FACES = OmoriSprites.rl("textures/battle/sunny_faces.png");
+    /**
+     * OMORI's own AFRAID: a face the game has and never shows (the user, 2026-12-30: "omori si tiene una cara de afraid"),
+     * row 7 of its battle faces (tools/LastStandArt.java). That stand's, and its portrait's whenever it is AFRAID (the
+     * OMORI of the mod cannot be, EmotionUtil.canFeel: that stand is where it is seen).
+     */
+    private static final ResourceLocation OMORI_AFRAID = OmoriSprites.rl("textures/battle/omori_afraid.png");
     /** For tests: the face drawn last (as {@code extra} of {@link #draw}). */
     private static int drawnExtra = -1;
     /** The PLOT ARMOR badge's gap to the frame. */
@@ -119,7 +125,7 @@ public final class EmotionPortraitLayer {
 
     /**
      * The portrait at the screen's bottom left: {@code emotion}'s, hurt or not, OMORI's {@code extra} face (-1: none; 0
-     * "did not succumb", 1 TOAST, 2 AFRAID; 3, 4: SUNNY's AFRAID and STRESSED OUT), that
+     * "did not succumb", 1 TOAST, 2 its own AFRAID; 3, 4: SUNNY's AFRAID and STRESSED OUT), that
      * HEART and JUICE, the skills of {@code entityId} played over its face. {@code own}: the player's own (its PLOT ARMOR's
      * badge, its damage props too); else someone else's, as TV GIRL's TV shows it (TvStreamScreen).
      */
@@ -152,10 +158,11 @@ public final class EmotionPortraitLayer {
             graphics.blit(EMOTIONS, WINDOW_X, WINDOW_Y,
                     BG_COLUMN_U[sprites.bgColumn()] + BG_INSET_U, BG_ROW_V[sprites.bgRow()] + BG_INSET_V,
                     WINDOW_W, WINDOW_H, EMOTIONS_W, EMOTIONS_H);
-            if (extra >= 2) {
-                ResourceLocation faces = extra == 2 ? EXTRA_FACES : SUNNY_FACES;
-                int row = extra == 2 ? 0 : extra - 3;
-                graphics.blit(faces, WINDOW_X, WINDOW_Y, animationFrame * 106 + FACE_INSET_U, row * 106 + FACE_INSET_V,
+            if (extra == 2 || extra < 0 && !hurt && emotion == Emotion.AFRAID) {
+                // (Its own AFRAID face: STRANGER's last stand's, and whenever it is AFRAID.)
+                graphics.blit(OMORI_AFRAID, WINDOW_X, WINDOW_Y, animationFrame * 106 + FACE_INSET_U, FACE_INSET_V, WINDOW_W, WINDOW_H, 318, 106);
+            } else if (extra >= 3) {
+                graphics.blit(SUNNY_FACES, WINDOW_X, WINDOW_Y, animationFrame * 106 + FACE_INSET_U, (extra - 3) * 106 + FACE_INSET_V,
                         WINDOW_W, WINDOW_H, 318, 212);
             } else {
                 graphics.blit(FACES, WINDOW_X, WINDOW_Y,
@@ -214,7 +221,8 @@ public final class EmotionPortraitLayer {
                 case ANGRY -> new Sprites(new Face(1, 2), 3, 0, 598, 379, 51, 14);
                 case ENRAGED -> new Sprites(new Face(1, 3), 3, 1, 588, 403, 73, 14);
                 case FURIOUS -> new Sprites(new Face(1, 4), 3, 2, 591, 424, 65, 16);
-                // omori.png has no afraid / stressed out faces: use the neutral one.
+                // omori.png has no afraid / stressed out faces: AFRAID's is drawn from its own sheet (OMORI_AFRAID,
+                // in draw); STRESSED OUT, which OMORI has no face for, keeps the neutral one.
                 case AFRAID -> new Sprites(new Face(0, 0), 4, 0, 486, 329, 69, 16);
                 case STRESSED_OUT -> new Sprites(new Face(0, 0), 4, 1, 477, 352, 90, 15);
             };

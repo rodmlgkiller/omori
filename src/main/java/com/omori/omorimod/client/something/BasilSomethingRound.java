@@ -75,9 +75,34 @@ public final class BasilSomethingRound {
             {-12, 18, -32, -20, 44, -40, -30, 72, -38, 10}, {12, 20, -30, 24, 46, -42, 30, 80, -44, 11},
             {-36, -18, 2, -44, -32, 24, -58, -35, 50, 10}, {30, -20, 0, 38, -32, 26, 54, -35, 54, 10}};
 
+    /** Its back, in its lumps: where what it leaves stuck in the room in STRANGER's last stand comes out of it. */
+    public static final float BACK_X = 0, BACK_Y = 12, BACK_Z = -24;
+    /** From how straight behind its body that hides STRANGER's head (the cosine of 30 degrees off its line from head to hips). */
+    public static final float BEHIND = 0.87F;
+    /**
+     * In that stand, for whoever looks: how far round the middle of STRANGER's head none of its tendrils is (blocks: its
+     * head and a little more), how near that any comes at all, and its head alone (for tests).
+     */
+    private static final float ROUND = 0.5F, NEAR = 0.42F, HEAD = 0.38F;
+    /** How far aside a tendril is bowed for that at most, and by what steps it is tried (pixels). */
+    private static final float MOST = 72, STEP = 4;
+    /**
+     * Each tendril's bow aside now (pixels: to the right of the sight or, under 0, to its left) and how far it is drawn
+     * in (0 to 1); the time they were last told at (NaN: not).
+     */
+    private static final float[] PART = new float[WAYS.length], DRAWN_IN = new float[WAYS.length];
+    private static float partedAt = Float.NaN;
+    /** For tests: of its tendrils as last drawn so, how many were before that head, how many bowed aside or drawn in. */
+    private static int coveringDrawn, partedDrawn;
+    private static long partedDrawnAt;
+
     private final BasilSomethingModel model;
     private final PoseStack pose;
     private final float time, grown;
+    /** What none of its tendrils is to be before for whoever looks (from the camera, as the pose is; null: nothing). */
+    @javax.annotation.Nullable
+    private Vector3f keep;
+    private final Vector3f aside = new Vector3f(1, 0, 0);
 
     private BasilSomethingRound(PoseStack pose, float time, float grown) {
         this.model = new BasilSomethingModel(pose, time);
@@ -100,15 +125,50 @@ public final class BasilSomethingRound {
 
     /** ...with the floor under hips only {@code hips} of STRANGER's pixels high (down on its knees): its tendrils on it. */
     public static void draw(MultiBufferSource buffers, PoseStack pose, float time, float grown, float hips) {
+        draw(buffers, pose, time, grown, hips, null);
+    }
+
+    /**
+     * ...and with none of its tendrils before {@code seen} for whoever looks (where that is from the camera, as the pose
+     * is; null: no matter): STRANGER's head in its last stand (the user, 2026-12-30: "que los tentaculos de something se
+     * queden de manera que no tapen la cabeza de stranger para que el jugador la pueda ver en la cinematica"). One that
+     * would be is bowed aside by as little as clears it; one that no bow clears is drawn in.
+     */
+    public static void draw(MultiBufferSource buffers, PoseStack pose, float time, float grown, float hips,
+                            @javax.annotation.Nullable Vector3f seen) {
         BasilSomethingRound round = new BasilSomethingRound(pose, time, grown);
         round.model.ground = FOOT + hips / SCALE - 2;
+        round.keep = seen;
         round.draw(buffers);
+    }
+
+    /** For tests: of its tendrils as last drawn in that stand, how many were before STRANGER's head, how many bowed aside or drawn in (-1: not drawn so). */
+    public static int[] partedForTests() {
+        return net.minecraft.Util.getMillis() - partedDrawnAt < 250 ? new int[]{coveringDrawn, partedDrawn} : new int[]{-1, -1};
     }
 
     private void draw(MultiBufferSource buffers) {
         pose.pushPose();
         float breath = 1 + 0.015F * (float) Math.sin(time * 0.045F);
         pose.scale(breath, breath, breath);
+        if (keep != null) {
+            // (Their eyes are where the pose is from. Both into its own pixels; across their sight, level.)
+            org.joml.Matrix4f in = new org.joml.Matrix4f(pose.last().pose()).invert();
+            float pixel = Math.max(1e-5F, pose.last().pose().transformDirection(new Vector3f(1, 0, 0)).length());
+            model.eye = in.transformPosition(new Vector3f());
+            model.seen = in.transformPosition(new Vector3f(keep));
+            model.round = ROUND / pixel;
+            model.near = NEAR / pixel;
+            // (Looking along STRANGER's body from behind, that hides its head: nothing to part for.)
+            Vector3f toEye = new Vector3f(model.eye).sub(model.seen);
+            float along = toEye.length() * model.seen.length();
+            model.keeps = along < 1e-4F || -toEye.dot(model.seen) / along < BEHIND;
+            aside.set(model.seen).sub(model.eye).cross(0, 1, 0);
+            if (aside.lengthSquared() < 1e-4F) {
+                aside.set(1, 0, 0);
+            }
+            aside.normalize();
+        }
         // (All its cubes first, then the pieces of the drawing: taking a buffer ends the one before.)
         model.cubes = buffers.getBuffer(com.omori.omorimod.client.Cubes.type());
         tendrils();
@@ -174,6 +234,18 @@ public final class BasilSomethingRound {
     private void tendrils() {
         // (Onto their knots once out of the body.)
         float onto = ease((grown - 0.4F) / 0.6F);
+        boolean parting = model.seen != null;
+        float gone = 0;
+        if (parting) {
+            gone = Float.isNaN(partedAt) || time < partedAt ? 3 : Math.min(3, time - partedAt);
+            partedAt = time;
+            coveringDrawn = partedDrawn = 0;
+            partedDrawnAt = net.minecraft.Util.getMillis();
+        } else if (!Float.isNaN(partedAt)) {
+            partedAt = Float.NaN;
+            java.util.Arrays.fill(PART, 0);
+            java.util.Arrays.fill(DRAWN_IN, 0);
+        }
         for (int l = 0; l < WAYS.length; l++) {
             float[] w = WAYS[l];
             // Each at its own moment, from its own place inside the torso: bursting out fast, settling, thrashing until all out.
@@ -190,8 +262,63 @@ public final class BasilSomethingRound {
                     point(rootX + (w[3] - w[0]) * size, rootY + (w[4] - w[1]) * size + thrash, rootZ + (w[5] - w[2]) * size),
                     point(rootX + (w[6] - w[0]) * size, rootY + (w[7] - w[1]) * size - thrash, rootZ + (w[8] - w[2]) * size + thrash)};
             model.reach = out;
-            model.tendril(way, w[9] * (0.6F + 0.4F * out), l * 7 + 3, true);
+            float thick = w[9] * (0.6F + 0.4F * out);
+            if (parting) {
+                way = parted(l, way, thick, gone);
+            }
+            model.tendril(way, thick, l * 7 + 3, true);
         }
+    }
+
+    /**
+     * A tendril's way with none of it before what is to be seen, for whoever looks: bowed aside by as little as clears
+     * it (to the side it is on already, unless the other takes much less), getting there in a few ticks; drawn in for
+     * as long as no bow of it does.
+     */
+    private float[][] parted(int l, float[][] way, float thick, float gone) {
+        float to = 0;
+        boolean in = false;
+        if (model.keeps && model.clearOf(way, thick, model.round, model.near) < 0) {
+            Vector3f end = new Vector3f(way[2][0] - MIDDLE, FOOT - way[2][1], way[2][2]).sub(model.eye);
+            float own = PART[l] != 0 ? Math.signum(PART[l]) : end.dot(aside) < 0 ? -1 : 1, best = Float.NaN;
+            for (int turn = 0; turn < 2; turn++) {
+                float sign = turn == 0 ? own : -own;
+                for (float far = STEP; far <= MOST; far += STEP) {
+                    if (model.clearOf(bent(way, sign * far), thick, model.round, model.near) >= 0) {
+                        if (Float.isNaN(best) || far < Math.abs(best) - 5 * STEP) {
+                            best = sign * far;
+                        }
+                        break;
+                    }
+                }
+            }
+            in = Float.isNaN(best);
+            to = in ? PART[l] : best;
+        }
+        PART[l] += (to - PART[l]) * (1 - (float) Math.pow(0.6, gone));
+        if (Math.abs(to - PART[l]) < 0.4F) {
+            PART[l] = to;
+        }
+        DRAWN_IN[l] = Math.max(0, Math.min(1, DRAWN_IN[l] + (in ? 0.14F : -0.07F) * gone));
+        float[][] now = bent(way, PART[l]);
+        model.reach *= 1 - ease(DRAWN_IN[l]);
+        if (Math.abs(PART[l]) > 1 || DRAWN_IN[l] > 0.05F) {
+            partedDrawn++;
+        }
+        if (model.keeps && model.reach > 0.02F && model.clearOf(now, thick, model.round * HEAD / ROUND, 0) < 0) {
+            coveringDrawn++;
+        }
+        return now;
+    }
+
+    /** That way bowed {@code by} pixels across the sight: not at its root, all of it at its end. */
+    private float[][] bent(float[][] way, float by) {
+        float[][] out = new float[way.length][];
+        for (int i = 0; i < way.length; i++) {
+            float k = i == 0 ? 0 : i == way.length - 1 ? by : 0.6F * by;
+            out[i] = new float[]{way[i][0] + aside.x * k, way[i][1] - aside.y * k, way[i][2] + aside.z * k};
+        }
+        return out;
     }
 
     private void mass() {

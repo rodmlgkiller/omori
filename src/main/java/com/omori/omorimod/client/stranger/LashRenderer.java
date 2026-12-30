@@ -77,10 +77,31 @@ public final class LashRenderer {
             {{-0.3, 0.15, 0.15}, {0.0, 0.9, 0.45}, {0.7, 0.9, 0.62}, {1.15, -0.4, 0.7}},
             {{-0.3, 0.15, -0.15}, {-0.1, 0.95, -0.5}, {0.6, 0.95, -0.68}, {1.05, -0.4, -0.8}},
             {{-0.3, 0.2, 0.0}, {0.0, 1.15, 0.08}, {0.95, 1.1, -0.05}, {1.5, -0.4, -0.22}}};
+    /**
+     * ...and as they are laid in its last stand, where its head is to be seen (the user, 2026-12-30: "que los tentaculos
+     * de something se queden de manera que no tapen la cabeza de stranger para que el jugador la pueda ver en la
+     * cinematica"): none of them over its head or its shoulders, nor before it. Out over each flank and down to the
+     * floor beside its hips, and over its back, down behind it.
+     */
+    private static final double[][][] LAST_ARCHES = {
+            {{-0.3, 0.15, 0.15}, {-0.25, 1.0, 0.65}, {-0.1, 0.85, 1.3}, {0.0, -0.4, 1.65}},
+            {{-0.3, 0.15, -0.15}, {-0.3, 1.05, -0.7}, {-0.2, 0.9, -1.35}, {-0.1, -0.4, -1.75}},
+            {{-0.3, 0.2, 0.0}, {-0.8, 1.15, 0.1}, {-1.4, 0.95, -0.05}, {-1.8, -0.4, -0.2}}};
+    /** How much they are laid as in its last stand (0: over it as ever, 1: clear of its head). */
+    private static float archLast;
 
     /** Blocks its hips are over the floor, on its hands and knees; thickness at the root of an arch; ticks out, in. */
     private static final double LOW = 0.37;
     private static final float ARCH_THICK = 9, ARCH_OUT = 14, ARCH_IN = 10;
+    /**
+     * In its last stand: each arch's bow aside from before STRANGER's head for whoever looks (blocks: to the right of
+     * their sight or, under 0, to its left) and how far it is drawn in (0 to 1); across what sight; when they were told.
+     */
+    private static final float[] ARCH_ASIDE = new float[ARCHES.length], ARCH_DRAWN_IN = new float[ARCHES.length];
+    private static Vec3 archSide = new Vec3(1, 0, 0);
+    private static float archesTold = Float.NaN;
+    /** For tests: of the arches drawn last, how many were before its head, how many bowed aside or drawn in for it. */
+    private static int archesBefore, archesParted;
 
     /** For tests: how many arches were drawn last, and when. */
     private static int drawnArches;
@@ -114,6 +135,16 @@ public final class LashRenderer {
     /** Its tendrils up over that STRANGER now, down on its hands and knees. */
     public static void shelter(int stranger) {
         SHELTERS.put(stranger, new Shelter(StrangerDuelClient.time(0)));
+        // (They come out as they are to stand; none bowed yet.)
+        archLast = last(stranger) ? 1 : 0;
+        java.util.Arrays.fill(ARCH_ASIDE, 0);
+        java.util.Arrays.fill(ARCH_DRAWN_IN, 0);
+        archesTold = Float.NaN;
+    }
+
+    /** Whether that STRANGER is at its last stand. */
+    private static boolean last(int stranger) {
+        return com.omori.omorimod.client.LastStandClient.attackAt() >= 0 && com.omori.omorimod.client.LastStandClient.stranger() == stranger;
     }
 
     /** ...drawn back: it is getting up. */
@@ -127,6 +158,11 @@ public final class LashRenderer {
     /** For tests: how many arches of its shelter were drawn just now. */
     public static int archesForTests() {
         return net.minecraft.Util.getMillis() - archesAt < 250 ? drawnArches : 0;
+    }
+
+    /** For tests: of the arches of its shelter drawn just now, how many are before its head, how many bowed aside or drawn in for it. */
+    public static int[] archesPartedForTests() {
+        return net.minecraft.Util.getMillis() - archesAt < 250 ? new int[]{archesBefore, archesParted} : new int[]{0, 0};
     }
 
     public static float reachForTests() {
@@ -203,7 +239,26 @@ public final class LashRenderer {
                 ? Mth.rotLerp(partial, living.yBodyRotO, living.yBodyRot) : stranger.getYRot();
         Vec3 f = Vec3.directionFromRotation(0, yaw), u = new Vec3(0, 1, 0), r = f.cross(u);
         float back = shelter.end < 0 ? 1 : 1 - ease((now - shelter.end) / ARCH_IN);
-        int drawn = 0;
+        int drawn = 0, before = 0, parted = 0;
+        // In its last stand none of them before its head, for whoever looks: they are laid away from it (LAST_ARCHES),
+        // and one that would still cross between their eyes and it is bowed aside by as little as clears it, getting
+        // there in a few ticks; one that no bow clears is drawn in. (Not for one who looks along its body from behind:
+        // that hides its head.)
+        boolean last = last(stranger.getId());
+        Vec3 head = last ? StrangerDuelClient.headSeen() : null;
+        float gone = Float.isNaN(archesTold) || now < archesTold ? 3 : Math.min(3, now - archesTold), thick = ARCH_THICK * PIXEL;
+        archesTold = now;
+        archLast = Mth.clamp(archLast + (last ? 0.1F : -0.1F) * gone, 0, 1);
+        float laid = ease(archLast);
+        boolean parting = false;
+        if (head != null && !LastStandRenderer.hidden(camera, head, hips)) {
+            Vec3 flat = head.subtract(camera).multiply(1, 0, 1);
+            if (flat.lengthSqr() > 0.04) {
+                archSide = new Vec3(-flat.z, 0, flat.x).normalize();
+                parting = true;
+            }
+        }
+        Vec3[] heads = head == null ? new Vec3[0] : new Vec3[]{head};
         pose.pushPose();
         pose.translate(hips.x - camera.x, hips.y - camera.y, hips.z - camera.z);
         pose.scale(PIXEL, PIXEL, PIXEL);
@@ -212,20 +267,73 @@ public final class LashRenderer {
             if (reach <= 0) {
                 continue;
             }
-            float[][] way = new float[ARCHES[i].length][];
+            Vec3[] way = new Vec3[ARCHES[i].length];
             for (int k = 0; k < way.length; k++) {
-                double[] p = ARCHES[i][k];
+                double[] over = ARCHES[i][k], away = LAST_ARCHES[i][k];
                 // (Its middle swaying, breathing; its root and its tip where they are.)
                 double sway = k == 1 || k == 2 ? 0.05 : 0;
-                way[k] = pixels(at(f, u, r, p[0] + sway * Math.sin(now * 0.09 + i * 2.1 + k),
-                        p[1] + sway * Math.sin(now * 0.13 + i * 1.3 + k * 2), p[2] + sway * Math.sin(now * 0.11 + i * 0.7 + k)));
+                way[k] = at(f, u, r, Mth.lerp(laid, over[0], away[0]) + sway * Math.sin(now * 0.09 + i * 2.1 + k),
+                        Mth.lerp(laid, over[1], away[1]) + sway * Math.sin(now * 0.13 + i * 1.3 + k * 2),
+                        Mth.lerp(laid, over[2], away[2]) + sway * Math.sin(now * 0.11 + i * 0.7 + k));
             }
-            BasilSomethingRound.lash(buffers, pose, now + i * 9, way, ARCH_THICK, reach);
+            float to = 0;
+            boolean in = false;
+            if (parting && LastStandRenderer.clearOf(way, hips, thick, 1, camera, heads, LastStandRenderer.CLEAR, LastStandRenderer.NEAR, false) < 0) {
+                float own = ARCH_ASIDE[i] != 0 ? Math.signum(ARCH_ASIDE[i])
+                        : way[way.length - 1].add(hips).subtract(camera).dot(archSide) < 0 ? -1 : 1, best = Float.NaN;
+                for (int turn = 0; turn < 2; turn++) {
+                    float sign = turn == 0 ? own : -own;
+                    for (float far = 0.1F; far <= 1.65F; far += 0.1F) {
+                        if (LastStandRenderer.clearOf(bent(way, sign * far), hips, thick, 1, camera, heads, LastStandRenderer.CLEAR,
+                                LastStandRenderer.NEAR, false) >= 0) {
+                            if (Float.isNaN(best) || far < Math.abs(best) - 0.5F) {
+                                best = sign * far;
+                            }
+                            break;
+                        }
+                    }
+                }
+                in = Float.isNaN(best);
+                to = in ? ARCH_ASIDE[i] : best;
+            }
+            ARCH_ASIDE[i] += (to - ARCH_ASIDE[i]) * (1 - (float) Math.pow(0.6, gone));
+            if (Math.abs(to - ARCH_ASIDE[i]) < 0.01F) {
+                ARCH_ASIDE[i] = to;
+            }
+            ARCH_DRAWN_IN[i] = Mth.clamp(ARCH_DRAWN_IN[i] + (in ? 0.14F : -0.07F) * gone, 0, 1);
+            way = bent(way, ARCH_ASIDE[i]);
+            reach *= 1 - ease(ARCH_DRAWN_IN[i]);
+            if (Math.abs(ARCH_ASIDE[i]) > 0.03F || ARCH_DRAWN_IN[i] > 0.05F) {
+                parted++;
+            }
+            if (reach <= 0.02F) {
+                continue;
+            }
+            if (parting && LastStandRenderer.clearOf(way, hips, thick, reach, camera, heads, LastStandRenderer.HEAD, LastStandRenderer.NEAR_HEAD,
+                    false) < 0) {
+                before++;
+            }
+            float[][] pixels = new float[way.length][];
+            for (int k = 0; k < way.length; k++) {
+                pixels[k] = pixels(way[k]);
+            }
+            BasilSomethingRound.lash(buffers, pose, now + i * 9, pixels, ARCH_THICK, reach);
             drawn++;
         }
         pose.popPose();
         drawnArches = drawn;
+        archesBefore = before;
+        archesParted = parted;
         archesAt = net.minecraft.Util.getMillis();
+    }
+
+    /** An arch's way bowed {@code by} blocks across that sight: not at its root, half of it at its first turn, all from there on. */
+    private static Vec3[] bent(Vec3[] way, float by) {
+        Vec3[] out = way.clone();
+        for (int k = 1; k < out.length; k++) {
+            out[k] = way[k].add(archSide.scale(k == 1 ? 0.5 * by : by));
+        }
+        return out;
     }
 
     /** How long it takes to rear up over STRANGER's head, {@code blow} ticks before its blow. */

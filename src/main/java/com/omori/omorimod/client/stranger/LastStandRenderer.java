@@ -76,7 +76,11 @@ public final class LastStandRenderer {
 
     private static final List<Chunk> CHUNKS = new ArrayList<>();
 
-    private record Stuck(Vec3 at, Vec3 normal, float from, Vec3 bend, float thick, int seed, int where) {
+    /**
+     * One of them: where it is stuck and the way that place faces; the tick of the attack it comes out at; the two places
+     * it goes by on its way there (blocks from its root); how thick; its own number; what it is stuck in.
+     */
+    private record Stuck(Vec3 at, Vec3 normal, float from, Vec3 first, Vec3 second, float thick, int seed, int where) {
     }
 
     private static final List<Stuck> STUCKS = new ArrayList<>();
@@ -85,16 +89,35 @@ public final class LastStandRenderer {
     private static final java.util.BitSet HIDING = new java.util.BitSet();
     private static long hidingFor = -1;
     private static int thudded = -99;
+    /**
+     * Each one's bow aside from before STRANGER's head, for whoever looks from here (blocks, to the right of their sight
+     * or, under 0, to its left), and how far it has let go and drawn back in (0 to 1); as they were a tick ago.
+     */
+    private static final float[] ASIDE = new float[STUCK], ASIDE_WAS = new float[STUCK], BACK = new float[STUCK], BACK_WAS = new float[STUCK];
+    /**
+     * Round the middle of its head, what is kept clear of them (blocks: its head and a little more); its head alone; how
+     * near the eyes of whoever looks one of them may come (they would see nothing but its inside); and how near its head
+     * any comes at all, whoever looks (and its head alone again).
+     */
+    static final double CLEAR = 0.6, HEAD = 0.45, EYES = 0.45, NEAR = 0.5, NEAR_HEAD = 0.38;
 
     /** For tests: what was drawn last: its rings, its whips, those stuck; how far the ceiling is cracked, and open (0 to 1). */
-    private static int ringsDrawn, whipsDrawn, stuckDrawn;
+    private static int ringsDrawn, whipsDrawn, stuckDrawn, coveringDrawn, asideDrawn;
     private static float crackedDrawn, openDrawn;
     private static long drawnAt;
 
-    /** For tests: rings, whips, tendrils stuck, how far cracked, how far open, pieces of the ceiling in the air. */
+    /**
+     * For tests: rings, whips, tendrils stuck, how far cracked, how far open, pieces of the ceiling in the air; of those
+     * stuck, how many are before STRANGER's head from here and how many are bowed aside or drawn back for it; the leaves
+     * seen beyond the break, and those come out of it; of the tendrils of the SOMETHING round its hips, how many are
+     * before its head and how many bowed aside or drawn in for it (-1: not drawn); the same of the arches it holds
+     * over STRANGER (LashRenderer).
+     */
     public static float[] drawnForTests() {
+        int[] own = com.omori.omorimod.client.something.BasilSomethingRound.partedForTests(), arches = LashRenderer.archesPartedForTests();
         return net.minecraft.Util.getMillis() - drawnAt < 250
-                ? new float[]{ringsDrawn, whipsDrawn, stuckDrawn, crackedDrawn, openDrawn, LastStandFracture.shards()} : new float[6];
+                ? new float[]{ringsDrawn, whipsDrawn, stuckDrawn, crackedDrawn, openDrawn, LastStandFracture.shards(), coveringDrawn, asideDrawn,
+                LastStandFracture.leavesBeyond(), LastStandFracture.leavesOut(), own[0], own[1], arches[0], arches[1]} : new float[14];
     }
 
     public static int chunksForTests() {
@@ -107,6 +130,10 @@ public final class LastStandRenderer {
         HIDING.clear();
         stuckFor = hidingFor = -1;
         thudded = -99;
+        java.util.Arrays.fill(ASIDE, 0);
+        java.util.Arrays.fill(ASIDE_WAS, 0);
+        java.util.Arrays.fill(BACK, 0);
+        java.util.Arrays.fill(BACK_WAS, 0);
         LastStandWhips.clear();
         LastStandFracture.clear();
     }
@@ -134,6 +161,7 @@ public final class LastStandRenderer {
             return;
         }
         LastStandWhips.tick(level, a);
+        part(mc, level, a);
         if (a >= StrangerLastStand.THIRD && a < StrangerLastStand.ENDS) {
             Vec3 min = LastStandClient.min(), max = LastStandClient.max();
             for (int i = 0; i < 3; i++) {
@@ -233,7 +261,7 @@ public final class LastStandRenderer {
             PoseStack pose = event.getPoseStack();
             whipsDrawn = a >= 0 ? LastStandWhips.draw(buffers, pose, camera, a) : 0;
             if (!lit) {
-                stuckDrawn = a >= 0 ? stuck(mc.level, buffers, pose, camera, a, t) : 0;
+                stuckDrawn = a >= 0 ? stuck(mc.level, buffers, pose, camera, a, t, partial) : 0;
                 rubble(buffers, pose, camera, partial);
                 crackedDrawn = openDrawn = 0;
             }
@@ -266,7 +294,7 @@ public final class LastStandRenderer {
         view.mul(event.getModelViewMatrix());
         RenderSystem.applyModelViewMatrix();
         PoseStack pose = new PoseStack();
-        stuckDrawn = stuck(mc.level, buffers, pose, camera, a, t);
+        stuckDrawn = stuck(mc.level, buffers, pose, camera, a, t, partial);
         rubble(buffers, pose, camera, partial);
         buffers.endBatch(Cubes.type());
         LastStandDraw.eye = camera;
@@ -425,12 +453,177 @@ public final class LastStandRenderer {
                 normal = Vec3.atLowerCornerOf(hit.getDirection().getNormal());
                 where = OTHER;
             }
-            Vec3 across = at.subtract(hips).cross(new Vec3(0, 1, 0));
-            across = across.lengthSqr() < 1e-4 ? new Vec3(1, 0, 0) : across.normalize();
-            Vec3 bend = across.scale((h3 - 0.5) * 2.6).add(0, where == CEILING ? 0 : 0.5 + h2 * 1.8, 0);
+            // Its way there: up out of STRANGER's back first, all of them together as a trunk over its hips, and only from
+            // high over it out and down to where it is stuck: none lies low about its body, nor before its head.
+            Vec3 tip = at.subtract(normal.scale(0.35)).subtract(root());
+            double far = Math.hypot(tip.x, tip.z);
+            Vec3 out = far < 1e-3 ? new Vec3(1, 0, 0) : new Vec3(tip.x / far, 0, tip.z / far), across = new Vec3(-out.z, 0, out.x);
+            double sway = h3 - 0.5;
+            Vec3 first, second;
+            if (where == CEILING || normal.y < -0.5) {
+                first = tip.scale(0.3).add(across.scale(sway * 1.5));
+                second = tip.scale(0.68).add(across.scale(sway * 1.0));
+            } else {
+                double rise = 2.1 + 1.3 * h2, high = where == FLOOR || normal.y > 0.5 ? 1.5 + 0.9 * hash(seed, i, 15)
+                        : Math.max(0, tip.y) * 0.62 + rise * 0.38 + 0.6;
+                first = out.scale(Math.min(0.16 * far, 0.7)).add(across.scale(sway * 0.7)).add(0, rise, 0);
+                second = out.scale(0.62 * far).add(across.scale(sway * 2.2)).add(0, high, 0);
+            }
             float from = StrangerLastStand.THIRD + 6 + (hash(seed, i, 14) * 0.4F + 0.6F * i / STUCK) * (StrangerLastStand.ENDS - StrangerLastStand.THIRD - 16);
-            STUCKS.add(new Stuck(at, normal, from, bend, 0.24F + h3 * 0.16F, i * 13 + 5, where));
+            STUCKS.add(new Stuck(at, normal, from, first, second, 0.24F + h3 * 0.16F, i * 13 + 5, where));
         }
+    }
+
+    /**
+     * Where they all come out of: its SOMETHING's back, behind STRANGER's hips as it is drawn (its head, bowed forward on
+     * its knees, is then well before them all); over its hips, if that has not been drawn.
+     */
+    private static Vec3 root() {
+        Vec3 hips = LastStandClient.center().add(0, LastStandWhips.HIPS, 0), back = com.omori.omorimod.client.StrangerDuelClient.backSeen();
+        return back != null && back.distanceToSqr(hips) < 2.25 ? back : hips;
+    }
+
+    /** One's way from its root (blocks from it), bowed aside by {@code bow}. */
+    private static Vec3[] way(Stuck s, Vec3 root, Vec3 bow) {
+        return new Vec3[]{Vec3.ZERO, s.first.add(bow.scale(0.6)), s.second.add(bow), s.at.subtract(s.normal.scale(0.35)).subtract(root)};
+    }
+
+    // ---------------------------------------------------------------- none of them before its head
+
+    /**
+     * Where the middle of STRANGER's head is for whoever looks from {@code eye}: as it is now and, if {@code raised}, as it
+     * will be once it lifts it and turns to them (so that nothing has to be moved as it does).
+     */
+    private static Vec3[] heads(Vec3 eye, boolean raised) {
+        Vec3 center = LastStandClient.center(), seen = com.omori.omorimod.client.StrangerDuelClient.headSeen();
+        Vec3 toward = eye.subtract(center).multiply(1, 0, 1);
+        toward = toward.lengthSqr() < 1e-4 ? new Vec3(0, 0, 1) : toward.normalize();
+        Vec3 lifted = center.add(toward.scale(0.62)).add(0, 1.0, 0);
+        return seen == null ? new Vec3[]{lifted} : raised ? new Vec3[]{seen, lifted} : new Vec3[]{seen};
+    }
+
+    /**
+     * Whether STRANGER's own body hides its head from those eyes: they look along it from behind, within 30 degrees of
+     * its line from its head to its hips. Nothing has to part for them.
+     */
+    static boolean hidden(Vec3 eye, Vec3 head, Vec3 hips) {
+        Vec3 toEye = eye.subtract(head), toHips = hips.subtract(head);
+        double far = toEye.length() * toHips.length();
+        return far > 1e-6 && toEye.dot(toHips) / far > com.omori.omorimod.client.something.BasilSomethingRound.BEHIND;
+    }
+
+    /** Across the sight from {@code eye} to STRANGER, level, to its right (null: right over or under it). */
+    @javax.annotation.Nullable
+    private static Vec3 aside(Vec3 eye) {
+        Vec3 flat = LastStandClient.center().subtract(eye).multiply(1, 0, 1);
+        return flat.lengthSqr() < 0.04 ? null : new Vec3(-flat.z, 0, flat.x).normalize();
+    }
+
+    /**
+     * How clear of those heads one of them is, going that way, for whoever looks from {@code eye} (blocks, as at the head;
+     * under 0: some of it is before a head, or closer beside it than {@code round}): each piece of it that is nearer than
+     * the head, as wide as it is and as far as it writhes. Not its first pieces, at STRANGER's own back. Nor does any
+     * of it come nearer a head than {@code near}, whoever looks. With {@code eyes}, also how clear it is of those eyes
+     * themselves (under 0: they would be within it, or all but).
+     */
+    static double clearOf(Vec3[] way, Vec3 root, float thick, float reach, Vec3 eye, Vec3[] heads, double round, double near,
+                                  boolean eyes) {
+        Vec3[] points = new Vec3[13];
+        for (int k = 0; k <= 12; k++) {
+            points[k] = root.add(LastStandDraw.spline(way, k / 12F)).subtract(eye);
+        }
+        double least = 9;
+        for (int k = 2; eyes && k < 12; k++) {
+            for (int j = 0; j <= 4; j++) {
+                double f = j / 4.0, u = (k + f) / 12;
+                least = Math.min(least, points[k].lerp(points[k + 1], f).length() - thick * (1 - 0.78 * u) / 2 - 0.2 * u * u - EYES);
+            }
+        }
+        for (Vec3 head : heads) {
+            Vec3 sight = head.subtract(eye);
+            double far = sight.length();
+            if (far < 1) {
+                continue;
+            }
+            for (int k = 1; k < 12; k++) {
+                for (int j = 0; j <= 4; j++) {
+                    double f = j / 4.0, u = (k + f) / 12;
+                    if (u > reach) {
+                        break;
+                    }
+                    least = Math.min(least, points[k].lerp(points[k + 1], f).distanceTo(sight) - thick * (1 - 0.78 * u) / 2 - 0.2 * u * u - near);
+                }
+            }
+            sight = sight.scale(1 / far);
+            for (int k = 2; k < 12; k++) {
+                for (int j = 0; j <= 4; j++) {
+                    double f = j / 4.0, u = (k + f) / 12;
+                    if (u > reach) {
+                        break;
+                    }
+                    Vec3 p = points[k].lerp(points[k + 1], f);
+                    double along = p.dot(sight);
+                    if (along < 0.15 || along > far - 0.15) {
+                        continue;
+                    }
+                    double off = p.subtract(sight.scale(along)).length(), half = thick * (1 - 0.78 * u) / 2 + 0.05 + 0.2 * u * u;
+                    least = Math.min(least, (off - half) * far / along - round);
+                }
+            }
+        }
+        return least;
+    }
+
+    /**
+     * None of them before STRANGER's head (the user, 2026-12-30: "que los tentaculos de something se queden de manera que
+     * no tapen la cabeza de stranger para que el jugador la pueda ver en la cinematica"). They rise from its back and come
+     * down far from it ({@link #stickOut}); and each tick, for whoever looks from here, one that still crosses between
+     * their eyes and its head (or would go through their eyes themselves) is bowed aside, as little as clears it, and one
+     * that cannot be (its end itself is in the way) lets go and is drawn back in.
+     */
+    private static void part(Minecraft mc, ClientLevel level, float a) {
+        if (a < StrangerLastStand.THIRD) {
+            return;
+        }
+        stickOut(level);
+        Vec3 eye = mc.gameRenderer.getMainCamera().getPosition(), root = root(), side = aside(eye);
+        Vec3[] heads = heads(eye, true);
+        for (int i = 0; i < STUCKS.size() && i < STUCK; i++) {
+            Stuck s = STUCKS.get(i);
+            ASIDE_WAS[i] = ASIDE[i];
+            BACK_WAS[i] = BACK[i];
+            float aside = 0;
+            boolean back = false;
+            if (side != null && clearOf(way(s, root, Vec3.ZERO), root, s.thick, 1, eye, heads, CLEAR, NEAR, true) < 0) {
+                aside = bowed(s, root, eye, heads, side, ASIDE[i]);
+                back = Float.isNaN(aside);
+                aside = back ? ASIDE[i] : aside;
+            }
+            ASIDE[i] = Math.abs(aside - ASIDE[i]) < 0.03F ? aside : ASIDE[i] + (aside - ASIDE[i]) * 0.4F;
+            BACK[i] = Mth.clamp(BACK[i] + (back ? 0.14F : -0.07F), 0, 1);
+        }
+    }
+
+    /**
+     * How far aside one of them has to bow to be clear of those heads: on the side it is bowed to already, unless the other
+     * takes much less; NaN: no bow of it clears them.
+     */
+    private static float bowed(Stuck s, Vec3 root, Vec3 eye, Vec3[] heads, Vec3 side, float now) {
+        Vec3 tip = s.at.subtract(root);
+        double most = Math.min(3.4, 0.8 + 0.3 * Math.hypot(tip.x, tip.z));
+        float best = Float.NaN;
+        for (int turn = 0; turn < 2; turn++) {
+            float sign = (now < 0 ? -1 : 1) * (turn == 0 ? 1 : -1);
+            for (float far = 0.2F; far <= most; far += 0.2F) {
+                if (clearOf(way(s, root, side.scale(sign * far)), root, s.thick, 1, eye, heads, CLEAR, NEAR, true) >= 0) {
+                    if (Float.isNaN(best) || far < Math.abs(best) - (Math.abs(now) > 0.15F ? 0.8F : 0)) {
+                        best = sign * far;
+                    }
+                    break;
+                }
+            }
+        }
+        return best;
     }
 
     /** How hard those in the ceiling shake at that tick of the cutscene (0 to 1): more and more until it breaks, then less. */
@@ -463,10 +656,10 @@ public final class LastStandRenderer {
         }
         hidingFor = key;
         HIDING.clear();
+        Vec3 side = aside(eye);
         for (int i = 0; i < STUCKS.size(); i++) {
             Stuck s = STUCKS.get(i);
-            Vec3 tip = s.at.subtract(s.normal.scale(0.35)).subtract(root);
-            Vec3[] way = {Vec3.ZERO, tip.scale(0.3).add(s.bend), tip.scale(0.68).add(s.bend.scale(0.55)), tip};
+            Vec3[] way = way(s, root, side == null || i >= STUCK ? Vec3.ZERO : side.scale(ASIDE[i]));
             for (int k = 3; k <= 10 && !HIDING.get(i); k++) {
                 Vec3 point = root.add(LastStandDraw.spline(way, k / 10F));
                 // (From their feet as from their knees: they kneel under it.)
@@ -477,13 +670,15 @@ public final class LastStandRenderer {
         }
     }
 
-    private static int stuck(ClientLevel level, MultiBufferSource buffers, PoseStack pose, Vec3 camera, float a, float t) {
+    private static int stuck(ClientLevel level, MultiBufferSource buffers, PoseStack pose, Vec3 camera, float a, float t, float partial) {
+        coveringDrawn = asideDrawn = 0;
         if (a < StrangerLastStand.THIRD) {
             return 0;
         }
         stickOut(level);
         int drawn = 0;
-        Vec3 root = LastStandClient.center().add(0, LastStandWhips.HIPS, 0);
+        Vec3 root = root(), side = aside(camera);
+        Vec3[] heads = heads(camera, false);
         Vec3 min = LastStandClient.min(), max = LastStandClient.max();
         float stir = stirred(t), jerk = jerked(t);
         // (Their own writhing faster as they shake: the time gone by of it, slowing as they still.)
@@ -501,8 +696,17 @@ public final class LastStandRenderer {
             if (reach <= 0) {
                 continue;
             }
-            Vec3 tip = s.at.subtract(s.normal.scale(0.35)).subtract(root);
-            Vec3 first = tip.scale(0.3).add(s.bend), second = tip.scale(0.68).add(s.bend.scale(0.55));
+            // (Bowed aside from before its head, for whoever looks from here; let go and drawn back in, if that cannot be.)
+            float bow = i < STUCK ? Mth.lerp(partial, ASIDE_WAS[i], ASIDE[i]) : 0, back = i < STUCK ? ease(Mth.lerp(partial, BACK_WAS[i], BACK[i])) : 0;
+            Vec3[] way = way(s, root, side == null ? Vec3.ZERO : side.scale(bow));
+            Vec3 tip = way[3], first = way[1], second = way[2];
+            reach *= 1 - back;
+            if (reach <= 0.02F) {
+                continue;
+            }
+            if (Math.abs(bow) > 0.05F || back > 0.05F) {
+                asideDrawn++;
+            }
             float time = a * 0.3F + s.seed * 5;
             if (s.where == CEILING && t >= 0) {
                 // In the ceiling: shaking, harder and harder (the user: "comienzen a agitarse"), tugging at it as it cracks.
@@ -524,8 +728,11 @@ public final class LastStandRenderer {
                     continue;
                 }
             }
-            LastStandDraw.tendril(buffers, pose, camera, root, time, new Vec3[]{Vec3.ZERO, first, second, tip}, s.thick, reach, min.y - 3,
-                    max.y + 3, 12, 5);
+            Vec3[] drawn3 = {Vec3.ZERO, first, second, tip};
+            if (clearOf(drawn3, root, s.thick, reach, camera, heads, HEAD, NEAR_HEAD, false) < 0) {
+                coveringDrawn++;
+            }
+            LastStandDraw.tendril(buffers, pose, camera, root, time, drawn3, s.thick, reach, min.y - 3, max.y + 3, 12, 5);
             drawn++;
         }
         return drawn;
