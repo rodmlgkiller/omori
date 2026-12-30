@@ -3437,7 +3437,10 @@ sera un 25% mas lento y su audio sonara mas grave y lento este herbal remedy no 
 - Once all that call's LITTLE ONES are gone (beaten, or taken): under 250 of JUICE, its HERBAL REMEDY, taking 25% longer,
   its sounds lower and slower, no HEART, its JUICE up to 250; and up. At 250 or more, up without it.
 - A safety: after 45 s any LITTLE ONE still about (stuck somewhere) is gone.
-- Tested by `-Psections=church_stranger_drained`.
+- Tested by `-Psections=church_stranger_drained` (37 checks); `church_stranger_phase2` now expects no clash once its
+  SOMETHING is round it, and takes the clash's crash test in a fight of its own. Sheet:
+  `docs/stranger/church_24_drained.png`.
+
 
 Decided alone, to be confirmed:
 
