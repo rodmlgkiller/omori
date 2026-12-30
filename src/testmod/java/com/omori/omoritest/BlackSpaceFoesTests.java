@@ -3416,8 +3416,10 @@ final class BlackSpaceFoesTests {
 
     /**
      * At 20 HEART in its second phase (the user, 2026-12-30), a part of its own (-Psections=church_stranger_last): down on
-     * its hands and knees, three red rings, each lashed by its tendrils, the third with the camera shaken, rubble falling and
-     * tendrils left stuck; its line as OMORI comes within 15 blocks; the cutscene, and OMORI seen, and seeing, as of no class.
+     * its hands and knees, three red rings, its tendrils whipping the air in each (whoever is within it struck and flung
+     * far), the third with the camera shaken, rubble falling and tendrils left stuck; its line as OMORI comes within 15
+     * blocks; the cutscene (the tendrils in the ceiling shaking, the ceiling cracking and breaking as glass, the red beyond
+     * it on the whole room), and OMORI seen, and seeing, as of no class.
      */
     private static void strangersLast(Minecraft mc) {
         section("church_stranger_last");
@@ -3425,10 +3427,11 @@ final class BlackSpaceFoesTests {
         var last = StrangerFight.last();
         float[] heart = new float[1];
         String[] skin = new String[2];
+        Vec3[] stood = new Vec3[2];
+        double[] fastest = new double[1];
+        int[] since = new int[1];
         serverCheck(10, "(OMORI before it, its blows to be felt)", player -> {
             facing(player, 3);
-            player.addEffect(new net.minecraft.world.effect.MobEffectInstance(net.minecraft.world.effect.MobEffects.DAMAGE_RESISTANCE,
-                    2400, 3, false, false));
             return true;
         });
         step(1, StrangerFight::dryForTests);
@@ -3444,6 +3447,7 @@ final class BlackSpaceFoesTests {
             stranger.setHealth(25);
             stranger.invulnerableTime = 0;
             heart[0] = player.getHealth();
+            stood[0] = player.position();
             stranger.hurt(player.damageSources().playerAttack(player), 10000);
             return stranger.getHealth() == 20;
         });
@@ -3453,13 +3457,34 @@ final class BlackSpaceFoesTests {
             var drawn = com.omori.omorimod.client.stranger.LastStandRenderer.drawnForTests();
             check("...one red ring round it, nothing lashed yet (" + java.util.Arrays.toString(drawn) + ")", drawn[0] == 1 && drawn[1] == 0);
         });
-        serverUntil(60, "...a second after, it screams and its tendrils lash all round: OMORI struck", player -> {
-            if (last.ticks() < 34) {
-                return false;
+        serverUntil(60, "...a second after, it screams and its tendrils whip the air: OMORI, within its ring, struck by one", player ->
+                last.wavesForTests()[1] >= 1 && player.getHealth() < heart[0]);
+        step(1, () -> screenshot("omoritest_last_struck.png"));
+        serverUntil(40, "(flung)", player -> {
+            Vec3 now = player.position();
+            if (stood[1] != null) {
+                fastest[0] = Math.max(fastest[0], now.subtract(stood[1]).multiply(1, 0, 1).length());
             }
-            LOGGER.info("[OMORITEST] waves {} struck {} HEART {} -> {}", last.wavesForTests()[0], last.wavesForTests()[1], heart[0],
-                    player.getHealth());
-            return last.wavesForTests()[0] >= 1 && last.wavesForTests()[1] >= 1 && player.getHealth() < heart[0];
+            stood[1] = now;
+            if (since[0] == 5) {
+                screenshot("omoritest_last_flung.png");
+            }
+            return ++since[0] >= 18;
+        });
+        serverCheck(1, "...and flung far from it, as far as the stage goes", player -> {
+            var stage = StrangerFight.stage();
+            Vec3 away = stood[0].subtract(ChurchStranger.standing().position()).multiply(1, 0, 1).normalize();
+            double room = Math.min(away.x > 1e-6 ? (stage.maxX - stood[0].x) / away.x : away.x < -1e-6 ? (stage.minX - stood[0].x) / away.x : 1e9,
+                    away.z > 1e-6 ? (stage.maxZ - stood[0].z) / away.z : away.z < -1e-6 ? (stage.minZ - stood[0].z) / away.z : 1e9);
+            double gone = player.position().subtract(stood[0]).multiply(1, 0, 1).length();
+            float[] share = com.omori.omorimod.stranger.StrangerLastStand.SHARE;
+            LOGGER.info("[OMORITEST] flung {} blocks ({} to the stage's edge that way), at most {} blocks a tick; blows {} struck {}; HEART {} -> {}"
+                            + "; a blow is of {} / {} / {} against this OMORI's {} by ring", gone, room, fastest[0],
+                    last.wavesForTests()[0], last.wavesForTests()[1], heart[0], player.getHealth(), StrangerFight.hitOn(player, share[0]),
+                    StrangerFight.hitOn(player, share[1]), StrangerFight.hitOn(player, share[2]), player.getMaxHealth());
+            // (The fastest tick seen is the first or one of the next, as OMORI's own steps reach the server: a knock given on
+            // the boards alone would be under 1 block a tick.)
+            return gone >= Math.min(room - 1.5, 12) && fastest[0] > 1.2 && stage.inflate(0.6, 4, 0.6).contains(player.position());
         });
         step(1, () -> screenshot("omoritest_last_lash1_own.png"));
         commands(1, "gamemode creative");
@@ -3475,8 +3500,8 @@ final class BlackSpaceFoesTests {
             check("...a second ring twice as far (" + java.util.Arrays.toString(drawn) + ")", drawn[0] == 2);
         });
         serverUntil(60, "(its second lashing)", player -> last.ticks() >= 96);
-        for (int i = 0; i < 3; i++) {
-            step(3, () -> screenshot("omoritest_last_lash2.png"));
+        for (String shot : new String[]{"a", "b", "c", "d"}) {
+            step(3, () -> screenshot("omoritest_last_lash2_" + shot + ".png"));
         }
         serverUntil(40, "(its third ring shown)", player -> last.ticks() >= 118);
         step(3, () -> {
@@ -3488,24 +3513,42 @@ final class BlackSpaceFoesTests {
             viewOf(player, 6.5, 6.0, 4.5, 24);
             return true;
         });
-        serverUntil(60, "(its third lashing)", player -> last.ticks() >= 156);
+        serverUntil(60, "(its third lashing)", player -> last.ticks() >= 146);
         step(2, () -> screenshot("omoritest_last_lash3_a.png"));
-        step(9, () -> {
-            screenshot("omoritest_last_lash3_b.png");
+        step(3, () -> screenshot("omoritest_last_lash3_b.png"));
+        step(3, () -> screenshot("omoritest_last_lash3_c.png"));
+        step(3, () -> {
+            screenshot("omoritest_last_lash3_d.png");
             check("...the camera shaken as it lashes", com.omori.omorimod.client.CameraShake.shaking());
         });
+        serverCheck(1, "(from the boards, before it)", player -> {
+            viewOf(player, 2.0, 10.0, 0.25, 0);
+            return true;
+        });
+        serverUntil(60, "(on)", player -> last.ticks() >= 168);
+        for (String shot : new String[]{"a", "b", "c", "d"}) {
+            step(3, () -> screenshot("omoritest_last_lash3_low_" + shot + ".png"));
+        }
         serverCheck(1, "(beside it, looking up)", player -> {
             viewOf(player, 4.0, 4.5, 0.4, -18);
             return true;
         });
-        serverUntil(60, "(further into it)", player -> last.ticks() >= 200);
+        serverUntil(60, "(further into it)", player -> last.ticks() >= 196);
         step(2, () -> {
             screenshot("omoritest_last_lash3_up.png");
             var drawn = com.omori.omorimod.client.stranger.LastStandRenderer.drawnForTests();
             check("...its tendrils whipping and some left stuck (" + java.util.Arrays.toString(drawn) + ", "
-                    + com.omori.omorimod.client.stranger.LastStandRenderer.chunksForTests() + " pieces falling)", drawn[1] > 0
+                    + com.omori.omorimod.client.stranger.LastStandRenderer.chunksForTests() + " pieces falling)", drawn[1] > 8
                     && drawn[2] > 8 && com.omori.omorimod.client.stranger.LastStandRenderer.chunksForTests() > 10);
         });
+        step(4, () -> screenshot("omoritest_last_lash3_up_b.png"));
+        serverCheck(1, "(from right over it)", player -> {
+            viewOf(player, 0.6, 2.5, 8.2, 72);
+            return true;
+        });
+        serverUntil(60, "(on)", player -> last.ticks() >= 216);
+        step(2, () -> screenshot("omoritest_last_lash3_top_a.png"));
+        step(4, () -> screenshot("omoritest_last_lash3_top_b.png"));
         serverUntil(60, "(nearly over)", player -> last.ticks() >= 232);
         step(1, () -> screenshot("omoritest_last_lash3_end.png"));
         // Away from it, at the stage's farthest corner.
@@ -3527,6 +3570,8 @@ final class BlackSpaceFoesTests {
             player.setGameMode(net.minecraft.world.level.GameType.SURVIVAL);
             player.getAbilities().flying = false;
             player.onUpdateAbilities();
+            player.addEffect(new net.minecraft.world.effect.MobEffectInstance(net.minecraft.world.effect.MobEffects.DAMAGE_RESISTANCE,
+                    2400, 3, false, false));
             player.connection.teleport(best.x, best.y, best.z, yawTo(stranger.position().subtract(best)), 6);
             return far[0] > com.omori.omorimod.stranger.StrangerLastStand.NEAR;
         });
@@ -3559,19 +3604,36 @@ final class BlackSpaceFoesTests {
                     && mc.options.getCameraType() == net.minecraft.client.CameraType.FIRST_PERSON && mc.player.getXRot() < -25);
             screenshot("omoritest_last_look_up.png");
         });
-        until(40, "(tearing)", () -> cut.get() >= 46);
+        until(40, "(the ceiling cracking)", () -> cut.get() >= 30);
         step(1, () -> {
             var drawn = com.omori.omorimod.client.stranger.LastStandRenderer.drawnForTests();
-            check("...tendrils tearing the ceiling open (" + drawn[3] + " blocks wide)", drawn[3] > 0.5F);
-            screenshot("omoritest_last_tear.png");
+            check("...the tendrils in the ceiling shaking, cracks spreading over it from where they went in (" + drawn[3] + " of them, open "
+                    + drawn[4] + ")", drawn[3] > 0.03F && drawn[3] < 0.7F && drawn[4] == 0);
+            screenshot("omoritest_last_crack_1.png");
         });
-        until(30, "(open)", () -> cut.get() >= 55);
-        step(1, () -> screenshot("omoritest_last_open.png"));
-        until(30, "(its light down)", () -> cut.get() >= 70);
+        until(30, "(further)", () -> cut.get() >= 41);
+        step(1, () -> screenshot("omoritest_last_crack_2.png"));
+        until(30, "(about to give)", () -> cut.get() >= 53);
+        step(1, () -> {
+            var drawn = com.omori.omorimod.client.stranger.LastStandRenderer.drawnForTests();
+            check("...cracked nearly all over, not yet open (" + drawn[3] + ", open " + drawn[4] + ")", drawn[3] > 0.45F && drawn[4] == 0);
+            screenshot("omoritest_last_crack_3.png");
+        });
+        until(30, "(it breaks)", () -> cut.get() >= 57);
+        step(1, () -> {
+            var drawn = com.omori.omorimod.client.stranger.LastStandRenderer.drawnForTests();
+            check("...broken as glass: open, its pieces coming down (open " + drawn[4] + ", " + drawn[5] + " pieces)", drawn[4] > 0.1F
+                    && drawn[5] > 60);
+            screenshot("omoritest_last_shatter_1.png");
+        });
+        step(3, () -> screenshot("omoritest_last_shatter_2.png"));
+        step(4, () -> screenshot("omoritest_last_shatter_3.png"));
+        until(30, "(its light on the room)", () -> cut.get() >= 70);
         step(1, () -> {
             var drawn = com.omori.omorimod.client.stranger.LastStandRenderer.drawnForTests();
             var screen = com.omori.omorimod.client.LastStandClient.screenForTests();
-            check("...its red light on OMORI (beam " + drawn[4] + ", screen " + screen[1] + ")", drawn[4] >= 1 && screen[1] > 0.5F);
+            check("...the ceiling open, the red beyond it on the whole room (open " + drawn[4] + ", light " + screen[1] + ")", drawn[4] >= 1
+                    && screen[1] > 0.9F);
             screenshot("omoritest_last_light.png");
         });
         until(30, "(down on its knees)", () -> cut.get() >= 84);
@@ -3656,6 +3718,37 @@ final class BlackSpaceFoesTests {
         step(1, () -> mc.options.setCameraType(net.minecraft.client.CameraType.THIRD_PERSON_FRONT));
         step(10, () -> screenshot("omoritest_last_after_outside.png"));
         step(1, () -> mc.options.setCameraType(net.minecraft.client.CameraType.FIRST_PERSON));
+        // (Round the room as it is left: the break from under it, from a corner, from high up.)
+        commands(1, "gamemode creative");
+        step(1, () -> mc.options.hideGui = true);
+        serverCheck(2, "(under where the ceiling broke)", player -> {
+            viewOf(player, 4.0, 4.5, 0.2, -52);
+            return true;
+        });
+        step(12, () -> {
+            var left = com.omori.omorimod.client.stranger.LastStandRenderer.drawnForTests();
+            var screen = com.omori.omorimod.client.LastStandClient.screenForTests();
+            check("...the ceiling left broken, its red still on the room, less (open " + left[4] + ", light " + screen[1] + ")", left[4] >= 1
+                    && screen[1] > 0.3F && screen[1] < 0.6F);
+            screenshot("omoritest_last_break_below.png");
+        });
+        serverCheck(1, "(from a corner)", player -> {
+            viewOf(player, 8.5, 8.5, 0.5, -24);
+            return true;
+        });
+        step(12, () -> screenshot("omoritest_last_break_corner.png"));
+        serverCheck(1, "(from high)", player -> {
+            viewOf(player, 7.0, 7.0, 6.5, 20);
+            return true;
+        });
+        step(12, () -> screenshot("omoritest_last_break_high.png"));
+        step(1, () -> mc.options.hideGui = false);
+        serverCheck(1, "(on its own feet again)", player -> {
+            player.setGameMode(net.minecraft.world.level.GameType.SURVIVAL);
+            player.getAbilities().flying = false;
+            player.onUpdateAbilities();
+            return true;
+        });
         // The fight begun again: OMORI again.
         commands(1, "blackspace stranger");
         step(30, () -> {

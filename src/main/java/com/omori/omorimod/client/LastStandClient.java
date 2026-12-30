@@ -1,7 +1,9 @@
 package com.omori.omorimod.client;
 
+import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.omori.omorimod.OmoriMod;
+import com.omori.omorimod.client.stranger.LastStandRenderer;
 import com.omori.omorimod.mixin.client.CameraAccessor;
 import com.omori.omorimod.network.StrangerLastPayload;
 import com.omori.omorimod.stranger.StrangerLastStand;
@@ -27,20 +29,18 @@ import net.neoforged.neoforge.client.event.RegisterGuiLayersEvent;
 import net.neoforged.neoforge.client.event.RenderFrameEvent;
 import net.neoforged.neoforge.client.event.RenderGuiEvent;
 import net.neoforged.neoforge.client.event.RenderHandEvent;
-import net.neoforged.neoforge.client.gui.VanillaGuiLayers;
 
 import javax.annotation.Nullable;
 
 /**
  * This client's side of STRANGER's last stand (stranger/StrangerLastStand): when each part of it began (the world's own
- * ticks); the camera of its cutscene (its player's own eyes, turned up to the crack and down on their knees, their keys
- * nothing to them); its line; the red of its light over the screen; the HUD shaking; OMORI's faces in its portrait
- * (EmotionPortraitLayer). What is seen in the world is client/stranger/LastStandRenderer's.
+ * ticks); the camera of its cutscene (its player's own eyes, turned up to where the ceiling breaks and down on their
+ * knees, their keys nothing to them); its line; how much the red beyond the ceiling lights the room; the HUD shaking;
+ * OMORI's faces in its portrait (EmotionPortraitLayer). What is seen in the world is client/stranger/LastStandRenderer's.
  */
 @EventBusSubscriber(modid = OmoriMod.MOD_ID, value = Dist.CLIENT)
 public final class LastStandClient {
 
-    private static final ResourceLocation RED_LAYER = ResourceLocation.fromNamespaceAndPath(OmoriMod.MOD_ID, "last_stand_red");
     private static final ResourceLocation LINE_LAYER = ResourceLocation.fromNamespaceAndPath(OmoriMod.MOD_ID, "last_stand_line");
     private static final Component LINE = Component.translatable("headspace.omori.story.stranger.duel.have_you");
     /** Ticks its line stays up. */
@@ -51,7 +51,7 @@ public final class LastStandClient {
     /** STRANGER (its entity), and when (the world's tick) its attack, its look up and its cutscene began (-1: not). */
     private static int stranger = -1;
     private static long attackAt = -1, lookAt = -1, cutAt = -1;
-    private static Vec3 center = Vec3.ZERO, crack = Vec3.ZERO, min = Vec3.ZERO, max = Vec3.ZERO;
+    private static Vec3 center = Vec3.ZERO, crack = Vec3.ZERO, axis = new Vec3(0, 0, 1), min = Vec3.ZERO, max = Vec3.ZERO;
     private static int[] players = {};
     /** This client's player is in the cutscene. */
     private static boolean mine;
@@ -81,8 +81,19 @@ public final class LastStandClient {
         return center;
     }
 
+    /** The middle of where the ceiling breaks, over it. */
     public static Vec3 crack() {
         return crack;
+    }
+
+    /** The way that break is long (level). */
+    public static Vec3 axis() {
+        return axis;
+    }
+
+    /** The world's tick its cutscene began at (-1: none). */
+    public static long cutAt() {
+        return cutAt;
     }
 
     public static Vec3 min() {
@@ -146,12 +157,17 @@ public final class LastStandClient {
             over();
             return;
         }
+        if (p.kind() == StrangerLastPayload.HIT) {
+            LastStandRenderer.struck(p.other(), p.at());
+            return;
+        }
         if (p.kind() == StrangerLastPayload.ATTACK) {
             over();
         }
         stranger = p.stranger();
         center = p.center();
         crack = p.crack();
+        axis = p.axis().lengthSqr() < 1e-6 ? new Vec3(0, 0, 1) : p.axis();
         min = p.min();
         max = p.max();
         switch (p.kind()) {
@@ -189,7 +205,7 @@ public final class LastStandClient {
         players = new int[0];
         mine = felled = up = turned = false;
         ownView(mc, false);
-        com.omori.omorimod.client.stranger.LastStandRenderer.clear();
+        LastStandRenderer.clear();
     }
 
     @SubscribeEvent
@@ -229,6 +245,17 @@ public final class LastStandClient {
                 StrangerDuelClient.gotUp(id);
             }
         }
+        if (t >= 0 && mc.player.position().distanceTo(center) < 40) {
+            // (The ceiling giving, harder each time; and breaking.)
+            for (int k = 0; k < StrangerLastStand.CRACKING.length; k++) {
+                if ((int) t == StrangerLastStand.CRACKING[k]) {
+                    CameraShake.shake(170, 45, 0.45F + 0.13F * k, true);
+                }
+            }
+            if ((int) t == StrangerLastStand.SHATTER) {
+                CameraShake.shake(800, 60, 3.4F, true);
+            }
+        }
         float a = attackAge(0);
         if (a >= StrangerLastStand.THIRD && a < StrangerLastStand.ENDS && (int) (a - StrangerLastStand.THIRD) % 9 == 0
                 && mc.player.position().distanceTo(center) < 34) {
@@ -239,9 +266,10 @@ public final class LastStandClient {
 
     // ---------------------------------------------------------------- the camera
 
-    /** Its cutscene's eyes: turned up to the crack, down on its knees, then back toward STRANGER. */
+    /** Its cutscene's eyes: turned up to where the ceiling breaks, down on its knees, then back toward STRANGER. */
     @SubscribeEvent
     public static void onRenderFrame(RenderFrameEvent.Pre event) {
+        handAsItIs();
         Minecraft mc = Minecraft.getInstance();
         LocalPlayer me = mc.player;
         float partial = event.getPartialTick().getGameTimeDeltaPartialTick(false);
@@ -320,10 +348,29 @@ public final class LastStandClient {
         }
     }
 
-    @SubscribeEvent
+    /** No hands in its cutscene; and, after it, their own in the room's red (what is drawn of the level has it already). */
+    @SubscribeEvent(priority = EventPriority.LOW)
     public static void onHand(RenderHandEvent event) {
         if (locked()) {
             event.setCanceled(true);
+            return;
+        }
+        float light = light(event.getPartialTick());
+        if (light > 0.01F && !handReddened) {
+            handReddened = true;
+            float[] now = RenderSystem.getShaderColor();
+            RenderSystem.setShaderColor(now[0], now[1] * (1 - LastStandRenderer.LIGHT_CUT_GREEN * light),
+                    now[2] * (1 - LastStandRenderer.LIGHT_CUT_BLUE * light), now[3]);
+        }
+    }
+
+    /** Whether the hands of this frame have been made red (from then to the screen's own things). */
+    private static boolean handReddened;
+
+    private static void handAsItIs() {
+        if (handReddened) {
+            handReddened = false;
+            RenderSystem.setShaderColor(1, 1, 1, 1);
         }
     }
 
@@ -331,28 +378,38 @@ public final class LastStandClient {
 
     @SubscribeEvent
     public static void registerLayers(RegisterGuiLayersEvent event) {
-        event.registerAbove(VanillaGuiLayers.CAMERA_OVERLAYS, RED_LAYER, LastStandClient::renderRed);
         event.registerAboveAll(LINE_LAYER, LastStandClient::renderLine);
     }
 
-    /** How red its light makes everything (0 to 1). */
-    private static float red(float t) {
-        return mine && t >= 0 ? FollowUpMotion.ease((t - StrangerLastStand.LIGHT - 8) / 10F) * (1 - FollowUpMotion.ease((t - StrangerLastStand.FADE) / 16F)) : 0;
+    /** Of its light at its fullest, what is left on once the cutscene's worst is over (the ceiling stays broken). */
+    private static final float LIGHT_LEFT = 0.45F;
+
+    /**
+     * How much the red beyond the broken ceiling lights the room, for whoever looks from here (0 to 1): on as it breaks,
+     * all over alike (client/stranger/LastStandRenderer lays it over the level); softer once the worst is over; none far
+     * from the room.
+     */
+    public static float light(float partial) {
+        float t = cutAge(partial);
+        if (t < StrangerLastStand.LIGHT) {
+            return 0;
+        }
+        return FollowUpMotion.ease((t - StrangerLastStand.LIGHT) / 4F) * (1 - (1 - LIGHT_LEFT) * FollowUpMotion.ease((t - StrangerLastStand.FADE) / 30F))
+                * near();
     }
 
-    private static void renderRed(GuiGraphics graphics, DeltaTracker delta) {
-        float t = cutAge(delta.getGameTimeDeltaPartialTick(false));
-        float red = red(t);
-        if (red <= 0.01F) {
-            return;
-        }
-        int w = graphics.guiWidth(), h = graphics.guiHeight();
-        float beat = 1 + 0.12F * Mth.sin(t * 0.55F);
-        graphics.fill(0, 0, w, h, (int) (52 * red * beat) << 24 | 0xE00410);
-        // (Heavier at the edges.)
-        int edge = h / 4;
-        graphics.fillGradient(0, 0, w, edge, (int) (110 * red) << 24 | 0x8A0008, 0x008A0008);
-        graphics.fillGradient(0, h - edge, w, h, 0x008A0008, (int) (110 * red) << 24 | 0x8A0008);
+    /** The white of the ceiling breaking, for a moment (0 to 1). */
+    public static float burst(float partial) {
+        float since = cutAge(partial) - StrangerLastStand.SHATTER;
+        return cutAt < 0 || since < 0 || since >= 9 ? 0 : (1 - since / 9F) * (1 - since / 9F) * near();
+    }
+
+    /** How much in the room the camera is (1: in it or by it; 0: far from it). */
+    private static float near() {
+        Vec3 eye = Minecraft.getInstance().gameRenderer.getMainCamera().getPosition();
+        double dx = Math.max(0, Math.max(min.x - eye.x, eye.x - max.x)), dy = Math.max(0, Math.max(min.y - eye.y, eye.y - max.y));
+        double dz = Math.max(0, Math.max(min.z - eye.z, eye.z - max.z));
+        return 1 - FollowUpMotion.ease((float) ((Math.sqrt(dx * dx + dy * dy + dz * dz) - 6) / 14));
     }
 
     private static void renderLine(GuiGraphics graphics, DeltaTracker delta) {
@@ -391,6 +448,7 @@ public final class LastStandClient {
 
     @SubscribeEvent(priority = EventPriority.LOWEST)
     public static void onGuiPre(RenderGuiEvent.Pre event) {
+        handAsItIs();
         float much = shake();
         shaking = much > 0;
         if (shaking) {
@@ -413,8 +471,8 @@ public final class LastStandClient {
 
     // ---------------------------------------------------------------- for tests
 
-    /** For tests: how hard the HUD is shaken now; the red over the screen. */
+    /** For tests: how hard the HUD is shaken now; how much the red lights the room. */
     public static float[] screenForTests() {
-        return new float[]{shake(), red(cutAge(0))};
+        return new float[]{shake(), light(0)};
     }
 }

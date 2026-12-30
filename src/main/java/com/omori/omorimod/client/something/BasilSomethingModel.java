@@ -21,8 +21,11 @@ final class BasilSomethingModel {
 
     private final PoseStack pose;
     private final float time;
-    /** The ground's row (no tendril goes under it), and how much of each tendril is out (all of it: 1). */
-    float ground = FOOT - 3, reach = 1;
+    /**
+     * The ground's row (no tendril goes under it), the roof's (none over it: none, unless set), and how much of each
+     * tendril is out (all of it: 1).
+     */
+    float ground = FOOT - 3, roof = Float.NEGATIVE_INFINITY, reach = 1;
     /** Its tendrils' colours. */
     int limb, limbDark, limbTip;
     /** What is being drawn: its cubes, then the pieces of the drawing (one buffer at a time: taking one ends the other). */
@@ -41,22 +44,27 @@ final class BasilSomethingModel {
 
     /** A tendril along {@code way} (the drawing's), {@code thick} at its root, tapering, writhing; forking towards its end. */
     void tendril(float[][] way, float thick, int seed, boolean forks) {
+        tendril(way, thick, seed, forks, PARTS);
+    }
+
+    /** ...in {@code parts} pieces (a long one that curls takes more; it forks only in its usual {@link #PARTS}). */
+    void tendril(float[][] way, float thick, int seed, boolean forks, int parts) {
         if (reach <= 0) {
             return;
         }
         Vector3f last = null;
-        for (int i = 0; i <= PARTS; i++) {
+        for (int i = 0; i <= parts; i++) {
             // (Coming out, only so far along it: its last piece cut short, its tip a point wherever it has got to.)
-            float u = Math.min(reach, i / (float) PARTS);
+            float u = Math.min(reach, i / (float) parts);
             Vector3f at = along(way, u);
             at.add(writhe(u, seed, 0), writhe(u, seed, 1), writhe(u, seed, 2));
-            // (Never under the ground it stands on: a tip that dived through it would show as a loose piece.)
-            at.y = Math.min(at.y, ground);
+            // (Never under the ground it stands on: a tip that dived through it would show as a loose piece. Nor over its roof.)
+            at.y = Math.max(roof, Math.min(at.y, ground));
             if (last != null) {
                 float out = u / reach;
-                float t0 = thick * (1 - 0.78F * Math.min(1, (i - 1F) / PARTS / reach)), t1 = thick * (1 - 0.78F * out);
+                float t0 = thick * (1 - 0.78F * Math.min(1, (i - 1F) / parts / reach)), t1 = thick * (1 - 0.78F * out);
                 stick(last, at, t0, t1, out > 0.72F ? limbTip : i % 4 == 2 ? limbDark : limb);
-                if (forks && (i == 7 || i == 10) && reach > i / (float) PARTS) {
+                if (forks && parts == PARTS && (i == 7 || i == 10) && reach > i / (float) PARTS) {
                     // (A branch grows once the tendril has gone past its root.)
                     float all = reach;
                     reach = Math.min(1, (all - i / (float) PARTS) / 0.15F);

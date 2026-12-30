@@ -23,7 +23,10 @@ import net.neoforged.neoforge.network.PacketDistributor;
 import javax.annotation.Nullable;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashMap;
+import java.util.Iterator;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 /**
@@ -33,10 +36,18 @@ import java.util.UUID;
  * something gritara y con sus tentaculos golpeara a todas las direcciones [...] por ahora haz hasta aqui mientras yo
  * pienso el resto"): down on its hands and knees; its SOMETHING lashing all round it in three rings, each twice as wide
  * as the last and harder, the third shaking everything and leaving tendrils stuck in the floor, the walls and the ceiling;
- * then waiting; "I have you now" as one comes near; and a cutscene: a crack torn in the ceiling onto a red void, its
- * light down on whoever is there, who falls to their knees and, OMORI, ends up seen and seeing as one of no OMORI class
+ * then waiting; "I have you now" as one comes near; and a cutscene: the ceiling broken onto a red void, its light on
+ * whoever is there, who falls to their knees and, OMORI, ends up seen and seeing as one of no OMORI class
  * (classes/OmoriUnmask). There it stays until the fight begins again. What is seen of it is the client's
- * (client/stranger/LastStandClient), from the ticks it sends.
+ * (client/LastStandClient, client/stranger/LastStand...), from the ticks it sends.
+ *
+ * <p>As the user had it changed the same day: its tendrils whip the air every way, at nobody ("el ataque de los
+ * tentaculos debe ser azotar al aire indiscriminadamente"), and go on striking whoever is within its ring ("que los
+ * tentaculos sigan golpeando y sus ataques hagan mucho daño pero sobretodo que alejen muchisimo a los objetivos
+ * golpeados"): a blow takes much and flings them far. And the ceiling is not torn open: the tendrils left in it shake,
+ * it cracks and breaks as glass would ("en vez de abrir una grieta los tentaculos que ya haya en el techo comienzen a
+ * agitarse y el techo se empieze a agritar hasta fracturarse como si estubiera hecho de cristal"), and the red beyond
+ * lights the whole room ("que la luz roja ilumine toda la habitacion sin mostrar un degradado de luz entrando").
  */
 public final class StrangerLastStand {
 
@@ -54,12 +65,23 @@ public final class StrangerLastStand {
     /** Blocks: the first ring's radius; each next twice the one before ("el doble de grande"). */
     public static final double RADIUS = 3.75;
     /**
-     * Of the HEART of an OMORI of its level, what each wave takes, by ring (StrangerFight#hitOn: DEFENSE and STRESSED
-     * OUT's ATTACK counted); ticks between its waves; ticks from its ring's attack beginning to its first blow landing.
+     * Of the HEART of an OMORI of its level, what a blow of its tendrils takes, by ring (StrangerFight#hitOn: DEFENSE and
+     * STRESSED OUT's ATTACK counted; "sus ataques hagan mucho daño").
      */
-    public static final float[] SHARE = {0.05F, 0.07F, 0.07F};
-    public static final int[] EVERY = {15, 12, 10};
-    public static final int LANDS = 4;
+    public static final float[] SHARE = {0.12F, 0.16F, 0.20F};
+    /**
+     * Ticks: between its blows at whoever is within its ring; from its ring's lashing beginning to the first; how long one
+     * struck is left be (flung, in the air).
+     */
+    public static final int EVERY = 6, LANDS = 4, AGAIN = 30;
+    /**
+     * One struck is flung away from it ("pero sobretodo que alejen muchisimo a los objetivos golpeados"): blocks a tick,
+     * by ring, and up off the floor; and again {@link #FLUNG} ticks on, in the air by then (the floor's hold halves what
+     * is given on it): some 17, 23 and 29 blocks with nothing in the way.
+     */
+    public static final double[] THROW = {1.8, 2.4, 3.0};
+    public static final double LIFT = 0.45, LIFT_ON = 0.3;
+    public static final int FLUNG = 2;
     /** Ticks down before one who is near is spoken to, and how long at most before the nearest is, near or not. */
     public static final int LEAST = 40, WAITS = 200;
     /** Blocks: how near one must come ("cuando el jugador se acerque a 15 bloques"). */
@@ -67,22 +89,33 @@ public final class StrangerLastStand {
     /** Ticks from its line to the cutscene ("medio segundo despues"). */
     public static final int SPEAKS = 10;
     /**
-     * Ticks of the cutscene: its tendrils up, the crack torn open, its light down, onto their knees, OMORI AFRAID, the
-     * faces changing and everything shaking, flickering to no OMORI's, its light gone, up again, over.
+     * Ticks of the cutscene: the tendrils in the ceiling begin to shake, it breaks, the red lights the room, onto their
+     * knees, OMORI AFRAID, the faces changing and everything shaking, flickering to no OMORI's, the light less, up again,
+     * over.
      */
-    public static final int RISE_TENDRILS = 6, TEAR = 32, TORN = 52, LIGHT = 56, KNEEL = 72, AFRAID = 84, SHAKES = 94,
-            FLICKER = 140, FADE = 212, UP = 226, CUTSCENE = 250;
+    public static final int STIR = 6, SHATTER = 56, LIGHT = 57, KNEEL = 72, AFRAID = 84, SHAKES = 94, FLICKER = 140, FADE = 212,
+            UP = 226, CUTSCENE = 250;
+    /** The ticks of it at which the ceiling cracks further, sooner each time, the last as it breaks. */
+    public static final int[] CRACKING = {18, 26, 33, 39, 44, 48, 51, 54};
 
     private Stage stage = Stage.NONE;
     private int t;
     private long at;
     private long cutAt;
-    private Vec3 center = Vec3.ZERO, crack = Vec3.ZERO;
+    private Vec3 center = Vec3.ZERO, crack = Vec3.ZERO, axis = new Vec3(0, 0, 1);
     private AABB room = new AABB(0, 0, 0, 0, 0, 0);
     @Nullable
     private UUID watched;
     private final List<UUID> cast = new ArrayList<>();
-    /** For tests: waves of lashes so far; how many of them struck someone. */
+    /** The tick of its attack each was last struck at. */
+    private final Map<UUID, Integer> struckAt = new HashMap<>();
+
+    /** One struck, to be flung on once in the air: whom, which way, how fast, at which tick of its attack. */
+    private record Fling(UUID who, Vec3 away, double speed, int due) {
+    }
+
+    private final List<Fling> flings = new ArrayList<>();
+    /** For tests: its blows so far; how many of them struck someone. */
     private int waves, struck;
 
     public Stage stage() {
@@ -116,8 +149,14 @@ public final class StrangerLastStand {
         ServerLevel level = self.serverLevel();
         center = self.position();
         room = room(self);
+        // (The ceiling breaks over it, where its tendrils go into it all round: not right by a wall.)
+        double inX = Math.min(4.5, room.getXsize() / 2 - 0.5), inZ = Math.min(4.5, room.getZsize() / 2 - 0.5);
+        crack = new Vec3(Mth.clamp(center.x, room.minX + inX, room.maxX - inX), room.maxY, Mth.clamp(center.z, room.minZ + inZ, room.maxZ - inZ));
+        axis = new Vec3(0, 0, 1);
         watched = null;
         cast.clear();
+        struckAt.clear();
+        flings.clear();
         waves = struck = 0;
         stage(Stage.ATTACK);
         at = level.getGameTime();
@@ -150,6 +189,7 @@ public final class StrangerLastStand {
         self.zza = self.xxa = 0;
         self.setSprinting(false);
         self.setDeltaMovement(0, Math.min(0, self.getDeltaMovement().y), 0);
+        flungOn(self.serverLevel());
         switch (stage) {
             case ATTACK -> attack(self);
             case DOWN -> wait(self);
@@ -193,23 +233,28 @@ public final class StrangerLastStand {
             sound(self, "recycle.rumble", 2.0F, 0.55F);
         }
         int ring = lashing(t);
-        if (ring >= 0 && t >= from(ring) + LANDS && (t - from(ring) - LANDS) % EVERY[ring] == 0) {
-            wave(self, ring);
+        if (ring >= 0 && t >= from(ring) + LANDS && (t - from(ring) - LANDS) % EVERY == 0) {
+            blows(self, ring);
+        }
+        if (ring >= 0 && (t - SCREAM) % 13 == 6) {
+            sound(self, "something.se.ba_something_bite", 0.55F + ring * 0.3F, 0.55F + self.getRandom().nextFloat() * 0.12F);
         }
         if (t >= ENDS) {
             stage(Stage.DOWN);
         }
     }
 
-    /** One blow of its tendrils all round, to its ring's edge. */
-    private void wave(StrangerPlayer self, int ring) {
+    /**
+     * Its tendrils whip the air all the while, at nobody; whoever is within its ring then is struck by one, and flung:
+     * each again only once {@link #AGAIN} ticks have gone.
+     */
+    private void blows(StrangerPlayer self, int ring) {
         ServerLevel level = self.serverLevel();
         double reach = radius(ring);
         waves++;
-        sound(self, "something.se.ba_something_bite", 0.7F + ring * 0.35F, 0.55F + self.getRandom().nextFloat() * 0.12F);
-        sound(self, "something.se.gen_just_smash", 0.45F + ring * 0.35F, 0.75F - ring * 0.12F);
         for (ServerPlayer player : StrangerFight.fighters(level)) {
-            if (player.isCreative() || Math.abs(player.getY() - center.y) > 6) {
+            Integer last = struckAt.get(player.getUUID());
+            if (player.isCreative() || Math.abs(player.getY() - center.y) > 6 || last != null && t - last < AGAIN) {
                 continue;
             }
             Vec3 to = player.position().subtract(center).multiply(1, 0, 1);
@@ -218,20 +263,45 @@ public final class StrangerLastStand {
                 continue;
             }
             struck++;
-            push(player, to, 0.28F + 0.14F * ring);
+            struckAt.put(player.getUUID(), t);
+            Vec3 away = to.lengthSqr() < 1e-4 ? Vec3.directionFromRotation(0, self.getRandom().nextFloat() * 360) : to.normalize();
+            fling(player, away, THROW[ring], LIFT);
+            flings.add(new Fling(player.getUUID(), away, THROW[ring], t + FLUNG));
+            send(self, StrangerLastPayload.HIT, player.getId(), level.getGameTime(), new int[]{player.getId()});
+            soundAt(level, player.position(), "something.se.gen_just_smash", 1.1F + 0.2F * ring, 0.85F - 0.1F * ring);
+            soundAt(level, player.position(), "blackspace.se.se_impact2", 1.0F, 0.7F);
+            level.playSound(null, player.getX(), player.getY(), player.getZ(), SoundEvents.PLAYER_ATTACK_KNOCKBACK, SoundSource.HOSTILE, 1.2F, 0.55F);
         }
     }
 
-    /** Flung outward, not past the edge of what they stand on. */
-    private void push(ServerPlayer player, Vec3 out, float speed) {
-        Vec3 away = out.lengthSqr() < 1e-4 ? new Vec3(1, 0, 0) : out.normalize();
-        Vec3 end = StrangerFight.arena().toward(player.position(), player.position().add(away.scale(2)));
-        float room = (float) Mth.clamp(end.subtract(player.position()).multiply(1, 0, 1).length() / 2, 0.1, 1);
+    /**
+     * Thrown that way at that many blocks a tick (sent at once, as Player#attack does: left for the tick's end, the
+     * server's own step would have dragged it along the floor first).
+     */
+    private static void fling(ServerPlayer player, Vec3 away, double speed, double up) {
         Vec3 own = player.getDeltaMovement();
-        player.setDeltaMovement(away.x * speed * room, 0.3, away.z * speed * room);
+        player.setDeltaMovement(away.x * speed, up, away.z * speed);
         player.connection.send(new ClientboundSetEntityMotionPacket(player));
         player.hurtMarked = false;
         player.setDeltaMovement(own);
+    }
+
+    /** Those struck a moment ago, in the air by now: flung on. */
+    private void flungOn(ServerLevel level) {
+        if (flings.isEmpty()) {
+            return;
+        }
+        for (Iterator<Fling> it = flings.iterator(); it.hasNext(); ) {
+            Fling f = it.next();
+            if (stage == Stage.ATTACK && t < f.due) {
+                continue;
+            }
+            it.remove();
+            ServerPlayer player = level.getServer().getPlayerList().getPlayer(f.who);
+            if (player != null && player.isAlive() && player.level() == level) {
+                fling(player, f.away, f.speed, LIFT_ON);
+            }
+        }
     }
 
     /** Down, its breath; spoken to as one comes near (or, after long, to the nearest). */
@@ -262,7 +332,9 @@ public final class StrangerLastStand {
             return;
         }
         ServerPlayer main = there.stream().filter(p -> p.getUUID().equals(watched)).findFirst().orElse(there.get(0));
-        crack = crackOver(main.position());
+        // (The break long the way they look at it: from them toward it.)
+        Vec3 toward = crack.subtract(main.position()).multiply(1, 0, 1);
+        axis = toward.lengthSqr() > 0.25 ? toward.normalize() : Vec3.directionFromRotation(0, main.getYRot());
         cutAt = level.getGameTime();
         cast.clear();
         there.forEach(p -> cast.add(p.getUUID()));
@@ -293,25 +365,27 @@ public final class StrangerLastStand {
         self.yBodyRot = yaw;
     }
 
-    /** Where the ceiling is torn open for the one at {@code them}: a little before them, toward STRANGER. */
-    private Vec3 crackOver(Vec3 them) {
-        Vec3 toward = center.subtract(them).multiply(1, 0, 1);
-        double far = Math.min(4, toward.length() * 0.4);
-        Vec3 over = toward.lengthSqr() < 1e-4 ? them : them.add(toward.normalize().scale(far));
-        return new Vec3(Mth.clamp(over.x, room.minX + 1, room.maxX - 1), room.maxY, Mth.clamp(over.z, room.minZ + 1, room.maxZ - 1));
-    }
-
     private void cutscene(StrangerPlayer self) {
         turnTo(self);
         ServerLevel level = self.serverLevel();
-        if (t == RISE_TENDRILS) {
+        for (int k = 0; k < CRACKING.length; k++) {
+            if (t == CRACKING[k]) {
+                // (Glass giving, louder and lower each time.)
+                level.playSound(null, crack.x, crack.y, crack.z, SoundEvents.GLASS_BREAK, SoundSource.HOSTILE, 1.1F + 0.2F * k, 1.9F - 0.09F * k);
+                if (k % 2 == 1) {
+                    soundAt(level, crack, "vulnerable.break", 0.9F + 0.1F * k, 1.5F - 0.06F * k);
+                }
+            }
+        }
+        if (t == STIR) {
             sound(self, "something.se.se_bs_creature", 1.2F, 0.6F);
-        } else if (t == TEAR) {
-            soundAt(level, crack, "blackspace.se.se_glass_break", 2.2F, 0.55F);
+        } else if (t == SHATTER) {
+            soundAt(level, crack, "blackspace.se.se_glass_break", 2.4F, 0.55F);
+            level.playSound(null, crack.x, crack.y, crack.z, SoundEvents.GLASS_BREAK, SoundSource.HOSTILE, 2.4F, 0.5F);
             soundAt(level, crack, "something.se.ba_something_engulf", 2.0F, 0.5F);
             soundAt(level, crack, "whitespace.rumble", 2.0F, 0.6F);
-        } else if (t == LIGHT) {
-            soundAt(level, crack, "something.se.se_bs_airbeam", 2.0F, 0.7F);
+        } else if (t == LIGHT + 2) {
+            soundAt(level, crack, "something.se.se_bs_airbeam", 2.0F, 0.6F);
         } else if (t == KNEEL + 8) {
             for (UUID id : cast) {
                 ServerPlayer player = level.getServer().getPlayerList().getPlayer(id);
@@ -362,12 +436,14 @@ public final class StrangerLastStand {
         stage = Stage.NONE;
         t = 0;
         cast.clear();
+        struckAt.clear();
+        flings.clear();
         watched = null;
         OmoriUnmask.clear(server);
     }
 
     private StrangerLastPayload payload(int kind, int stranger, int other, long when, int[] players) {
-        return new StrangerLastPayload(kind, stranger, other, when, center, crack,
+        return new StrangerLastPayload(kind, stranger, other, when, center, crack, axis,
                 new Vec3(room.minX, room.minY, room.minZ), new Vec3(room.maxX, room.maxY, room.maxZ), players);
     }
 

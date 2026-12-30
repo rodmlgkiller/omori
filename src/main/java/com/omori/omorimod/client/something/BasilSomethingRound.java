@@ -130,19 +130,7 @@ public final class BasilSomethingRound {
      * {@code reach} of it out, {@code thick} at its root; its cubes into {@code buffers}.
      */
     public static void lash(MultiBufferSource buffers, PoseStack pose, float time, float[][] way, float thick, float reach) {
-        lash(buffers, pose, time, way, thick, reach, LIMB, LIMB_DARK, LIMB_TIP, false);
-    }
-
-    /** The same of its own colours; {@code anywhere}: under the hips' floor too (a floor below them). */
-    public static void lash(MultiBufferSource buffers, PoseStack pose, float time, float[][] way, float thick, float reach, int limb,
-                            int limbDark, int limbTip, boolean anywhere) {
         BasilSomethingRound round = new BasilSomethingRound(pose, time, 1);
-        round.model.limb = limb;
-        round.model.limbDark = limbDark;
-        round.model.limbTip = limbTip;
-        if (anywhere) {
-            round.model.ground = 100000;
-        }
         float[][] points = new float[way.length][];
         for (int i = 0; i < way.length; i++) {
             points[i] = point(way[i][0], way[i][1], way[i][2]);
@@ -150,6 +138,26 @@ public final class BasilSomethingRound {
         round.model.reach = reach;
         round.model.cubes = buffers.getBuffer(com.omori.omorimod.client.Cubes.type());
         round.model.tendril(points, thick, 5, false);
+    }
+
+    /**
+     * One of its tendrils loose in the air, of its own colours (the user, 2026-12-30, of its last stand's: "que los
+     * tentaculos sean de los colores del something de stranger"): along {@code way} as {@link #lash}, in {@code parts}
+     * pieces (a long one that curls takes many), never under the floor {@code floor} of the drawing's pixels below the
+     * hips nor over the roof {@code roof} of them above; {@code seed}: its own writhing.
+     */
+    public static void whip(MultiBufferSource buffers, PoseStack pose, float time, float[][] way, float thick, float reach, float floor,
+                            float roof, int parts, int seed) {
+        BasilSomethingRound round = new BasilSomethingRound(pose, time, 1);
+        round.model.ground = FOOT + floor;
+        round.model.roof = FOOT - roof;
+        float[][] points = new float[way.length][];
+        for (int i = 0; i < way.length; i++) {
+            points[i] = point(way[i][0], way[i][1], way[i][2]);
+        }
+        round.model.reach = reach;
+        round.model.cubes = buffers.getBuffer(com.omori.omorimod.client.Cubes.type());
+        round.model.tendril(points, thick, seed, false, parts);
     }
 
     /** Draws {@code what} as big as the body of it is yet: small within STRANGER, swelling out to its own size. */

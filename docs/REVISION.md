@@ -3562,3 +3562,50 @@ Decided alone, to be confirmed:
 - The cutscene is all from OMORI's own eyes: its own skin and name tag change for others' eyes, not seen on screen.
 - "I have you now" also in Spanish: "Ya te tengo".
 - Where it goes on from here is for the user to say: STRANGER stays down, the fight neither won nor lost.
+
+## STRANGER's last stand: tendrils whipping the air, the ceiling broken as glass, the room lit red (2026-12-30)
+
+The user, with two pictures (a red break in a blue sky as of broken glass; a drawing of someone out of whom many
+tentacles lash every way): "que los tentaculos sean de los colores del something de stranger y en vez de abrir una grieta
+los tentaculos que ya haya en el techo comienzen a agitarse y el techo se empieze a agritar hasta fracturarse como si
+estubiera hecho de cristal dejando una fractura similar a esta y que la luz roja ilumine toda la habitacion sin mostrar
+un degradado de luz entrando, ademas el ataque de los tentaculos debe ser azotar al aire indiscriminadamente para poner
+un ejemplo de a que me refiero pongo esta imagen de un personal del que salen muchos tentaculos azotando en todas
+direcciones como referencia de la accion, añade effectos, particulas y sonidos que creas convenientes, ademas que los
+tentaculos sigan golpeando y sus ataques hagan mucho daño pero sobretodo que alejen muchisimo a los objetivos golpeados".
+
+- Its tendrils are its SOMETHING's own (`BasilSomethingRound.whip`: the same model and colours as round its hips), the
+  lashing ones, the one that strikes and those left stuck.
+- The lashing (`client/stranger/LastStandWhips`): 7 tendrils in its first ring, 11 in its second, 16 in its third, each
+  whipped from one side to another, low over the boards, at a middling height or up in the air, stroke after stroke, at
+  nobody; each curls as it is swung (its pieces lag one behind another, a wave running out along it). What they leave: the
+  pale arc their ends have swept, a crack of pale lines and a snap where one stops short in the air, splinters, dust and
+  a thud where one comes down on the boards, rubble where one slaps the ceiling in the third ring, swishes.
+- Its blows (`stranger/StrangerLastStand.blows`): every 6 ticks whoever is within the ring is struck (the same one not
+  again for 1.5 s): 12 %, 16 % or 20 % of a level 45 OMORI's HEART by ring, x1.2 (STRESSED OUT), before DEFENSE: some 46,
+  61 and 76 of its 318 (it was 5 to 7 %). And flung away at 1.8, 2.4 or 3.0 blocks a tick, lifted off the floor first and
+  flung again two ticks on (the floor halves a knock given on it): some 17, 23 and 29 blocks with nothing in the way; 15.5
+  to 17 measured from the first ring on the stage, whose own sides stop a longer one. A tendril is seen across whoever is
+  struck, the camera shaken hard.
+- The ceiling (`client/stranger/LastStandFracture`): no tendril tears it. Those left in it shake harder and harder (3 s);
+  it cracks round each of them, eight times, sooner each time (glass giving, louder and lower), the cracks joining; then
+  it breaks: a white burst, 140 shards falling and breaking on the boards, and a break as the picture's: jagged, of three
+  lobes, some 10 by 6 blocks, its rim bright, darker red facets within, a white-yellow light in its middle and two
+  lesser ones with a streak across each, thin cracks left all round it, small shards and red dust drizzling from it.
+- The red light: no beam. All that is seen of the level made red at once (`LastStandRenderer.redden`: greens and blues
+  taken down, reds up, and the dark beyond everything, which is the room's walls and ceiling, lit a deep red), the same
+  everywhere; the hand too. The tendrils stay black against it.
+- Downloads: none (the sounds are the mod's own and the game's).
+- Tests: church_stranger_last (struck and flung, the whips and cracks drawn, the ceiling cracked then open, the light).
+
+Decided alone, to be confirmed:
+
+- How much a blow takes and how far it throws (above); and that the same one is left be for 1.5 s after a blow.
+  Standing inside all of it to the end still defeats OMORI.
+- The break is over STRANGER (never nearer than 4.5 blocks to the room's sides), long the way the one spoken to looks at
+  it. The tendrils that go into the ceiling stand in a ring round it; those inside it draw back as it breaks, and so do
+  those that would lie across it for whoever looks up at it then (`LastStandRenderer.hiding`), so that it is seen.
+- After the cutscene the room stays lit red, less (45 %), for as long as the ceiling stays broken (until the fight
+  begins again).
+- The sounds were chosen unheard: glass breaking (the game's and BLACK SPACE's), "vulnerable.break", the SOMETHING's
+  bite, engulf and creature sounds, rumbles, swishes, a firework's blast high for the snaps.
