@@ -825,10 +825,6 @@ public final class StrangerDuelClient {
         if (parryUntil == 0 || ticks > parryUntil || parrySent) {
             return;
         }
-        // (A second press of its parry of the shears is not the tendril's: it comes a moment after.)
-        if (parryTendril && ticks - parryFrom < 4) {
-            return;
-        }
         parrySent = true;
         if (ticks < parryOpens) {
             parryEarly = true;

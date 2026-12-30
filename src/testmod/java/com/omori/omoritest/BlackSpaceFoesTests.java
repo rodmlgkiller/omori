@@ -3293,6 +3293,30 @@ final class BlackSpaceFoesTests {
             check("...OMORI's knife up into it", "parry".equals(com.omori.omorimod.client.StrangerDuelClient.moveForTests(mc.player.getId())));
             screenshot("omoritest_tired_lash_recoil.png");
         });
+        // (The user's: the tendril's parry offered half a second after; and taken the very moment it is.)
+        long[] barAt = new long[2];
+        serverCheck(40, "(again: a right click the moment its tendril's bar shows)", player -> {
+            facing(player, 2.5);
+            before[0] = StrangerFight.duel().lashesForTests()[1];
+            return StrangerFight.strikeForTests(player);
+        });
+        until(20, "(the shears' window)", () -> com.omori.omorimod.client.StrangerDuelClient.promptForTests()
+                && com.omori.omorimod.client.StrangerDuelClient.opensInForTests() <= 0);
+        step(1, () -> {
+            barAt[0] = mc.level.getGameTime();
+            com.omori.omorimod.client.StrangerDuelClient.rightClickForTests();
+        });
+        until(5, "(the shears' bar gone)", () -> !com.omori.omorimod.client.StrangerDuelClient.promptForTests());
+        until(20, "(its tendril's bar)", () -> {
+            barAt[1] = mc.level.getGameTime();
+            return com.omori.omorimod.client.StrangerDuelClient.promptForTests();
+        });
+        step(0, () -> check("...the tendril's bar half a second after the right click on the shears (" + (barAt[1] - barAt[0])
+                + " ticks)", barAt[1] - barAt[0] >= 8 && barAt[1] - barAt[0] <= 14));
+        until(4, "(its window)", () -> com.omori.omorimod.client.StrangerDuelClient.opensInForTests() <= 0);
+        step(0, com.omori.omorimod.client.StrangerDuelClient::rightClickForTests);
+        serverCheck(3, "...and a right click right then turns it aside",
+                player -> StrangerFight.duel().lashesForTests()[1] == before[0] + 1);
         // Left to land, the shears too: the tendril half a second after their blow; it hurts and flings OMORI.
         float[] hp = new float[1];
         Vec3[] was = new Vec3[1];

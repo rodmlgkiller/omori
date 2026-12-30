@@ -3396,3 +3396,13 @@ something?, el ataque de vines lanze la mitad de vines en la segunda fase".
   apart).
 - With half as many, a volley takes it about as long as before the half pace (some 3 s), so its other skills' timers no
   longer go on through it (that was for the extra time).
+
+## STRANGER: the tendril's parry taken as soon as its bar shows (2026-12-30)
+
+The user, after the half second above: "Me refiero a que salga la opción de hacerle parry 0.5 segundos despues, se ha
+entendido eso?".
+
+- It was so: the tendril's bar comes with it, 10 ticks after the shears' blow is done with (measured on the client, 10
+  ticks after the right click on the shears). But the client ignored a right click in the bar's first 4 ticks (against a
+  second press of the shears' parry, from when the tendril came at once): in truth the option came at 0.7 s. That is
+  gone: the tendril's parry is taken as soon as its window is open, as the shears'.
