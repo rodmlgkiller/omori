@@ -42,6 +42,9 @@ import java.util.List;
  * hay en el abbys pero con el nivel del jugador omori"): LITTLE ONES ({@link StrangerLittleOne}) after STRANGER, and one
  * or two of THE ABYSS's common SOMETHINGS after OMORI, at that OMORI's level. Each digs its way up where it comes.
  * The SOMETHINGS stay until beaten (never more than two of them at once); all of it goes with the fight.
+ * <p>
+ * A LITTLE ONE stuck on its way digs down and comes up elsewhere (StrangerLittleOne, {@link #elsewhere}); one not to it
+ * in {@link #REACHES_IN} ticks, and STRANGER gets up as if none were left (the user, 2026-12-30).
  */
 @EventBusSubscriber(modid = OmoriMod.MOD_ID)
 public final class StrangerCall {
@@ -50,6 +53,8 @@ public final class StrangerCall {
     public static final int LEAST_LITTLE = 5, MOST_LITTLE = 10, MOST_SOMETHINGS = 2;
     /** Ticks a LITTLE ONE, a SOMETHING, takes to dig its way up. */
     public static final int LITTLE_DIGS = 30, SOMETHING_DIGS = 44;
+    /** Ticks a LITTLE ONE has to reach STRANGER (the user, 2026-12-30: "si tarda mas de 20 segundos"). */
+    public static final int REACHES_IN = 400;
     /** THE ABYSS's common ones. */
     private static final SomethingKind[] KINDS = {SomethingKind.ANGI, SomethingKind.LILLI, SomethingKind.MERCI};
     /** On its SOMETHINGS: gone with the fight, and never to come back out of a saved world. */
@@ -176,6 +181,7 @@ public final class StrangerCall {
             return;
         }
         one.owner(self);
+        one.calledAt = world.getGameTime();
         Vec3 to = self.position().subtract(spot);
         one.moveTo(spot.x, spot.y - 0.75, spot.z, (float) Math.toDegrees(Math.atan2(-to.x, to.z)), 0);
         under(one, spot, 0.75F, LITTLE_DIGS);
@@ -223,21 +229,7 @@ public final class StrangerCall {
         // (In heaves: up a little, slipping back, up again.)
         float up = Mth.clamp(k + 0.06F * Mth.sin(k * Mth.PI * 5) * (1 - k), 0, 1);
         mob.setPos(one.spot.x, one.spot.y - one.depth * (1 - up), one.spot.z);
-        boolean big = mob instanceof SomethingMob;
-        if (one.t % 3 == 1) {
-            BlockState floor = world.getBlockState(BlockPos.containing(one.spot.x, one.spot.y - 0.1, one.spot.z));
-            if (floor.isAir()) {
-                floor = Blocks.DARK_OAK_PLANKS.defaultBlockState();
-            }
-            double wide = big ? 0.45 : 0.2;
-            world.sendParticles(new BlockParticleOption(ParticleTypes.BLOCK, floor), one.spot.x, one.spot.y + 0.05, one.spot.z,
-                    big ? 14 : 6, wide, 0.02, wide, 0.12);
-            world.sendParticles(ParticleTypes.SQUID_INK, one.spot.x, one.spot.y + 0.08, one.spot.z, big ? 4 : 1, wide, 0.04, wide, 0.01);
-        }
-        if (one.t % 7 == 1) {
-            sound(world, one.spot, SoundEvents.ROOTED_DIRT_BREAK, big ? 1.1F : 0.7F, big ? 0.55F : 0.85F);
-            sound(world, one.spot, TheAbyss.sound("blackspace.se.ft_sand"), big ? 0.9F : 0.5F, big ? 0.6F : 1.1F);
-        }
+        dust(world, one.spot, one.t, mob instanceof SomethingMob);
         if (k < 1) {
             return false;
         }
@@ -245,6 +237,70 @@ public final class StrangerCall {
         mob.setNoAi(false);
         if (mob instanceof SomethingMob something) {
             after(something, targets);
+        }
+        return true;
+    }
+
+    /** The floor breaking where one digs at {@code spot}, its {@code t}th tick; {@code big}: a SOMETHING's hole. */
+    static void dust(ServerLevel world, Vec3 spot, int t, boolean big) {
+        if (t % 3 == 1) {
+            BlockState floor = world.getBlockState(BlockPos.containing(spot.x, spot.y - 0.1, spot.z));
+            if (floor.isAir()) {
+                floor = Blocks.DARK_OAK_PLANKS.defaultBlockState();
+            }
+            double wide = big ? 0.45 : 0.2;
+            world.sendParticles(new BlockParticleOption(ParticleTypes.BLOCK, floor), spot.x, spot.y + 0.05, spot.z,
+                    big ? 14 : 6, wide, 0.02, wide, 0.12);
+            world.sendParticles(ParticleTypes.SQUID_INK, spot.x, spot.y + 0.08, spot.z, big ? 4 : 1, wide, 0.04, wide, 0.01);
+        }
+        if (t % 7 == 1) {
+            sound(world, spot, SoundEvents.ROOTED_DIRT_BREAK, big ? 1.1F : 0.7F, big ? 0.55F : 0.85F);
+            sound(world, spot, TheAbyss.sound("blackspace.se.ft_sand"), big ? 0.9F : 0.5F, big ? 0.6F : 1.1F);
+        }
+    }
+
+    /**
+     * Where a LITTLE ONE stuck at {@code from} comes up again: on the ground a few blocks from STRANGER, away from where
+     * it was stuck, with a straight way to it; failing that, close by it. Null: nowhere.
+     */
+    @Nullable
+    static Vec3 elsewhere(StrangerPlayer self, Vec3 from, RandomSource random) {
+        StrangerArena arena = StrangerFight.arena();
+        ServerLevel world = self.serverLevel();
+        for (int tries = 0; tries < 400; tries++) {
+            boolean choosy = tries < 300;
+            double angle = random.nextDouble() * Math.PI * 2;
+            double far = Mth.lerp(random.nextDouble(), choosy ? 4 : 1.5, choosy ? 8 : 4);
+
+            double x = self.getX() + Math.cos(angle) * far, z = self.getZ() + Math.sin(angle) * far;
+            double y = arena.holds(x, z, 1) ? arena.ground(x, z, self.getY()) : Double.NaN;
+            if (Double.isNaN(y) || Math.abs(y - self.getY()) > 4 || !room(world, x, y, z)) {
+                continue;
+            }
+            Vec3 at = new Vec3(x, y, z);
+            if (!choosy || at.distanceToSqr(from) >= 9 && straight(world, arena, at, self.position())) {
+                return at;
+            }
+        }
+        return null;
+    }
+
+    /** Whether there is room for a LITTLE ONE standing there. */
+    private static boolean room(ServerLevel world, double x, double y, double z) {
+        return world.noCollision(new AABB(x - 0.25, y + 0.02, z - 0.25, x + 0.25, y + 0.32, z + 0.25));
+    }
+
+    /** Whether one on the ground at {@code from} can walk straight to {@code to}. */
+    private static boolean straight(ServerLevel world, StrangerArena arena, Vec3 from, Vec3 to) {
+        Vec3 way = to.subtract(from);
+        double length = way.horizontalDistance(), y = from.y;
+        for (double gone = 0.4; gone < length - 0.6; gone += 0.4) {
+            double x = from.x + way.x * gone / length, z = from.z + way.z * gone / length;
+            double ground = arena.ground(x, z, y);
+            if (Double.isNaN(ground) || Math.abs(ground - y) > 1 || !room(world, x, ground, z)) {
+                return false;
+            }
+            y = ground;
         }
         return true;
     }
@@ -265,26 +321,28 @@ public final class StrangerCall {
         return targets.stream().min(Comparator.comparingDouble(p -> p.position().distanceToSqr(from))).orElse(null);
     }
 
-    /** Whether all this call's LITTLE ONES have come and are gone (beaten, or taken by STRANGER). */
+    /**
+     * Whether all this call's LITTLE ONES have come and are gone (beaten, or taken by STRANGER). One on its way
+     * {@link #REACHES_IN} ticks: all those still about dig back down and are gone, and that is it.
+     */
     boolean over() {
         little.removeIf(one -> one.isRemoved() || !one.isAlive());
+        if (little.stream().anyMatch(one -> one.level().getGameTime() - one.calledAt >= REACHES_IN)) {
+            due.removeIf(d -> d.kind() == null);
+            little.forEach(StrangerLittleOne::leave);
+            little.clear();
+        }
         return little.isEmpty() && due.stream().noneMatch(d -> d.kind() == null);
     }
 
-    /** Waited long enough: the LITTLE ONES still about go (stuck somewhere), and those still to come do not. */
-    void hurry() {
-        due.removeIf(d -> d.kind() == null);
+    /** All of it gone (the fight over, begun again). */
+    void clear(ServerLevel world) {
         little.forEach(one -> {
             if (!one.isRemoved()) {
                 one.vanish();
             }
         });
         little.clear();
-    }
-
-    /** All of it gone (the fight over, begun again). */
-    void clear(ServerLevel world) {
-        hurry();
         due.clear();
         digging.clear();
         for (SomethingMob something : somethings) {

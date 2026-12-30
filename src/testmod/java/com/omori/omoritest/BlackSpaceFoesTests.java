@@ -3270,6 +3270,59 @@ final class BlackSpaceFoesTests {
         serverCheck(1, "...it rose without its remedy", player -> StrangerFight.duel().act() == com.omori.omorimod.stranger.StrangerDuel.Act.RISE
                 && JuiceUtil.get(ChurchStranger.standing()).current() == 300);
         serverUntil(60, "...standing again", player -> StrangerFight.duel().act() == com.omori.omorimod.stranger.StrangerDuel.Act.NONE);
+        // Stuck, a LITTLE ONE digs down and comes up elsewhere; one 20 s on its way and STRANGER gets up without it (the
+        // user, 2026-12-30).
+        var pair = new com.omori.omorimod.stranger.StrangerLittleOne[2];
+        var walls = new java.util.HashMap<net.minecraft.core.BlockPos, net.minecraft.world.level.block.state.BlockState>();
+        long[] from = new long[1];
+        step(1, () -> {
+            held[0] = false;
+            com.omori.omorimod.stranger.StrangerCall.littleForTests = 2;
+        });
+        serverCheck(10, "(OMORI not to be hurt; down again)", player -> {
+            player.addEffect(new net.minecraft.world.effect.MobEffectInstance(net.minecraft.world.effect.MobEffects.DAMAGE_RESISTANCE,
+                    2400, 4, false, false));
+            from[0] = player.serverLevel().getGameTime();
+            StrangerFight.juiceForTests(0);
+            StrangerFight.exhaustForTests();
+            return true;
+        });
+        serverUntil(100, "(its two LITTLE ONES out of the floor)", player -> StrangerFight.called().little().size() == 2
+                && StrangerFight.called().little().stream().noneMatch(Mob::isNoAi));
+        serverCheck(1, "(one walled in; the other cannot walk)", player -> {
+            pair[0] = StrangerFight.called().little().get(0);
+            pair[1] = StrangerFight.called().little().get(1);
+            var level = player.serverLevel();
+            var at = pair[0].blockPosition();
+            // (In the middle of its square: its eye in a wall would smother it, with its one HEART.)
+            pair[0].setPos(at.getX() + 0.5, pair[0].getY(), at.getZ() + 0.5);
+            for (var pos : net.minecraft.core.BlockPos.betweenClosed(at.offset(-1, 0, -1), at.offset(1, 1, 1))) {
+                if (pos.getX() != at.getX() || pos.getZ() != at.getZ()) {
+                    walls.put(pos.immutable(), level.getBlockState(pos));
+                    level.setBlockAndUpdate(pos, net.minecraft.world.level.block.Blocks.BARRIER.defaultBlockState());
+                }
+            }
+            pair[1].getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.MOVEMENT_SPEED).setBaseValue(0);
+            return true;
+        });
+        serverUntil(200, "walled in, it digs down to come up elsewhere", player -> pair[0].burrows() > 0 && !pair[0].isRemoved());
+
+        serverCheck(1, "(its walls gone)", player -> {
+            walls.forEach(player.serverLevel()::setBlockAndUpdate);
+            return true;
+        });
+        serverUntil(300, "...and gets to STRANGER from there", player -> pair[0].isRemoved()
+                && JuiceUtil.get(ChurchStranger.standing()).current() == 50);
+        serverUntil(400, "20 s on and the other not there: STRANGER gets up without it", player ->
+                StrangerFight.duel().act() != com.omori.omorimod.stranger.StrangerDuel.Act.DRAINED);
+        serverCheck(1, "...after 20 s, the other given up on", player -> {
+            long took = player.serverLevel().getGameTime() - from[0];
+            LOGGER.info("[OMORITEST] down {} ticks; dug down {} and {} times", took, pair[0].burrows(), pair[1].burrows());
+            return took >= 400 && took <= 480 && StrangerFight.called().little().isEmpty() && pair[1].burrows() > 0;
+        });
+        serverUntil(60, "...into the floor and gone", player -> pair[1].isRemoved());
+        serverUntil(150, "...and STRANGER on its feet", player -> StrangerFight.duel().act()
+                == com.omori.omorimod.stranger.StrangerDuel.Act.NONE);
         // The fight begun again: all of it gone.
         step(1, () -> {
             held[0] = false;

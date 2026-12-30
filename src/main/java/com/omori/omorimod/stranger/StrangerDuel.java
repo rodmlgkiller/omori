@@ -44,8 +44,9 @@ import java.util.UUID;
  * HERBAL REMEDY, and gets up ({@link #exhaust}).</li>
  * <li>In its second phase (the user, 2026-12-30), no cacti: down on its hands and knees, trembling, neither parrying nor
  * to be clashed with, BASIL's SOMETHING's tendrils over it (a quarter of each hit gets to it) and screaming, LITTLE ONES
- * and common SOMETHINGS dug up about ({@link StrangerCall}); its LITTLE ONES all gone, it gets up, first taking its
- * HERBAL REMEDY, slower, if they did not give it back {@link #DRAINED_UP_TO} of its JUICE.</li>
+ * and common SOMETHINGS dug up about ({@link StrangerCall}); its LITTLE ONES all gone (or 20 s without reaching it),
+ * it gets up, first taking its HERBAL REMEDY, slower, if they did not give it back {@link #DRAINED_UP_TO} of its
+ * JUICE.</li>
  * <li>Down, a blow of an OMORI's knife starts a clash of knife and shears: its player presses A, S, D in order against
  * STRANGER's pushing ({@link #key}). Won, OMORI shoves it and slashes it across, throwing it far back; lost, STRANGER
  * stabs OMORI and kicks it away; either way it takes its HERBAL REMEDY and gets up.</li>
@@ -137,10 +138,10 @@ public final class StrangerDuel {
     public static final int HERBAL = 40, RESTORES = 22;
     /**
      * Its second phase's JUICE spent (the user, 2026-12-30): ticks from its fall to its SOMETHING's scream and call;
-     * between its screams; at least, at most, down on its hands and knees; what of each hit gets to it then ("un 75%
-     * menos de daño").
+     * between its screams; at least down on its hands and knees (its LITTLE ONES say how long, StrangerCall); what of
+     * each hit gets to it then ("un 75% menos de daño").
      */
-    public static final int DRAIN_CALLS = 10, DRAIN_SCREAMS = 70, DRAIN_LEAST = 60, DRAIN_MOST = 900;
+    public static final int DRAIN_CALLS = 10, DRAIN_SCREAMS = 70, DRAIN_LEAST = 60;
     public static final float SHELTERED = 0.25F;
     /** ...and its remedy then: how fast ("un 25% mas lento", its sounds as much lower), and the JUICE it gives up to. */
     public static final float SLOW_PACE = 0.8F;
@@ -1269,10 +1270,8 @@ public final class StrangerDuel {
         if (t % 24 == 16) {
             sound(self, SoundEvents.PLAYER_BREATH, 0.9F, 0.55F + self.getRandom().nextFloat() * 0.05F);
         }
-        if (t == DRAIN_MOST) {
-            StrangerFight.called().hurry();
-        }
         if (t >= DRAIN_LEAST && StrangerFight.called().over()) {
+
             recovers(self);
         }
     }

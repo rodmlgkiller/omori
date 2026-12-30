@@ -3426,25 +3426,33 @@ sera un 25% mas lento y su audio sonara mas grave y lento este herbal remedy no 
   it (`LashRenderer.shelter`), drawn back as it gets up. The creature round its hips stays level as it bends over
   (instead of tipping over with its torso, which hid it all), and while it is on its knees it draws in (a quarter
   smaller, a little back and down) so STRANGER is seen past it; its tendrils on the boards.
-
 - While it fights, the ground about it is kept ticking (a chunk ticket): after teleports one after another the game can be
   slow to, and the LITTLE ONES would stand where they came out (seen in the tests).
-
 - `StrangerCall`: 5 to 10 LITTLE ONES dig their way up 6 to 13 blocks about it (1.5 s each) and go to it (+20 HEART,
   +50 JUICE each, as before). One or two of THE ABYSS's common SOMETHINGs (ANGI, LILLI, MERCI) dig up too, at the
   level of the nearest OMORI fighting, after OMORI; nothing for beating them; they stay till beaten, never more than two
   at once, and go with the fight.
 - Once all that call's LITTLE ONES are gone (beaten, or taken): under 250 of JUICE, its HERBAL REMEDY, taking 25% longer,
   its sounds lower and slower, no HEART, its JUICE up to 250; and up. At 250 or more, up without it.
-- A safety: after 45 s any LITTLE ONE still about (stuck somewhere) is gone.
-- Tested by `-Psections=church_stranger_drained` (37 checks); `church_stranger_phase2` now expects no clash once its
+- Then, the user (2026-12-30): "en caso de que un little one se atasque haz que se entierre y reapareza en otra posicion
+  en la que no este atascado, si tarda mas de 20 segundos en llegar a stranger que stranger se levante como si no
+  quedaran little ones". A LITTLE ONE that gets nowhere in 2 s (less than 0.8 blocks on, or, STRANGER on its knees, no
+  nearer it) digs down and comes up 4 to 8 blocks from STRANGER, elsewhere, with a straight way to it
+  (`StrangerLittleOne.stuck`, `StrangerCall.elsewhere`); those of its dried sunflowers too. One of a call still on its
+  way 20 s after it came (`REACHES_IN`): all of that call's still about dig down and are gone, and STRANGER gets up
+  (instead of the 45 s safety before). Found while testing, and an old fault: a path ended a step short of STRANGER, the
+  LITTLE ONE standing there; its last 2.5 blocks it now walks straight at it.
+
+- Tested by `-Psections=church_stranger_drained` (47 checks); `church_stranger_phase2` now expects no clash once its
   SOMETHING is round it, and takes the clash's crash test in a fight of its own. Sheet:
   `docs/stranger/church_24_drained.png`.
-
 
 Decided alone, to be confirmed:
 
 - "Sin juice": under a skill's 50 (the first phase's last cacti come under 100).
 - "Si los somethings no le llevaron por encima de 250": read as the LITTLE ONES (the common SOMETHINGs go after OMORI,
   they give it nothing).
-- Only that call's LITTLE ONES count: those its dried sunflowers drop go on as before.
+- Only that call's LITTLE ONES count: those its dried sunflowers drop go on as before (but dig out too when stuck).
+- "Atascado": 2 s without getting on. The 20 s are counted from when each LITTLE ONE comes out; the ones given up on
+  dig down and are gone.
+
