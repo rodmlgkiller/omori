@@ -84,6 +84,17 @@ public final class AvatarSkins {
                 : new PlayerSkin(copy, skin.textureUrl(), skin.capeTexture(), skin.elytraTexture(), skin.model(), skin.secure());
     }
 
+    /**
+     * {@code skin} full of holes and burnt round them (client/stranger/HoledSkin): the shell that comes through its door
+     * after STRANGER's last stand.
+     */
+    public static PlayerSkin holed(PlayerSkin skin) {
+        boolean slim = skin.model() == PlayerSkin.Model.SLIM;
+        ResourceLocation copy = copyOf(skin.texture(), slim ? "holed_slim" : "holed", image -> com.omori.omorimod.client.stranger.HoledSkin.of(image, slim));
+        return copy == skin.texture() ? skin
+                : new PlayerSkin(copy, skin.textureUrl(), skin.capeTexture(), skin.elytraTexture(), skin.model(), skin.secure());
+    }
+
     private static ResourceLocation copy(ResourceLocation skin, OmoriAvatar avatar) {
         return copy(skin, avatar.getSerializedName(), image -> turn(image, avatar));
     }

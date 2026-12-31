@@ -295,8 +295,8 @@ final class CoreTests {
         step(30, () -> screenshot("omoritest_gui3_full.png"));
 
         section("knife");
-        // Level 7 (ATK 13), as the stats section leaves it.
-        commands(1, "omoriexp @s level 7");
+        // Level 7 (ATK 13) and the SHINY KNIFE, as the stats section leaves it (the world's own OMORI has ABBI's RED KNIFE).
+        commands(1, "omoriexp @s level 7", "omoriknife set shiny_knife");
         // SHINY KNIFE: always in hotbar slot 1, the only one, impossible to move.
         serverCheck(1, "knife in hotbar slot 1, only one", player -> knifeOk(player));
         for (ClickType click : new ClickType[]{ClickType.PICKUP, ClickType.QUICK_MOVE, ClickType.THROW, ClickType.PICKUP_ALL}) {
@@ -308,9 +308,14 @@ final class CoreTests {
         serverCheck(1, "knife stays after number keys / F (SWAP) in the inventory", player -> {
             player.inventoryMenu.clicked(HOTBAR_1_MENU_SLOT, 1, ClickType.SWAP, player); // slot 1 hovered, key 2
             player.inventoryMenu.clicked(HOTBAR_1_MENU_SLOT, 40, ClickType.SWAP, player); // slot 1 hovered, F
-            player.inventoryMenu.clicked(9, 0, ClickType.SWAP, player); // an inventory slot hovered, key 1
             return knifeOk(player);
         });
+        // (A knife may go into any slot of the inventory, for carrying others: its own is back in its slot the tick after.)
+        serverCheck(1, "(an inventory slot hovered, key 1)", player -> {
+            player.inventoryMenu.clicked(9, 0, ClickType.SWAP, player);
+            return true;
+        });
+        serverCheck(3, "...and its own is back in its slot, only one", player -> knifeOk(player));
         serverCheck(1, "Q / ctrl+Q don't drop it", player -> {
             player.getInventory().selected = 0;
             boolean dropped = player.drop(false) || player.drop(true);

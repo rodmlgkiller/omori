@@ -265,5 +265,7 @@
   "sad.stab_dry": {"subtitle": "subtitles.omori.sad.stab_dry", "sounds": ["omori:angry/crunch"]},
   "music.something_chase": {"sounds": [{"name": "omori:music/boss_fear_heights", "stream": true, "pitch": 2.0, "volume": 0.6}]},
   "something.amb_kettle": {"sounds": [{"name": "omori:something/amb_kettle", "stream": true}]},
-  "something.se.ba_attack_something_omori": {"sounds": ["omori:something/se/ba_attack_something_omori"]}
+  "something.se.ba_attack_something_omori": {"sounds": ["omori:something/se/ba_attack_something_omori"]},
+  "stranger.shell_step_a": {"subtitle": "subtitles.omori.stranger.shell_step", "sounds": ["omori:stranger/shell_step_a"]},
+  "stranger.shell_step_b": {"subtitle": "subtitles.omori.stranger.shell_step", "sounds": ["omori:stranger/shell_step_b"]}
 }

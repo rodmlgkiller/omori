@@ -191,6 +191,13 @@ public final class ModAttachments {
                     .copyOnDeath()
                     .build());
 
+    /** The black STRANGER left on the floor as it was taken, for that player alone and for good (stranger/StrangerStain). */
+    public static final Supplier<AttachmentType<com.omori.omorimod.stranger.StrangerStain>> STRANGER_STAIN = ATTACHMENTS.register("stranger_stain",
+            () -> AttachmentType.builder(() -> com.omori.omorimod.stranger.StrangerStain.NONE)
+                    .serialize(com.omori.omorimod.stranger.StrangerStain.CODEC, com.omori.omorimod.stranger.StrangerStain::there)
+                    .copyOnDeath()
+                    .build());
+
     /** omori:fears_overcome, players only: the Vast Forest's fears
  the player is no longer afraid of (bits of HsFear.Kind). */
     /** STRANGER in BASIL's house (headspace/Stranger): 0 not met yet, 1 met and still in the house that first time, 2 after. */

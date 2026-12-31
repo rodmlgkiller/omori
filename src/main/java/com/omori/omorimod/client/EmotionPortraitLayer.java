@@ -150,14 +150,24 @@ public final class EmotionPortraitLayer {
         RenderSystem.enableBlend();
         RenderSystem.defaultBlendFunc();
 
+        // (STRANGER's last stand: each piece of it thrown about on its own, "se agiten individualmente lo elementos de la gui
+        // como [...] la portrait de omori": its ground, its face, its frame, its emotion's name, each of its bars. The
+        // player's own only; and still at any other time.)
+        float unit = own ? (float) (guiScale / pixelScale) : 0;
         if (extra == 0 || extra == 1) {
+            LastStandClient.thrown(pose, 0x90A7, unit);
             graphics.blit(EXTRA_BACKS, WINDOW_X, WINDOW_Y, extra * 100 + BG_INSET_U, BG_INSET_V, WINDOW_W, WINDOW_H, 200, 100);
+            LastStandClient.settled(pose);
+            LastStandClient.thrown(pose, 0x90A8, unit);
             graphics.blit(EXTRA_FACES, WINDOW_X, WINDOW_Y, animationFrame * 106 + FACE_INSET_U, extra * 106 + FACE_INSET_V,
                     WINDOW_W, WINDOW_H, 318, 212);
         } else {
+            LastStandClient.thrown(pose, 0x90A7, unit);
             graphics.blit(EMOTIONS, WINDOW_X, WINDOW_Y,
                     BG_COLUMN_U[sprites.bgColumn()] + BG_INSET_U, BG_ROW_V[sprites.bgRow()] + BG_INSET_V,
                     WINDOW_W, WINDOW_H, EMOTIONS_W, EMOTIONS_H);
+            LastStandClient.settled(pose);
+            LastStandClient.thrown(pose, 0x90A8, unit);
             if (extra == 2 || extra < 0 && !hurt && emotion == Emotion.AFRAID) {
                 // (Its own AFRAID face: STRANGER's last stand's, and whenever it is AFRAID.)
                 graphics.blit(OMORI_AFRAID, WINDOW_X, WINDOW_Y, animationFrame * 106 + FACE_INSET_U, FACE_INSET_V, WINDOW_W, WINDOW_H, 318, 106);
@@ -173,16 +183,25 @@ public final class EmotionPortraitLayer {
         }
         // A skill being cast (SAD POEM's book...) plays over the face.
         SkillAnimations.drawOnPortrait(graphics, entityId, WINDOW_X, WINDOW_Y, WINDOW_W, WINDOW_H);
+        LastStandClient.settled(pose);
+        LastStandClient.thrown(pose, 0x90A9, unit);
         graphics.blit(OmoriSprites.COMBAT, 0, 0, FRAME_U, FRAME_V, FRAME_W, FRAME_H, OmoriSprites.COMBAT_W, OmoriSprites.COMBAT_H);
+        LastStandClient.settled(pose);
+        LastStandClient.thrown(pose, 0x90AA, unit);
         graphics.blit(EMOTIONS,
                 LABEL_BOX_X + (LABEL_BOX_W - sprites.labelW()) / 2, LABEL_BOX_Y + (LABEL_BOX_H - sprites.labelH()) / 2,
                 sprites.labelU(), sprites.labelV(), sprites.labelW(), sprites.labelH(), EMOTIONS_W, EMOTIONS_H);
+        LastStandClient.settled(pose);
 
         SpriteSink sink = SpriteSink.gui(graphics);
+        LastStandClient.thrown(pose, 0x90AB, unit);
         OmoriSprites.drawBar(sink, OmoriSprites.Bar.HEART, SLOT_X, HEART_SLOT_Y,
                 maxHeart > 0 ? heart / maxHeart : 0, Mth.ceil(heart), Mth.ceil(maxHeart), false);
+        LastStandClient.settled(pose);
+        LastStandClient.thrown(pose, 0x90AC, unit);
         OmoriSprites.drawBar(sink, OmoriSprites.Bar.JUICE, SLOT_X, JUICE_SLOT_Y,
                 juice.ratio(), juice.current(), juice.max(), false);
+        LastStandClient.settled(pose);
 
         if (own) {
             // Its PLOT ARMOR, beside the frame's top right.

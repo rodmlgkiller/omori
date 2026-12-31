@@ -169,7 +169,7 @@ final class StrangerMotion {
         tremble(t + 17, 0.9F + 0.6F * Math.abs(push), v, R_ARM_PITCH);
     }
 
-    private static void tremble(float t, float much, float[] v, int blade) {
+    static void tremble(float t, float much, float[] v, int blade) {
         v[TORSO_PITCH] += 0.014F * much * (float) Math.sin(t * 2.7F);
         v[TORSO_YAW] += 0.02F * much * (float) Math.sin(t * 3.9F + 1);
         v[blade] += 0.035F * much * (float) Math.sin(t * 3.3F);
@@ -756,7 +756,7 @@ final class StrangerMotion {
     static final int DRAINS = 16;
 
     /** Down on its hands and knees: its thighs upright, its shins back, its chest low over its hands, its head hung. */
-    private static final FollowUpMotion.Pose ALL_FOURS = pose().torso(1.22F, 0, 0.02F).head(0.98F, 0, 0.1F)
+    static final FollowUpMotion.Pose ALL_FOURS = pose().torso(1.22F, 0, 0.02F).head(0.98F, 0, 0.1F)
             .lArm(-1.2F, 0.08F, -0.12F, 0.2F).rArm(-1.26F, -0.06F, 0.12F, 0.24F)
             .lLeg(-0.08F, 0.03F, -0.09F, 1.62F).rLeg(-0.02F, -0.03F, 0.09F, 1.6F);
 
@@ -789,7 +789,7 @@ final class StrangerMotion {
     }
 
     /** Pushing itself up off its hands onto its knees. */
-    private static final FollowUpMotion.Pose PUSHED_UP = pose().torso(0.62F, 0, 0.02F).head(0.6F, 0, 0.14F)
+    static final FollowUpMotion.Pose PUSHED_UP = pose().torso(0.62F, 0, 0.02F).head(0.6F, 0, 0.14F)
             .lArm(-0.9F, 0.06F, -0.16F, 0.3F).rArm(-1.1F, -0.1F, 0.14F, 0.9F)
             .lLeg(-0.1F, 0.04F, -0.09F, 1.68F).rLeg(-0.08F, -0.04F, 0.09F, 1.66F);
 
@@ -813,23 +813,25 @@ final class StrangerMotion {
             .lArm(-0.95F, 0.1F, -0.16F, 0.08F).rArm(-1.0F, -0.08F, 0.16F, 0.1F)
             .lLeg(-0.08F, 0.03F, -0.09F, 1.62F).rLeg(-0.02F, -0.03F, 0.09F, 1.6F);
 
-    /** From {@link #drained} up to {@link #LOOKING}, {@code t} ticks into it. Into {@code v}. */
+    /**
+     * From {@link #drained} up to {@link #LOOKING}, {@code t} ticks into it. Into {@code v}. Still from then on (the user,
+     * 2026-12-31: "que stranger deje de temblar despues de decir \"i have you now\""): every part of it goes over to that
+     * pose, its chest's turning too (what its trembling was left in), and nothing of it but its breath moves.
+     */
     static void looking(float t, float[] v) {
         drained(DRAINS + 40 + t, v);
         float[] up = new float[CHANNELS];
         System.arraycopy(LOOKING.v, 0, up, 0, CHANNELS);
         float breath = (float) Math.sin(t * 0.2F);
         up[TORSO_PITCH] += 0.025F * breath;
-        up[HEAD_ROLL] += 0.03F * (float) Math.sin(t * 0.07F);
         float k = FollowUpMotion.ease(t / 9F);
-        for (int c : new int[]{TORSO_PITCH, TORSO_ROLL, HEAD_PITCH, HEAD_ROLL, L_ARM_PITCH, L_ARM_PITCH + 1, L_ARM_PITCH + 2, L_ELBOW,
-                R_ARM_PITCH, R_ARM_PITCH + 1, R_ARM_PITCH + 2, R_ELBOW}) {
+        for (int c = 0; c < CHANNELS; c++) {
             v[c] += (up[c] - v[c]) * k;
         }
     }
 
     /** On both knees, upright, its arms slack at its sides (what it looks at, its own eyes' way). */
-    private static final FollowUpMotion.Pose FELLED_DOWN = pose().torso(-0.05F, 0, 0).head(0, 0, 0)
+    static final FollowUpMotion.Pose FELLED_DOWN = pose().torso(-0.05F, 0, 0).head(0, 0, 0)
             .lArm(0.08F, 0, -0.17F, 0.12F).rArm(0.1F, 0, 0.17F, 0.12F)
             .lLeg(0.0F, 0.02F, -0.07F, 1.6F).rLeg(0.03F, -0.02F, 0.07F, 1.57F);
 

@@ -143,9 +143,10 @@ public final class StrangerFight {
         return player.getData(ModAttachments.STRANGER_BEATEN);
     }
 
-    /** To fight it again (/vastforest church reset; tests). */
+    /** To fight it again (/vastforest church reset; tests): not beaten, and what it left on the floor for them gone. */
     public static void reset(ServerPlayer player) {
         player.setData(ModAttachments.STRANGER_BEATEN, false);
+        StrangerStain.wipe(player);
     }
 
     /** Going to pieces (beaten, not gone yet). */
@@ -448,6 +449,18 @@ public final class StrangerFight {
         }
     }
 
+    /**
+     * Held in its last stand's cutscene: nothing else gets to them (what it takes of their HEART there is its own doing:
+     * StrangerLastStand#hurts). A command's kill goes through.
+     */
+    @SubscribeEvent(priority = EventPriority.HIGHEST)
+    public static void onHeldHurt(LivingIncomingDamageEvent event) {
+        if (event.getEntity() instanceof ServerPlayer player && LAST.holds(player.getUUID())
+                && !event.getSource().is(DamageTypeTags.BYPASSES_INVULNERABILITY)) {
+            event.setCanceled(true);
+        }
+    }
+
     @SubscribeEvent
     public static void onKnockedBack(LivingKnockBackEvent event) {
         if (covered(event.getEntity()) || fought(event.getEntity()) && (DUEL.sheltered() || LAST.on())) {
@@ -473,8 +486,8 @@ public final class StrangerFight {
     /** Its own tick (StrangerPlayer), while it fights: what it does now. */
     public static void think(StrangerPlayer stranger) {
         if (stranger == one && brain != null) {
-            // (Its last stand: nothing else of its goes on.)
-            if (LAST.on()) {
+            // (Its last stand: nothing else of its goes on. Its tail is none of this one's: another's, taken already.)
+            if (LAST.on() && LAST.stage() != StrangerLastStand.Stage.TAIL) {
                 LAST.tick(stranger);
                 return;
             }
@@ -785,6 +798,35 @@ public final class StrangerFight {
         sound(stranger, "blackspace.se.se_bs_scare2", 1.0F, 0.8F);
     }
 
+    /**
+     * Taken at the end of its last stand (StrangerLastStand#taken): beaten, for all who fought it, and gone at once, with
+     * nothing of it going to pieces; what is left of its last stand goes on without it.
+     */
+    private static void taken(StrangerPlayer stranger) {
+        COCOON.stop(stranger);
+        DUEL.stop(stranger);
+        stranger.fights(false);
+        ServerLevel level = stranger.serverLevel();
+        boolean egg = LooseStranger.is(stranger);
+        for (UUID id : fought) {
+            ServerPlayer player = level.getServer().getPlayerList().getPlayer(id);
+            if (player != null && !egg) {
+                player.setData(ModAttachments.STRANGER_BEATEN, true);
+            }
+        }
+        over();
+        clearSkills(level);
+        CACTI.sink();
+        CALLED.clear(level);
+        falling = 0;
+        if (egg) {
+            LooseStranger.gone();
+        } else {
+            ChurchStranger.beaten();
+        }
+        one = null;
+    }
+
     private static void sound(StrangerPlayer at, String id, float volume, float pitch) {
         at.level().playSound(null, at.getX(), at.getY() + 1, at.getZ(),
                 SoundEvent.createVariableRangeEvent(ResourceLocation.fromNamespaceAndPath(OmoriMod.MOD_ID, id)),
@@ -810,6 +852,14 @@ public final class StrangerFight {
     public static void onServerTick(ServerTickEvent.Post event) {
         // (Its sunflowers go on by themselves until they are gone: sinking once it is beaten too.)
         SUNFLOWERS.tick();
+        // (Its last stand's end: taken now, the tick's own work done; and what is left of it, without it.)
+        if (LAST.stage() == StrangerLastStand.Stage.TAIL) {
+            StrangerPlayer gone = LAST.taking();
+            if (gone != null && gone == one) {
+                taken(gone);
+            }
+            LAST.tail(event.getServer());
+        }
         StrangerPlayer stranger = ChurchStranger.standing() != null ? ChurchStranger.standing() : LooseStranger.standing();
         if (stranger == null || stranger.isRemoved() || stranger != one) {
             if (one != null) {

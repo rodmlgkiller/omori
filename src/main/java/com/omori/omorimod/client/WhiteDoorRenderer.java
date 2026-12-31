@@ -65,12 +65,14 @@ public class WhiteDoorRenderer extends EntityRenderer<WhiteDoorEntity> {
         if (appear < 0) {
             return;
         }
-        float gone = t - (door.closeAt() + WhiteDoorEntity.CLOSE_TICKS);
+        // (One that swings slowly: so many times slower, open and shut.)
+        int slow = door.slow();
+        float gone = t - (door.closeAt() + WhiteDoorEntity.CLOSE_TICKS * slow);
         int appearTicks = door.appearTicks();
         float alpha = Math.min(Mth.clamp(appear / appearTicks, 0, 1), 1 - Mth.clamp(gone / WhiteDoorEntity.FADE_TICKS, 0, 1));
         float angle = t < door.openAt() ? 0
-                : t < door.closeAt() ? WhiteSpaceObjectRenderer.doorAngle(true, t - door.openAt())
-                : WhiteSpaceObjectRenderer.doorAngle(false, t - door.closeAt());
+                : t < door.closeAt() ? WhiteSpaceObjectRenderer.doorAngle(true, (t - door.openAt()) / slow)
+                : WhiteSpaceObjectRenderer.doorAngle(false, (t - door.closeAt()) / slow);
         pose.pushPose();
         // Coming out of nothing: risen to its height as it shows, a flicker at the start.
         float grow = 0.85F + 0.15F * Mth.clamp(appear / appearTicks, 0, 1);

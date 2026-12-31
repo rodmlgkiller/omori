@@ -29,11 +29,13 @@ public final class OmoriUnmask {
 
     /**
      * Ticks from its start at which what is seen changes, from OMORI's to their own and back, in bursts: an even number
-     * of them, so that it ends their own.
+     * of them, so that it ends their own. OMORI for the last of it, a third of a second: what the RED HAND behind them
+     * touches (stranger/LastScene#TOUCH; the user, 2026-12-31: "toque por la espalda al jugador cuando este justo cambiado
+     * a omori haciendo que deje completamente de alternar con omori").
      */
-    private static final int[] CHANGES = {3, 9, 11, 17, 20, 22, 29, 31, 36, 37, 42, 44, 46, 48, 49, 54, 55, 58};
+    private static final int[] CHANGES = {3, 9, 11, 17, 20, 22, 29, 31, 36, 37, 42, 44, 46, 48, 49, 51, 53, 60};
     /** Ticks from its start after which nothing changes any more. */
-    public static final int SETTLED = 58;
+    public static final int SETTLED = 60;
 
     /** The server's: whom, since which tick. */
     private static final Map<UUID, Long> SINCE = new HashMap<>();

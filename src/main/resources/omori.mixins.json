@@ -33,6 +33,7 @@
     "client.EntityRenderDispatcherMixin",
     "client.FontMixin",
     "client.GuiGraphicsMixin",
+    "client.GuiMixin",
     "client.ItemInHandLayerMixin",
     "client.ItemInHandRendererMixin",
     "client.ItemRendererMixin",

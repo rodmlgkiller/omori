@@ -49,6 +49,11 @@ public final class OmoriNameTags {
 
     @SubscribeEvent
     public static void onNameTag(RenderNameTagEvent event) {
+        if (event.getEntity() instanceof Player shell && com.omori.omorimod.stranger.OmoriShell.is(shell.getUUID())) {
+            // (OMORI's shell, come through its door after STRANGER's last stand: nobody's name over it.)
+            event.setCanRender(net.neoforged.neoforge.common.util.TriState.FALSE);
+            return;
+        }
         if (com.omori.omorimod.client.DefeatClient.lyingDown(event.getEntity(), event.getPartialTick())) {
             // (Lying on its face: it would lie down with it.)
             event.setCanRender(net.neoforged.neoforge.common.util.TriState.FALSE);

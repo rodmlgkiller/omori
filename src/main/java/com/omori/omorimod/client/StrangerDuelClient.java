@@ -82,8 +82,11 @@ public final class StrangerDuelClient {
         AFTER, LOWERS,
         // (Its second phase: its parry, with both arms; on its hands and knees, its JUICE spent.)
         GUARD, DRAINED,
-        // (Its last stand: it looks up at whom it speaks to; one falls on their knees, and gets up.)
-        LOOKS, FELLED, GOT_UP
+        // (Its last stand: hauled to the middle of the stage as it falls; it looks up at whom it speaks to; one falls on
+        // their knees, and gets up.)
+        HAULED, LOOKS, FELLED, GOT_UP,
+        // (What follows it, each by the scene's own clock (client/LastSceneMotion): one it holds; OMORI's shell.)
+        HELD, SHELL
     }
 
     /** OMORI's motions of its second and third clashes (gone with it, when it is its own again). */
@@ -125,8 +128,24 @@ public final class StrangerDuelClient {
         float sample(float t, float[] v) {
             float w;
             if (clip == null) {
-                float winning = (score - 0.5F) * 2;
+                float winning = (score - 0.5F) * 2, shows = 1;
                 switch (kind) {
+                    case HELD -> {
+                        // (The scene's own tick at this frame: the same for all who see it.)
+                        float at = LastStandClient.cutAge(t - (ticks - start));
+                        shows = at < 0 ? 0 : LastSceneMotion.held(at, LastStandClient.steps(), v);
+                    }
+                    case SHELL -> {
+                        float at = LastStandClient.cutAge(t - (ticks - start));
+                        LastSceneMotion.shell(Math.max(0, at), LastStandClient.pace(), LastStandClient.stride(), LastStandClient.steps(), v);
+                        shows = at < 0 ? 0 : 1;
+                    }
+                    case HAULED -> {
+                        // (By its last stand's own clock, as the tendrils that pull it are.)
+                        float at = LastStandClient.haulAge(t - (ticks - start));
+                        LastSceneMotion.hauled(Math.max(0, at), LastStandClient.haul(), v);
+                        shows = at < 0 ? 0 : 1;
+                    }
                     case TIRED -> StrangerMotion.tired(t, v);
                     case DRAINED -> StrangerMotion.drained(t, v);
                     case LOOKS -> StrangerMotion.looking(t, v);
@@ -146,7 +165,7 @@ public final class StrangerDuelClient {
                     case AFTER -> StrangerMotion.after(t, v);
                     default -> StrangerMotion.pushing(t, -winning, v);
                 }
-                w = 1;
+                w = shows;
             } else {
                 clip.sample(Math.min(t, clip.length), v);
                 // (Worn out, it trembles through its attack and its parry.)
@@ -172,6 +191,11 @@ public final class StrangerDuelClient {
             if (kind == Kind.LOOKS) {
                 // (Until its fight begins again: lastOver.)
                 return false;
+            }
+            if (kind == Kind.HELD || kind == Kind.SHELL) {
+                // (As long as the scene they are of: one it holds, until they are up again.)
+                float at = LastStandClient.cutAge(0);
+                return at < 0 || kind == Kind.HELD && at >= com.omori.omorimod.stranger.LastScene.ends(LastStandClient.steps());
             }
             if (clip == OMORI_PARRY) {
                 return (ticks - start) * pace > clip.length + PARRY_BACK;
@@ -1009,22 +1033,36 @@ public final class StrangerDuelClient {
     /** Whom STRANGER looks up at (their entity). */
     private static int looksAt = -1;
 
+    /**
+     * STRANGER falls and is hauled to the middle of the stage by its SOMETHING, and is on its hands and knees there
+     * (client/LastSceneMotion#hauled, by its last stand's own clock).
+     */
+    public static void lastHauled(int stranger) {
+        start(stranger, Kind.HAULED, null);
+    }
+
     /** STRANGER raises its head to look at that one. */
     public static void lastLooks(int stranger, int at) {
         looksAt = at;
         start(stranger, Kind.LOOKS, null);
     }
 
-    /** That player falls on their knees. */
-    public static void felled(int player) {
-        start(player, Kind.FELLED, StrangerMotion.FELLED);
+    /**
+     * That one is held by its cutscene: on their knees, on all fours, flat, up again, as the scene's own clock has them
+     * (client/LastSceneMotion#held). Asked every tick of it: begun once.
+     */
+    public static void lastHeld(int player) {
+        Move move = MOVES.get(player);
+        if (move == null || move.kind != Kind.HELD) {
+            start(player, Kind.HELD, null);
+        }
     }
 
-    /** ...and gets up. */
-    public static void gotUp(int player) {
-        Move move = MOVES.get(player);
-        if (move != null && move.kind == Kind.FELLED) {
-            start(player, Kind.GOT_UP, StrangerMotion.GOT_UP);
+    /** That one is OMORI's shell, come through its door (client/LastSceneMotion#shell). */
+    public static void lastShell(int shell) {
+        Move move = MOVES.get(shell);
+        if (move == null || move.kind != Kind.SHELL) {
+            start(shell, Kind.SHELL, null);
         }
     }
 
@@ -1032,12 +1070,23 @@ public final class StrangerDuelClient {
     public static void lastOver(int stranger, int[] players) {
         looksAt = -1;
         MOVES.remove(stranger);
-        for (int id : players) {
-            Move move = MOVES.get(id);
-            if (move != null && (move.kind == Kind.FELLED || move.kind == Kind.GOT_UP)) {
-                MOVES.remove(id);
-            }
+        MOVES.values().removeIf(move -> move.kind == Kind.HELD || move.kind == Kind.SHELL);
+    }
+
+    /** Flat on the floor: how far back off it their head is held (further than a neck's usual reach), turned and over to a side. */
+    private static final float LYING_HEAD_BACK = 1.12F, LYING_HEAD_TURN = 0.12F, LYING_HEAD_TILT = 0.46F;
+
+    /** One the scene holds, flat on the floor: their head up off it and over to a side, on STRANGER still. */
+    private static void lying(HumanoidModel<?> model, LivingEntity entity, float partial) {
+        Move move = MOVES.get(entity.getId());
+        float k = move == null || move.kind != Kind.HELD ? 0 : LastStandClient.lain(partial);
+        if (k <= 0) {
+            return;
         }
+        model.head.xRot = Mth.lerp(k, model.head.xRot, model.body.xRot - LYING_HEAD_BACK);
+        model.head.yRot = Mth.lerp(k, model.head.yRot, LYING_HEAD_TURN);
+        model.head.zRot = Mth.lerp(k, model.head.zRot, LYING_HEAD_TILT);
+        model.hat.copyFrom(model.head);
     }
 
     /** Its eyes on whom it looks at, more than its neck's usual reach (on its hands and knees, one looks up so). */
@@ -1048,7 +1097,10 @@ public final class StrangerDuelClient {
         if (at == null) {
             return;
         }
-        Vec3 from = entity.getPosition(partial).add(0, 0.85, 0), to = at.getPosition(partial).add(0, at.getEyeHeight(), 0).subtract(from);
+        // (Down to them as they are: on their knees, on their hands, flat on the floor.)
+        float eyes = LastStandClient.eyesOf(at, partial);
+        Vec3 from = entity.getPosition(partial).add(0, 0.85, 0),
+                to = at.getPosition(partial).add(0, eyes < 0 ? at.getEyeHeight() : eyes, 0).subtract(from);
         float yaw = (float) Math.toDegrees(Math.atan2(-to.x, to.z));
         float body = Mth.rotLerp(partial, entity.yBodyRotO, entity.yBodyRot);
         float pitch = (float) -Math.atan2(to.y, Math.hypot(to.x, to.z));
@@ -1069,6 +1121,7 @@ public final class StrangerDuelClient {
         }
         float[] bends = FollowUpClient.posed(model, v, w, legs(entity, w, partial));
         eyesOn(model, entity, partial);
+        lying(model, entity, partial);
         float[] aim = shearsAim(entity, partial);
         if (aim == null || aim[0] <= 0.001F) {
             return bends;

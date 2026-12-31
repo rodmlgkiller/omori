@@ -102,7 +102,7 @@ public final class LastStandRenderer {
     static final double CLEAR = 0.6, HEAD = 0.45, EYES = 0.45, NEAR = 0.5, NEAR_HEAD = 0.38;
 
     /** For tests: what was drawn last: its rings, its whips, those stuck; how far the ceiling is cracked, and open (0 to 1). */
-    private static int ringsDrawn, whipsDrawn, stuckDrawn, coveringDrawn, asideDrawn;
+    private static int ringsDrawn, whipsDrawn, stuckDrawn, coveringDrawn, asideDrawn, haulDrawn;
     private static float crackedDrawn, openDrawn;
     private static long drawnAt;
 
@@ -122,6 +122,11 @@ public final class LastStandRenderer {
 
     public static int chunksForTests() {
         return CHUNKS.size();
+    }
+
+    /** For tests: how many of the tendrils that haul it to its place were drawn last (LastStandHaul). */
+    public static int haulForTests() {
+        return net.minecraft.Util.getMillis() - drawnAt < 250 ? haulDrawn : 0;
     }
 
     public static void clear() {
@@ -260,6 +265,7 @@ public final class LastStandRenderer {
         if (solids) {
             PoseStack pose = event.getPoseStack();
             whipsDrawn = a >= 0 ? LastStandWhips.draw(buffers, pose, camera, a) : 0;
+            haulDrawn = a >= 0 ? LastStandHaul.draw(mc.level, buffers, pose, camera, partial) : 0;
             if (!lit) {
                 stuckDrawn = a >= 0 ? stuck(mc.level, buffers, pose, camera, a, t, partial) : 0;
                 rubble(buffers, pose, camera, partial);
@@ -377,7 +383,8 @@ public final class LastStandRenderer {
         int lashing = StrangerLastStand.lashing(a), shown = 0;
         float[] appear = {0, StrangerLastStand.RING_TWO, StrangerLastStand.RING_THREE};
         for (int ring = 0; ring < 3; ring++) {
-            if (a < appear[ring]) {
+            // (None before its attack's clock goes: fallen, it is hauled to its place first.)
+            if (a <= appear[ring]) {
                 continue;
             }
             shown++;

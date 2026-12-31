@@ -470,6 +470,11 @@ public final class DefeatClient {
      * drawn (all of it was seen until all of it was under its door, and what was under it showed beside its door's edge).
      */
     public static MultiBufferSource throughDoor(Entity entity, float partialTick, MultiBufferSource buffers) {
+        // (OMORI's shell out of its door of BLACK SPACE, after STRANGER's last stand: nothing of it behind its doorway.)
+        MultiBufferSource shell = LastStandClient.throughDoor(entity, partialTick, buffers);
+        if (shell != null) {
+            return shell;
+        }
         // (Out of the door over it after a fear: nothing of it above the doorway.)
         Vec3 portal = FearExitClient.portal(entity);
         if (portal != null && !(buffers instanceof CutBuffers)) {

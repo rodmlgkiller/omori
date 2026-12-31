@@ -3663,3 +3663,156 @@ Decided alone, to be confirmed:
   The dry air's own leaves of its second phase, orange, still drift about the stage as before.
 - OMORI's AFRAID face for any AFRAID portrait of OMORI's, not only this cutscene's; STRESSED OUT, which OMORI has no
   face for, keeps the neutral one.
+
+## STRANGER's last stand: what follows it (2026-12-31)
+
+The user's words (2026-12-31), whole:
+
+> que stranger deje de temblar despues de decir "i have you now"
+> haz que en la animacion se agiten individualmente lo elementos de la gui como los corazones o la portrait de omori, y añeda efectos de glitch en la pantalla y sonidos mientras ocurra, mientras ocurra esta parte de la animacion en la que se alterna entre omori y el propio jugador haz que se caiga a 4 patas de rodillas el personaje lo que dure el resto de animacion, ademas en la animacion al mismo tiempo que alternan justo antes de que se cambie al jugador por completo haz que una de las manos rojas que se usaban de teleport en el blackspace emerja del suelo y toque por la espalda al jugador cuando este justo cambiado a omori haciendo que deje completamente de alternar con omori esta parte solo se podra ver desde fuera ya que el jugador estara em primera persona, en la animacion el jugador recibira grandes cantidades de daño que no lo podran bajar por debajo de 1 de vida/ medio corazon al jugador, seguira recibiendo daño aunque este a 1 de vida pero este no le matara, a medida que la secuencia avanza se oscurece mas la pantalla del jugador hasta llegar a un 60% haciendo que el jugador pase a estar tirado en el suelo con la cabeza inclinada aun mirando a stranger, haz esta secuencia desde que se abre la luz que dure 7 segundos, al acabar stranger dira
+> "It doesn't matter how much you try to bury it"
+> "The truth was boud to find you one way or another"
+> "And this time you have nowhere to hide from it S-"
+> (Se abre mas lentamente una puerta del blackspace en una posicion en la que stranger no la este mirando a lo largo de las siguiente frases se vera como omori ahora con un avatar independiente de jugador pero con su skin, estando agujereado en su avatar por muchas partes y dañado gravemente temblando en cada paso y dejando una trail de particulas blancas y negras como si se estubierda desaciendo saldra de esa puerta apoyandose en ella y comenzara a caminar lentamente paso a paso hacia stranger teniendo el cuchillo que tubiera el jugado en la mano sin hacer ningun ruido y sin que el se de cuenta cuando omori se acerque lo suficiente se quedara depie y empezara a mover la mano con el cuchillo lentamente)
+>
+> "What, who are you?"
+> "And where is Sunny?..."(mas lento el dialogo en los puntos del final)
+> "This doesn't make any sense, i got rid of that wreched shell"
+> "Were you controlling it all this time?"
+> "It doesn't matter, now that its gone he won't go far without it"
+> "..."
+> "Luckily for me it looks like you are too beaten up to do any more harm"
+> "What? you don't have anything to say?" (en ese momento omori ya estaba preparando el cuchillo al lado de stranger, se pone la pantalla en negro y se ven 4 props de daño critico de "280, 264, 291, 273" encima de donde estaba stranger , despues se escuchara el sonido que hacen las manos rojas al spawnear y se creara una mancha negra de simulando la sangre de stranger y una trail de esta llevando hacia un sitio cortandose en seco esta se quedara para siempre en esta zona para este jugador, aun con la pantalla en negro se oscuchara estos sonidos de pisadas mientras omori se acerca a la posicion del jugador https://youtu.be/zzCseJygUiA, al llegar al jugador se escuchara un sonido, y se desoscurecera la pantalla del jugador aun tirado en el suelo levantandose de nuevo viendo todo como un jugador con la clase omori, durante toda esta animacion salvo cuando la pantalla esta en negro el jugador podra ver su hud
+>
+> clarificacion sobre las manos rojas que funcionan como teleport y la que pondras en la animacion, ahora tienen como un glow rojo que no deberian tener, simplemente deberian verse como si no fueran afectadas por la oscuridad y estubieran iluminadas en todo el rato
+
+And, while it was being made:
+
+> puedes descagar lo que necesites
+
+> (their own file, `steps.mp3`) aqui estan los sonidos de pisadas, pripero la de un pie y despues la de el otro
+
+> cuando el jugador deja de "ser omori" en el contexto de la escena tambien desaparece su cuchillo haz que desaparezca y reaparezca seguna alternan en la escena
+
+> la mano roja que tocara al personaje por la espalda debe ser una como las que hay en el blackspace que sirven para salir de los segmentos y esta no debe tener otra animacion que aparecer y flotando tocar al personaje,
+>
+> ademas no vi el cuchillo en la mano de el omori npc mientras se movia, otra cosa, entiendo que es muy dificil esta parte si stranger se puede quedarse donde quiera asique creo que sera mas conveniente que hagas que something arrastre a stranger siempre a la misma posicion cuando este caiga al suelo asi puedes medir bien lo que ocurre
+
+> y ahora cosas nuevas que quiero añadir, los jugadores que vean por fuera el como omori (el npc separado del jugador) ataca a stranger veran un cuadrado negro censurando la escena y luego ese cuadrado seguira en stranger hasta que el jugador principal de la animacion pueda ver de nuevo, despues de que omori ataque a stranger cuando el jugador vuelva a ver podra ver como al final de la trail de sangre de stranger en el suelo hay una puerta negra del blackspace cerrandose con la pierna de stranger sobresaliendo siendo arrastrada a dentro de la puerta que funciona como portal
+
+> para clarificar lo que le pasa a stranger las manos rojas aparecen y lo llevan a una sala del blackspace pero el jugador no tiene mas informacion, desde su punto de vista que lo que ve
+
+> el cuchillo que lleva el npc de omori debe ser el que tenia el jugador durante la cinematica antes de perderlo al volver a aparentar a un jugador no omori
+
+> pedro silva ya se acredita al lado de cada una de sus canciones automaticamente y los demas autores me gustaria ponerlos en los titulos finales de el mod, pero si me parace una buena idea que guardes una lista de todo el mundo que merezca creditos
+
+How it was read: after "S-" STRANGER is speaking to the player, whom it sees is not Sunny; the "shell" it got rid of is
+OMORI, taken out of the player by the RED HAND's touch; OMORI comes back for it. One clock for all of it
+(`stranger/LastScene`: ticks of the cutscene, the same for the server and for every client), so that what happens and
+what is seen cannot drift apart.
+
+- Two corrections of what there was:
+  - STRANGER still after "I have you now" (`StrangerMotion.looking`: a breath, no tremble).
+  - BLACK SPACE's RED HANDS (the teleport's) with no red glow: drawn fully lit whatever the light, nothing else
+    (`BlackSpaceClient.drawHands`: `BrightTypes.bright`).
+- Always in the same place: as it falls at 20 HEART, its SOMETHING hauls it to the middle of the stage's boards
+  (`StrangerLastStand.spot`: the middle of the RECITAL STAGE, 22 by 24 blocks of plain boards), and everything after is
+  laid out from there.
+  - Half a second falling, while three of its SOMETHING's tendrils are thrown out over it and into the boards past that
+    place (`client/stranger/LastStandHaul`, in its SOMETHING's own colours); then pulled along them on its belly, feet
+    first, swung round so that its head is to where it came from, its hands clawing at the boards and its legs
+    kicking (`LastSceneMotion.hauled`), half a block a tick (0.4 to 1.7 s by how far it is); there, the tendrils let go
+    and are drawn back in, and it pushes itself up onto its hands and knees (0.7 s). Dust off the boards and their
+    knocking all the way.
+  - Its danger ring, and the second to its scream, count from when it is up there: nothing of its attack while it is
+    pulled. Within a twentieth of a block of the place already, it is simply put on it. Held on that place for the rest
+    of it, whatever pushes it.
+  - A STRANGER out of its spawn egg has no such place: it falls where it is, as before.
+- The seven seconds from the light (ticks 57 to 197):
+  - Each thing of the HUD thrown about on its own, harder and harder (`LastStandClient.jolt`, another way every 30 ms):
+    each layer of it as a whole (the game's own and the mod's), and besides each heart (`OmoriStatusBars`) and each piece
+    of OMORI's portrait (its ground, face, frame, label, HEART and JUICE bars: `EmotionPortraitLayer`).
+  - What is seen breaking up (`client/stranger/LastGlitch`, the mod's own shader `shaders/program/last_glitch.fsh`: rows
+    torn aside, blocks moved, the colours split, lines, noise, blocks inverted), over the world and the HUD, more and
+    more and all at once at the RED HAND's touch; bars across the screen instead where the shader cannot load. Heard by
+    those it holds alone: the mod's own glitch, static, distortion and TV sounds, more of them as it breaks up more.
+  - On their knees, then onto all fours as they begin to flicker between OMORI and their own (tick 112), for the rest
+    of it (`client/LastSceneMotion.held`, its body by the scene's clock: `StrangerDuelClient` HELD).
+  - OMORI's knife gone and back with it: out of their hand (for whoever looks) and out of their hotbar each time they are
+    their own, back each time they are OMORI; gone for good from the touch (`LastStandClient.knifeGone`,
+    `ItemInHandLayerMixin`, `GuiMixin`), theirs again as they are OMORI again.
+  - One of BLACK SPACE's RED HANDS behind each OMORI: the exit hands' own drawing, whole, with its three frames, fully
+    lit and nothing round it (`client/stranger/LastSceneRenderer.hand`). It is there at once (tick 146), in the air
+    behind them and over them, and floats along its own length to their back, its fingers first; on it as they are OMORI
+    for the last time (tick 172): from then they are their own for good; gone at once eight ticks later. Nothing else of
+    its own (first made as a long arm out of the floor that bent over them: the user's correction). Turned about its
+    length to whoever looks, as those of BLACK SPACE are turned to them. Seen by anyone but the one it touches, who
+    looks out of their own eyes.
+  - Their HEART taken sixteen times (18 to 32 % of all of it each, half of it at the touch), shown as damage, and never
+    under 1: at half a heart it goes on being taken and leaves them there (`StrangerLastStand.hurts`). Nothing else gets
+    to them meanwhile.
+  - The world darker and darker under their HUD, to 60 % as STRANGER speaks (`LastStandClient` layer under all the HUD).
+  - Flat on the floor from tick 178, their head over to a side (the camera tilted 46 degrees), their eyes on STRANGER.
+- STRANGER's eleven lines, in its box, one after the other (English as the user wrote them, five slips put right:
+  "bound", "wretched", "I", "it's", "You"; Spanish in `es_es.json`); "And where is Sunny?..." and "..." with their dots
+  written slowly.
+- From the fourth line: a door of BLACK SPACE 6.5 blocks behind STRANGER as the one it speaks to sees it, well to a side
+  (38, 62 or 90 degrees, where the room lets it), without a sound, opening three times slower than such a door
+  (`WhiteDoorEntity.quiet`). OMORI out of it (`stranger/OmoriShell`: a player of the server's own with nobody behind it):
+  their skin as their OMORI wore it, holed through and through, bitten at its edges, burnt round the holes
+  (`client/stranger/HoledSkin`), no name over it, in no list; seen coming through the doorway as through a hole in the
+  air (`client/CutBuffers` at the door's plane); leaning on the open door; then fourteen slow paces to STRANGER's side,
+  each foot put down nearly giving, all of it shaking as it lands, white and black coming off it and left in the air
+  behind it; no sound of its own. At STRANGER's side it stands, and its knife rises slowly.
+  - Its knife. That none was seen was a fault: `KnifeRules.onPlayerTick`, that takes a knife from whoever is not an
+    OMORI, took the shell's a tick after it was given it; it is let be now. It is the player's own as the RED HAND
+    touches them, the last they are OMORI: a copy of that very one, its name and its enchantments with it
+    (`StrangerLastStand.knives`, `OmoriShell.knifeOf`), whatever they have in their hand or carry besides. Held with
+    its blade down out of the fist, leaning out clear of its leg, its flat to whoever is before it
+    (`LastSceneMotion.CARRIED`, `TURNED`): as the game holds one, it is a line a pixel thick from there.
+- As its last line ends: black over everything for those it holds, the HUD too; four critical numbers over where
+  STRANGER was (280, 264, 291, 273), the knife heard in it each time; the RED HANDS' sound; STRANGER gone, beaten, and
+  its black on the floor: a pool with lobes and flung lines, and a trail dragged off 4.25 blocks to a side, drying out
+  and cut dead at a door (`stranger/StrangerStain`, kept on the player for good and drawn for them alone; made of a
+  seed, the same every time: `LastSceneRenderer.make`).
+- For one who looks on, the while: a black square before their eyes (`client/stranger/LastSceneCensor`), over OMORI and
+  STRANGER both as those eyes go black (3.5 blocks across), the four numbers on it, shaken at each; over STRANGER alone
+  (2.4 blocks) as the RED HANDS come. Square to them wherever they look from, over whatever else is there, a wall
+  apart; never sunk in the floor; nothing of what is under it over it either (its name, its emotion).
+  - Five RED HANDS there round STRANGER, onto it through the air; then hold of it, they haul it along the floor to that
+    door, a pull at a time, their arms in through the doorway before it, the square with it all the way, its trail
+    behind it. The square goes as the black lifts from the main player's eyes: at the same time, as slowly.
+  - What is left on the floor they see too, until they leave the game: for good it is the main player's alone.
+- In the black still: OMORI's steps coming (the user's own two sounds, one foot and the other, 1.44 s apart; four to
+  seven of them by how far it is); a sound as it gets there; OMORI's shell gone and they OMORI again.
+- What they see as the black lifts (`client/stranger/LastSceneExit`): on the floor still, their head coming upright as
+  they push themselves up; at the end of STRANGER's trail, facing back along it, a black door of BLACK SPACE swinging
+  shut, and a leg of STRANGER's out of it, its foot on the floor. The door comes to rest on the leg; the leg is jerked in
+  three times, the door following it in; the foot goes, and the door is shut hard. Half a second there, and gone.
+  - The doorway is a way through: of the leg only what is before it is drawn, out of the white there is in it, from
+    wherever one looks (`client/CutBuffers`). A door of the scene's own, drawn: not one of the world's to be opened.
+  - Not a word nor a mark of where STRANGER was taken: what is seen, and no more.
+- All of it over, they are free 5.2 s after the black begins to lift, their HUD OMORI's, their knife in their hand.
+- `docs/CREDITOS.md`: everyone whose work is in the mod or made it possible, what, where, and whether the game names
+  them yet; what is still to be found out at the end. For the final titles, which are not made yet.
+- Downloads: none. The steps are the user's own `steps.mp3` (147,373 bytes), cut in two
+  (`sounds/stranger/shell_step_a.ogg`, `shell_step_b.ogg`): by the video they gave, DELTARUNE's, so Toby Fox is in the
+  credits. Everything else is the mod's own: its sprites and sounds, and effects made here.
+- Tests: church_stranger_last (all of it through the main player's eyes), church_stranger_scene (as one who looks on:
+  the RED HAND, the shell and its knife, the square and what it hides, the hands, the door and the leg),
+  church_stranger_haul (its SOMETHING hauling it to its place from wherever it falls). Sheet:
+  `docs/stranger/church_25_last_scene.png`.
+- Two checks of the section knife brought up to date: they were of before OMORI could carry other knives, and of a
+  world whose OMORI had the SHINY KNIFE.
+
+Decided alone, to be confirmed:
+
+- The trail goes off to a side of STRANGER (78 degrees from the way it is looked at) and not straight away from whom
+  it was for: the door at its end is then seen aslant, its doorway, its leaf and the leg all three.
+- The main player's eyes are turned to that door in the black, close in on it as it shuts (from 43 degrees of field of
+  view to 28: it is some 8 blocks from them), and are theirs again as they get up; they stay on their knees until it is
+  shut (2.4 s).
+- No crosshair and no names over anyone for those the cutscene holds; their mouse wheel does nothing either.
+- No sound of the door while all is black: only the RED HANDS' and OMORI's steps.
+- Those who look on see the RED HANDS and the door; the door opens for them while the main player is in the black.
+- The copy of the knife is taken at the RED HAND's touch: one put away or lost before that is not the one it carries.

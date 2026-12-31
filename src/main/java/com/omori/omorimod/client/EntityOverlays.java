@@ -66,6 +66,10 @@ public final class EntityOverlays {
         if (me == null || (entity == me && CameraFix.firstPerson()) || WorldFearClient.covered(entity) > 0.3F) {
             return Over.NOTHING;
         }
+        if (com.omori.omorimod.client.stranger.LastSceneCensor.covers(entity)) {
+            // (STRANGER under the black square of its last stand: its props are on that.)
+            return Over.NOTHING;
+        }
         Predicate<Popup> shown = entity == me && omori ? popup -> popup == Popup.MISS : popup -> true;
         // An omori sees health bars over everyone; everyone sees them over omori players. Damage props: everyone.
         boolean overOmori = entity instanceof Player other && OmoriUnmask.looksOmori(other);

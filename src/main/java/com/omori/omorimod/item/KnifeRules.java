@@ -267,7 +267,9 @@ public final class KnifeRules {
 
     @SubscribeEvent
     public static void onPlayerTick(PlayerTickEvent.Post event) {
-        if (event.getEntity() instanceof ServerPlayer player) {
+        // (OMORI's shell at STRANGER's last stand is of no class, and has the knife it was given: without this it lost it
+        // the tick after, and walked with an empty hand.)
+        if (event.getEntity() instanceof ServerPlayer player && !(player instanceof com.omori.omorimod.stranger.OmoriShell)) {
             if (isOmori(player)) {
                 if (WhiteSpaceStory.withoutKnife(player)) {
                     // OMORI has to find it in WHITE SPACE first (WhiteSpaceStory).

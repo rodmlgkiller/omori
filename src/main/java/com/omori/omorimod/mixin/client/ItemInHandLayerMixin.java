@@ -43,7 +43,9 @@ public abstract class ItemInHandLayerMixin {
         if (entity instanceof net.minecraft.world.entity.player.Player player && com.omori.omorimod.client.WhiteSpaceChaseClient.knifeOut(player)) {
             return com.omori.omorimod.item.KnifeRules.knifeOf(player);
         }
-        return SitClient.handsInLap(entity) ? ItemStack.EMPTY : KnifeDisplay.shown(entity, InteractionHand.MAIN_HAND, original.call(entity));
+        ItemStack shown = SitClient.handsInLap(entity) ? ItemStack.EMPTY : KnifeDisplay.shown(entity, InteractionHand.MAIN_HAND, original.call(entity));
+        // (STRANGER's last stand: seen as of no OMORI class, OMORI's knife gone from their hand with it, and back with it.)
+        return com.omori.omorimod.client.LastStandClient.knifeGone(entity, shown) ? ItemStack.EMPTY : shown;
     }
 
     /** OMORI's STAB: its knife where StabKnife puts it (in its hand, then between both hands, aimed at its chest). */
@@ -51,6 +53,7 @@ public abstract class ItemInHandLayerMixin {
             at = @At(value = "INVOKE", target = "Lnet/minecraft/client/renderer/ItemInHandRenderer;renderItem(Lnet/minecraft/world/entity/LivingEntity;Lnet/minecraft/world/item/ItemStack;Lnet/minecraft/world/item/ItemDisplayContext;ZLcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/MultiBufferSource;I)V"))
     private void omori$stabKnife(ItemInHandRenderer renderer, LivingEntity entity, ItemStack stack, ItemDisplayContext context, boolean left,
                                  PoseStack pose, MultiBufferSource buffers, int light, Operation<Void> original) {
+        com.omori.omorimod.client.LastStandClient.shellKnife(entity, stack);
         Object model = ((RenderLayer<?, ?>) (Object) this).getParentModel();
         // (STRANGER driving its stab out of the clash: its shears along its arm.)
         pose.pushPose();
@@ -69,6 +72,7 @@ public abstract class ItemInHandLayerMixin {
         if (com.omori.omorimod.client.BasilHoleScenes.drawing()) {
             return ItemStack.EMPTY;
         }
-        return SitClient.handsInLap(entity) ? ItemStack.EMPTY : KnifeDisplay.shown(entity, InteractionHand.OFF_HAND, original.call(entity));
+        ItemStack shown = SitClient.handsInLap(entity) ? ItemStack.EMPTY : KnifeDisplay.shown(entity, InteractionHand.OFF_HAND, original.call(entity));
+        return com.omori.omorimod.client.LastStandClient.knifeGone(entity, shown) ? ItemStack.EMPTY : shown;
     }
 }

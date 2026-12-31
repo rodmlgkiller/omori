@@ -206,6 +206,18 @@ public final class BentLimbs {
         }
     }
 
+    /**
+     * A right leg by itself where {@code pose} is (its own space: its hip at none, y down it, a model's pixel a sixteenth,
+     * its front at -z), of that skin and with its trousers over it, bent {@code knee} radians at its knee: STRANGER's, all
+     * that is left of it out of its door (client/stranger/LastSceneExit).
+     */
+    public static void leg(PoseStack pose, MultiBufferSource buffers, int light, net.minecraft.resources.ResourceLocation skin, float knee) {
+        VertexConsumer out = buffers.getBuffer(RenderType.entityTranslucent(skin));
+        int overlay = net.minecraft.client.renderer.texture.OverlayTexture.NO_OVERLAY;
+        box(pose.last(), out, light, overlay, 0, 16, -2, 4, 0, KNEE, 0, knee);
+        box(pose.last(), out, light, overlay, 0, 32, -2, 4, 0, KNEE, 0.25F, knee);
+    }
+
     /** The colour the skin is drawn with (white: as it is). */
     private static int tint = -1;
 

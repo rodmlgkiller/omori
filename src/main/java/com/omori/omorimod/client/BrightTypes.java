@@ -1,11 +1,13 @@
 package com.omori.omorimod.client;
 
+import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.DefaultVertexFormat;
 import com.mojang.blaze3d.vertex.VertexFormat;
 import net.minecraft.Util;
 import net.minecraft.client.renderer.RenderStateShard;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.resources.ResourceLocation;
+import org.lwjgl.opengl.GL11;
 
 import java.util.function.Function;
 
@@ -31,6 +33,25 @@ public final class BrightTypes extends RenderType {
                     .setWriteMaskState(COLOR_WRITE)
                     .createCompositeState(false)));
 
+    /** One colour and nothing else, over whatever is behind it (and hiding what is drawn behind it after). */
+    private static final RenderType PLAIN = create("omori_plain", DefaultVertexFormat.POSITION_COLOR, VertexFormat.Mode.QUADS, 256, false, true,
+            CompositeState.builder()
+                    .setShaderState(new ShaderStateShard(net.minecraft.client.renderer.GameRenderer::getPositionColorShader))
+                    .setTransparencyState(RenderStateShard.TRANSLUCENT_TRANSPARENCY)
+                    .setCullState(NO_CULL)
+                    .createCompositeState(false));
+
+    /** The same over whatever there is there, nearer or not (and hiding what is drawn behind it after). */
+    private static final RenderType OVER = create("omori_over", DefaultVertexFormat.POSITION_COLOR, VertexFormat.Mode.QUADS, 256, false, true,
+            CompositeState.builder()
+                    .setShaderState(new ShaderStateShard(net.minecraft.client.renderer.GameRenderer::getPositionColorShader))
+                    .setTransparencyState(RenderStateShard.TRANSLUCENT_TRANSPARENCY)
+                    .setCullState(NO_CULL)
+                    // (Not NO_DEPTH_TEST: that turns the depth off, and nothing is written of it either.)
+                    .setLayeringState(new LayeringStateShard("omori_over", () -> RenderSystem.depthFunc(GL11.GL_ALWAYS),
+                            () -> RenderSystem.depthFunc(GL11.GL_LEQUAL)))
+                    .createCompositeState(false));
+
     private BrightTypes() {
         super(null, null, null, 0, false, false, null, null);
     }
@@ -41,5 +62,13 @@ public final class BrightTypes extends RenderType {
 
     public static RenderType glow(ResourceLocation texture) {
         return GLOW.apply(texture);
+    }
+
+    public static RenderType plain() {
+        return PLAIN;
+    }
+
+    public static RenderType over() {
+        return OVER;
     }
 }

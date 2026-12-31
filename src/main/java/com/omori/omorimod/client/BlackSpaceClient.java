@@ -492,7 +492,9 @@ public final class BlackSpaceClient {
     /**
      * The RED HANDS, once the sequence's key is had: with a light of their own, never darkened, neither by the place's fog
      * nor by what is laid over it (the user, 2026-12-24: "haz que las manos rojas que sirven como teleports sean brillantes y
-     * no se puedan oscurecer"): drawn after all of it, as they are, a red glow round them that comes and goes.
+     * no se puedan oscurecer"): drawn after all of it, as they are. Nothing round them (the user, 2026-12-31: "ahora tienen
+     * como un glow rojo que no deberian tener, simplemente deberian verse como si no fueran afectadas por la oscuridad y
+     * estubieran iluminadas en todo el rato").
      */
     private static void drawHands(PoseStack pose, MultiBufferSource.BufferSource buffers, Vec3 camera, BlackSpaceSequence sequence) {
         if (!BlackSpace.clientProgress.keyFound(sequence.index())) {
@@ -500,25 +502,19 @@ public final class BlackSpaceClient {
         }
         long now = Util.getMillis();
         int step = new int[]{0, 1, 2, 1}[(int) (now / HANDS_MS % 4)];
-        int glow = Math.round(255 * (0.42F + 0.2F * Mth.sin(now / 260F)));
-        for (int pass = 0; pass < 9; pass++) {
-            // (Its glow, red, all round it: itself a little to each side, a little bigger; then itself.)
-            boolean bright = pass == 8;
-            float off = bright ? 0 : pass % 2 == 0 ? 1.1F : 2.4F, dx = off * new int[]{1, 1, -1, -1}[pass / 2 % 4], dy = off * new int[]{1, -1, 1, -1}[pass / 2 % 4];
-            RenderType type = bright ? BrightTypes.bright(SHEET) : BrightTypes.glow(SHEET);
-            VertexConsumer consumer = buffers.getBuffer(type);
-            for (int[] hand : sequence.hands()) {
-                // Reaching out at whoever looks: the drawing with its hand up (row 3), one layer, laid level just over
-                // the floor, its hand forward, towards the camera.
-                standing(pose, camera, BlackSpace.tileCentre(sequence.map(), hand), () -> {
-                    pose.translate(dx, HANDS_HEIGHT_PX - (bright ? 0 : 0.3F), -FRAME / 2 + dy);
-                    pose.mulPose(Axis.XP.rotationDegrees(90));
-                    CutOutSprites.draw(consumer, pose, SHEET, (int) SHEET_W, (int) SHEET_H, (HANDS_COLUMN + step) * (int) FRAME,
-                            HANDS_UP * (int) FRAME, (int) FRAME, (int) FRAME, 1, bright ? 0xFFFFFFFF : glow << 24 | 0xFF1818);
-                });
-            }
-            buffers.endBatch(type);
+        RenderType type = BrightTypes.bright(SHEET);
+        VertexConsumer consumer = buffers.getBuffer(type);
+        for (int[] hand : sequence.hands()) {
+            // Reaching out at whoever looks: the drawing with its hand up (row 3), one layer, laid level just over
+            // the floor, its hand forward, towards the camera.
+            standing(pose, camera, BlackSpace.tileCentre(sequence.map(), hand), () -> {
+                pose.translate(0, HANDS_HEIGHT_PX, -FRAME / 2);
+                pose.mulPose(Axis.XP.rotationDegrees(90));
+                CutOutSprites.draw(consumer, pose, SHEET, (int) SHEET_W, (int) SHEET_H, (HANDS_COLUMN + step) * (int) FRAME,
+                        HANDS_UP * (int) FRAME, (int) FRAME, (int) FRAME, 1, 0xFFFFFFFF);
+            });
         }
+        buffers.endBatch(type);
     }
 
     /**

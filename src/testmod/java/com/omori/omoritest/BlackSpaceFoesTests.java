@@ -3419,7 +3419,11 @@ final class BlackSpaceFoesTests {
      * its hands and knees, three red rings, its tendrils whipping the air in each (whoever is within it struck and flung
      * far), the third with the camera shaken, rubble falling and tendrils left stuck; its line as OMORI comes within 15
      * blocks; the cutscene (the tendrils in the ceiling shaking, the ceiling cracking and breaking as glass, the red beyond
-     * it on the whole room), and OMORI seen, and seeing, as of no class.
+     * it on the whole room); and what follows the light (the user, 2026-12-31), from the eyes of the one it holds: seven
+     * seconds of their HUD thrown about, what they see breaking up, darker and darker, their HEART taken to half a heart,
+     * onto all fours between OMORI and their own (OMORI's knife out of their hotbar and back), flat on the floor; its eleven
+     * lines; the door behind it and OMORI out of it, to its side; black, four numbers, its steps; and up again as OMORI,
+     * STRANGER gone, its black on the floor. The same from outside: church_stranger_scene.
      */
     private static void strangersLast(Minecraft mc) {
         section("church_stranger_last");
@@ -3451,7 +3455,16 @@ final class BlackSpaceFoesTests {
             stranger.hurt(player.damageSources().playerAttack(player), 10000);
             return stranger.getHealth() == 20;
         });
-        serverUntil(10, "...down: its attack begun", player -> last.stage() == com.omori.omorimod.stranger.StrangerLastStand.Stage.ATTACK);
+        serverUntil(100, "...down, hauled by its SOMETHING to its place: its attack begun", player ->
+                last.stage() == com.omori.omorimod.stranger.StrangerLastStand.Stage.ATTACK);
+        serverCheck(1, "...there, the middle of the stage (OMORI put before it, within its first ring)", player -> {
+            var stage = StrangerFight.stage();
+            Vec3 middle = new Vec3((stage.minX + stage.maxX) / 2, stage.minY, (stage.minZ + stage.maxZ) / 2), at = middle.add(3, 0, 0);
+            player.connection.teleport(at.x, at.y, at.z, yawTo(middle.subtract(at)), 8);
+            heart[0] = player.getHealth();
+            stood[0] = at;
+            return ChurchStranger.standing().position().distanceTo(middle) < 0.01;
+        });
         step(8, () -> {
             screenshot("omoritest_last_warn1.png");
             var drawn = com.omori.omorimod.client.stranger.LastStandRenderer.drawnForTests();
@@ -3584,12 +3597,14 @@ final class BlackSpaceFoesTests {
             check("...its rings gone, its tendrils still stuck about (" + java.util.Arrays.toString(drawn) + ")", drawn[0] == 0
                     && drawn[2] > 20);
         });
-        serverCheck(1, "(OMORI 10 blocks from it)", player -> {
+        serverCheck(1, "(OMORI 10 blocks from it, a RUSTY KNIFE its own, a DULL one selected)", player -> {
             var stranger = ChurchStranger.standing();
             Vec3 at = stranger.position().add(towardMiddle(stranger.position()).scale(10));
             player.connection.teleport(at.x, StrangerFight.stage().minY, at.z, yawTo(stranger.position().subtract(at)), 8);
+            ownKnife(player, com.omori.omorimod.item.KnifeKind.RUSTY);
             return true;
         });
+        step(1, () -> mc.player.getInventory().selected = 4);
         serverUntil(20, "within 15: it looks up at OMORI and speaks", player ->
                 last.stage() == com.omori.omorimod.stranger.StrangerLastStand.Stage.SPEAKS);
         int[] fov = new int[1];
@@ -3615,12 +3630,21 @@ final class BlackSpaceFoesTests {
             screenshot("omoritest_last_line_close.png");
             mc.options.fov().set(fov[0]);
         });
-        serverUntil(20, "...half a second on, the cutscene", player -> last.stage() == com.omori.omorimod.stranger.StrangerLastStand.Stage.CUTSCENE);
+        // (What had been taken of anyone's HEART, and how many steps heard, before this cutscene.)
+        int[] counted = new int[2];
+        serverUntil(20, "...half a second on, the cutscene", player -> {
+            counted[0] = last.hurtsForTests();
+            counted[1] = last.stepsHeardForTests();
+            return last.stage() == com.omori.omorimod.stranger.StrangerLastStand.Stage.CUTSCENE;
+        });
         java.util.function.Supplier<Float> cut = () -> com.omori.omorimod.client.LastStandClient.cutAge(0);
         until(40, "(the eyes turned up)", () -> cut.get() >= 28);
         step(1, () -> {
             check("...OMORI held, from its own eyes, looking up (" + mc.player.getXRot() + ")", com.omori.omorimod.client.LastStandClient.locked()
                     && mc.options.getCameraType() == net.minecraft.client.CameraType.FIRST_PERSON && mc.player.getXRot() < -25);
+            var wheel = new net.neoforged.neoforge.client.event.InputEvent.MouseScrollingEvent(0, 1, false, false, false, 0, 0);
+            net.neoforged.neoforge.common.NeoForge.EVENT_BUS.post(wheel);
+            check("...the wheel changes nothing it holds", wheel.isCanceled());
             screenshot("omoritest_last_look_up.png");
         });
         until(40, "(the ceiling cracking)", () -> cut.get() >= 30);
@@ -3660,7 +3684,7 @@ final class BlackSpaceFoesTests {
         step(1, () -> {
             var view = mc.gameRenderer.getMainCamera().getPosition();
             double eyes = view.y - mc.player.getY();
-            check("...on its knees, its eyes lowered (" + eyes + ")", "felled".equals(com.omori.omorimod.client.StrangerDuelClient
+            check("...on its knees, its eyes lowered (" + eyes + ")", "held".equals(com.omori.omorimod.client.StrangerDuelClient
                     .moveForTests(mc.player.getId())) && eyes < mc.player.getEyeHeight() - 0.25);
         });
         until(30, "(AFRAID)", () -> cut.get() >= 90);
@@ -3671,150 +3695,349 @@ final class BlackSpaceFoesTests {
         });
         java.util.Set<Integer> faces = new java.util.HashSet<>();
         float[] shaken = new float[1];
-        until(60, "(everything shaking)", () -> {
+        // (The least of their HEART this client is told of, all the way.)
+        float[] least = {Float.MAX_VALUE};
+        until(40, "(everything shaking)", () -> {
             float t = cut.get();
+            least[0] = Math.min(least[0], mc.player.getHealth());
             if (t >= 96) {
                 faces.add(com.omori.omorimod.client.EmotionPortraitLayer.drawnExtraForTests());
                 shaken[0] = Math.max(shaken[0], com.omori.omorimod.client.LastStandClient.screenForTests()[0]);
             }
-            if ((int) t == 112 || (int) t == 126) {
-                screenshot("omoritest_last_shaking_" + (int) t + ".png");
+            if ((int) t == 104) {
+                screenshot("omoritest_last_shaking.png");
             }
-            return t >= 138;
+            return t >= 110;
         });
-        step(1, () -> check("...its face changing between SUNNY's AFRAID and STRESSED OUT, the HUD shaking harder (" + faces + ", "
-                + shaken[0] + ")", faces.contains(3) && faces.contains(4) && shaken[0] > 3));
-        int[] changes = {0, 0};
-        boolean[] was = {false};
-        until(70, "(flickering)", () -> {
+        step(1, () -> {
+            int[] frames = com.omori.omorimod.client.stranger.LastGlitch.framesForTests();
+            int[] drawn = com.omori.omorimod.client.LastStandClient.drawnForTests();
+            float[] screen = com.omori.omorimod.client.LastStandClient.screenForTests();
+            check("...its face changing between SUNNY's AFRAID and STRESSED OUT (" + faces + ")", faces.contains(3) && faces.contains(4));
+            check("...each thing of the HUD thrown about on its own (" + shaken[0] + " pixels, " + drawn[1] + " of its layers)",
+                    shaken[0] > 2 && drawn[1] >= 3);
+            check("...what is seen breaking up, by its shader (" + frames[0] + " frames; " + frames[1] + " with bars instead), " + screen[4]
+                    + " of it, and the world darker under the HUD (" + screen[2] + ")", frames[0] > 20 && frames[1] == 0 && screen[4] > 0.3F
+                    && screen[2] > 0.15F && screen[2] < 0.3F);
+        });
+        // On all fours, between OMORI and their own; OMORI's knife gone and back with it.
+        int[] changes = {0}, same = {0}, wrong = {0}, hid = new int[3];
+        boolean[] was = {false}, shot = new boolean[2];
+        until(90, "(on all fours, between OMORI and their own)", () -> {
+            float t = cut.get();
+            least[0] = Math.min(least[0], mc.player.getHealth());
+            if (t < com.omori.omorimod.stranger.LastScene.FOURS) {
+                return false;
+            }
             boolean plain = com.omori.omorimod.client.Unmasked.plain(mc.player.getUUID());
+            var knife = com.omori.omorimod.item.KnifeRules.knifeOf(mc.player);
+            if (com.omori.omorimod.client.LastStandClient.knifeHidden(mc.player, knife) != plain) {
+                wrong[0]++;
+            }
             if (plain != was[0]) {
                 changes[0]++;
                 was[0] = plain;
-                if (changes[0] == 2) {
-                    changes[1] = 1;
-                }
+                same[0] = 0;
+            } else {
+                same[0]++;
             }
-            if (changes[1] > 0 && changes[1]++ == 2) {
+            // (Left out of the hotbar since the last tick: counted where they have been the same for a while.)
+            int hidden = com.omori.omorimod.client.LastStandClient.drawnForTests()[2];
+            if (same[0] >= 2 && hidden > hid[0]) {
+                hid[plain ? 1 : 2]++;
+            }
+            hid[0] = hidden;
+            if (same[0] == 2 && !plain && !shot[0] && t > 114) {
+                shot[0] = true;
                 screenshot("omoritest_last_flicker_omori.png");
             }
-            if (changes[0] == 5) {
+            if (same[0] == 2 && plain && !shot[1] && t > 128) {
+                shot[1] = true;
                 screenshot("omoritest_last_flicker_plain.png");
-                changes[0]++;
             }
-            return cut.get() >= 204;
+            return t >= 170;
         });
         step(1, () -> {
-            check("...the HUD flickering between the two and left at no class's (" + changes[0] + " changes seen)", changes[0] >= 8
-                    && com.omori.omorimod.client.Unmasked.plain(mc.player.getUUID()));
+            var view = mc.gameRenderer.getMainCamera().getPosition();
+            double eyes = view.y - mc.player.getY();
+            check("...on all fours, their eyes lower (" + eyes + "), their HUD between OMORI's and their own (" + changes[0] + " changes seen)",
+                    changes[0] >= 12 && eyes < mc.player.getEyeHeight() - 0.8);
+            check("...and OMORI's knife with it: out of their hotbar each time they are their own, back each time they are OMORI (" + hid[1]
+                    + " ticks left out while their own, " + hid[2] + " while OMORI; " + wrong[0] + " ticks otherwise; "
+                    + com.omori.omorimod.item.KnifeRules.knifeOf(mc.player) + ")", hid[1] > 3 && hid[2] == 0 && wrong[0] == 0);
         });
-        int[] drawn = new int[1];
-        step(1, () -> drawn[0] = com.omori.omorimod.client.OmoriStatusBars.plainDrawnForTests());
-        step(20, () -> {
-            check("...the game's own HEART bar drawn, no OMORI faces", com.omori.omorimod.client.OmoriStatusBars.plainDrawnForTests() > drawn[0]);
-            screenshot("omoritest_last_plain_red.png");
-        });
-        serverUntil(60, "the cutscene over", player -> last.stage() == com.omori.omorimod.stranger.StrangerLastStand.Stage.AFTER);
-        step(10, () -> {
-            String name = mc.player.getGameProfile().getName();
-            var info = mc.getConnection().getPlayerInfo(mc.player.getUUID());
-            String listed = mc.gui.getTabList().getNameForDisplay(info).getString();
-            skin[1] = mc.player.getSkin().texture().toString();
-            check("...its own name in the player list (" + listed + "), over it and in the chat (" + mc.player.getDisplayName().getString()
-                    + ")", listed.equals(name) && mc.player.getDisplayName().getString().equals(name));
-            var tag = new net.neoforged.neoforge.client.event.RenderNameTagEvent(mc.player, mc.player.getDisplayName(),
-                    mc.getEntityRenderDispatcher().getRenderer(mc.player), new com.mojang.blaze3d.vertex.PoseStack(),
-                    mc.renderBuffers().bufferSource(), 0, 0);
-            net.neoforged.neoforge.common.NeoForge.EVENT_BUS.post(tag);
-            check("...its own name tag (" + tag.getContent().getString() + ")", tag.getContent().getString().equals(name));
-            check("...its own skin (" + skin[1] + ", as OMORI " + skin[0] + ")", !skin[1].equals(skin[0]));
-            String[] chat = chatShown(mc);
-            check("...what it said before under its own name, nothing struck through (" + chat[1] + ")", chat[0].contains("I am still here")
-                    && chat[1].isEmpty());
-            var left = com.omori.omorimod.client.stranger.LastStandRenderer.drawnForTests();
-            check("...its eyes back on STRANGER: its head still clear of the tendrils (" + left[6] + " before it, " + left[7]
-                    + " bowed aside; of those round its hips " + left[10] + " before it, " + left[11] + " bowed aside; of its arches "
-                    + left[12] + " before it, " + left[13] + " bowed aside)",
-                    com.omori.omorimod.client.StrangerDuelClient.headSeen() != null && left[6] == 0 && left[10] == 0 && left[12] == 0);
-            screenshot("omoritest_last_after.png");
+        until(20, "(the RED HAND's touch)", () -> {
+            least[0] = Math.min(least[0], mc.player.getHealth());
+            return cut.get() >= com.omori.omorimod.stranger.LastScene.TOUCH + 2;
         });
         step(1, () -> {
-            fov[0] = mc.options.fov().get();
-            mc.options.fov().set(30);
+            float[] screen = com.omori.omorimod.client.LastStandClient.screenForTests();
+            check("...at its touch on their back (nothing of it seen from their own eyes): their own for good, all of it thrown and broken up at once ("
+                    + java.util.Arrays.toString(screen) + ")", com.omori.omorimod.client.Unmasked.plain(mc.player.getUUID()) && screen[4] > 0.99F
+                    && screen[0] > 6 && com.omori.omorimod.client.LastStandClient.knifeHidden(mc.player, com.omori.omorimod.item.KnifeRules.knifeOf(mc.player))
+                    && com.omori.omorimod.client.stranger.LastSceneRenderer.drawnForTests()[0] == 0);
+            screenshot("omoritest_last_touch.png");
         });
-        step(3, () -> {
-            screenshot("omoritest_last_after_close.png");
-            mc.options.fov().set(fov[0]);
+        until(40, "(flat on the floor)", () -> {
+            least[0] = Math.min(least[0], mc.player.getHealth());
+            return cut.get() >= com.omori.omorimod.stranger.LastScene.LAIN + 6;
         });
-        serverCheck(1, "...so the server has it too", player -> player.getDisplayName().getString().equals(player.getGameProfile().getName())
-                && com.omori.omorimod.classes.OmoriUnmask.heldForTests(player.getUUID()));
-        step(1, () -> mc.options.setCameraType(net.minecraft.client.CameraType.THIRD_PERSON_FRONT));
-        step(10, () -> screenshot("omoritest_last_after_outside.png"));
-        step(1, () -> mc.options.setCameraType(net.minecraft.client.CameraType.FIRST_PERSON));
-        // (Round the room as it is left: the break from under it, from a corner, from high up.)
-        commands(1, "gamemode creative");
-        step(1, () -> mc.options.hideGui = true);
-        serverCheck(2, "(under where the ceiling broke)", player -> {
-            viewOf(player, 4.0, 4.5, 0.2, -52);
-            return true;
+        step(1, () -> {
+            var camera = mc.gameRenderer.getMainCamera();
+            double eyes = camera.getPosition().y - mc.player.getY();
+            float[] screen = com.omori.omorimod.client.LastStandClient.screenForTests();
+            Vec3 to = com.omori.omorimod.client.LastStandClient.center().add(0, 0.75, 0).subtract(camera.getPosition()).normalize();
+            double on = new Vec3(camera.getLookVector()).dot(to);
+            check("...flat on the floor, their head over to a side, their eyes still on STRANGER (eyes " + eyes + " over the floor, tilted "
+                    + screen[5] + " degrees, on it " + on + ")", eyes < 0.5 && screen[5] > 38 && on > 0.985);
+            screenshot("omoritest_last_lain.png");
         });
-        step(12, () -> {
-            var left = com.omori.omorimod.client.stranger.LastStandRenderer.drawnForTests();
-            var screen = com.omori.omorimod.client.LastStandClient.screenForTests();
-            check("...the ceiling left broken, its red still on the room, less (open " + left[4] + ", light " + screen[1] + ")", left[4] >= 1
-                    && screen[1] > 0.3F && screen[1] < 0.6F);
+        until(80, "(its first line written)", () -> {
+            least[0] = Math.min(least[0], mc.player.getHealth());
+            return cut.get() >= com.omori.omorimod.stranger.LastScene.SPEAKS + 50;
         });
-        until(500, "(a dead leaf out of the break, in the room)", () -> com.omori.omorimod.client.stranger.LastStandRenderer.drawnForTests()[9] >= 1);
-        step(30, () -> {
-            var left = com.omori.omorimod.client.stranger.LastStandRenderer.drawnForTests();
-            check("...dead leaves in the void, and come out of the break into the room (" + left[8] + " seen beyond, " + left[9]
-                    + " out)", left[8] >= 1 && left[9] >= 1);
-            screenshot("omoritest_last_break_below.png");
+        int[] plainDrawn = new int[1];
+        step(1, () -> {
+            int[] line = com.omori.omorimod.client.LastStandClient.lineForTests();
+            float[] screen = com.omori.omorimod.client.LastStandClient.screenForTests();
+            int length = net.minecraft.network.chat.Component.translatable("headspace.omori.story.stranger.last.1").getString().length();
+            check("...seven seconds from the light STRANGER speaks: its first line whole (" + line[1] + " of " + length + " letters), the world 60 % dark"
+                    + " under their HUD (" + screen[2] + "), nothing thrown or broken up any more (" + screen[0] + ", " + screen[4] + ")", line[0] == 0
+                    && line[1] == length && Math.abs(screen[2] - 0.6F) < 0.005F && screen[0] == 0 && screen[4] == 0);
+            plainDrawn[0] = com.omori.omorimod.client.OmoriStatusBars.plainDrawnForTests();
+            screenshot("omoritest_last_line_1.png");
         });
-        // (The same from two steps aside: what is beyond the break moved against its rim.)
-        serverCheck(1, "(two blocks aside)", player -> {
-            viewOf(player, 6.0, 4.5, 0.2, -52);
-            return true;
+        serverCheck(2, "...much of their HEART taken again and again, and never the last of it: half a heart left them, held still", player -> {
+            LOGGER.info("[OMORITEST] HEART {} of {}; taken {} times; the least this client was told of {}", player.getHealth(), player.getMaxHealth(),
+                    last.hurtsForTests() - counted[0], least[0]);
+            return player.getHealth() == 1 && last.hurtsForTests() - counted[0] == com.omori.omorimod.stranger.LastScene.HURTS.length && least[0] >= 1
+                    && last.holds(player.getUUID());
         });
-        step(8, () -> screenshot("omoritest_last_break_below_aside.png"));
-        serverCheck(1, "(from a corner)", player -> {
-            viewOf(player, 8.5, 8.5, 0.5, -24);
-            return true;
+        step(1, () -> check("...their HUD there all the while: the game's own hearts drawn, each on its own",
+                com.omori.omorimod.client.OmoriStatusBars.plainDrawnForTests() > plainDrawn[0]));
+        until(200, "(its third line)", () -> cut.get() >= com.omori.omorimod.stranger.LastScene.LINES[2].from() + 56);
+        step(1, () -> {
+            int[] line = com.omori.omorimod.client.LastStandClient.lineForTests();
+            String said = net.minecraft.network.chat.Component.translatable("headspace.omori.story.stranger.last.3").getString();
+            check("...its third line, cut short (\"" + said + "\")", line[0] == 2 && line[1] == said.length() && said.endsWith("S-"));
+            screenshot("omoritest_last_line_3.png");
         });
-        step(12, () -> screenshot("omoritest_last_break_corner.png"));
-        serverCheck(1, "(from high)", player -> {
-            viewOf(player, 7.0, 7.0, 6.5, 20);
-            return true;
+        // The door behind it, and OMORI out of it.
+        until(120, "(its fourth line)", () -> cut.get() >= com.omori.omorimod.stranger.LastScene.DOOR + 14);
+        step(1, () -> {
+            var door = doorSeen(mc);
+            Vec3 c = com.omori.omorimod.client.LastStandClient.center();
+            Vec3 toMe = mc.player.position().subtract(c).multiply(1, 0, 1).normalize();
+            Vec3 toDoor = door == null ? Vec3.ZERO : door.position().subtract(c).multiply(1, 0, 1).normalize();
+            var stranger = mc.level.getEntity(strangerId(mc)) instanceof net.minecraft.world.entity.LivingEntity living ? living : null;
+            double looked = stranger == null ? 9 : Vec3.directionFromRotation(0, stranger.yBodyRot).dot(toDoor);
+            LOGGER.info("[OMORITEST] the door {} from STRANGER ({} blocks), {} toward OMORI, {} the way STRANGER faces; slowed {} times",
+                    door == null ? null : door.position().subtract(c), door == null ? -1 : door.position().subtract(c).horizontalDistance(),
+                    toDoor.dot(toMe), looked, door == null ? 0 : door.slow());
+            check("...as its fourth line begins, a door of BLACK SPACE where STRANGER is not looking: behind it, shut still", door != null
+                    && door.black() && !door.isOpen() && toDoor.dot(toMe) < 0.2 && looked < 0.2 && door.slow() == com.omori.omorimod.stranger.LastScene.DOOR_SLOW
+                    && com.omori.omorimod.client.LastStandClient.lineForTests()[0] == 3);
+            screenshot("omoritest_last_door.png");
         });
-        step(12, () -> screenshot("omoritest_last_break_high.png"));
-        // (STRANGER itself from near, before it and from each side: its head clear of its SOMETHING's tendrils.)
-        double[][] near = {{0, 3.4}, {1.9, 2.8}, {-1.9, 2.8}, {3.3, 0.7}, {0.6, 6.5}};
-        String[] named = {"front", "left", "right", "side", "far"};
-        for (int i = 0; i < near.length; i++) {
-            double[] from = near[i];
-            String name = named[i];
-            serverCheck(1, "(STRANGER from near: " + name + ")", player -> {
-                viewOf(player, from[0], from[1], 0, 10);
-                var stranger = ChurchStranger.standing();
-                LOGGER.info("[OMORITEST] STRANGER turned {} (its body {}), seen from {}", stranger.getYRot(), stranger.yBodyRot,
-                        player.position().subtract(stranger.position()));
-                return true;
-            });
-            step(14, () -> {
-                var seen = com.omori.omorimod.client.stranger.LastStandRenderer.drawnForTests();
-                check("...from there (" + name + ") none of the tendrils before its head (" + seen[6] + " before it, " + seen[7]
-                        + " bowed aside; of its own SOMETHING's " + seen[10] + " before it, " + seen[11] + " bowed aside; of its arches "
-                        + seen[12] + " before it, " + seen[13] + " bowed aside)",
-                        com.omori.omorimod.client.StrangerDuelClient.headSeen() != null && seen[6] == 0 && seen[10] == 0 && seen[12] == 0);
-                screenshot("omoritest_last_near_" + name + ".png");
-                fov[0] = mc.options.fov().get();
-                mc.options.fov().set(34);
-            });
-            step(3, () -> {
-                screenshot("omoritest_last_near_" + name + "_close.png");
-                mc.options.fov().set(fov[0]);
+        until(60, "(opening, slowly)", () -> cut.get() >= com.omori.omorimod.stranger.LastScene.DOOR_OPENS + 24);
+        step(1, () -> screenshot("omoritest_last_door_opening.png"));
+        int[] dots = new int[4];
+        until(120, "(its fifth line, its dots)", () -> {
+            float t = cut.get();
+            int from = com.omori.omorimod.stranger.LastScene.LINES[4].from();
+            for (int k = 0; k < 4; k++) {
+                if ((int) t == from + (k == 3 ? 50 : 24 + 10 * k)) {
+                    dots[k] = com.omori.omorimod.client.LastStandClient.lineForTests()[1];
+                }
+            }
+            if ((int) t == com.omori.omorimod.stranger.LastScene.SHELL + 40) {
+                screenshot("omoritest_last_shell_door.png");
+            }
+            return t >= from + 52;
+        });
+        step(1, () -> {
+            int length = net.minecraft.network.chat.Component.translatable("headspace.omori.story.stranger.last.5").getString().length();
+            check("...its fifth line's dots written slowly, one every half a second (" + java.util.Arrays.toString(dots) + " of " + length + " letters)",
+                    dots[0] == length - 3 && dots[1] == length - 2 && dots[2] == length - 1 && dots[3] == length);
+            var shell = shellSeen(mc);
+            var door = doorSeen(mc);
+            String worn = shell == null ? "" : shell.getSkin().texture().toString();
+            var held = shell == null ? net.minecraft.world.item.ItemStack.EMPTY : shell.getMainHandItem();
+            var own = com.omori.omorimod.item.KnifeRules.knifeOf(mc.player);
+            boolean named = true;
+            if (shell != null) {
+                var tag = new net.neoforged.neoforge.client.event.RenderNameTagEvent(shell, shell.getDisplayName(),
+                        mc.getEntityRenderDispatcher().getRenderer(shell), new com.mojang.blaze3d.vertex.PoseStack(),
+                        mc.renderBuffers().bufferSource(), 0, 0);
+                net.neoforged.neoforge.common.NeoForge.EVENT_BUS.post(tag);
+                named = tag.canRender() != net.neoforged.neoforge.common.util.TriState.FALSE;
+            }
+            check("...OMORI out of that door: a body of its own (" + (shell == null ? null : com.omori.omorimod.client.StrangerDuelClient.moveForTests(shell.getId()))
+                    + "), its skin full of holes (" + worn + "), their knife in its hand (" + held + ", theirs " + own + "), no name over it, the door open",
+                    shell != null && "shell".equals(com.omori.omorimod.client.StrangerDuelClient.moveForTests(shell.getId())) && worn.contains("holed")
+                            && com.omori.omorimod.item.KnifeKind.of(held) == com.omori.omorimod.item.KnifeKind.RUSTY && held.getItem() == own.getItem()
+                            && !named && door != null && door.isOpen());
+        });
+        serverCheck(1, "...the very knife they had as OMORI for the last time, its name on it, not the other one they carry", player ->
+                shellHasTheirs(player, last.shell(), com.omori.omorimod.item.KnifeKind.RUSTY));
+        until(120, "(on its way)", () -> cut.get() >= com.omori.omorimod.stranger.LastScene.WALKS + 61);
+        step(1, () -> screenshot("omoritest_last_shell_walks.png"));
+        for (int pace : new int[]{5, 8, 11}) {
+            until(120, "(on)", () -> cut.get() >= com.omori.omorimod.stranger.LastScene.WALKS + pace * com.omori.omorimod.stranger.LastScene.PACE + 8);
+            step(1, () -> screenshot("omoritest_last_shell_pace_" + pace + ".png"));
+        }
+        until(400, "(at STRANGER's side)", () -> cut.get() >= com.omori.omorimod.stranger.LastScene.ARRIVES + 6);
+        step(1, () -> {
+            var shell = shellSeen(mc);
+            double from = shell == null ? -1 : shell.position().distanceTo(com.omori.omorimod.client.LastStandClient.center());
+            check("...step by step to STRANGER's side (" + from + " blocks from it), the door gone behind it", shell != null && from < 1.8 && doorSeen(mc) == null);
+            screenshot("omoritest_last_shell_arrives.png");
+        });
+        until(200, "(its last line)", () -> cut.get() >= com.omori.omorimod.stranger.LastScene.RAISES + 114);
+        step(1, () -> {
+            check("...its knife raised by STRANGER as its last line is said (line " + com.omori.omorimod.client.LastStandClient.lineForTests()[0] + ")",
+                    com.omori.omorimod.client.LastStandClient.lineForTests()[0] == 10 && shellSeen(mc) != null);
+            screenshot("omoritest_last_raised.png");
+        });
+        // Black: four numbers, the RED HANDS, its steps.
+        until(80, "(black)", () -> cut.get() >= com.omori.omorimod.stranger.LastScene.BLACK + 4);
+        step(1, () -> {
+            float[] screen = com.omori.omorimod.client.LastStandClient.screenForTests();
+            check("...its last line over: black over all of it, their HUD too (" + screen[3] + "), no line up", screen[3] >= 0.999F
+                    && com.omori.omorimod.client.LastStandClient.lineForTests()[0] == -1);
+            screenshot("omoritest_last_black.png");
+        });
+        until(40, "(three of its numbers)", () -> cut.get() >= com.omori.omorimod.stranger.LastScene.STABS[2] + 3);
+        step(1, () -> {
+            check("...three numbers on the black so far (" + com.omori.omorimod.client.LastStandClient.drawnForTests()[0] + ")",
+                    com.omori.omorimod.client.LastStandClient.drawnForTests()[0] == 3);
+            screenshot("omoritest_last_numbers_3.png");
+        });
+        until(40, "(the fourth)", () -> cut.get() >= com.omori.omorimod.stranger.LastScene.STABS[3] + 2);
+        step(1, () -> {
+            check("...and the fourth: 280, 264, 291, 273 (" + com.omori.omorimod.client.LastStandClient.drawnForTests()[0] + ")",
+                    com.omori.omorimod.client.LastStandClient.drawnForTests()[0] == 4);
+            screenshot("omoritest_last_numbers_4.png");
+        });
+        serverUntil(80, "...the RED HANDS heard, and STRANGER taken: gone, beaten, its fight over", player -> ChurchStranger.standing() == null
+                && StrangerFight.beaten(player));
+        serverCheck(1, "...what is left going on without it: OMORI's shell on its way to whom it was, they held still, its black theirs", player ->
+                last.stage() == com.omori.omorimod.stranger.StrangerLastStand.Stage.TAIL && last.holds(player.getUUID()) && last.shell() != null
+                        && com.omori.omorimod.stranger.StrangerStain.of(player).there());
+        step(2, () -> {
+            var stain = com.omori.omorimod.network.StrangerStainPayload.client();
+            float[] screen = com.omori.omorimod.client.LastStandClient.screenForTests();
+            check("...this client told of it (" + stain + "), nothing of its last stand left in the room (its light " + screen[1] + ")",
+                    stain.there() && com.omori.omorimod.client.LastStandClient.attackAt() < 0 && screen[1] == 0 && screen[3] >= 0.999F);
+        });
+        int[] steps = new int[1];
+        serverUntil(260, "...OMORI's steps heard in the black, one foot and the other, as many as its way asks", player -> {
+            steps[0] = last.steps();
+            return last.stepsHeardForTests() - counted[1] >= last.steps();
+        });
+        step(1, () -> {
+            LOGGER.info("[OMORITEST] {} steps (the client has {}), {} blocks each", steps[0], com.omori.omorimod.client.LastStandClient.steps(),
+                    com.omori.omorimod.client.LastStandClient.stride());
+            check("...between four and seven of them (" + steps[0] + ")", steps[0] >= com.omori.omorimod.stranger.LastScene.STEPS_LEAST
+                    && steps[0] <= com.omori.omorimod.stranger.LastScene.STEPS_MOST && steps[0] == com.omori.omorimod.client.LastStandClient.steps());
+        });
+        until(60, "(it is there)", () -> cut.get() >= com.omori.omorimod.stranger.LastScene.meets(com.omori.omorimod.client.LastStandClient.steps()) + 3);
+        step(1, () -> {
+            float[] screen = com.omori.omorimod.client.LastStandClient.screenForTests();
+            check("...there, a sound: OMORI's shell gone, and they OMORI again, in the black still (" + screen[3] + ")", shellSeen(mc) == null
+                    && !com.omori.omorimod.client.Unmasked.plain(mc.player.getUUID()) && screen[3] >= 0.999F);
+        });
+        until(60, "(the black lifting)", () -> cut.get() >= com.omori.omorimod.stranger.LastScene.lifts(com.omori.omorimod.client.LastStandClient.steps()) + 15);
+        step(1, () -> {
+            float[] screen = com.omori.omorimod.client.LastStandClient.screenForTests();
+            check("...the black lifting, they on the floor still (" + screen[3] + ", tilted " + screen[5] + ")", screen[3] > 0.15F && screen[3] < 0.85F
+                    && screen[5] > 30);
+            screenshot("omoritest_last_lifting.png");
+        });
+        until(60, "(getting up)", () -> cut.get() >= com.omori.omorimod.stranger.LastScene.rises(com.omori.omorimod.client.LastStandClient.steps()) + 20);
+        step(1, () -> {
+            double eyes = mc.gameRenderer.getMainCamera().getPosition().y - mc.player.getY();
+            check("...getting up (their eyes " + eyes + " over the floor)", eyes > 0.5 && eyes < mc.player.getEyeHeight() - 0.2);
+            screenshot("omoritest_last_rising.png");
+        });
+        // The last of STRANGER, from their own eyes.
+        java.util.function.IntSupplier lifts = () -> com.omori.omorimod.stranger.LastScene.lifts(com.omori.omorimod.client.LastStandClient.steps());
+        float[] most = {-1, 0};
+        for (int after : new int[]{34, 39, 46, 54, 61, 69}) {
+            until(60, "(on)", () -> cut.get() >= lifts.getAsInt() + after);
+            step(1, () -> {
+                screenshot("omoritest_last_exit_" + after + ".png");
+                float[] seen = com.omori.omorimod.client.stranger.LastSceneExit.drawnForTests();
+                if (after == 34) {
+                    var camera = mc.gameRenderer.getMainCamera();
+                    Vec3 to = com.omori.omorimod.client.LastStandClient.exit().add(0, 0.7, 0).subtract(camera.getPosition());
+                    double on = new Vec3(camera.getLookVector()).dot(to.normalize());
+                    check("...on their knees, their eyes on a black door " + to.length() + " blocks off (" + on + "), nearly shut on a leg out of it ("
+                            + java.util.Arrays.toString(seen) + "), not a word of it", on > 0.985 && seen[0] > 5 && seen[0] < 105 && seen[1] > 0.6F
+                            && com.omori.omorimod.client.LastStandClient.lineForTests()[0] == -1);
+                    double angle = com.omori.omorimod.client.LastStandClient.seenWithForTests();
+                    float over = com.omori.omorimod.client.LastStandClient.screenForTests()[5];
+                    check("...their head upright again by then (" + over + "), those eyes closing in on it (" + angle + " degrees)",
+                            Math.abs(over) < 3 && angle > 28 && angle < 43);
+                    most[1] = seen[1];
+                } else {
+                    check("...the leg further in (" + java.util.Arrays.toString(seen) + ")", seen[1] < most[1]);
+                    most[1] = seen[1];
+                }
+                if (after == 54) {
+                    double angle = com.omori.omorimod.client.LastStandClient.seenWithForTests();
+                    check("...close on it (" + angle + " degrees)", Math.abs(angle - 28) < 0.1);
+                }
             });
         }
+        until(60, "(on)", () -> cut.get() >= lifts.getAsInt() + 75);
+        step(1, () -> {
+            float[] seen = com.omori.omorimod.client.stranger.LastSceneExit.drawnForTests();
+            check("...and in, the door shut (" + java.util.Arrays.toString(seen) + ")", seen[0] == 0 && seen[1] == 0);
+            screenshot("omoritest_last_exit_shut.png");
+        });
+        until(60, "(on)", () -> cut.get() >= lifts.getAsInt() + 90);
+        step(1, () -> screenshot("omoritest_last_exit_gone.png"));
+        until(80, "(up)", () -> !com.omori.omorimod.client.LastStandClient.locked());
+        step(10, () -> {
+            double eyes = mc.gameRenderer.getMainCamera().getPosition().y - mc.player.getY();
+            float[] screen = com.omori.omorimod.client.LastStandClient.screenForTests();
+            int[] seen = com.omori.omorimod.client.stranger.LastSceneRenderer.drawnForTests();
+            check("...what they see with theirs again (" + com.omori.omorimod.client.LastStandClient.seenWithForTests() + " degrees at the last, "
+                    + mc.options.fov().get() + " by their options)", com.omori.omorimod.client.LastStandClient.seenWithForTests() > mc.options.fov().get() - 4);
+            check("...up again and free, seeing all as an OMORI: their eyes where they were (" + eyes + "), nothing dark, tilted or broken up ("
+                    + java.util.Arrays.toString(screen) + "), OMORI's knife theirs again", Math.abs(eyes - mc.player.getEyeHeight()) < 0.03
+                    && screen[0] == 0 && screen[2] == 0 && screen[3] == 0 && screen[4] == 0 && screen[5] == 0
+                    && com.omori.omorimod.client.LastStandClient.stranger() < 0 && mc.player.getDisplayName().getString().contains("OMORI")
+                    && !com.omori.omorimod.client.LastStandClient.knifeHidden(mc.player, com.omori.omorimod.item.KnifeRules.knifeOf(mc.player)));
+            check("...STRANGER's black on the floor before them (" + java.util.Arrays.toString(seen) + ")", seen[2] == 1);
+            var room = com.omori.omorimod.client.stranger.LastStandRenderer.drawnForTests();
+            check("...the room its own again: no ring, no tendril, its ceiling whole (" + room[0] + ", " + room[2] + ", open " + room[4] + ")",
+                    room[0] == 0 && room[2] == 0 && room[4] == 0);
+            screenshot("omoritest_last_omori_again.png");
+        });
+        serverCheck(1, "...so the server has it: OMORI, STRANGER beaten and gone, its black theirs for good, half a heart left them", player ->
+                player.getDisplayName().getString().contains("OMORI") && !com.omori.omorimod.classes.OmoriUnmask.heldForTests(player.getUUID())
+                        && StrangerFight.beaten(player) && ChurchStranger.standing() == null && last.stage() == com.omori.omorimod.stranger.StrangerLastStand.Stage.NONE
+                        && com.omori.omorimod.stranger.StrangerStain.of(player).there() && player.getHealth() == 1 && last.shell() == null);
+        // (Its black as it is left: from over it, and from the boards.)
+        commands(1, "gamemode creative");
+        step(1, () -> mc.options.hideGui = true);
+        serverCheck(2, "(over where it was)", player -> {
+            var stain = com.omori.omorimod.stranger.StrangerStain.of(player);
+            LOGGER.info("[OMORITEST] its black: {}", stain);
+            flies(player, stain.x(), stain.y() + 8, stain.z() + 0.01, 180, 90);
+            return true;
+        });
+        step(14, () -> screenshot("omoritest_last_stain_top.png"));
+        serverCheck(1, "(from the boards)", player -> {
+            var stain = com.omori.omorimod.stranger.StrangerStain.of(player);
+            Vec3 at = new Vec3(stain.x(), stain.y(), stain.z());
+            Vec3 from = at.add(towardMiddle(at).scale(5.5)).add(0, 0.6, 0);
+            flies(player, from.x, from.y, from.z, yawTo(at.subtract(from)), 16);
+            return true;
+        });
+        step(14, () -> screenshot("omoritest_last_stain_low.png"));
         step(1, () -> mc.options.hideGui = false);
         serverCheck(1, "(on its own feet again)", player -> {
             player.setGameMode(net.minecraft.world.level.GameType.SURVIVAL);
@@ -3822,22 +4045,666 @@ final class BlackSpaceFoesTests {
             player.onUpdateAbilities();
             return true;
         });
-        // The fight begun again: OMORI again.
-        commands(1, "blackspace stranger");
-        step(30, () -> {
-            check("its fight reset: OMORI again, its name struck through and OMORI after it",
-                    !com.omori.omorimod.client.Unmasked.plain(mc.player.getUUID()) && mc.player.getDisplayName().getString().contains("OMORI")
-                            && com.omori.omorimod.client.LastStandClient.stranger() < 0);
-            var seen = chatShown(mc);
-            check("...the chat too (" + seen[1] + ")", !seen[1].isEmpty());
-        });
+        // To fight it again: its black gone with it.
+        commands(1, "vastforest church reset");
+        serverCheck(10, "to fight it again (/vastforest church reset): not beaten, its black gone", player -> !StrangerFight.beaten(player)
+                && !com.omori.omorimod.stranger.StrangerStain.of(player).there());
+        step(5, () -> check("...this client told so", !com.omori.omorimod.network.StrangerStainPayload.client().there()
+                && com.omori.omorimod.client.LastStandClient.stranger() < 0));
         step(1, () -> {
+            mc.player.getInventory().selected = 0;
             com.omori.omorimod.stranger.StrangerDuel.chanceForTests = -1;
             StrangerFight.stillForTests = false;
             StrangerFight.holdForTests = false;
         });
         commands(1, "execute in minecraft:overworld run tp @s 1000.5 -60 1000.5 0 0");
-        commands(1, "vastforest church reset", "blackspace @s reset", "effect clear @s");
+        commands(1, "vastforest church reset", "blackspace @s reset", "effect clear @s", "clear @s omori:dull_knife", "omoriknife set shiny_knife",
+                "clear @s omori:shiny_knife");
+    }
+
+    /** OMORI's shell as this client has it (null: none). */
+    @Nullable
+    private static net.minecraft.client.player.AbstractClientPlayer shellSeen(Minecraft mc) {
+        for (var player : mc.level.players()) {
+            if (com.omori.omorimod.stranger.OmoriShell.is(player.getUUID())) {
+                return player;
+            }
+        }
+        return null;
+    }
+
+    /** The black door standing by, as this client has it (null: none). */
+    @Nullable
+    private static com.omori.omorimod.battle.WhiteDoorEntity doorSeen(Minecraft mc) {
+        for (var entity : mc.level.entitiesForRendering()) {
+            if (entity instanceof com.omori.omorimod.battle.WhiteDoorEntity door && door.black()) {
+                return door;
+            }
+        }
+        return null;
+    }
+
+    /**
+     * At that tick of the last stand's cutscene: a picture from {@code view} ({from, to}; the camera put there two ticks
+     * before, by itself: OmoriTestMod#cameraAt).
+     */
+    private static void sceneShot(int tick, String name, java.util.function.Supplier<Vec3[]> view) {
+        sceneShot(() -> tick, name, view);
+    }
+
+    /** The same, its tick asked for as it runs (what depends on how the cutscene was laid out). */
+    private static void sceneShot(java.util.function.IntSupplier tick, String name, java.util.function.Supplier<Vec3[]> view) {
+        boolean[] there = new boolean[1];
+        until(400, "(" + name + ")", () -> {
+            float t = com.omori.omorimod.client.LastStandClient.cutAge(0);
+            if (t < 0) {
+                // (No cutscene to take it of: said, and on.)
+                check("(" + name + ": its cutscene going on)", false);
+                return true;
+            }
+            int at = tick.getAsInt();
+            if (t >= at - 2 && !there[0]) {
+                there[0] = true;
+                Vec3[] v = view.get();
+                OmoriTestMod.cameraAt(inRoom(v[0]), v[1]);
+            }
+            if (t < at) {
+                return false;
+            }
+            screenshot("omoritest_" + name + ".png");
+            return true;
+        });
+    }
+
+    /** That place, kept within the room of the last stand (a camera in a wall sees nothing). */
+    private static Vec3 inRoom(Vec3 at) {
+        Vec3 min = com.omori.omorimod.client.LastStandClient.min(), max = com.omori.omorimod.client.LastStandClient.max();
+        if (max.x - min.x < 2 || max.z - min.z < 2) {
+            return at;
+        }
+        return new Vec3(net.minecraft.util.Mth.clamp(at.x, min.x + 0.5, max.x - 0.5), Math.min(at.y, max.y - 0.4),
+                net.minecraft.util.Mth.clamp(at.z, min.z + 0.5, max.z - 0.5));
+    }
+
+    /**
+     * As it falls at 20 HEART its SOMETHING hauls it to the middle of the stage, always the same place (the user,
+     * 2026-12-31: "que something arrastre a stranger siempre a la misma posicion cuando este caiga al suelo"), a part of
+     * its own (-Psections=church_stranger_haul): from three places of the stage, its fall, its tendrils out to the middle
+     * and into the boards, pulled along them on its belly, let go of there and up onto its hands and knees, and only then
+     * its ring; seen from beside its way, from over it and from close by. And, in the middle already, down where it is.
+     */
+    private static void strangersHaul(Minecraft mc) {
+        section("church_stranger_haul");
+        hauledOnce(mc, "side", 0.16, 0.19);
+        hauledOnce(mc, "over", 0.86, 0.3);
+        hauledOnce(mc, "near", 0.3, 0.9);
+        hauledOnce(mc, "there", 0.5, 0.5);
+        step(1, () -> {
+            OmoriTestMod.cameraAt(null, null);
+            mc.options.hideGui = false;
+        });
+    }
+
+    /**
+     * Its last stand begun with STRANGER at that place of the stage (of its width and of its depth, 0 to 1), looked at
+     * that way: "side", "over", "near"; "there": no picture, it is in the middle already.
+     */
+    private static void hauledOnce(Minecraft mc, String view, double across, double down) {
+        onItsStage();
+        var last = StrangerFight.last();
+        // (Where it is put, the middle of the stage, where the camera is and what it looks at.)
+        Vec3[] way = new Vec3[4];
+        int[] haul = new int[1], shot = new int[1];
+        boolean[] seen = new boolean[4];
+        boolean there = view.equals("there");
+        serverCheck(10, "(OMORI before it)", player -> {
+            facing(player, 3);
+            return true;
+        });
+        step(1, StrangerFight::dryForTests);
+        commands(10, "gamemode creative");
+        serverCheck(20, "(" + view + ": STRANGER put there, OMORI out of the way)", player -> {
+            var stranger = ChurchStranger.standing();
+            var stage = StrangerFight.stage();
+            way[0] = new Vec3(net.minecraft.util.Mth.lerp(across, stage.minX, stage.maxX), stage.minY, net.minecraft.util.Mth.lerp(down, stage.minZ, stage.maxZ));
+            way[1] = new Vec3((stage.minX + stage.maxX) / 2, stage.minY, (stage.minZ + stage.maxZ) / 2);
+            if (there) {
+                way[0] = way[1].add(0.02, 0, 0.01);
+            }
+            stranger.setPos(way[0].x, way[0].y, way[0].z);
+            Vec3 along = way[1].subtract(way[0]).normalize(), aside = new Vec3(-along.z, 0, along.x), mid = way[0].lerp(way[1], 0.5);
+            // (Beside its way, on the side the stage has more room; over its way; by where it falls.)
+            Vec3 one = mid.add(aside.scale(9.5)), other = mid.subtract(aside.scale(9.5));
+            Vec3 beside = stage.inflate(-0.6, 0, -0.6).contains(one.add(0, 1, 0)) || one.distanceToSqr(stage.getCenter()) < other.distanceToSqr(stage.getCenter())
+                    ? one : other;
+            beside = new Vec3(net.minecraft.util.Mth.clamp(beside.x, stage.minX + 0.6, stage.maxX - 0.6), stage.minY,
+                    net.minecraft.util.Mth.clamp(beside.z, stage.minZ + 0.6, stage.maxZ - 0.6));
+            if (view.equals("over")) {
+                way[2] = mid.add(aside.scale(2.2)).add(0, 8.3, 0);
+                way[3] = mid;
+            } else if (view.equals("near")) {
+                way[2] = way[0].add(aside.scale(3.3)).add(along.scale(1.6)).add(0, 1.5, 0);
+                way[3] = way[0].add(0, 0.6, 0);
+            } else {
+                way[2] = beside.add(0, 3.4, 0);
+                way[3] = mid.add(0, 0.4, 0);
+            }
+            flies(player, stage.minX + 1, stage.minY + 7.6, stage.maxZ - 1, 0, 30);
+            return true;
+        });
+        step(10, () -> {
+            mc.options.hideGui = true;
+            if (!there) {
+                OmoriTestMod.cameraAt(way[2], way[3]);
+            }
+        });
+        serverCheck(20, "(" + view + ") at 25 HEART, a blow: taken to 20, and it falls" + (there ? " where it is, in the middle already: its attack at once"
+                : ", to be hauled to the middle of the stage"), player -> {
+            var stranger = ChurchStranger.standing();
+            stranger.setHealth(25);
+            stranger.invulnerableTime = 0;
+            stranger.hurt(player.damageSources().playerAttack(player), 10000);
+            double far = way[1].subtract(way[0]).horizontalDistance();
+            haul[0] = there ? 0 : net.minecraft.util.Mth.clamp(net.minecraft.util.Mth.ceil(far / com.omori.omorimod.stranger.StrangerLastStand.HAUL_SPEED),
+                    com.omori.omorimod.stranger.StrangerLastStand.HAUL_LEAST, com.omori.omorimod.stranger.StrangerLastStand.HAUL_MOST);
+            LOGGER.info("[OMORITEST] haul {}: {} blocks, {} ticks pulled, {} to its attack", view, far, haul[0],
+                    com.omori.omorimod.stranger.StrangerLastStand.prelude(haul[0]));
+            return stranger.getHealth() == 20;
+        });
+        // (Its own next tick begins it.)
+        serverUntil(10, "(" + view + ") ..." + (there ? "its attack's clock going" : "fallen, to be hauled"), player ->
+                last.stage() == (there ? com.omori.omorimod.stranger.StrangerLastStand.Stage.ATTACK : com.omori.omorimod.stranger.StrangerLastStand.Stage.HAULED));
+        if (there) {
+            serverCheck(3, "(there) ...put on the very middle, no tendril to pull it, nothing of the blow carrying it off", player ->
+                    ChurchStranger.standing().position().distanceTo(way[1]) < 0.001);
+            step(6, () -> check("(there) ...as at its LITTLE ONES': down on its hands and knees ("
+                            + com.omori.omorimod.client.StrangerDuelClient.moveForTests(strangerId(mc)) + "), its ring at once",
+                    "drained".equals(com.omori.omorimod.client.StrangerDuelClient.moveForTests(strangerId(mc)))
+                            && com.omori.omorimod.client.LastStandClient.haul() == 0
+                            && com.omori.omorimod.client.stranger.LastStandRenderer.drawnForTests()[0] == 1));
+            return;
+        }
+        until(20, "(" + view + ": this client told of it)", () -> com.omori.omorimod.client.LastStandClient.haulAge(0) >= 0
+                && com.omori.omorimod.client.LastStandClient.haul() == haul[0]);
+        until(160, "(" + view + ": hauled, and up there)", () -> {
+            float h = com.omori.omorimod.client.LastStandClient.haulAge(0);
+            int falls = com.omori.omorimod.stranger.StrangerLastStand.HAUL_FALLS, prelude = com.omori.omorimod.stranger.StrangerLastStand.prelude(haul[0]);
+            Vec3 along = way[1].subtract(way[0]).normalize(), aside = new Vec3(-along.z, 0, along.x);
+            if (view.equals("near")) {
+                // (After it: where it will be a tick on.)
+                Vec3 at = way[0].lerp(way[1], com.omori.omorimod.stranger.StrangerLastStand.hauled(h + 1, haul[0]));
+                OmoriTestMod.cameraAt(at.add(aside.scale(3.3)).add(along.scale(1.6)).add(0, 1.5, 0), at.add(0, 0.45, 0));
+            }
+            if (h >= shot[0]) {
+                screenshot("omoritest_haul_" + view + "_" + (shot[0] < 10 ? "0" : "") + shot[0] + ".png");
+                String move = com.omori.omorimod.client.StrangerDuelClient.moveForTests(strangerId(mc));
+                int tendrils = com.omori.omorimod.client.stranger.LastStandRenderer.haulForTests();
+                float rings = com.omori.omorimod.client.stranger.LastStandRenderer.drawnForTests()[0];
+                if (h > falls + 2 && h < falls + haul[0]) {
+                    // (Pulled: its three tendrils drawn, no ring yet.)
+                    seen[0] |= tendrils == com.omori.omorimod.stranger.StrangerLastStand.HAUL_TENDRILS;
+                    seen[2] |= rings > 0;
+                }
+                seen[1] |= !"hauled".equals(move);
+                seen[3] |= h >= prelude + 8 && rings == 1 && com.omori.omorimod.client.stranger.LashRenderer.archesForTests() > 0;
+                shot[0] += 2;
+            }
+            return h >= prelude + 12;
+        });
+        serverCheck(1, "(" + view + ") ...there: the middle of the stage's boards, its head to where it came from, its attack's clock going", player -> {
+            var stranger = ChurchStranger.standing();
+            double off = stranger.position().distanceTo(way[1]);
+            float turned = net.minecraft.util.Mth.wrapDegrees(stranger.getYRot() - yawTo(way[0].subtract(way[1])));
+            LOGGER.info("[OMORITEST] haul {}: {} blocks off the middle, turned {} degrees off its way back, stage {} at {}", view, off, turned,
+                    last.stage(), last.ticks());
+            return off < 0.01 && Math.abs(turned) < 1 && last.stage() == com.omori.omorimod.stranger.StrangerLastStand.Stage.ATTACK;
+        });
+        step(1, () -> check("(" + view + ") ...its three tendrils seen pulling it (" + seen[0] + "), its body the haul's own all the while ("
+                        + !seen[1] + "), no ring while it is pulled (" + !seen[2] + "), and there its ring and its SOMETHING's arches over it (" + seen[3] + ")",
+                seen[0] && !seen[1] && !seen[2] && seen[3]));
+    }
+
+    /**
+     * What follows the light of its last stand, seen by one who looks on (the user, 2026-12-31), a part of its own
+     * (-Psections=church_stranger_scene): the same cutscene from outside the one it holds (a camera by itself, nothing of
+     * what is done to their eyes): on their knees, on all fours between OMORI and their own with OMORI's knife gone and
+     * back, the RED HAND out of the floor behind them and onto their back, flat on the floor; the door behind STRANGER,
+     * OMORI's shell through it, its way to STRANGER's side, its knife raised and down four times, the RED HANDS round
+     * STRANGER and its black left; its strides back to whom it was, and they up again.
+     */
+    private static void strangersScene(Minecraft mc) {
+        section("church_stranger_scene");
+        onItsStage();
+        var last = StrangerFight.last();
+        serverCheck(10, "(OMORI before it)", player -> {
+            facing(player, 3);
+            return true;
+        });
+        step(1, StrangerFight::dryForTests);
+        commands(10, "gamemode creative");
+        serverCheck(20, "(its second phase, a blow at 25 HEART: its last stand)", player -> {
+            var stranger = ChurchStranger.standing();
+            stranger.setHealth(25);
+            stranger.invulnerableTime = 0;
+            stranger.hurt(player.damageSources().playerAttack(player), 10000);
+            // (Out of its tendrils' way, over the boards.)
+            viewOf(player, 5.0, 7.0, 5.0, 30);
+            return stranger.getHealth() == 20;
+        });
+        serverUntil(420, "(hauled to its place; its attack over: down)", player -> last.stage() == com.omori.omorimod.stranger.StrangerLastStand.Stage.DOWN);
+        serverCheck(1, "(OMORI on its own feet, 6 blocks before it)", player -> {
+            var stranger = ChurchStranger.standing();
+            player.setGameMode(net.minecraft.world.level.GameType.SURVIVAL);
+            player.getAbilities().flying = false;
+            player.onUpdateAbilities();
+            player.setHealth(player.getMaxHealth());
+            Vec3 at = stranger.position().add(towardMiddle(stranger.position()).scale(6));
+            player.connection.teleport(at.x, StrangerFight.stage().minY, at.z, yawTo(stranger.position().subtract(at)), 6);
+            ownKnife(player, com.omori.omorimod.item.KnifeKind.RED);
+            return true;
+        });
+        step(1, () -> mc.player.getInventory().selected = 4);
+        serverUntil(120, "(it speaks)", player -> last.stage() == com.omori.omorimod.stranger.StrangerLastStand.Stage.SPEAKS);
+        serverUntil(30, "(its cutscene)", player -> last.stage() == com.omori.omorimod.stranger.StrangerLastStand.Stage.CUTSCENE);
+        until(40, "(this client told of it)", () -> com.omori.omorimod.client.LastStandClient.cutAge(0) >= 0);
+        step(1, () -> mc.options.hideGui = true);
+        // Where things are, as this client has them: STRANGER (c), whom it holds (p), from it to them (f), to their left as
+        // they face it (r); the door (d), the way it faces (df) and its left (dl).
+        java.util.function.Supplier<Vec3> c = com.omori.omorimod.client.LastStandClient::center;
+        java.util.function.Supplier<Vec3> p = () -> mc.player.position();
+        java.util.function.Supplier<Vec3> f = () -> p.get().subtract(c.get()).multiply(1, 0, 1).normalize();
+        java.util.function.Supplier<Vec3> r = () -> new Vec3(-f.get().z, 0, f.get().x);
+        java.util.function.Supplier<Vec3> d = com.omori.omorimod.client.LastStandClient::door;
+        java.util.function.Supplier<Vec3> df = () -> Vec3.directionFromRotation(0, com.omori.omorimod.client.LastStandClient.doorYaw());
+        java.util.function.Supplier<Vec3> dl = () -> new Vec3(df.get().z, 0, -df.get().x);
+        Vec3 up = new Vec3(0, 1, 0);
+        // (Beside them, a little before them; behind them, to a side; before them, over them.)
+        java.util.function.Supplier<Vec3[]> side = () -> new Vec3[]{p.get().add(r.get().scale(3.0)).subtract(f.get().scale(0.2)).add(up.scale(1.0)),
+                p.get().add(up.scale(0.6))};
+        java.util.function.Supplier<Vec3[]> sideFar = () -> new Vec3[]{p.get().add(r.get().scale(3.8)).add(f.get().scale(0.9)).add(up.scale(1.5)),
+                p.get().add(f.get().scale(0.7)).add(up.scale(1.0))};
+        java.util.function.Supplier<Vec3[]> behind = () -> new Vec3[]{p.get().add(f.get().scale(4.6)).add(r.get().scale(1.7)).add(up.scale(1.9)),
+                p.get().add(f.get().scale(0.4)).add(up.scale(0.9))};
+        java.util.function.Supplier<Vec3[]> before = () -> new Vec3[]{p.get().subtract(f.get().scale(2.3)).add(r.get().scale(0.9)).add(up.scale(1.3)),
+                p.get().add(up.scale(0.35))};
+        java.util.function.Supplier<Vec3[]> beforeLow = () -> new Vec3[]{p.get().subtract(f.get().scale(2.4)).subtract(r.get().scale(1.4)).add(up.scale(0.9)),
+                p.get().add(up.scale(0.6))};
+        int fours = com.omori.omorimod.stranger.LastScene.FOURS, hand = com.omori.omorimod.stranger.LastScene.HAND,
+                touch = com.omori.omorimod.stranger.LastScene.TOUCH, lain = com.omori.omorimod.stranger.LastScene.LAIN;
+        sceneShot(100, "scene_knelt", beforeLow);
+        step(1, () -> check("on their knees: their body the scene's own (" + com.omori.omorimod.client.StrangerDuelClient.moveForTests(mc.player.getId())
+                + "), nothing of what is done to their eyes drawn for one who looks on", "held".equals(com.omori.omorimod.client.StrangerDuelClient
+                .moveForTests(mc.player.getId())) && !com.omori.omorimod.client.LastStandClient.ownEyes()));
+        // (OMORI for six ticks from 115; their own for seven from 134.)
+        int[] hidden = new int[1];
+        sceneShot(fours + 6, "scene_fours_omori", side);
+        step(1, () -> {
+            var knife = com.omori.omorimod.item.KnifeRules.knifeOf(mc.player);
+            hidden[0] = com.omori.omorimod.client.LastStandClient.drawnForTests()[2];
+            check("on all fours, OMORI: its knife in their hand (" + knife + ")", !com.omori.omorimod.client.Unmasked.plain(mc.player.getUUID())
+                    && !com.omori.omorimod.client.LastStandClient.knifeHidden(mc.player, knife) && com.omori.omorimod.item.KnifeRules.isKnife(knife));
+        });
+        sceneShot(fours + 13, "scene_fours_omori_front", beforeLow);
+        sceneShot(fours + 24, "scene_fours_plain", side);
+        step(1, () -> {
+            var knife = com.omori.omorimod.item.KnifeRules.knifeOf(mc.player);
+            int now = com.omori.omorimod.client.LastStandClient.drawnForTests()[2];
+            check("...their own: no knife in their hand (left out " + (now - hidden[0]) + " times since)", com.omori.omorimod.client.Unmasked.plain(mc.player.getUUID())
+                    && com.omori.omorimod.client.LastStandClient.knifeHidden(mc.player, knife) && now > hidden[0]);
+        });
+        // (The RED HAND: from beside them, from behind them, from before them, from over them.)
+        java.util.function.Supplier<Vec3[]> over = () -> new Vec3[]{p.get().subtract(f.get().scale(0.4)).add(r.get().scale(0.5)).add(up.scale(4.6)),
+                p.get().subtract(f.get().scale(0.3)).add(up.scale(0.8))};
+        java.util.function.Supplier<Vec3[]> behindLow = () -> new Vec3[]{p.get().subtract(f.get().scale(4.2)).subtract(r.get().scale(1.3)).add(up.scale(1.2)),
+                p.get().subtract(f.get().scale(0.4)).add(up.scale(0.9))};
+        sceneShot(hand - 2, "scene_hand_0", sideFar);
+        step(1, () -> {
+            int[] seen = com.omori.omorimod.client.stranger.LastSceneRenderer.drawnForTests();
+            check("no RED HAND yet (" + java.util.Arrays.toString(seen) + ")", seen[0] == 0);
+        });
+        sceneShot(hand + 1, "scene_hand_1", sideFar);
+        step(1, () -> {
+            int[] seen = com.omori.omorimod.client.stranger.LastSceneRenderer.drawnForTests();
+            check("one of BLACK SPACE's RED HANDS there in the air behind them, at once (" + java.util.Arrays.toString(seen) + ")", seen[0] == 1);
+        });
+        sceneShot(hand + 7, "scene_hand_2", behindLow);
+        sceneShot(hand + 12, "scene_hand_3", sideFar);
+        sceneShot(hand + 16, "scene_hand_4", over);
+        sceneShot(hand + 20, "scene_hand_5", behind);
+        sceneShot(touch - 3, "scene_hand_6", sideFar);
+        step(1, () -> check("...they OMORI as it comes to their back", !com.omori.omorimod.client.Unmasked.plain(mc.player.getUUID())));
+        sceneShot(touch + 1, "scene_touch_1", sideFar);
+        step(1, () -> check("...its touch: their own for good, the knife gone", com.omori.omorimod.client.Unmasked.plain(mc.player.getUUID())
+                && com.omori.omorimod.client.LastStandClient.knifeHidden(mc.player, com.omori.omorimod.item.KnifeRules.knifeOf(mc.player))));
+        sceneShot(touch + 4, "scene_touch_2", behindLow);
+        sceneShot(touch + 7, "scene_touch_3", sideFar);
+        sceneShot(touch + 10, "scene_sink_1", sideFar);
+        step(1, () -> {
+            int[] seen = com.omori.omorimod.client.stranger.LastSceneRenderer.drawnForTests();
+            check("...and it is gone, as it came (" + java.util.Arrays.toString(seen) + ")", seen[0] == 0);
+        });
+        sceneShot(touch + 16, "scene_sink_2", sideFar);
+        sceneShot(lain + 4, "scene_lain_side", side);
+        sceneShot(lain + 14, "scene_lain_before", before);
+        sceneShot(lain + 24, "scene_lain_behind", behind);
+        // The door: before it to a side, from beside its plane, from behind it.
+        int door = com.omori.omorimod.stranger.LastScene.DOOR, opens = com.omori.omorimod.stranger.LastScene.DOOR_OPENS,
+                shell = com.omori.omorimod.stranger.LastScene.SHELL, walks = com.omori.omorimod.stranger.LastScene.WALKS;
+        java.util.function.Supplier<Vec3[]> doorFront = () -> new Vec3[]{d.get().add(df.get().scale(3.6)).add(dl.get().scale(1.5)).add(up.scale(1.5)),
+                d.get().add(df.get().scale(0.2)).add(up.scale(1.0))};
+        java.util.function.Supplier<Vec3[]> doorEdge = () -> new Vec3[]{d.get().add(dl.get().scale(3.4)).add(df.get().scale(0.5)).add(up.scale(1.3)),
+                d.get().add(df.get().scale(0.1)).add(up.scale(1.0))};
+        java.util.function.Supplier<Vec3[]> doorBack = () -> new Vec3[]{d.get().subtract(df.get().scale(3.2)).add(dl.get().scale(1.6)).add(up.scale(1.5)),
+                d.get().add(up.scale(1.0))};
+        java.util.function.Supplier<Vec3[]> doorRight = () -> new Vec3[]{d.get().add(df.get().scale(2.8)).subtract(dl.get().scale(2.2)).add(up.scale(1.4)),
+                d.get().add(df.get().scale(0.3)).add(up.scale(1.0))};
+        sceneShot(door + 16, "scene_door_shut", doorFront);
+        step(1, () -> check("a door of BLACK SPACE behind STRANGER (" + doorSeen(mc) + ")", doorSeen(mc) != null));
+        sceneShot(opens + 16, "scene_door_opening_1", doorFront);
+        sceneShot(opens + 32, "scene_door_opening_2", doorFront);
+        sceneShot(shell + 5, "scene_shell_1", doorFront);
+        sceneShot(shell + 11, "scene_shell_2", doorEdge);
+        sceneShot(shell + 16, "scene_shell_3", doorFront);
+        sceneShot(shell + 21, "scene_shell_4", doorBack);
+        sceneShot(shell + 26, "scene_shell_5", doorFront);
+        sceneShot(shell + 34, "scene_shell_6", doorRight);
+        sceneShot(shell + 42, "scene_shell_lean", doorFront);
+        step(1, () -> {
+            var out = shellSeen(mc);
+            check("OMORI's shell out of it, by its door (" + (out == null ? null : out.position().subtract(d.get())) + " from its foot)", out != null
+                    && "shell".equals(com.omori.omorimod.client.StrangerDuelClient.moveForTests(out.getId())));
+        });
+        // Its way: beside it, before it.
+        java.util.function.Supplier<Vec3[]> shellSide = () -> {
+            var out = shellSeen(mc);
+            Vec3 at = out == null ? d.get() : out.position();
+            Vec3 ahead = out == null ? df.get() : Vec3.directionFromRotation(0, out.getYRot()), left = new Vec3(ahead.z, 0, -ahead.x);
+            return new Vec3[]{at.add(left.scale(3.0)).add(ahead.scale(0.6)).add(up.scale(1.2)), at.add(up.scale(0.95))};
+        };
+        java.util.function.Supplier<Vec3[]> shellFront = () -> {
+            var out = shellSeen(mc);
+            Vec3 at = out == null ? d.get() : out.position();
+            Vec3 ahead = out == null ? df.get() : Vec3.directionFromRotation(0, out.getYRot()), left = new Vec3(ahead.z, 0, -ahead.x);
+            return new Vec3[]{at.add(ahead.scale(3.2)).subtract(left.scale(1.0)).add(up.scale(1.3)), at.add(up.scale(0.95))};
+        };
+        java.util.function.Supplier<Vec3[]> shellBack = () -> {
+            var out = shellSeen(mc);
+            Vec3 at = out == null ? d.get() : out.position();
+            Vec3 ahead = out == null ? df.get() : Vec3.directionFromRotation(0, out.getYRot()), left = new Vec3(ahead.z, 0, -ahead.x);
+            return new Vec3[]{at.subtract(ahead.scale(3.6)).add(left.scale(1.2)).add(up.scale(1.6)), at.add(up.scale(0.9))};
+        };
+        int pace = com.omori.omorimod.stranger.LastScene.PACE;
+        sceneShot(walks + 7, "scene_walk_1", shellSide);
+        sceneShot(walks + 15, "scene_walk_2", shellSide);
+        sceneShot(walks + 20, "scene_walk_3", shellSide);
+        sceneShot(walks + pace + 8, "scene_walk_4", shellFront);
+        sceneShot(walks + pace + 16, "scene_walk_5", shellFront);
+        // Its knife hand, from a block and a half off at its right ("no vi el cuchillo en la mano de el omori npc mientras se movia").
+        java.util.function.Supplier<Vec3[]> shellKnife = () -> {
+            var out = shellSeen(mc);
+            Vec3 at = out == null ? d.get() : out.position();
+            Vec3 ahead = out == null ? df.get() : Vec3.directionFromRotation(0, out.getYRot()), left = new Vec3(ahead.z, 0, -ahead.x);
+            Vec3 fist = at.subtract(left.scale(0.38)).add(up.scale(0.72));
+            return new Vec3[]{fist.subtract(left.scale(1.5)).add(ahead.scale(0.7)).add(up.scale(0.25)), fist};
+        };
+        int[] knives = new int[1];
+        step(1, () -> knives[0] = com.omori.omorimod.client.LastStandClient.drawnForTests()[3]);
+        sceneShot(walks + 2 * pace + 6, "scene_knife_1", shellKnife);
+        sceneShot(walks + 2 * pace + 14, "scene_knife_2", shellKnife);
+        step(1, () -> {
+            int drawn = com.omori.omorimod.client.LastStandClient.drawnForTests()[3] - knives[0];
+            check("its knife handed to be drawn in its hand as it walks (" + drawn + " times in those ticks)", drawn > 0);
+        });
+        serverCheck(1, "...and in its hand still for the server: whom it was's own RED KNIFE, its name on it, not the other one they carry", player ->
+                shellHasTheirs(player, last.shell(), com.omori.omorimod.item.KnifeKind.RED));
+        sceneShot(walks + 3 * pace + 9, "scene_walk_6", shellBack);
+        sceneShot(walks + 4 * pace + 15, "scene_walk_7", shellSide);
+        // (All of it from high at a side.)
+        java.util.function.Supplier<Vec3[]> wide = () -> new Vec3[]{c.get().add(r.get().scale(7.5)).add(f.get().scale(3.0)).add(up.scale(5.0)),
+                c.get().add(f.get().scale(1.0)).add(up.scale(0.6))};
+        sceneShot(walks + 6 * pace + 10, "scene_wide_1", wide);
+        sceneShot(walks + 9 * pace + 10, "scene_wide_2", wide);
+        sceneShot(walks + 11 * pace + 14, "scene_walk_8", shellSide);
+        // At STRANGER's side: from before STRANGER (where whom it speaks to lies), from beside both.
+        int arrives = com.omori.omorimod.stranger.LastScene.ARRIVES, raises = com.omori.omorimod.stranger.LastScene.RAISES,
+                black = com.omori.omorimod.stranger.LastScene.BLACK;
+        java.util.function.Supplier<Vec3[]> strangerFront = () -> new Vec3[]{c.get().add(f.get().scale(3.6)).add(r.get().scale(0.5)).add(up.scale(1.4)),
+                c.get().add(up.scale(0.95))};
+        java.util.function.Supplier<Vec3[]> strangerSide = () -> {
+            var out = shellSeen(mc);
+            // (From before them both, on the side OMORI's shell is on.)
+            double its = out == null ? 1 : Math.signum(out.position().subtract(c.get()).dot(r.get()));
+            return new Vec3[]{c.get().add(r.get().scale(2.7 * its)).add(f.get().scale(2.5)).add(up.scale(1.5)), c.get().add(f.get().scale(0.2)).add(up.scale(1.0))};
+        };
+        java.util.function.Supplier<Vec3[]> strangerOther = () -> {
+            var out = shellSeen(mc);
+            // (And from the side it is not on.)
+            double its = out == null ? 1 : Math.signum(out.position().subtract(c.get()).dot(r.get()));
+            return new Vec3[]{c.get().subtract(r.get().scale(3.3 * its)).add(f.get().scale(0.9)).add(up.scale(1.4)), c.get().add(f.get().scale(0.2)).add(up.scale(1.0))};
+        };
+        java.util.function.Supplier<Vec3[]> strangerOver = () -> new Vec3[]{c.get().add(f.get().scale(4.4)).add(r.get().scale(1.6)).add(up.scale(2.8)),
+                c.get().add(up.scale(0.5))};
+        sceneShot(arrives + 5, "scene_arrives", strangerFront);
+        step(1, () -> {
+            var out = shellSeen(mc);
+            double from = out == null ? -1 : out.position().distanceTo(c.get());
+            check("at STRANGER's side (" + from + " blocks from it), the door gone", out != null && from < 1.8 && doorSeen(mc) == null);
+        });
+        sceneShot(raises + 30, "scene_raise_1", strangerFront);
+        sceneShot(raises + 60, "scene_raise_2", strangerSide);
+        sceneShot(raises + 75, "scene_raise_other", strangerOther);
+        sceneShot(raises + 90, "scene_raise_3", strangerFront);
+        sceneShot(raises + 112, "scene_raised_side", strangerSide);
+        sceneShot(black - 6, "scene_raised_front", strangerFront);
+        step(1, () -> check("nothing before it while its knife is up (" + java.util.Arrays.toString(com.omori.omorimod.client.stranger.LastSceneCensor
+                .drawnForTests()) + ")", com.omori.omorimod.client.stranger.LastSceneCensor.drawnForTests()[1] == 0));
+        // In the black of the one it holds, for one who looks on: a black square over the two of them, from wherever.
+        int[] stabs = com.omori.omorimod.stranger.LastScene.STABS;
+        java.util.function.Consumer<String> censored = where -> {
+            float[] square = com.omori.omorimod.client.stranger.LastSceneCensor.drawnForTests();
+            var out = shellSeen(mc);
+            boolean stranger = true, shellToo = out != null;
+            for (double y : new double[]{0.15, 0.5, 0.9}) {
+                stranger &= com.omori.omorimod.client.stranger.LastSceneCensor.hidesForTests(c.get().add(0, y, 0));
+            }
+            for (double y : new double[]{0.3, 1.0, 1.75}) {
+                shellToo &= out != null && com.omori.omorimod.client.stranger.LastSceneCensor.hidesForTests(out.position().add(0, y, 0));
+            }
+            check("a black square over the two of them, " + where + " (" + java.util.Arrays.toString(square) + "): STRANGER hidden (" + stranger
+                    + "), OMORI's shell hidden (" + shellToo + ")", square[1] >= 0.999F && stranger && shellToo);
+        };
+        sceneShot(stabs[0] - 4, "scene_stab_1a", strangerSide);
+        step(1, () -> censored.accept("from before them at a side"));
+        sceneShot(stabs[0] + 2, "scene_stab_1b", strangerSide);
+        sceneShot(stabs[1] + 2, "scene_stab_2", strangerFront);
+        step(1, () -> censored.accept("from where whom it holds lies"));
+        sceneShot(stabs[2] + 2, "scene_stab_3", strangerOther);
+        step(1, () -> censored.accept("from their other side"));
+        sceneShot(stabs[3] + 3, "scene_stab_4", strangerFront);
+        step(1, () -> {
+            float[] square = com.omori.omorimod.client.stranger.LastSceneCensor.drawnForTests();
+            check("...the four numbers on it (" + square[2] + ")", square[2] == 4);
+        });
+        int hands = com.omori.omorimod.stranger.LastScene.HANDS, taken = com.omori.omorimod.stranger.LastScene.TAKEN;
+        sceneShot(hands + 4, "scene_hands_1", strangerOver);
+        sceneShot(hands + 10, "scene_hands_2", strangerOver);
+        step(1, () -> {
+            int[] seen = com.omori.omorimod.client.stranger.LastSceneRenderer.drawnForTests();
+            float[] square = com.omori.omorimod.client.stranger.LastSceneCensor.drawnForTests();
+            check("the RED HANDS there round STRANGER, through the air onto it (" + java.util.Arrays.toString(seen) + "), the square over it alone ("
+                    + java.util.Arrays.toString(square) + ")", seen[1] >= 5 && square[0] < 2.5F && square[1] >= 0.999F
+                    && com.omori.omorimod.client.stranger.LastSceneCensor.hidesForTests(c.get().add(0, 0.5, 0)));
+        });
+        sceneShot(taken - 2, "scene_hands_3", strangerOver);
+        sceneShot(taken + 3, "scene_taken_1", strangerOver);
+        step(1, () -> {
+            int[] seen = com.omori.omorimod.client.stranger.LastSceneRenderer.drawnForTests();
+            check("STRANGER taken: gone, its black on the floor (" + java.util.Arrays.toString(seen) + "), the square where it was still", seen[2] == 1
+                    && strangerId(mc) < 0 && com.omori.omorimod.client.stranger.LastSceneCensor.drawnForTests()[1] >= 0.999F);
+        });
+        // Hauled off: the door it is taken out by (e), the way that faces (ef: back along the trail) and its left (el);
+        // on which of its sides whom it holds lies.
+        java.util.function.Supplier<Vec3> e = com.omori.omorimod.client.LastStandClient::exit;
+        java.util.function.Supplier<Vec3> ef = () -> Vec3.directionFromRotation(0, com.omori.omorimod.client.LastStandClient.exitYaw());
+        java.util.function.Supplier<Vec3> el = () -> {
+            Vec3 left = new Vec3(ef.get().z, 0, -ef.get().x);
+            return left.scale(Math.signum(p.get().subtract(e.get()).dot(left)));
+        };
+        java.util.function.Supplier<Vec3[]> dragWide = () -> new Vec3[]{c.get().lerp(e.get(), 0.5).add(el.get().scale(4.2)).add(up.scale(2.4)),
+                c.get().lerp(e.get(), 0.55).add(up.scale(0.5))};
+        java.util.function.Supplier<Vec3[]> dragOver = () -> new Vec3[]{c.get().lerp(e.get(), 0.5).add(el.get().scale(0.8)).add(up.scale(5.2)),
+                c.get().lerp(e.get(), 0.55).add(up.scale(0.1))};
+        java.util.function.Supplier<Vec3[]> exitFront = () -> new Vec3[]{e.get().add(ef.get().scale(3.2)).add(el.get().scale(1.5)).add(up.scale(1.4)),
+                e.get().add(ef.get().scale(0.3)).add(up.scale(0.8))};
+        java.util.function.Supplier<Vec3[]> exitClose = () -> new Vec3[]{e.get().add(ef.get().scale(1.7)).add(el.get().scale(1.1)).add(up.scale(0.8)),
+                e.get().add(ef.get().scale(0.35)).add(up.scale(0.35))};
+        java.util.function.Supplier<Vec3[]> exitSide = () -> new Vec3[]{e.get().add(el.get().scale(2.6)).add(ef.get().scale(0.35)).add(up.scale(0.9)),
+                e.get().add(ef.get().scale(0.35)).add(up.scale(0.6))};
+        java.util.function.Supplier<Vec3[]> exitOther = () -> new Vec3[]{e.get().subtract(el.get().scale(2.2)).add(ef.get().scale(0.9)).add(up.scale(0.9)),
+                e.get().add(ef.get().scale(0.35)).add(up.scale(0.5))};
+        java.util.function.Supplier<Vec3[]> exitBack = () -> new Vec3[]{e.get().subtract(ef.get().scale(2.4)).add(el.get().scale(1.1)).add(up.scale(1.2)),
+                e.get().add(ef.get().scale(0.3)).add(up.scale(0.6))};
+        java.util.function.Supplier<Vec3[]> exitOver = () -> new Vec3[]{e.get().add(ef.get().scale(0.7)).add(el.get().scale(0.5)).add(up.scale(3.0)),
+                e.get().add(ef.get().scale(0.35))};
+        // (From where the eyes of the one it holds are; a step nearer, clear of their body.)
+        java.util.function.Supplier<Vec3[]> theirs = () -> new Vec3[]{p.get().add(up.scale(Math.max(0.3, com.omori.omorimod.client.LastStandClient
+                .eyesOf(mc.player, 0)))).add(e.get().subtract(p.get()).multiply(1, 0, 1).normalize()), e.get().add(up.scale(0.7))};
+        sceneShot(taken + 9, "scene_drag_0", strangerOver);
+        step(1, () -> LOGGER.info("[OMORITEST] whom it holds {} blocks from STRANGER; the door out {} blocks from it, {} from them, {} toward them",
+                p.get().distanceTo(c.get()), e.get().distanceTo(c.get()), e.get().distanceTo(p.get()),
+                e.get().subtract(c.get()).multiply(1, 0, 1).normalize().dot(f.get())));
+        sceneShot(taken + 16, "scene_drag_1", dragWide);
+        // Its strides back to whom it was, as STRANGER is hauled off.
+        int from = com.omori.omorimod.stranger.LastScene.STEPS;
+        sceneShot(from + 2, "scene_stride_1", shellSide);
+        sceneShot(taken + 28, "scene_drag_2", exitFront);
+        Vec3[] squareAt = new Vec3[2];
+        step(1, () -> squareAt[0] = com.omori.omorimod.client.LastStandClient.taken(com.omori.omorimod.client.LastStandClient.cutAge(0)));
+        sceneShot(taken + 40, "scene_drag_3", dragWide);
+        sceneShot(from + com.omori.omorimod.stranger.LastScene.STEP - 4, "scene_stride_2", shellFront);
+        sceneShot(taken + 50, "scene_drag_4", exitFront);
+        sceneShot(taken + 60, "scene_drag_5", dragWide);
+        step(1, () -> {
+            int[] seen = com.omori.omorimod.client.stranger.LastSceneRenderer.drawnForTests();
+            float t = com.omori.omorimod.client.LastStandClient.cutAge(0);
+            squareAt[1] = com.omori.omorimod.client.LastStandClient.taken(t);
+            float[] square = com.omori.omorimod.client.stranger.LastSceneCensor.drawnForTests();
+            check("hauled along the floor by the RED HANDS (" + java.util.Arrays.toString(seen) + "), " + squareAt[0].distanceTo(squareAt[1])
+                    + " blocks on in those ticks, the square with it (" + java.util.Arrays.toString(square) + "), its door open before it ("
+                    + com.omori.omorimod.client.stranger.LastSceneExit.drawnForTests()[0] + ")", seen[1] >= 5 && square[1] >= 0.999F
+                    && squareAt[0].distanceTo(squareAt[1]) > 0.5 && squareAt[1].distanceTo(e.get()) < squareAt[0].distanceTo(e.get())
+                    && com.omori.omorimod.client.stranger.LastSceneCensor.hidesForTests(squareAt[1].add(0, 0.4, 0))
+                    && com.omori.omorimod.client.stranger.LastSceneExit.drawnForTests()[0] == 105);
+        });
+        sceneShot(taken + 68, "scene_drag_6", dragOver);
+        sceneShot(from + 2 * com.omori.omorimod.stranger.LastScene.STEP, "scene_stride_3", wide);
+        sceneShot(taken + 86, "scene_drag_7", dragWide);
+        sceneShot(taken + 94, "scene_drag_8", exitSide);
+        java.util.function.Supplier<Vec3[]> met = () -> new Vec3[]{p.get().add(r.get().scale(3.2)).subtract(f.get().scale(0.8)).add(up.scale(1.4)),
+                p.get().subtract(f.get().scale(0.5)).add(up.scale(0.8))};
+        java.util.function.IntSupplier meets = () -> com.omori.omorimod.stranger.LastScene.meets(com.omori.omorimod.client.LastStandClient.steps());
+        java.util.function.IntSupplier lifts = () -> com.omori.omorimod.stranger.LastScene.lifts(com.omori.omorimod.client.LastStandClient.steps());
+        sceneShot(() -> meets.getAsInt() - 16, "scene_drag_9", exitFront);
+        sceneShot(() -> meets.getAsInt() - 11, "scene_drag_10", exitSide);
+        sceneShot(() -> meets.getAsInt() - 7, "scene_drag_11", dragOver);
+        sceneShot(() -> meets.getAsInt() - 4, "scene_meets", met);
+        sceneShot(() -> meets.getAsInt() + 3, "scene_met", met);
+        sceneShot(() -> meets.getAsInt() + 10, "scene_drag_12", exitFront);
+        // As the black lifts from the eyes of the one it holds: the square gone as it does; a leg out of that door.
+        sceneShot(() -> lifts.getAsInt() + 9, "scene_exit_1", exitFront);
+        sceneShot(() -> lifts.getAsInt() + 14, "scene_exit_2", theirs);
+        sceneShot(() -> lifts.getAsInt() + 17, "scene_rise_1", side);
+        sceneShot(() -> lifts.getAsInt() + 20, "scene_exit_3", exitFront);
+        sceneShot(() -> lifts.getAsInt() + 23, "scene_rise_2", side);
+        sceneShot(() -> lifts.getAsInt() + 26, "scene_exit_4", exitClose);
+        float[][] leg = new float[4][];
+        step(1, () -> leg[0] = com.omori.omorimod.client.stranger.LastSceneExit.drawnForTests());
+        sceneShot(() -> lifts.getAsInt() + 29, "scene_rise_3", side);
+        sceneShot(() -> lifts.getAsInt() + 32, "scene_exit_5", exitSide);
+        step(1, () -> {
+            float[] square = com.omori.omorimod.client.stranger.LastSceneCensor.drawnForTests();
+            check("...the black lifted from their eyes: the square gone with it (" + java.util.Arrays.toString(square) + "); at the end of its black a"
+                    + " black door swinging shut, a leg out of it (" + java.util.Arrays.toString(leg[0]) + ")", square[1] < 0.2F && leg[0][0] > 30
+                    && leg[0][0] < 105 && leg[0][1] > 0.6F);
+        });
+        sceneShot(() -> lifts.getAsInt() + 35, "scene_exit_6", exitClose);
+        step(1, () -> leg[1] = com.omori.omorimod.client.stranger.LastSceneExit.drawnForTests());
+        sceneShot(() -> lifts.getAsInt() + 38, "scene_exit_7", exitClose);
+        sceneShot(() -> lifts.getAsInt() + 41, "scene_exit_8", exitOver);
+        sceneShot(() -> lifts.getAsInt() + 44, "scene_exit_9", exitBack);
+        sceneShot(() -> lifts.getAsInt() + 47, "scene_exit_10", exitOther);
+        sceneShot(() -> lifts.getAsInt() + 50, "scene_rise_4", side);
+        sceneShot(() -> lifts.getAsInt() + 53, "scene_exit_11", exitClose);
+        sceneShot(() -> lifts.getAsInt() + 57, "scene_exit_12", exitSide);
+        sceneShot(() -> lifts.getAsInt() + 62, "scene_exit_13", theirs);
+        step(1, () -> {
+            leg[2] = com.omori.omorimod.client.stranger.LastSceneExit.drawnForTests();
+            check("...dragged in, a pull at a time, the door on it (" + java.util.Arrays.toString(leg[1]) + ", then " + java.util.Arrays.toString(leg[2])
+                    + ")", leg[1][0] > 5 && leg[2][0] > 5 && leg[2][0] < leg[1][0] && leg[2][1] > 0.1F && leg[2][1] < leg[1][1] - 0.2F);
+        });
+        sceneShot(() -> lifts.getAsInt() + 68, "scene_exit_14", exitClose);
+        sceneShot(() -> lifts.getAsInt() + 71, "scene_exit_15", exitClose);
+        sceneShot(() -> lifts.getAsInt() + 75, "scene_exit_16", exitFront);
+        step(1, () -> {
+            leg[3] = com.omori.omorimod.client.stranger.LastSceneExit.drawnForTests();
+            check("...all of it in, the door shut (" + java.util.Arrays.toString(leg[3]) + ")", leg[3][0] == 0 && leg[3][1] == 0);
+        });
+        sceneShot(() -> lifts.getAsInt() + 80, "scene_exit_17", theirs);
+        sceneShot(() -> lifts.getAsInt() + 87, "scene_rise_5", side);
+        sceneShot(() -> lifts.getAsInt() + 92, "scene_exit_18", exitFront);
+        sceneShot(() -> lifts.getAsInt() + 95, "scene_rise_6", side);
+        sceneShot(() -> com.omori.omorimod.stranger.LastScene.ends(com.omori.omorimod.client.LastStandClient.steps()) - 2, "scene_up", beforeLow);
+        until(200, "(all of it over)", () -> com.omori.omorimod.client.LastStandClient.cutAge(0) < 0);
+        step(1, () -> check("...and gone (" + java.util.Arrays.toString(com.omori.omorimod.client.stranger.LastSceneExit.drawnForTests()) + ")",
+                com.omori.omorimod.client.LastStandClient.cutAge(0) < 0));
+        step(10, () -> {
+            check("...up again, OMORI, its knife theirs", !com.omori.omorimod.client.Unmasked.plain(mc.player.getUUID())
+                    && !com.omori.omorimod.client.LastStandClient.knifeHidden(mc.player, com.omori.omorimod.item.KnifeRules.knifeOf(mc.player))
+                    && shellSeen(mc) == null && !"held".equals(com.omori.omorimod.client.StrangerDuelClient.moveForTests(mc.player.getId())));
+            Vec3[] v = wide.get();
+            OmoriTestMod.cameraAt(v[0], v[1]);
+        });
+        step(6, () -> screenshot("omoritest_scene_after_wide.png"));
+        step(1, () -> {
+            var stain = com.omori.omorimod.network.StrangerStainPayload.client();
+            Vec3 at = new Vec3(stain.x(), stain.y(), stain.z());
+            OmoriTestMod.cameraAt(at.add(0.01, 8, 0), at);
+        });
+        step(6, () -> screenshot("omoritest_scene_stain_top.png"));
+        step(1, () -> {
+            OmoriTestMod.cameraAt(null, null);
+            mc.options.hideGui = false;
+            mc.player.getInventory().selected = 0;
+            com.omori.omorimod.stranger.StrangerDuel.chanceForTests = -1;
+            StrangerFight.stillForTests = false;
+            StrangerFight.holdForTests = false;
+        });
+        commands(1, "execute in minecraft:overworld run tp @s 1000.5 -60 1000.5 0 0");
+        commands(1, "vastforest church reset", "blackspace @s reset", "effect clear @s", "clear @s omori:dull_knife", "omoriknife set shiny_knife",
+                "clear @s omori:shiny_knife");
+    }
+
+    /** Its own knife made one of that kind, with a name of its own on it; and another one carried, a DULL KNIFE, in its fifth slot. */
+    private static void ownKnife(ServerPlayer player, com.omori.omorimod.item.KnifeKind kind) {
+        com.omori.omorimod.item.KnifeRules.become(player, kind);
+        player.getInventory().getItem(com.omori.omorimod.item.KnifeRules.KNIFE_SLOT).set(net.minecraft.core.component.DataComponents.CUSTOM_NAME,
+                net.minecraft.network.chat.Component.literal("Theirs"));
+        player.getInventory().setItem(4, new net.minecraft.world.item.ItemStack(com.omori.omorimod.item.KnifeKind.DULL.item()));
+    }
+
+    /**
+     * Whether OMORI's shell has in its hand the very knife that player had as OMORI (the user, 2026-12-31: "el cuchillo que
+     * lleva el npc de omori debe ser el que tenia el jugador durante la cinematica"): that kind, what is on it too, with
+     * another of its knives selected.
+     */
+    private static boolean shellHasTheirs(ServerPlayer player, @Nullable com.omori.omorimod.stranger.OmoriShell shell,
+                                          com.omori.omorimod.item.KnifeKind kind) {
+        var held = shell == null ? net.minecraft.world.item.ItemStack.EMPTY : shell.getMainHandItem();
+        LOGGER.info("[OMORITEST] OMORI's shell has {} ({}); whom it was {}, and {} selected", held, held.getHoverName().getString(),
+                com.omori.omorimod.item.KnifeRules.knifeOf(player), player.getMainHandItem());
+        return com.omori.omorimod.item.KnifeKind.of(held) == kind && held.getHoverName().getString().equals("Theirs")
+                && net.minecraft.world.item.ItemStack.isSameItemSameComponents(held, com.omori.omorimod.item.KnifeRules.knifeOf(player))
+                && com.omori.omorimod.item.KnifeKind.of(player.getMainHandItem()) == com.omori.omorimod.item.KnifeKind.DULL;
     }
 
     /** What the chat shows now: all its lines' letters, and those struck through. */
@@ -6945,6 +7812,8 @@ final class BlackSpaceFoesTests {
         strangersTired(mc);
         strangersDrained(mc);
         strangersLast(mc);
+        strangersScene(mc);
+        strangersHaul(mc);
         strangersTulips(mc);
         strangersDry(mc);
         strangersSunflowers(mc);

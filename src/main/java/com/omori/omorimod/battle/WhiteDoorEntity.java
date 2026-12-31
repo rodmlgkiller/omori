@@ -58,6 +58,11 @@ public class WhiteDoorEntity extends Entity {
     /** Lying over one, its doorway facing down (fear/FearExit: fallen out of). */
     private static final EntityDataAccessor<Boolean> OVERHEAD = SynchedEntityData.defineId(WhiteDoorEntity.class, EntityDataSerializers.BOOLEAN);
 
+    /** How many times slower than usual it swings open and shut (1: as ever). */
+    private static final EntityDataAccessor<Integer> SLOW = SynchedEntityData.defineId(WhiteDoorEntity.class, EntityDataSerializers.INT);
+    /** Not a sound out of it, nor a sparkle (the server's). */
+    private boolean silent;
+
     /** Where it leads: null for WHITE SPACE, else back out of it to there. */
     @Nullable
     private ResourceKey<Level> destinationLevel;
@@ -89,6 +94,21 @@ public class WhiteDoorEntity extends Entity {
         builder.define(LYING, false);
         builder.define(BLACK, false);
         builder.define(OVERHEAD, false);
+        builder.define(SLOW, 1);
+    }
+
+    /** How many times slower than usual it swings open and shut. */
+    public int slow() {
+        return Math.max(1, entityData.get(SLOW));
+    }
+
+    /**
+     * That many times slower, and without a sound (STRANGER's last stand: the door OMORI's shell comes out of behind it,
+     * "se abre mas lentamente una puerta del blackspace").
+     */
+    public void quiet(int slow) {
+        entityData.set(SLOW, slow);
+        silent = true;
     }
 
     public boolean black() {
@@ -204,20 +224,20 @@ public class WhiteDoorEntity extends Entity {
             return;
         }
         long now = level.getGameTime();
-        if (now == appearAt()) {
+        if (now == appearAt() && !silent) {
             sparkle(level, 40);
             level.playSound(null, getX(), getY() + 1, getZ(), ModSounds.WHITE_SPACE_RUMBLE.get(), SoundSource.NEUTRAL, 0.5F, 1.3F);
         }
-        if (now == openAt()) {
+        if (now == openAt() && !silent) {
             level.playSound(null, getX(), getY() + 1, getZ(), ModSounds.DEFEAT_DOOR_OPEN.get(), SoundSource.NEUTRAL, 1, 1);
         }
-        if (now == closeAt()) {
+        if (now == closeAt() && !silent) {
             level.playSound(null, getX(), getY() + 1, getZ(), ModSounds.DEFEAT_DOOR_CLOSE.get(), SoundSource.NEUTRAL, 1, 1);
         }
-        if (now == closeAt() + CLOSE_TICKS) {
+        if (now == closeAt() + CLOSE_TICKS * slow() && !silent) {
             sparkle(level, 30);
         }
-        if (now >= closeAt() + CLOSE_TICKS + FADE_TICKS || closeAt() == 0 && tickCount > 20) {
+        if (now >= closeAt() + CLOSE_TICKS * slow() + FADE_TICKS || closeAt() == 0 && tickCount > 20) {
             discard();
             return;
         }

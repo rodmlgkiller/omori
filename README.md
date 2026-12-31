@@ -19,7 +19,8 @@ mod no está afiliado a ella ni respaldado por ella.
   del buzón, TV GIRL y su REMOTE EXECUTOR, DADDY LONGLEGS, ABBI, MARI, KITE KID, HECTOR, las sandías...
 - La caja de mensajes de OMORI, sus menús, sus caras, sus retratos y su tipografía.
 
-Cada decisión tomada al construirlo, con las palabras del autor que la pidió, está en [`docs/REVISION.md`](docs/REVISION.md).
+Cada decisión tomada al construirlo, con las palabras del autor que la pidió, está en [`docs/REVISION.md`](docs/REVISION.md);
+y toda la gente cuyo trabajo lleva dentro, en [`docs/CREDITOS.md`](docs/CREDITOS.md).
 
 ## Instalar
 
@@ -52,7 +53,7 @@ guion correr (sin él, todas).
 | `src/main` | el mod |
 | `src/testmod` | el mod de pruebas (solo en desarrollo) |
 | `tools/` | los generadores: arte de OMORI recortado y montado, mapas 2D leídos a datos del mod y a modelos 3D (`tools/church`, `tools/headspace`), previsualizadores sin juego |
-| `docs/` | las decisiones (`REVISION.md`), hojas de capturas de cada ronda de revisión, tablas (daño de los follow-ups) |
+| `docs/` | las decisiones (`REVISION.md`), los créditos (`CREDITOS.md`), hojas de capturas de cada ronda de revisión, tablas (daño de los follow-ups) |
 | `graphify-out/` | el grafo del código ([graphify](https://github.com/safishamsi/graphify)); `graph.json` va en el repositorio y el gancho `.githooks/pre-commit` lo mantiene al día |
 | `.github/workflows` | la compilación del jar en cada push |
 

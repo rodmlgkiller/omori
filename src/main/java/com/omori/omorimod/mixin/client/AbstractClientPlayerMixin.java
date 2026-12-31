@@ -23,6 +23,11 @@ public abstract class AbstractClientPlayerMixin {
             cir.setReturnValue(com.omori.omorimod.client.AvatarSkins.stranger(com.omori.omorimod.client.StrangerDuelClient.broken(player)));
             return;
         }
+        if (com.omori.omorimod.stranger.OmoriShell.is(player.getUUID())) {
+            // (The shell that comes through its door after STRANGER's last stand: as the OMORI of whom it was, full of holes.)
+            cir.setReturnValue(com.omori.omorimod.client.LastStandClient.shellSkin(player, cir.getReturnValue()));
+            return;
+        }
         if (com.omori.omorimod.classes.OmoriUnmask.looksOmori(player)) {
             PlayerSkin skin = AvatarSkins.of(player, cir.getReturnValue());
             if (com.omori.omorimod.twoside.MirrorOmori.is(player)) {

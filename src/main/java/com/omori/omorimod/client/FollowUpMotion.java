@@ -360,7 +360,7 @@ public final class FollowUpMotion {
         }
     }
 
-    static float ease(float x) {
+    public static float ease(float x) {
         float t = Math.max(0, Math.min(1, x));
         return t * t * (3 - 2 * t);
     }

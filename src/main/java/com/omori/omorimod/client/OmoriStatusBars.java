@@ -141,10 +141,14 @@ public final class OmoriStatusBars {
         int halves = Mth.ceil(player.getHealth() / Math.max(1, player.getMaxHealth()) * 20);
         for (int i = 0; i < 10; i++) {
             int shake = halves <= 4 ? (int) ((i * 7919L + Util.getMillis() / 100) % 3) - 1 : 0;
+            // (STRANGER's last stand: each heart thrown about on its own, "se agiten individualmente lo elementos de la gui
+            // como los corazones".)
+            LastStandClient.thrown(graphics.pose(), 0x4EA27 + i, 1);
             graphics.blitSprite(HEART_BACK, left + i * 8, y + shake, 9, 9);
             if (halves >= i * 2 + 1) {
                 graphics.blitSprite(halves == i * 2 + 1 ? HEART_HALF : HEART_FULL, left + i * 8, y + shake, 9, 9);
             }
+            LastStandClient.settled(graphics.pose());
         }
         gui.leftHeight += VANILLA_ROW_STEP;
         int armor = 0;
