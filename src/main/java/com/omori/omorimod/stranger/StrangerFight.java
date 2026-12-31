@@ -149,6 +149,8 @@ public final class StrangerFight {
     public static void reset(ServerPlayer player) {
         player.setData(ModAttachments.STRANGER_BEATEN, false);
         StrangerStain.wipe(player);
+        // (And what comes after it: the hall, its KEY, the staircase.)
+        com.omori.omorimod.stairs.HandStairsStory.reset(player);
     }
 
     /** Going to pieces (beaten, not gone yet). */
@@ -242,14 +244,14 @@ public final class StrangerFight {
         }
     }
 
-    /** The stage's boards (blocks: their top the floor, minY). */
+    /** The stage's boards (blocks: their top the floor, minY): what of its map is up on it, not the hall before it. */
     public static AABB stage() {
         HsMap map = Headspace.map(Headspace.RECITAL_STAGE);
         HsWorld.Placement at = HsWorld.placement(Headspace.RECITAL_STAGE);
         int x0 = map.width, y0 = map.height, x1 = -1, y1 = -1, level = 0;
         for (int y = 0; y < map.height; y++) {
             for (int x = 0; x < map.width; x++) {
-                if (map.cell(x, y) == '.') {
+                if (map.cell(x, y) == '.' && map.level(x, y) > 0) {
                     x0 = Math.min(x0, x);
                     y0 = Math.min(y0, y);
                     x1 = Math.max(x1, x);

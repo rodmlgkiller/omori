@@ -585,7 +585,8 @@ public final class ChurchStrangerClient {
         LocalPlayer player = mc.player;
         boolean onStage = player != null && mc.level != null && BlackSpace.inSequences(mc.level)
                 && Headspace.mapAt(player.getX(), player.getY(), player.getZ()) == Headspace.RECITAL_STAGE;
-        noiseLoud = onStage ? 1 : 0;
+        // (Fainter and fainter down its hall, once that is open: client/stairs.)
+        noiseLoud = onStage ? com.omori.omorimod.client.stairs.HandStairsClient.hum(player.getZ()) : 0;
         if (onStage && (noise == null || noise.isStopped())) {
             noise = new SomethingArt.Loop(ModSounds.RECITAL_NOISE.get(), () -> noiseLoud, () -> 1F);
             mc.getSoundManager().play(noise);

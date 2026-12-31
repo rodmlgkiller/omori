@@ -191,6 +191,20 @@ public final class ModAttachments {
                     .copyOnDeath()
                     .build());
 
+    /** The KEY at the far end of the RECITAL STAGE's hall, after STRANGER (stairs/HandStairs): whether that player has it. */
+    public static final Supplier<AttachmentType<Boolean>> HALL_KEY = ATTACHMENTS.register("hall_key",
+            () -> AttachmentType.builder(() -> false)
+                    .serialize(Codec.BOOL, has -> has)
+                    .copyOnDeath()
+                    .build());
+
+    /** The RED HANDS' staircase (stairs/HandStairs): whether that player has been up it, to NEIGHBOR'S ROOM. */
+    public static final Supplier<AttachmentType<Boolean>> STAIRS_CLIMBED = ATTACHMENTS.register("stairs_climbed",
+            () -> AttachmentType.builder(() -> false)
+                    .serialize(Codec.BOOL, done -> done)
+                    .copyOnDeath()
+                    .build());
+
     /** The black STRANGER left on the floor as it was taken, for that player alone and for good (stranger/StrangerStain). */
     public static final Supplier<AttachmentType<com.omori.omorimod.stranger.StrangerStain>> STRANGER_STAIN = ATTACHMENTS.register("stranger_stain",
             () -> AttachmentType.builder(() -> com.omori.omorimod.stranger.StrangerStain.NONE)

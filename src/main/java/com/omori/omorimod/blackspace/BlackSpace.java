@@ -394,6 +394,18 @@ public final class BlackSpace {
         }
     }
 
+    /**
+     * Out of it into OMORI's other places (up the RED HANDS' staircase to NEIGHBOR'S ROOM): from there the way home is WHITE
+     * SPACE's, so where the player was before is kept as that one's, if it has none of its own.
+     */
+    public static void wayBackByWhiteSpace(ServerPlayer player) {
+        ReturnPoint back = player.getData(ModAttachments.BLACK_SPACE_RETURN);
+        if (back.known() && !player.getData(ModAttachments.WHITE_SPACE_RETURN).known()) {
+            player.setData(ModAttachments.WHITE_SPACE_RETURN, back);
+        }
+        player.setData(ModAttachments.BLACK_SPACE_RETURN, ReturnPoint.NONE);
+    }
+
     /** Back where the player was before BLACK SPACE; from OMORI's places, WHITE SPACE (where its LAPTOP leads). */
     public static void leave(ServerPlayer player) {
         ReturnPoint back = player.getData(ModAttachments.BLACK_SPACE_RETURN);
@@ -1494,6 +1506,12 @@ public final class BlackSpace {
     }
 
     /** SE_key_drop (pitch 80), as CE 230. */
+    /** A KEY not one of its sequences' (the RECITAL STAGE's hall's, stairs/HandStairs): had as theirs are, its sound and its words. */
+    public static void gotKey(ServerPlayer player) {
+        keySound(player);
+        say(player, List.<String[]>of(KEY_LINE));
+    }
+
     private static void keySound(ServerPlayer player) {
         player.playNotifySound(ModSounds.BLACK_SPACE_KEY.value(), SoundSource.PLAYERS, 0.9F, 0.8F);
     }

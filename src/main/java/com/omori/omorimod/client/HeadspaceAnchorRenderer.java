@@ -90,7 +90,7 @@ public class HeadspaceAnchorRenderer implements BlockEntityRenderer<HsAnchorBloc
 
     /**
      * Whether map id isn't drawn: not there yet (ForestSegments), or for whoever is on the other side (on the beach, the
-     * PYREFLY FOREST; and back).
+     * PYREFLY FOREST; and back), or up past it (the RECITAL STAGE, from the layers its staircase goes through).
      */
     private static boolean hidden(int id) {
         Minecraft mc = Minecraft.getInstance();
@@ -102,7 +102,8 @@ public class HeadspaceAnchorRenderer implements BlockEntityRenderer<HsAnchorBloc
             viewerMap = Headspace.mapAt(camera.x, camera.y, camera.z);
         }
         // (A part of the forest not there yet, ForestSegments: never drawn.)
-        return !com.omori.omorimod.headspace.ForestSegments.clientOpen(id) || beach(viewerMap) && pyrefly(id) || pyrefly(viewerMap) && beach(id);
+        return !com.omori.omorimod.headspace.ForestSegments.clientOpen(id) || beach(viewerMap) && pyrefly(id) || pyrefly(viewerMap) && beach(id)
+                || id == Headspace.RECITAL_STAGE && com.omori.omorimod.client.stairs.HandStairsClient.aloft();
     }
 
     private static final ResourceLocation WEB = OmoriSprites.rl("textures/headspace/objects_web.png");

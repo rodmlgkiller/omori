@@ -56,17 +56,7 @@ public final class SkyBox {
     public static void face(PoseStack pose, MultiBufferSource.BufferSource buffers, ResourceLocation texture, Camera camera,
                             Matrix4f projection, float dx, float dy, float alpha) {
         lastForTests = 1;
-        int[] size = SIZES.computeIfAbsent(texture, SkyBox::size);
-        Window window = Minecraft.getInstance().getWindow();
-        float w = window.getWidth(), h = window.getHeight(), scale = 1;
-        // What the screen shows: so many degrees across and up (from the projection), so the camera's turn in pixels.
-        float tanX = 1 / projection.m00(), tanY = 1 / projection.m11();
-        float fovX = 2 * (float) Math.atan(tanX) * Mth.RAD_TO_DEG, fovY = 2 * (float) Math.atan(tanY) * Mth.RAD_TO_DEG;
-        float ox = camera.getYRot() * w / fovX, oy = camera.getXRot() * h / fovY;
-        // The face a little past the screen's edges; a pixel of the screen so wide at its distance.
-        float pw = w / 2 * 1.02F, ph = h / 2 * 1.02F, perPixel = 2 * SIZE * tanY / h;
-        float u0 = (ox - pw) / (size[0] * scale) + dx / size[0], u1 = (ox + pw) / (size[0] * scale) + dx / size[0];
-        float v0 = (oy - ph) / (size[1] * scale) + dy / size[1], v1 = (oy + ph) / (size[1] * scale) + dy / size[1];
+        Shown s = shown(SIZES.computeIfAbsent(texture, SkyBox::size), camera, projection, dx, dy);
         RenderType type = alpha < 1 ? BLENDED.computeIfAbsent(texture, RedSpaceRenderTypes::skyBlended) : TYPES.computeIfAbsent(texture, RedSpaceRenderTypes::sky);
         // How much of it, by the shader's colour, not its points': the shader throws away whatever is under a tenth seen
         // before that colour is put on, so a picture coming in by its points' own was nothing, then at once a tenth of it
@@ -77,15 +67,78 @@ public final class SkyBox {
         pose.pushPose();
         pose.mulPose(camera.rotation());
         Matrix4f m = pose.last().pose();
-        float x = pw * perPixel, y = ph * perPixel;
-        c.addVertex(m, -x, -y, -SIZE).setUv(u0, v1).setColor(colour);
-        c.addVertex(m, x, -y, -SIZE).setUv(u1, v1).setColor(colour);
-        c.addVertex(m, x, y, -SIZE).setUv(u1, v0).setColor(colour);
-        c.addVertex(m, -x, y, -SIZE).setUv(u0, v0).setColor(colour);
+        c.addVertex(m, -s.x, -s.y, -SIZE).setUv(s.u0, s.v1).setColor(colour);
+        c.addVertex(m, s.x, -s.y, -SIZE).setUv(s.u1, s.v1).setColor(colour);
+        c.addVertex(m, s.x, s.y, -SIZE).setUv(s.u1, s.v0).setColor(colour);
+        c.addVertex(m, -s.x, s.y, -SIZE).setUv(s.u0, s.v0).setColor(colour);
         pose.popPose();
         RenderSystem.setShaderColor(1, 1, 1, shown);
         buffers.endBatch(type);
         RenderSystem.setShaderColor(1, 1, 1, 1);
+    }
+
+    /** What of a picture, laid over and over, the face before the camera shows (in pictures across and down), and half that face's size. */
+    private record Shown(float u0, float v0, float u1, float v1, float x, float y) {
+    }
+
+    private static Shown shown(int[] size, Camera camera, Matrix4f projection, float dx, float dy) {
+        Window window = Minecraft.getInstance().getWindow();
+        float w = window.getWidth(), h = window.getHeight();
+        // What the screen shows: so many degrees across and up (from the projection), so the camera's turn in pixels.
+        float tanX = 1 / projection.m00(), tanY = 1 / projection.m11();
+        float fovX = 2 * (float) Math.atan(tanX) * Mth.RAD_TO_DEG, fovY = 2 * (float) Math.atan(tanY) * Mth.RAD_TO_DEG;
+        float ox = camera.getYRot() * w / fovX + dx, oy = camera.getXRot() * h / fovY + dy;
+        // The face a little past the screen's edges; a pixel of the screen so wide at its distance.
+        float pw = w / 2 * 1.02F, ph = h / 2 * 1.02F, perPixel = 2 * SIZE * tanY / h;
+        return new Shown((ox - pw) / size[0], (oy - ph) / size[1], (ox + pw) / size[0], (oy + ph) / size[1], pw * perPixel, ph * perPixel);
+    }
+
+    /**
+     * The same of a picture whose edges do not join: every other one of it across turned round, so that each goes on where
+     * the one before leaves off; and where one is over another, gone to black: it begins at its row {@code from}, and comes
+     * and goes over {@code soft} rows. ((dx, dy): the pixel of it that is straight before a camera looking south, level.)
+     */
+    public static void mirrored(PoseStack pose, MultiBufferSource.BufferSource buffers, ResourceLocation texture, Camera camera,
+                                Matrix4f projection, float dx, float dy, int from, int soft) {
+        lastForTests = 1;
+        int[] size = SIZES.computeIfAbsent(texture, SkyBox::size);
+        Shown s = shown(size, camera, projection, dx, dy);
+        RenderType type = TYPES.computeIfAbsent(texture, RedSpaceRenderTypes::sky);
+        VertexConsumer c = buffers.getBuffer(type);
+        pose.pushPose();
+        pose.mulPose(camera.rotation());
+        Matrix4f m = pose.last().pose();
+        float[] rows = {0, (float) from / size[1], (float) (from + soft) / size[1], 1 - (float) soft / size[1], 1}, seen = {0, 0, 1, 1, 0};
+        for (int j = Mth.floor(s.v0); j < s.v1; j++) {
+            for (int k = 0; k + 1 < rows.length; k++) {
+                float a = j + rows[k], b = j + rows[k + 1], v0 = Math.max(a, s.v0), v1 = Math.min(b, s.v1);
+                if (v0 >= v1) {
+                    continue;
+                }
+                int c0 = grey(Mth.lerp((v0 - a) / (b - a), seen[k], seen[k + 1])), c1 = grey(Mth.lerp((v1 - a) / (b - a), seen[k], seen[k + 1]));
+                float y0 = s.y * (1 - 2 * (v0 - s.v0) / (s.v1 - s.v0)), y1 = s.y * (1 - 2 * (v1 - s.v0) / (s.v1 - s.v0));
+                for (int i = Mth.floor(s.u0); i < s.u1; i++) {
+                    float u0 = Math.max(i, s.u0), u1 = Math.min(i + 1, s.u1), t0 = within(u0 - i, i, size[0]), t1 = within(u1 - i, i, size[0]);
+                    float x0 = s.x * (2 * (u0 - s.u0) / (s.u1 - s.u0) - 1), x1 = s.x * (2 * (u1 - s.u0) / (s.u1 - s.u0) - 1);
+                    c.addVertex(m, x0, y1, -SIZE).setUv(t0, v1 - j).setColor(c1);
+                    c.addVertex(m, x1, y1, -SIZE).setUv(t1, v1 - j).setColor(c1);
+                    c.addVertex(m, x1, y0, -SIZE).setUv(t1, v0 - j).setColor(c0);
+                    c.addVertex(m, x0, y0, -SIZE).setUv(t0, v0 - j).setColor(c0);
+                }
+            }
+        }
+        pose.popPose();
+        buffers.endBatch(type);
+    }
+
+    /** How far across a picture is so far across the {@code i}th of it, every other one turned round; half a pixel in from its edges. */
+    private static float within(float across, int i, int wide) {
+        return Mth.clamp((i & 1) == 0 ? across : 1 - across, 0.5F / wide, 1 - 0.5F / wide);
+    }
+
+    private static int grey(float seen) {
+        int v = Math.round(255 * seen);
+        return 0xFF000000 | v << 16 | v << 8 | v;
     }
 
     /**
@@ -98,10 +151,21 @@ public final class SkyBox {
 
     /** The same, only down to a row of the picture (what is under it of the picture is not of the view), black under it. */
     public static void horizon(PoseStack pose, MultiBufferSource.BufferSource buffers, ResourceLocation texture, int round, int footRow, int lastRow) {
+        horizon(pose, buffers, texture, round, footRow, lastRow, 0, Integer.MAX_VALUE, false);
+    }
+
+    /** The same of a picture whose edges do not join: {@code wide} columns of it from {@code from}, every other one of them turned round. */
+    public static void horizonMirrored(PoseStack pose, MultiBufferSource.BufferSource buffers, ResourceLocation texture, int round, int footRow, int from, int wide) {
+        horizon(pose, buffers, texture, round, footRow, Integer.MAX_VALUE, from, wide, true);
+    }
+
+    private static void horizon(PoseStack pose, MultiBufferSource.BufferSource buffers, ResourceLocation texture, int round, int footRow, int lastRow, int from,
+                                int columns, boolean mirrored) {
         lastForTests = 3;
         int[] size = SIZES.computeIfAbsent(texture, SkyBox::size);
-        float shown = Math.min(1, (float) lastRow / size[1]);
-        float tall = 360F / round * size[1] / size[0] * shown, top = 360F / round * footRow / size[0], bottom = top - tall;
+        int wide = Math.min(columns, size[0]);
+        float shown = Math.min(1, (float) lastRow / size[1]), left = (float) from / size[0], part = (float) wide / size[0];
+        float tall = 360F / round * size[1] / wide * shown, top = 360F / round * footRow / wide, bottom = top - tall;
         flat(pose, buffers, top - 1, 90, size[3], size[3]);
         flat(pose, buffers, -90, bottom + 1, 0, 0);
         RenderType type = BLENDED.computeIfAbsent(texture, RedSpaceRenderTypes::skyBlended);
@@ -114,6 +178,11 @@ public final class SkyBox {
             float v0 = Mth.clamp(shown * (1 - (float) j / rows), 0.5F / size[1], 1 - 0.5F / size[1]), v1 = Mth.clamp(shown * (1 - (float) (j + 1) / rows), 0.5F / size[1], 1 - 0.5F / size[1]);
             for (int i = 0; i < AROUND; i++) {
                 float u0 = (float) i / AROUND * round, u1 = (float) (i + 1) / AROUND * round;
+                if (mirrored) {
+                    int of = i * round / AROUND;
+                    u0 = left + part * within(u0 - of, of, wide);
+                    u1 = left + part * within(u1 - of, of, wide);
+                }
                 point(c, m, i, p0, u0, v0, 255);
                 point(c, m, i + 1, p0, u1, v0, 255);
                 point(c, m, i + 1, p1, u1, v1, 255);

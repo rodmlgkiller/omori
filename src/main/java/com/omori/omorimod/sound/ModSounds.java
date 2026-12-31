@@ -125,7 +125,9 @@ public final class ModSounds {
                 // (The way to BASIL's house, its cave and the house, late in the story: headspace/BasilStage.)
                 "fat_cemetary", "theme_basil", "theme_basil_slow",
                 // (The RECITAL STAGE: OMORI's map 381 plays this drone, its amb_white_noise under it: RECITAL_NOISE.)
-                "xx_ambient_loop"}) {
+                "xx_ambient_loop",
+                // (The RED HANDS' staircase's last two layers, client/stairs/StairLayer: OMORI's NEIGHBORS PATH, map 496.)
+                "bs_aquifer", "playing_forever"}) {
             HEADSPACE_MUSIC.put(name, register("music." + name));
         }
     }

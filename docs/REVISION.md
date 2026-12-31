@@ -3890,3 +3890,63 @@ Decided alone, to be confirmed:
 - "Dominium" began with some four seconds next to nothing, too quiet to be heard: they are cut off, so that it is heard as
   the line comes, its first blow 1.5 s after. The second or two of silence at the end of each is cut off too.
 - "Duelo" stops for the finale, and "Dominium" as the ceiling breaks.
+
+
+## After STRANGER: down into the hall, the KEY of the album's picture, a staircase of RED HANDS up to NEIGHBOR'S ROOM (2026-12-31)
+
+The user, with a picture and a video (https://youtu.be/9QtPC1j3Wu0?t=541): "una vez terminada la pelea el jugador podra bajar
+del escenario hacia la zona del publico y caminar hasta el final donde habra al final una llave como la de esta imagen pero
+recortada y sin que tenga el celo tapando su diseño en forma de un sprite extruido glicheandose muy fuertemente, mas hacia
+alante al fondo del todo habran manos rojas como las del resto del blackspace pero estas no miraran hacia le jugado en su
+lugar se empezaran a a aparecer y colocar para formar una escalera como ocurre en este segmento [...], esa escalera ira
+pasando por capas del blackspace, si quieres puedes usar como referencia el codigo del juego original saliendo de la church
+of something en la rute hikikomori ya que esta escena hace referencia a eso, en su lugar en vez de llegar a la habitacion
+donde estan todos durmiendo llevara a la neighbors room". (Their picture did not come through: the KEY is the one OMORI has
+taped to the back of a picture of the album, `Faraway_AlbumPictureBack_key.png`, the only one with tape over it.)
+
+- The hall (`tools/church/Recital`, map 381): all 80 rows of it walked, chairs in the way as they are built; three steps
+  of the stage's boards down from the middle of its front. Its front is a block shut or open to each (`stairs/HallGateBlock`):
+  only whoever has beaten STRANGER goes down, whoever is with them. The stage's hum fades down the hall.
+- The KEY (`client/glitch/GlitchedKey`, `tools/PictureKey`): cut out of the picture, its shaft made whole under the two
+  strips of tape out of its own pixels, 1.7 blocks tall, as thick as an item in the hand. Another thing wrong with it every 0.42 s, thrown
+  about every 0.06: torn in bands, broken in squares, three of it, gone; one time in three whole, that its design be seen.
+  Red and cyan apart, parts in wrong colours or noise, rows running on sideways, bits coming off. Heard from 26 blocks, the
+  screen itself broken from 10. Walked up to, it is had: it goes to pieces, BLACK SPACE's KEY's sound, "You got a KEY.".
+- The staircase (`stairs/`, `client/stairs/`), OMORI's NEIGHBORS PATH (map 496) in 3D: OMORI's own arms (DW_OBJECTS_WSNB), one
+  a step, two from one side and then two from the other, not there until someone is some steps from them; they fade in
+  gliding across from their side (one tile the first of two, two tiles the second, 64 frames), turning level, till they lie
+  across the way, their fingers still moving; each gives a little under the foot. Turned to nobody, bright as BLACK SPACE's
+  others and with no glow. Over the first stretch the light OMORI walks up into out of the church (as white as its picture, row by row).
+- The layers, OMORI's seven in its order, each its parallax and its song, 22 blocks of height each, white between them (45
+  frames coming, 30 held, 60 going): BASIL's SOMETHING in the dark ("Orchard"), the clouds ("Nawa"), the wood with arms in its sky
+  ("Bloom"), the glitches ("Distance"), nothing ("Welcome Again."), the drops ("Aquifer"), space ("Playing Forever", from a whisper up).
+  At the top white (100 frames) and NEIGHBOR'S ROOM out of it (80 held, 120 going).
+- One who leaves the game on it comes back on it; one who falls out of it is put back; one who left before the end finds
+  the way back at the church's landing, where the scene with BASIL was. `/blackspace [targets] stairs` goes straight to the
+  stage with STRANGER beaten; `/blackspace <targets> reset` makes all of it to come again.
+- Out of NEIGHBOR'S ROOM one goes home as from anywhere in OMORI's places: by WHITE SPACE, to where one was before BLACK SPACE.
+- "Aquifer" and "Playing Forever" are new in the mod (their entries in `now_playing.json`), encoded smaller than OMORI's files.
+- Found while checking it, in STRANGER's last stand (`LastStandRenderer.part`): as it turns on its hands and knees to whom it
+  speaks to, a tendril bowing over to its other side could, in some stands, pass before its head for a few ticks. Such
+  a one lets go at once now and comes out again on that side. (Gone through out of the game, 1,500 layouts of the tendrils
+  with STRANGER turning: before its head in 1 to 2 % of them at each tick of the turn; now in 4 of them, for one tick.)
+- Tests: hand_stairs (hall, key, climb, layers, again); church_stranger_scene (the way down open at the real end). Sheets:
+  `docs/stranger/church_27_hall_key.png`, `church_28_hands.png`, `church_29_layers.png`.
+
+Not as OMORI has it:
+
+- One flight all the way up (338 steps), and not seven times up the same one: OMORI puts one back at its foot in each white.
+- The player is never held: the white comes and goes as they climb.
+- OMORI's hands are drawn standing up the wall of a flat map; here they lie as steps, leaning 22 degrees down to whoever
+  comes up (level, from under them, they were nothing but their red edges), and a quarter bigger than BLACK SPACE's others.
+- BASIL's SOMETHING begins over the way up and comes down before whoever climbs (OMORI's picture goes by the same way, from
+  wherever it is). Its picture's and the wood's edges, which do not join, are turned round so that they do.
+- The hall's last rows: OMORI's map ends in nothing there; the KEY and the staircase are the user's.
+
+Decided alone, to be confirmed:
+
+- The hands begin once the KEY is had (and what is said of it closed), not before: the KEY opens the way.
+- The KEY's own height, how strong its glitches are, and that the screen breaks near it.
+- The songs' names come up at each layer, as everywhere.
+- The two songs' new files are at a lower quality than OMORI's (9.8 MB and 4.5 MB; 2.5 MB and 1.4 MB).
+- Whoever had beaten STRANGER before this finds the hall open too, from the church's landing.

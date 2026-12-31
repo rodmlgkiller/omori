@@ -225,7 +225,9 @@ public final class HeadspaceClient {
         if (arriving >= 0) {
             // (On PYREFLY FOREST's glitched bridge, on no map: the parts of the map it goes on from.)
             int there = id < 0 && com.omori.omorimod.headspace.GlitchBridge.near(player.position()) ? com.omori.omorimod.headspace.GlitchBridge.MAP : id;
-            if (System.currentTimeMillis() - arriving > ARRIVING_GIVE_UP_MS || there >= 0 && partsThere(mc, there, player.position())) {
+            // (On the RECITAL STAGE's staircase, on no map either: there is nothing to wait for but itself.)
+            if (System.currentTimeMillis() - arriving > ARRIVING_GIVE_UP_MS || there >= 0 && partsThere(mc, there, player.position())
+                    || com.omori.omorimod.stairs.HandStairs.step(player.position()) >= 0) {
                 arriving = -1;
             }
             fadeStart = System.currentTimeMillis();

@@ -133,6 +133,15 @@ two blocks a tile, 16 px a block.
   strips of them go on along the side walls and the south wall (`overgrown`, 2026-12-26), and the json's `"hole"` lists
   where the floor is gone, in blocks (headspace/BasilHole asks there whether to jump); down from its edge the floor's
   boards on end, darker and darker (`pitSides`).
+- `Recital.java` (381, the RECITAL STAGE, where STRANGER is fought; 2026-12-27, its hall walked since 2026-12-31): the
+  stage's boards a tile (two blocks) over the hall, OMORI's four rows of them and as deep again twice over behind; its
+  curtain, OMORI's drawing whole, standing on the stage's front edge; three steps of the stage's own boards down from the
+  middle of it, as wide as the carpet; the carpet where OMORI draws it (from row 17; before that its picture is black);
+  the 882 chairs, one where OMORI has one, of BASIL's chair's design in OMORI's greys, darkened as OMORI's dark lies over
+  their row, in the way as they are built (`mesh.wall`: seat and back). The floor between them is black in OMORI's picture
+  and nothing in the model (dark red in `recital_tops.png`). The stage's front is open in the json: who may go down is the
+  mod's, a block that is shut or open to each (`stairs/HallGateBlock`). Without its last argument it writes only the views
+  and the floors from above.
 - `Kit.java`: what all use (pictures, the Tiled map with its tilesets, the mesh of textured quads and its atlas, the
   offline camera). `Data.java`: the map as the mod's tile engine reads it (455, 456).
 - To read a map before building: `MapRender.java` (the map as OMORI draws it, each layer alone, a grid with the tiles'
@@ -190,6 +199,7 @@ earth pictures, the maps' grass tiles and things), so they are run from the repo
     java -cp "cls;gson.jar" Recut <omoriFiles> src/main/resources/assets/omori <map>                   # from the map's data as Hs leaves it
     java -cp "cls;gson.jar" TreeHouse <omoriFiles> <outDir> [src/main/resources/assets/omori] [write]  # after Recut for 460
     java -cp "cls;gson.jar" Hedges <omoriFiles> src/main/resources/assets/omori [views.png]             # after Recut for 463
+    java -cp "cls;gson.jar" Recital <omoriFiles of 381> <omoriFiles of 98> <outDir> [src/main/resources/assets/omori]   # with BASIL's house's files, for its chair
     java -cp "cls;gson.jar" Look <inside|outside|basil|cave|house> <omoriFiles> <out.png> <bright> <columns> (x y z yaw pitch fov)...
     java -cp "cls;gson.jar" Tops <inside|outside|basil|cave|house> <omoriFiles> <out.png>
     java -cp "cls;gson.jar" MapRender <omoriFiles> <mapId> <outDir> [x,y ...]

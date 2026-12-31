@@ -815,6 +815,7 @@
   "command.omori.blackspace.leave": "%s jugador(es) salieron de BLACK SPACE.",
   "command.omori.blackspace.reset": "El camino por BLACK SPACE de %s jugador(es) vuelve a empezar (con la CHURCH OF SOMETHING y STRANGER).",
   "command.omori.blackspace.stranger": "%s jugador(es) llevado(s) a la pelea contra STRANGER, desde el principio.",
+  "command.omori.blackspace.stairs": "%s jugador(es) llevado(s) a lo que viene tras STRANGER: la sala, su LLAVE y la escalera.",
   "command.omori.blackspace.sequence": "%s jugador(es) enviado(s) a una secuencia de BLACK SPACE.",
   "block.omori.black_space_floor": "Suelo de BLACK SPACE",
   "block.omori.deep_well_sand": "Arena del DEEP WELL",

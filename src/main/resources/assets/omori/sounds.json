@@ -93,6 +93,8 @@
   "music.bs_friend2": {"sounds": [{"name": "omori:music/bs_friend2", "stream": true}]},
   "music.bs_numbered": {"sounds": [{"name": "omori:music/bs_numbered", "stream": true}]},
   "music.bs_orchard": {"sounds": [{"name": "omori:music/bs_orchard", "stream": true}]},
+  "music.bs_aquifer": {"sounds": [{"name": "omori:music/bs_aquifer", "stream": true}]},
+  "music.playing_forever": {"sounds": [{"name": "omori:music/playing_forever", "stream": true}]},
   "music.vf_stump": {"sounds": [{"name": "omori:music/vf_stump", "stream": true}]},
   "music.theme_basil": {"sounds": [{"name": "omori:music/theme_basil", "stream": true, "volume": 0.2}]},
   "music.theme_basil_slow": {"sounds": [{"name": "omori:music/theme_basil", "stream": true, "volume": 0.2, "pitch": 0.6}]},

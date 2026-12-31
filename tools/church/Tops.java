@@ -11,7 +11,10 @@ import java.util.Arrays;
  */
 public class Tops {
     public static void main(String[] a) throws Exception {
-        Mesh mesh = Look.model(a[0], Path.of(a[1]), false);
+        draw(Look.model(a[0], Path.of(a[1]), false), Path.of(a[2]));
+    }
+
+    static void draw(Mesh mesh, Path file) throws java.io.IOException {
         int w = mesh.tw * 32, h = mesh.th * 32;
         Img out = Img.flat(w, h, 0xFF400000);
         float[] high = new float[w * h];
@@ -53,7 +56,7 @@ public class Tops {
                 }
             }
         }
-        out.write(Path.of(a[2]));
-        System.out.println(floors + " flat faces -> " + a[2]);
+        out.write(file);
+        System.out.println(floors + " flat faces -> " + file);
     }
 }

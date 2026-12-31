@@ -22,6 +22,7 @@ import javax.annotation.Nullable;
  * glitch en la pantalla y sonidos mientras ocurra"; how much, by the tick: stranger/LastScene#glitch): all that has been
  * drawn, their HUD too, gone through shaders/program/last_glitch (rows torn sideways, blocks out of place, colours apart,
  * lines and noise), at the very end of the HUD. Should that not be had on a machine, bars across the screen instead.
+ * And by the KEY at the far end of the stage's hall, so broken that what is near it breaks too (client/stairs).
  */
 @EventBusSubscriber(modid = OmoriMod.MOD_ID, value = Dist.CLIENT)
 public final class LastGlitch {
@@ -42,8 +43,9 @@ public final class LastGlitch {
     @SubscribeEvent(priority = EventPriority.LOWEST)
     public static void onGuiDrawn(RenderGuiEvent.Post event) {
         Minecraft mc = Minecraft.getInstance();
-        float amount = LastStandClient.glitch(event.getPartialTick().getGameTimeDeltaPartialTick(false));
-        if (amount <= 0.004F || mc.level == null || !LastStandClient.ownEyes()) {
+        float amount = LastStandClient.ownEyes() ? LastStandClient.glitch(event.getPartialTick().getGameTimeDeltaPartialTick(false)) : 0;
+        amount = Math.max(amount, com.omori.omorimod.client.stairs.HandStairsClient.glitch());
+        if (amount <= 0.004F || mc.level == null) {
             return;
         }
         GuiGraphics graphics = event.getGuiGraphics();

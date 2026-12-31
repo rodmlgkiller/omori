@@ -24,6 +24,24 @@ public final class BrightTypes extends RenderType {
                     .setCullState(NO_CULL)
                     .createCompositeState(false)));
 
+    /** The same, as much of it seen as its points say: coming in, or going out. */
+    private static final Function<ResourceLocation, RenderType> FADING = Util.memoize(texture -> create("omori_bright_fading", DefaultVertexFormat.POSITION_TEX_COLOR,
+            VertexFormat.Mode.QUADS, 1536, false, true, CompositeState.builder()
+                    .setShaderState(new ShaderStateShard(net.minecraft.client.renderer.GameRenderer::getPositionTexColorShader))
+                    .setTextureState(new TextureStateShard(texture, false, false))
+                    .setTransparencyState(RenderStateShard.TRANSLUCENT_TRANSPARENCY)
+                    .setCullState(NO_CULL)
+                    .createCompositeState(false)));
+
+    /** Only how far it is, nothing of it seen: before the same drawn see-through, so that one sees through it once, not its far side too. */
+    private static final Function<ResourceLocation, RenderType> FAR = Util.memoize(texture -> create("omori_bright_far", DefaultVertexFormat.POSITION_TEX_COLOR,
+            VertexFormat.Mode.QUADS, 1536, false, false, CompositeState.builder()
+                    .setShaderState(new ShaderStateShard(net.minecraft.client.renderer.GameRenderer::getPositionTexColorShader))
+                    .setTextureState(new TextureStateShard(texture, false, false))
+                    .setCullState(NO_CULL)
+                    .setWriteMaskState(DEPTH_WRITE)
+                    .createCompositeState(false)));
+
     private static final Function<ResourceLocation, RenderType> GLOW = Util.memoize(texture -> create("omori_glow", DefaultVertexFormat.POSITION_TEX_COLOR,
             VertexFormat.Mode.QUADS, 1536, false, false, CompositeState.builder()
                     .setShaderState(new ShaderStateShard(net.minecraft.client.renderer.GameRenderer::getPositionTexColorShader))
@@ -32,6 +50,15 @@ public final class BrightTypes extends RenderType {
                     .setCullState(NO_CULL)
                     .setWriteMaskState(COLOR_WRITE)
                     .createCompositeState(false)));
+
+    /** A light with no picture, added over what is behind: down to the faintest of it (those with one leave out what is under a tenth). */
+    private static final RenderType SHINE = create("omori_shine", DefaultVertexFormat.POSITION_COLOR, VertexFormat.Mode.QUADS, 1536, false, false,
+            CompositeState.builder()
+                    .setShaderState(new ShaderStateShard(net.minecraft.client.renderer.GameRenderer::getPositionColorShader))
+                    .setTransparencyState(RenderStateShard.LIGHTNING_TRANSPARENCY)
+                    .setCullState(NO_CULL)
+                    .setWriteMaskState(COLOR_WRITE)
+                    .createCompositeState(false));
 
     /** One colour and nothing else, over whatever is behind it (and hiding what is drawn behind it after). */
     private static final RenderType PLAIN = create("omori_plain", DefaultVertexFormat.POSITION_COLOR, VertexFormat.Mode.QUADS, 256, false, true,
@@ -60,8 +87,20 @@ public final class BrightTypes extends RenderType {
         return BRIGHT.apply(texture);
     }
 
+    public static RenderType fading(ResourceLocation texture) {
+        return FADING.apply(texture);
+    }
+
+    public static RenderType far(ResourceLocation texture) {
+        return FAR.apply(texture);
+    }
+
     public static RenderType glow(ResourceLocation texture) {
         return GLOW.apply(texture);
+    }
+
+    public static RenderType shine() {
+        return SHINE;
     }
 
     public static RenderType plain() {

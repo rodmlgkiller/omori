@@ -51,6 +51,11 @@ public final class HeadspaceBlocks {
     public static final DeferredBlock<HsBlock> FRAME = BLOCKS.register("hs_frame", () -> new HsBlock(forest(), HsBlock.Kind.FRAME));
     /** What is solid in a map built as a model (HsBuilt: the stoop before the CHURCH OF SOMETHING's doors, the walls round its ladder): shaped as built. */
     public static final DeferredBlock<HsBlock> BUILT = BLOCKS.register("hs_built", () -> new HsBlock(forest(), HsBlock.Kind.BUILT));
+    /** The RECITAL STAGE's ways, each open only to whoever has got that far (stairs/HandStairs); and a step of the RED HANDS' staircase. */
+    public static final DeferredBlock<com.omori.omorimod.stairs.HallGateBlock> HALL_GATE = BLOCKS.register("hs_hall_gate",
+            () -> new com.omori.omorimod.stairs.HallGateBlock(forest()));
+    public static final DeferredBlock<com.omori.omorimod.stairs.HandStepBlock> HAND_STEP = BLOCKS.register("hs_hand_step",
+            () -> new com.omori.omorimod.stairs.HandStepBlock(forest().sound(SoundType.WOOL)));
     /** The playground's RECYCLING MACHINE (recycle/RecycleMachine): where it stands, and its block that draws it. */
     public static final DeferredBlock<HsBlock> RECYCLE_PART = BLOCKS.register("hs_recycle", () -> new HsBlock(forest(), HsBlock.Kind.RECYCLE));
     public static final DeferredBlock<com.omori.omorimod.recycle.RecycleMachineBlock> RECYCLE_MACHINE = BLOCKS.register("hs_recycle_machine",

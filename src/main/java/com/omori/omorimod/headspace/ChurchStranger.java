@@ -87,6 +87,9 @@ public final class ChurchStranger {
             } else if (!com.omori.omorimod.stranger.StrangerFight.beaten(player)) {
                 // (Seen already, STRANGER not beaten: straight to it again.)
                 arrive(player);
+            } else if (!com.omori.omorimod.stairs.HandStairsStory.climbed(player)) {
+                // (Beaten, and left before what comes after it was over: back there, the way down to the hall open.)
+                back(player);
             }
         }
     }
@@ -143,9 +146,18 @@ public final class ChurchStranger {
     /** There, on the stage, facing STRANGER. */
     public static void arrive(ServerPlayer player) {
         bodyFor = null;
+        ServerLevel level = back(player);
+        if (level != null) {
+            stand(level);
+        }
+    }
+
+    /** There, whoever stands there or not; its level (null: it is not there). */
+    @Nullable
+    public static ServerLevel back(ServerPlayer player) {
         ServerLevel level = player.server.getLevel(Headspace.levelOf(Headspace.RECITAL_STAGE));
         if (level == null) {
-            return;
+            return null;
         }
         Headspace.ensure(level, Headspace.RECITAL_STAGE);
         Vec3 at = onStage(OMORI_X, FACE_Y);
@@ -153,7 +165,7 @@ public final class ChurchStranger {
         player.resetFallDistance();
         player.setDeltaMovement(Vec3.ZERO);
         player.teleportTo(level, at.x, at.y, at.z, OMORI_YAW, 0);
-        stand(level);
+        return level;
     }
 
     /** STRANGER there, if not already (while it fights, wherever it has got to). */

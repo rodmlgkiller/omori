@@ -100,6 +100,10 @@ public final class LastStandRenderer {
      * any comes at all, whoever looks (and its head alone again).
      */
     static final double CLEAR = 0.6, HEAD = 0.45, EYES = 0.45, NEAR = 0.5, NEAR_HEAD = 0.38;
+    /** How far ahead of its head they part as it turns or lifts it (ticks); where its head was a tick ago. */
+    private static final double AHEAD = 2.5;
+    @javax.annotation.Nullable
+    private static Vec3 headWas;
 
     /** For tests: what was drawn last: its rings, its whips, those stuck; how far the ceiling is cracked, and open (0 to 1). */
     private static int ringsDrawn, whipsDrawn, stuckDrawn, coveringDrawn, asideDrawn, haulDrawn;
@@ -133,6 +137,7 @@ public final class LastStandRenderer {
         CHUNKS.clear();
         STUCKS.clear();
         HIDING.clear();
+        headWas = null;
         stuckFor = hidingFor = -1;
         thudded = -99;
         java.util.Arrays.fill(ASIDE, 0);
@@ -497,16 +502,11 @@ public final class LastStandRenderer {
 
     // ---------------------------------------------------------------- none of them before its head
 
-    /**
-     * Where the middle of STRANGER's head is for whoever looks from {@code eye}: as it is now and, if {@code raised}, as it
-     * will be once it lifts it and turns to them (so that nothing has to be moved as it does).
-     */
-    private static Vec3[] heads(Vec3 eye, boolean raised) {
-        Vec3 center = LastStandClient.center(), seen = com.omori.omorimod.client.StrangerDuelClient.headSeen();
-        Vec3 toward = eye.subtract(center).multiply(1, 0, 1);
+    /** Where the middle of STRANGER's head will be once it lifts it and turns to whoever looks from {@code eye}. */
+    private static Vec3 lifted(Vec3 eye) {
+        Vec3 center = LastStandClient.center(), toward = eye.subtract(center).multiply(1, 0, 1);
         toward = toward.lengthSqr() < 1e-4 ? new Vec3(0, 0, 1) : toward.normalize();
-        Vec3 lifted = center.add(toward.scale(0.62)).add(0, 1.0, 0);
-        return seen == null ? new Vec3[]{lifted} : raised ? new Vec3[]{seen, lifted} : new Vec3[]{seen};
+        return center.add(toward.scale(0.62)).add(0, 1.0, 0);
     }
 
     /**
@@ -586,29 +586,64 @@ public final class LastStandRenderer {
      * no tapen la cabeza de stranger para que el jugador la pueda ver en la cinematica"). They rise from its back and come
      * down far from it ({@link #stickOut}); and each tick, for whoever looks from here, one that still crosses between
      * their eyes and its head (or would go through their eyes themselves) is bowed aside, as little as clears it, and one
-     * that cannot be (its end itself is in the way) lets go and is drawn back in.
+     * that cannot be (its end itself is in the way) lets go and is drawn back in. So does, at once, one that its head comes
+     * behind as it turns to whom it speaks to, or that would pass before it to bow to its other side: it is out again on
+     * that side.
      */
     private static void part(Minecraft mc, ClientLevel level, float a) {
         if (a < StrangerLastStand.THIRD) {
+            headWas = null;
             return;
         }
         stickOut(level);
         Vec3 eye = mc.gameRenderer.getMainCamera().getPosition(), root = root(), side = aside(eye);
-        Vec3[] heads = heads(eye, true);
+        Vec3 seen = com.omori.omorimod.client.StrangerDuelClient.headSeen();
+        // (Its head now and where it is going; those, and as it will be once lifted to them.)
+        Vec3[] now = seen == null ? new Vec3[0] : headWas == null ? new Vec3[]{seen}
+                : new Vec3[]{seen, seen.add(seen.subtract(headWas).scale(AHEAD))};
+        Vec3[] heads = java.util.Arrays.copyOf(now, now.length + 1);
+        heads[now.length] = lifted(eye);
+        headWas = seen;
         for (int i = 0; i < STUCKS.size() && i < STUCK; i++) {
             Stuck s = STUCKS.get(i);
             ASIDE_WAS[i] = ASIDE[i];
             BACK_WAS[i] = BACK[i];
             float aside = 0;
-            boolean back = false;
+            boolean back = false, before = false;
             if (side != null && clearOf(way(s, root, Vec3.ZERO), root, s.thick, 1, eye, heads, CLEAR, NEAR, true) < 0) {
                 aside = bowed(s, root, eye, heads, side, ASIDE[i]);
                 back = Float.isNaN(aside);
                 aside = back ? ASIDE[i] : aside;
             }
+            if (BACK[i] >= 0.95F) {
+                // (Drawn in: it comes out again where it is to be.)
+                ASIDE[i] = aside;
+            } else if (side != null) {
+                if (crosses(s, root, eye, now, side, ASIDE[i], aside)) {
+                    before = true;
+                    aside = ASIDE[i];
+                } else {
+                    before = clearOf(way(s, root, side.scale(ASIDE[i])), root, s.thick, 1, eye, now, HEAD, NEAR_HEAD, false) < 0;
+                }
+            }
             ASIDE[i] = Math.abs(aside - ASIDE[i]) < 0.03F ? aside : ASIDE[i] + (aside - ASIDE[i]) * 0.4F;
-            BACK[i] = Mth.clamp(BACK[i] + (back ? 0.14F : -0.07F), 0, 1);
+            BACK[i] = Mth.clamp(BACK[i] + (before ? 0.34F : back ? 0.14F : -0.07F), 0, 1);
         }
+    }
+
+    /** Whether one of them, clear of those heads bowed {@code from}, would pass before one to be bowed {@code to}. */
+    private static boolean crosses(Stuck s, Vec3 root, Vec3 eye, Vec3[] heads, Vec3 side, float from, float to) {
+        int steps = Mth.ceil(Math.abs(to - from) / 0.2F);
+        boolean clear = steps > 1 && clearOf(way(s, root, side.scale(from)), root, s.thick, 1, eye, heads, HEAD, NEAR_HEAD, false) >= 0;
+        for (int i = 1; i < steps; i++) {
+            boolean was = clear;
+            clear = clearOf(way(s, root, side.scale(Mth.lerp(i / (float) steps, from, to))), root, s.thick, 1, eye, heads, HEAD, NEAR_HEAD,
+                    false) >= 0;
+            if (was && !clear) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /**
@@ -684,8 +719,8 @@ public final class LastStandRenderer {
         }
         stickOut(level);
         int drawn = 0;
-        Vec3 root = root(), side = aside(camera);
-        Vec3[] heads = heads(camera, false);
+        Vec3 root = root(), side = aside(camera), seen = com.omori.omorimod.client.StrangerDuelClient.headSeen();
+        Vec3[] heads = {seen == null ? lifted(camera) : seen};
         Vec3 min = LastStandClient.min(), max = LastStandClient.max();
         float stir = stirred(t), jerk = jerked(t);
         // (Their own writhing faster as they shake: the time gone by of it, slowing as they still.)

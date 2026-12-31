@@ -15,13 +15,18 @@ import java.util.List;
  * greys OMORI draws its own chairs here ("las sillas del escenario deben estar en blanco y negro"), darkened as much as
  * OMORI's dark lies over its row.
  *
+ * <p>The hall is walked too (the user, 2026-12-31: "una vez terminada la pelea el jugador podra bajar del escenario hacia
+ * la zona del publico y caminar hasta el final"): three steps of the stage's own boards down from the middle of its front,
+ * the floor between the chairs, their carpet to its far end; the chairs in the way as they are built. Who may go down, and
+ * what comes at the far end, is the mod's (stairs/HandStairs).
+ *
  * java -cp "cls;gson.jar" Recital (omoriFiles of 381) (omoriFiles of 98) (outDir) [src/main/resources/assets/omori]
  */
 public class Recital {
 
     static final int ID = 381;
-    /** OMORI's map is 29 x 80; the mod's holds the stage and the hall's first rows (the rest of the chairs are only drawn). */
-    static final int WIDE = 29, TALL = 80, ROWS = 32;
+    /** OMORI's map, all of it the mod's: the stage, and the hall to its last row of chairs. */
+    static final int WIDE = 29, TALL = 80;
     static final double PX = Mesh.PX;
     /**
      * The stage's walked tiles: columns 9..19 (OMORI's collision), rows 1..12: OMORI's own from 9, and as deep again twice
@@ -33,6 +38,10 @@ public class Recital {
     static final double STAGE = 2;
     /** Its curtain's plane: the stage's front edge (blocks south). */
     static final double FRONT = 2 * (Y1 + 1);
+    /** The hall's walked tiles: from the stage's front to OMORI's last row, a tile past the chairs each side. */
+    static final int HALL_X0 = 5, HALL_X1 = 23, HALL_Y0 = Y1 + 1;
+    /** The steps down from the stage: as wide as the carpet (columns 13..15), three of half a block, a block deep each. */
+    static final int STEPS_X0 = 13, STEPS_X1 = 15, STEPS = 3;
     /** The chair's tile in OMORI's BS_Stage, and how bright OMORI's dark leaves the chairs at the back (of their own drawing). */
     static final int CHAIR = 134;
     static final double BACK_LIT = 0.478;
@@ -60,6 +69,7 @@ public class Recital {
     void build() {
         boards();
         front();
+        steps();
         curtain();
         carpet();
         chairs();
@@ -87,6 +97,24 @@ public class Recital {
             Img side = face.sub(0, 0, (int) Math.round(Math.min(8, FRONT - z) * 16), face.h);
             mesh.west(side, 16, z, STAGE);
             mesh.east(side, 42, z + side.w * PX, STAGE);
+        }
+    }
+
+    /** The steps down into the hall, before the middle of the stage: of its boards, their fronts and sides its edge's. */
+    void steps() {
+        Img boards = m.layer("GROUND - I", "GROUND - III"), edge = m.layer("GROUND - I");
+        Img tread = boards.sub(STEPS_X0 * 32, Y1 * 32, (STEPS_X1 - STEPS_X0 + 1) * 32, 16).loose();
+        double x0 = 2 * STEPS_X0, x1 = 2 * STEPS_X1 + 2;
+        for (int i = 0; i < STEPS; i++) {
+            double top = STAGE - 0.5 * (i + 1), z = FRONT + i;
+            int tall = (int) Math.round(top * 16);
+            Img face = edge.sub(STEPS_X0 * 32, OMORI_Y0 * 32, (STEPS_X1 - STEPS_X0 + 1) * 32, tall).loose().dark(0.45F).onto(0);
+            mesh.floor(tread, x0, z, top);
+            mesh.south(face, x0, z + 1, top);
+            Img side = face.sub(0, 0, 16, tall);
+            mesh.west(side, x0, z, top);
+            mesh.east(side, x1, z + 1, top);
+            mesh.solid(x0, 0, z, x1, top, z + 1);
         }
     }
 
@@ -137,7 +165,7 @@ public class Recital {
      * BASIL's chair's design (BasilHouse.chair: a square seat on four square legs, its back a board along one side, every
      * face the seat's picture rimmed in its dark line), in black and white, as big as the chairs OMORI draws here (15 px
      * wide), facing
-     * north to the stage: its back on its south side.
+     * north to the stage: its back on its south side. In the way as it is built: its seat jumped onto, its back over it.
      */
     void chair(double cx, double cz, float shade) {
         Img whole = basil.sub(456, 300, 13, 18);
@@ -157,6 +185,8 @@ public class Recital {
         Img board = BasilHouse.rim(Mesh.fit(seat, 15, 16), line), rim = BasilHouse.rim(Mesh.fit(seat, 5, 16), line);
         mesh.box(x0, seatY, z1 - post, x1, seatY + 16 * p, z1, BasilHouse.rim(Mesh.fit(seat, 15, 5), line), board, board, rim, rim);
         mesh.shade = 1;
+        mesh.wall(x0, 0, z0, x1, seatY, z1);
+        mesh.wall(x0, seatY, z1 - post, x1, seatY + 16 * p, z1);
     }
 
     /** A picture in black and white, its lights stretched from the darkest to the lightest of {@code of} over OMORI's greys. */
@@ -188,21 +218,28 @@ public class Recital {
 
     // ---------------------------------------------------------------- for the mod
 
-    /** The mod's map: the stage walked, its height a tile; nothing else. */
+    /**
+     * The mod's map: the stage walked, its height a tile; the hall before it, on its floor. (The stage's front is not one of
+     * the map's shut sides: it is shut or open to each, the mod's own, stairs/HallGateBlock.)
+     */
     void data(Path assets) throws IOException {
         Path file = assets.resolve("headspace/" + ID + ".json");
         if (!Files.exists(file)) {
             // (No ways out of it; OMORI's own music here, the drone of xx_ambient_loop.)
             Files.writeString(file, "{\"transfers\":[],\"bgm\":\"xx_ambient_loop\"}\n", StandardCharsets.UTF_8);
         }
-        Data d = new Data(ID, WIDE, ROWS);
+        Data d = new Data(ID, WIDE, TALL);
         for (int y = Y0; y <= Y1; y++) {
             for (int x = X0; x <= X1; x++) {
                 d.level[x][y] = 1;
                 d.cell[x][y] = '.';
             }
         }
-        d.sides(m);
+        for (int y = HALL_Y0; y < TALL; y++) {
+            for (int x = HALL_X0; x <= HALL_X1; x++) {
+                d.cell[x][y] = '.';
+            }
+        }
         System.out.print(d.grid());
         d.write(assets, 16);
         mesh.write(assets, ID, 2048);
@@ -224,6 +261,10 @@ public class Recital {
                 {"the stage from far back", 29.0, 6.0, 90.0, 180.0, 0.0, 40.0},
                 {"from above, west", 4.0, 30.0, 44.0, -140.0, 40.0, 60.0},
                 {"the chairs, close", 20.0, 3.0, 48.0, -35.0, 25.0, 70.0},
+                {"the steps, from the hall", 24.0, 1.62, 34.0, -150.0, 5.0, 70.0},
+                {"the steps, from the stage", 29.0, STAGE + 1.62, 23.0, 0.0, 35.0, 70.0},
+                {"the hall's far end", 29.0, 1.62, 128.0, 0.0, 5.0, 70.0},
+                {"the hall from its far end", 29.0, 1.62, 158.0, 180.0, 0.0, 70.0},
         };
         for (Object[] e : eyes) {
             names.add((String) e[0]);
@@ -241,6 +282,7 @@ public class Recital {
             r.data(Path.of(args[3]));
         } else {
             r.views(out.resolve("recital_views.png"));
+            Tops.draw(r.mesh, out.resolve("recital_tops.png"));
         }
     }
 }

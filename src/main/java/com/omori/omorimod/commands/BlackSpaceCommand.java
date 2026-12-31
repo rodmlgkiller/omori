@@ -6,6 +6,7 @@ import com.omori.omorimod.OmoriMod;
 import com.omori.omorimod.blackspace.BlackSpace;
 import com.omori.omorimod.blackspace.BlackSpaceSequence;
 import com.omori.omorimod.headspace.ChurchStranger;
+import com.omori.omorimod.stairs.HandStairsStory;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
 import net.minecraft.commands.arguments.EntityArgument;
@@ -22,6 +23,7 @@ import java.util.function.Consumer;
 /**
  * /blackspace [targets]: to BLACK SPACE. /blackspace <targets> leave: back to where they were. /blackspace <targets>
  * reset: their way through it starts over. /blackspace <targets> sequence <1..19>: straight into one of its sequences.
+ * /blackspace [targets] stranger: to STRANGER's fight. /blackspace [targets] stairs: to what comes after it.
  */
 @EventBusSubscriber(modid = OmoriMod.MOD_ID)
 public final class BlackSpaceCommand {
@@ -39,6 +41,9 @@ public final class BlackSpaceCommand {
                 // STRANGER's fight, begun again, and there (ChurchStranger#toFight).
                 .then(Commands.literal("stranger")
                         .executes(ctx -> run(ctx, List.of(ctx.getSource().getPlayerOrException()), "stranger", ChurchStranger::toFight)))
+                // What comes after it: the stage with it beaten, the way down to the hall open (stairs/HandStairsStory#toHall).
+                .then(Commands.literal("stairs")
+                        .executes(ctx -> run(ctx, List.of(ctx.getSource().getPlayerOrException()), "stairs", HandStairsStory::toHall)))
                 .then(Commands.argument("targets", EntityArgument.players())
                         .executes(ctx -> run(ctx, EntityArgument.getPlayers(ctx, "targets"), "enter", BlackSpace::send))
                         .then(Commands.literal("leave")
@@ -47,6 +52,8 @@ public final class BlackSpaceCommand {
                                 .executes(ctx -> run(ctx, EntityArgument.getPlayers(ctx, "targets"), "reset", BlackSpace::reset)))
                         .then(Commands.literal("stranger")
                                 .executes(ctx -> run(ctx, EntityArgument.getPlayers(ctx, "targets"), "stranger", ChurchStranger::toFight)))
+                        .then(Commands.literal("stairs")
+                                .executes(ctx -> run(ctx, EntityArgument.getPlayers(ctx, "targets"), "stairs", HandStairsStory::toHall)))
                         .then(Commands.literal("sequence")
                                 .then(Commands.argument("number", IntegerArgumentType.integer(1, BlackSpaceSequence.ALL.size()))
                                         .executes(ctx -> {

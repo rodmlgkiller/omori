@@ -44,11 +44,23 @@ public final class LoadingScreen {
 
     @SubscribeEvent
     public static void onRender(ScreenEvent.Render.Pre event) {
-        if (!omori || !(event.getScreen() instanceof ReceivingLevelScreen screen)) {
+        if (!(event.getScreen() instanceof ReceivingLevelScreen screen)) {
+            return;
+        }
+        boolean white = com.omori.omorimod.client.stairs.HandStairsClient.arriving();
+        if (!omori && !white) {
             return;
         }
         event.setCanceled(true);
         GuiGraphics graphics = event.getGuiGraphics();
+        if (white) {
+            // (Up the RED HANDS' staircase: one white from its top to NEIGHBOR'S ROOM.)
+            graphics.pose().pushPose();
+            graphics.pose().translate(0, 0, 500);
+            graphics.fill(0, 0, screen.width, screen.height, 0xFFFFFFFF);
+            graphics.pose().popPose();
+            return;
+        }
         // (Over everything already drawn.)
         graphics.pose().pushPose();
         graphics.pose().translate(0, 0, 500);

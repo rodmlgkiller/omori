@@ -811,6 +811,7 @@
   "command.omori.blackspace.leave": "%s player(s) left BLACK SPACE.",
   "command.omori.blackspace.reset": "The way through BLACK SPACE of %s player(s) starts over (with the CHURCH OF SOMETHING and STRANGER).",
   "command.omori.blackspace.stranger": "Sent %s player(s) to STRANGER's fight, from the start.",
+  "command.omori.blackspace.stairs": "Sent %s player(s) to what comes after STRANGER: the hall, its KEY and the staircase.",
   "command.omori.blackspace.sequence": "Sent %s player(s) into a sequence of BLACK SPACE.",
   "block.omori.black_space_floor": "BLACK SPACE Floor",
   "block.omori.deep_well_sand": "DEEP WELL Sand",

@@ -4859,6 +4859,8 @@ final class BlackSpaceFoesTests {
         until(200, "(all of it over)", () -> com.omori.omorimod.client.LastStandClient.cutAge(0) < 0);
         step(1, () -> check("...and gone (" + java.util.Arrays.toString(com.omori.omorimod.client.stranger.LastSceneExit.drawnForTests()) + ")",
                 com.omori.omorimod.client.LastStandClient.cutAge(0) < 0));
+        until(40, "...the way down into the hall open to them, its KEY there", () -> com.omori.omorimod.stairs.HandStairs.client.beaten()
+                && !com.omori.omorimod.stairs.HandStairs.client.key());
         step(10, () -> {
             check("...up again, OMORI, its knife theirs", !com.omori.omorimod.client.Unmasked.plain(mc.player.getUUID())
                     && !com.omori.omorimod.client.LastStandClient.knifeHidden(mc.player, com.omori.omorimod.item.KnifeRules.knifeOf(mc.player))

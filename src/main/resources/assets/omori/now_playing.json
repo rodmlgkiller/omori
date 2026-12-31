@@ -24,6 +24,7 @@
   "music.pyrefly_forest": {"track": 74, "title": "Pyrefly Forest - Cat's Cradle", "composer": "Pedro Silva", "seconds": 261.49, "disc": "white"},
   "music.boss_king_crawler": {"track": 76, "title": "Stasis", "original": "Sweet Paralysis - Pedro Silva", "composer": "Remix", "seconds": 69.12, "disc": "red"},
   "music.boss_fear_drowning": {"track": 93, "title": "Thalassophobia", "composer": "Jami Lynne", "seconds": 284.44, "disc": "dark"},
+  "music.bs_aquifer": {"track": 109, "title": "Aquifer", "composer": "Pedro Silva", "seconds": 215.49, "disc": "dark"},
   "music.bs_numbered": {"track": 110, "title": "Numbers", "composer": "Pedro Silva", "seconds": 181.19, "disc": "dark"},
   "music.deep_well": {"track": 111, "title": "Sinking", "composer": "Pedro Silva", "seconds": 207.59, "disc": "dark"},
   "music.abyss_1": {"track": 121, "title": "Undertow", "composer": "Pedro Silva", "seconds": 227.62, "disc": "dark"},
@@ -51,6 +52,7 @@
   "music.bs_orchard": {"track": 147, "title": "Orchard", "composer": "Pedro Silva", "seconds": 53.31, "disc": "dark"},
   "music.bs_temple": {"track": 148, "title": "Temple", "composer": "Pedro Silva", "seconds": 125.22, "disc": "dark"},
   "music.red_space": {"track": 151, "title": "Listening", "composer": "Pedro Silva", "seconds": 70.56, "disc": "dark"},
+  "music.playing_forever": {"track": 154, "title": "Playing Forever", "composer": "Pedro Silva", "seconds": 93.75, "disc": "dark"},
   "music.boss_omori": {"track": 168, "title": "OMORI", "composer": "Pedro Silva", "seconds": 253.19, "disc": "dark"},
   "music.boss_stranger_1": {"track": 0, "title": "Duelo", "seconds": 248.0, "disc": "purple"},
   "music.boss_stranger_2": {"track": 0, "title": "Dominium", "seconds": 243.2, "disc": "purple"}

@@ -3,6 +3,7 @@ package com.omori.omorimod.headspace;
 import com.omori.omorimod.OmoriMod;
 import com.omori.omorimod.message.OmoriMessages;
 import com.omori.omorimod.neighbors.NeighborsRoom;
+import com.omori.omorimod.stairs.HandStairs;
 import com.omori.omorimod.whitespace.Scene;
 import com.omori.omorimod.whitespace.WhiteSpaceStory;
 import net.minecraft.core.BlockPos;
@@ -334,7 +335,7 @@ public final class Headspace {
                 boolean own = tx >= 0 && ty >= 0 && tx < map.width && ty < map.height && HsWorld.owns(id, tx, ty);
                 // (Another map's not there yet, ForestSegments: walled as where none goes on.)
                 boolean edge = !own && !openOwned(level, id, tx, ty) && nextToOwn(id, map, tx, ty) && !ladderTop(id, tx, ty)
-                        && !GlitchBridge.opens(id, tx, ty);
+                        && !GlitchBridge.opens(id, tx, ty) && !HandStairs.opens(id, tx, ty);
                 if (!own && !edge) {
                     continue;
                 }
@@ -684,6 +685,10 @@ public final class Headspace {
             // The pier's walkways that come and go (each player's).
             FoggyPier.place(blocks, at, map);
         }
+        if (id == HandStairs.MAP) {
+            // The way down off the stage and the way on from its hall's far end (each player's).
+            HandStairs.place(blocks, at);
+        }
         if (id == WEB_MAP) {
             // The spider web on the way to the LOST FOREST: nobody gets past it (but OMORI, not afraid, cuts it).
             for (BlockPos p : webBlocks(false)) {
@@ -707,7 +712,8 @@ public final class Headspace {
         // is used up there); a built map also clears what stood there before it was built this way (SNOWY HILL's old
         // terraces, in a world that had them).
         int top = WALL_HEIGHT + highest;
-        if (map.built) {
+        if (map.built && id != HandStairs.MAP) {
+            // (But the RECITAL STAGE's: nothing ever stood in its long hall.)
             top = Math.max(top, BUILT_CLEARS);
         }
         if (map.built || HsBuilt.of(id) != null || id == NEIGHBORHOOD) {
