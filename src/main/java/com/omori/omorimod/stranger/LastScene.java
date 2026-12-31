@@ -11,13 +11,14 @@ import com.omori.omorimod.classes.OmoriUnmask;
  * hurt again and again and never under half a heart, the screen darker and darker to 60 %; onto all fours as they begin to
  * flicker between OMORI and themselves; one of BLACK SPACE's RED HANDS in the air behind an OMORI, its touch on their back
  * as they are OMORI, and they are themselves for good; flat on the floor, their head tilted, still looking at STRANGER.
+ * A few seconds of nothing ({@link #PAUSE}).
  * Then STRANGER's eleven lines; from the fourth, a door of BLACK SPACE behind it and OMORI's shell out of it, to its side,
  * its knife raised; black; four numbers; the RED HANDS, and what they do with STRANGER ({@link #dragged}); steps; and
  * OMORI again, who sees the last of it: a leg, out of a door that is closing ({@link #legOut}).
  */
 public final class LastScene {
 
-    /** Ticks from the light to STRANGER's first line: seven seconds. */
+    /** Ticks from the light to them flat on the floor, all that is done to them over: seven seconds. */
     public static final int SEVEN = 140;
     /**
      * Onto all fours (as they begin to flicker); the RED HAND is there behind an OMORI, and floats to them; it touches
@@ -27,8 +28,16 @@ public final class LastScene {
             LAIN = SINKS + 16;
     /** The hand, on their back since {@link #TOUCH}, is gone: at once, as it came. */
     public static final int HAND_GONE = TOUCH + 8;
+    /** The seven seconds over: what was thrown about and broken up comes to rest. */
+    public static final int OVER = StrangerLastStand.LIGHT + SEVEN;
+    /**
+     * They lie there and nothing is said, their HUD still and nothing over it (the user, 2026-12-31: "una pausa de unos
+     * segundos despues de que el jugador este en el suelo antes del dialogo de stranger para que de esta manera el jugador
+     * pueda ver su barra de vida y corazones").
+     */
+    public static final int PAUSE = 70;
     /** STRANGER's first line. */
-    public static final int SPEAKS = StrangerLastStand.LIGHT + SEVEN;
+    public static final int SPEAKS = OVER + PAUSE;
 
     /**
      * The ticks at which what is done to them takes of their HEART ("el jugador recibira grandes cantidades de daño"),
@@ -268,7 +277,7 @@ public final class LastScene {
         if (t >= BLACK) {
             return lift;
         }
-        return DARK * clamp((t - StrangerLastStand.LIGHT - 5) / (SPEAKS - StrangerLastStand.LIGHT - 5F), 0, 1);
+        return DARK * clamp((t - StrangerLastStand.LIGHT - 5) / (OVER - StrangerLastStand.LIGHT - 5F), 0, 1);
     }
 
     /** Whether all is black then, their HUD too. */
@@ -283,7 +292,7 @@ public final class LastScene {
 
     /** How hard each thing of their HUD is thrown about (pixels of the GUI; 0: still). */
     public static float shake(float t) {
-        if (t < StrangerLastStand.AFRAID || t >= SPEAKS + 8) {
+        if (t < StrangerLastStand.AFRAID || t >= OVER + 8) {
             return 0;
         }
         if (t < StrangerLastStand.SHAKES) {
@@ -294,19 +303,19 @@ public final class LastScene {
         }
         // (The touch: all of it at once, then less and less as they lie.)
         float after = t - TOUCH;
-        return after < 6 ? 8 - 0.4F * after : 5.6F * (1 - clamp((after - 6) / (SPEAKS + 8 - TOUCH - 6F), 0, 1));
+        return after < 6 ? 8 - 0.4F * after : 5.6F * (1 - clamp((after - 6) / (OVER + 8 - TOUCH - 6F), 0, 1));
     }
 
     /** How broken up what is seen is (0 to 1). */
     public static float glitch(float t) {
-        if (t < StrangerLastStand.LIGHT + 3 || t >= SPEAKS + 14) {
+        if (t < StrangerLastStand.LIGHT + 3 || t >= OVER + 14) {
             return 0;
         }
         if (t < TOUCH) {
             return 0.18F + 0.62F * (t - StrangerLastStand.LIGHT - 3) / (TOUCH - StrangerLastStand.LIGHT - 3F);
         }
         float after = t - TOUCH;
-        return after < 7 ? 1 : 0.8F * (1 - clamp((after - 7) / (SPEAKS + 14 - TOUCH - 7F), 0, 1));
+        return after < 7 ? 1 : 0.8F * (1 - clamp((after - 7) / (OVER + 14 - TOUCH - 7F), 0, 1));
     }
 
     /** On their knees (0 to 1). */

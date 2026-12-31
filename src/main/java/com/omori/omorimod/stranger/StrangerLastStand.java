@@ -218,6 +218,16 @@ public final class StrangerLastStand {
         return stage;
     }
 
+    /** Whether the ceiling has broken: its cutscene from then on, and what is left of it once STRANGER is taken. */
+    public boolean broken() {
+        return stage == Stage.CUTSCENE && t >= SHATTER || stage == Stage.TAIL;
+    }
+
+    /** Whether its cutscene holds that one. */
+    public boolean holds(ServerPlayer player) {
+        return (stage == Stage.CUTSCENE || stage == Stage.TAIL) && cast.contains(player.getUUID());
+    }
+
     public boolean on() {
         return stage != Stage.NONE;
     }
@@ -756,11 +766,11 @@ public final class StrangerLastStand {
     }
 
     /**
-     * From the light to STRANGER's first line: what is done to them, and what they hear of what they see breaking up
+     * The seven seconds from the light: what is done to them, and what they hear of what they see breaking up
      * ("añeda efectos de glitch en la pantalla y sonidos mientras ocurra").
      */
     private void seven(ServerLevel level) {
-        if (t < LIGHT || t > LastScene.SPEAKS + 14) {
+        if (t < LIGHT || t > LastScene.OVER + 14) {
             return;
         }
         for (int k = 0; k < LastScene.HURTS.length; k++) {

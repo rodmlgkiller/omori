@@ -108,6 +108,9 @@ public final class StrangerDuelClient {
         @Nullable
         float[] from;
         float fromW;
+        /** How its shears were aimed in the motion before (shearsAim), or null. */
+        @Nullable
+        float[] aimed;
         final float[] last = new float[CHANNELS];
         float lastW;
 
@@ -260,6 +263,10 @@ public final class StrangerDuelClient {
     private static float strangerYaw, omoriYaw;
     /** The leap going on: since when, into which round (for the boards' dust). */
     private static int leapStart = -1000, leapInto;
+    /** Whose leap onto OMORI's knife is going on, down where (null: none), up from where (null: not up yet). */
+    private static int leaper = -1;
+    @Nullable
+    private static Vec3 leapTo, leapFrom;
     /** What it says now (-1: nothing; 0: in the third clash; 1, 2: after), since when; whether this player read it already. */
     private static int say = -1, sayStart;
     private static boolean sayRead;
@@ -443,6 +450,9 @@ public final class StrangerDuelClient {
             case StrangerDuelPayload.LEAP -> {
                 leapStart = ticks;
                 leapInto = p.next();
+                leaper = stranger;
+                leapTo = leapInto == 2 ? new Vec3(p.x(), p.y(), p.z()) : null;
+                leapFrom = null;
                 score = 0.5F;
                 duelOmori = other;
                 if (leapInto == 2) {
@@ -565,6 +575,7 @@ public final class StrangerDuelClient {
         if (was != null && was.lastW > 0.01F) {
             next.from = was.last.clone();
             next.fromW = was.lastW;
+            next.aimed = aim(was, was.time(0));
         }
         MOVES.put(entityId, next);
         return next;
@@ -649,6 +660,7 @@ public final class StrangerDuelClient {
                 mc.setScreen(new ClashScreen());
             }
         }
+        flying(mc.level);
         turn(mc);
         if (endWon >= 0) {
             ending(mc.level);
@@ -692,6 +704,32 @@ public final class StrangerDuelClient {
                         back.x * out + side.x * aside, 0.04 + random.nextDouble() * 0.12, back.z * out + side.z * aside);
             }
         }
+    }
+
+    /**
+     * Its leap onto OMORI's knife by this client's own clock, as its motion is: what is told of its place shows some four
+     * ticks late, and the shears would come down on the knife with its body still in the air behind them.
+     */
+    private static void flying(ClientLevel level) {
+        if (leapTo == null) {
+            return;
+        }
+        // (Where it is to be as the next tick begins.)
+        int t = ticks - leapStart + 1;
+        Move move = MOVES.get(leaper);
+        if (t > com.omori.omorimod.stranger.StrangerDuel.LEAP_TWO + 8 || move == null || move.kind != Kind.LEAP && move.kind != Kind.BEARING
+                || !(level.getEntity(leaper) instanceof LivingEntity one)) {
+            leapTo = null;
+            return;
+        }
+        if (t <= com.omori.omorimod.stranger.StrangerDuel.LEAP_FROM) {
+            return;
+        }
+        if (leapFrom == null) {
+            leapFrom = one.position();
+        }
+        Vec3 at = com.omori.omorimod.stranger.StrangerDuel.over(leapFrom, leapTo, t);
+        one.setPos(at.x, at.y, at.z);
     }
 
     /** The boards' dust as STRANGER lands from its leap, takes OMORI off its feet, drives the shears down. */
@@ -1164,7 +1202,19 @@ public final class StrangerDuelClient {
             return null;
         }
         float t = move.time(partial);
+        float[] aim = aim(move, t);
+        // (One that says nothing of them: from how they were aimed before it, turned back in its hand, not at once.)
+        return aim == null && move.aimed != null && t < AIM_BLEND ? StrangerMotion.less(move.aimed, 1 - FollowUpMotion.ease(t / AIM_BLEND)) : aim;
+    }
+
+    /** Ticks its shears take to be as its hand holds them again, aimed no longer. */
+    private static final float AIM_BLEND = 5;
+
+    @Nullable
+    private static float[] aim(Move move, float t) {
         return switch (move.kind) {
+            case LEAP -> StrangerMotion.shearsLeap(t);
+            case BEARING -> StrangerMotion.shearsBearing();
             case PINNING -> StrangerMotion.shearsPinning(t, strength());
             case TACKLE -> StrangerMotion.shearsTackle(t);
             case PLUNGE -> StrangerMotion.shearsPlunge(t);
@@ -1803,12 +1853,11 @@ public final class StrangerDuelClient {
             return;
         }
         int age = ticks - move.start;
-        // (Held overhand, the blades down out of its fists: over OMORI, from the top of its leap to the end of its stab; as
-        // far as they are not aimed where its motion says, over OMORI in its third clash: shearsAim, turned at its forearm.)
+        // (Held overhand, the blades down out of its fists: over OMORI in its third clash; as far as they are not aimed where
+        // its motion says: shearsAim, turned at its forearm.)
         float over = switch (move.kind) {
-            case LEAP -> FollowUpMotion.ease((age - com.omori.omorimod.stranger.StrangerDuel.LEAP_FROM) / 4F);
             case TACKLE -> FollowUpMotion.ease((age - com.omori.omorimod.stranger.StrangerDuel.TACKLE_HITS - 2) / 6F);
-            case BEARING, PINNING, RECOILS -> 1;
+            case PINNING, RECOILS -> 1;
             case PLUNGE -> 1 - FollowUpMotion.ease((age - com.omori.omorimod.stranger.StrangerDuel.OFF_AT) / 6F);
             default -> 0;
         };
@@ -1929,6 +1978,16 @@ public final class StrangerDuelClient {
 
     public static int nextKeyForTests() {
         return key;
+    }
+
+    /** For tests: how far that one's other hand is from its knife's blade (pixels; its motion's pose now). */
+    public static float palmForTests(int entityId) {
+        return StrangerMotion.palmOff(channelsForTests(entityId));
+    }
+
+    /** For tests: ticks since it last leapt at OMORI. */
+    public static int leapForTests() {
+        return ticks - leapStart;
     }
 
     /** For tests: how high that one's shears are over its head now (0 to 1). */

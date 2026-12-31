@@ -142,6 +142,9 @@ public final class ModSounds {
     public static final DeferredHolder<SoundEvent, SoundEvent> BOSS_OMORI_NOISE = register("music.boss_omori_noise");
     /** KING CRAWLER fought (client/crawler/CrawlerMusic): "Stasis", a remix of "Sweet Paralysis" (Pedro Silva), looping. */
     public static final DeferredHolder<SoundEvent, SoundEvent> STASIS_MUSIC = register("music.boss_king_crawler");
+    /** STRANGER fought (client/stranger/StrangerMusicClient): its first phase, "Duelo", and its second, "Dominium", the user's own songs, looping. */
+    public static final DeferredHolder<SoundEvent, SoundEvent> DUELO_MUSIC = register("music.boss_stranger_1");
+    public static final DeferredHolder<SoundEvent, SoundEvent> DOMINIUM_MUSIC = register("music.boss_stranger_2");
     public static final DeferredHolder<SoundEvent, SoundEvent> MIRROR_GHOST = register("headspace.ghost_moving");
     /** A picnic eaten (OMORI's SE_Picnic). */
     public static final DeferredHolder<SoundEvent, SoundEvent> PICNIC = register("headspace.picnic");

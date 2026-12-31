@@ -69,6 +69,8 @@ public final class KnifeSparkles {
     public static final Vector3f heldHandle = new Vector3f(), heldTip = new Vector3f(), heldEdge = new Vector3f();
     public static int heldDrawn;
     public static long heldAt;
+    /** ...and so the GARDEN SHEARS in a left one: from the joint of their blades to halfway between their two points. */
+    public static final Vector3f shearsJoint = new Vector3f(), shearsEnds = new Vector3f();
 
     private KnifeSparkles() {
     }
@@ -89,6 +91,11 @@ public final class KnifeSparkles {
             placed.transformDirection(heldEdge.set(alongY / length, alongX / length, 0)).normalize();
             heldDrawn++;
             heldAt = Util.getMillis();
+        }
+        if (watchHeld && context == ItemDisplayContext.THIRD_PERSON_LEFT_HAND && stack.is(com.omori.omorimod.item.ModItems.GARDEN_SHEARS.get())) {
+            Matrix4f placed = pose.last().pose();
+            placed.transformPosition(shearsJoint.set(44 / PICTURE, 1 - 63 / PICTURE, 0.5F));
+            placed.transformPosition(shearsEnds.set(88 / PICTURE, 1 - 16 / PICTURE, 0.5F));
         }
         if (kind != KnifeKind.SHINY && kind != KnifeKind.RED) {
             return;

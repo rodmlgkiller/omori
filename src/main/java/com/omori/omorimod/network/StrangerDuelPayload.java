@@ -39,7 +39,7 @@ public record StrangerDuelPayload(int kind, int stranger, int other, float value
     public static final int STOP = 13;
     /** Low in HEART: STRANGER and OMORI turned as the third clash has them ({@code value}, {@code next} float bits: their yaws). */
     public static final int FACE = 14;
-    /** It throws itself at OMORI again, for the clash of round {@code next} (2 or 3). */
+    /** It throws itself at OMORI again, for the clash of round {@code next} (2 or 3); for the second, down at {@code x, y, z}. */
     public static final int LEAP = 15;
     /** It speaks in the third clash ({@code next} 0) or after it (1, 2). */
     public static final int SAY = 16;

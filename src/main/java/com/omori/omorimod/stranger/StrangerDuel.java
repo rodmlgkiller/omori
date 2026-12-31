@@ -170,6 +170,10 @@ public final class StrangerDuel {
     public static final float WEAK_SHARE = 650F / 999F, HEALS_SHARE = 550F / 999F;
     /** To the second clash: thrown off (ticks 0-8), its leap begun, landing on OMORI's knife, the clash. */
     public static final int LEAP_FROM = 14, LEAP_LANDS = 22, LEAP_TWO = 30;
+    /** How far apart they are in the second clash (blocks): its shears down on OMORI's knife at both their arms' length. */
+    public static final float OVER = 1.45F;
+    /** ...and how far OMORI is driven back as they land on it. */
+    public static final float DRIVEN_BACK = 0.15F;
     /** To the third: its lunge begun, OMORI down, the shears raised, coming down, the clash. */
     public static final int TACKLE_FROM = 12, TACKLE_HITS = 20, TACKLE_RAISE = 30, TACKLE_STABS = 44, TACKLE = 48;
     /** The third lost: the plunge in, off OMORI, its remedy, OMORI its own again, over. */
@@ -228,6 +232,9 @@ public final class StrangerDuel {
     private boolean broken, wrapped;
     /** The finale's line said (1, 2; 3: the SOMETHING coming), and when. */
     private int line, lineAt;
+    /** What OMORI felt as the finale began, before it made it FURIOUS (null: no finale going on). */
+    @Nullable
+    private Emotion felt;
     /** The second clash's spots (OMORI on a knee, STRANGER over it) and the third's (OMORI's feet as it lies, STRANGER astride). */
     private Vec3 blockAt = Vec3.ZERO, bearAt = Vec3.ZERO, backTo = Vec3.ZERO, lie = Vec3.ZERO, astride = Vec3.ZERO;
     /** Its brace's way back; whom it swings at again after it (null: nobody). */
@@ -337,6 +344,11 @@ public final class StrangerDuel {
 
     public boolean wrapped() {
         return wrapped;
+    }
+
+    /** Whether it has said "I'm so tired" (the finale's second line): its second phase's from then on. */
+    public boolean saidTired() {
+        return wrapped || act == Act.FINALE && line >= 2;
     }
 
     /** For tests: its head broken open and BASIL's SOMETHING round it at once, no clashes. */
@@ -624,7 +636,11 @@ public final class StrangerDuel {
     }
 
     /** Where their blades meet. */
-    private static Vec3 contact(StrangerPlayer self, ServerPlayer player) {
+    private Vec3 contact(StrangerPlayer self, ServerPlayer player) {
+        if (act == Act.CLASH && round == 2) {
+            // (On OMORI's knife, held across before its brow: client/StrangerMotion's.)
+            return blockAt.subtract(axis.scale(0.42)).add(0, 1.15 + 0.2 * score, 0);
+        }
         Vec3 to = player.position().subtract(self.position()).multiply(1, 0, 1);
         to = to.lengthSqr() < 1e-4 ? Vec3.directionFromRotation(0, self.getYRot()) : to.normalize().scale(Math.min(0.6, to.length() / 2));
         return self.position().add(to).add(0, 1.15, 0);
@@ -959,8 +975,8 @@ public final class StrangerDuel {
         selfFrom = self.position();
         otherFrom = player.position();
         if (into == 2) {
-            blockAt = arena.toward(otherFrom, otherFrom.add(axis.scale(0.15)));
-            bearAt = arena.toward(blockAt, blockAt.subtract(axis.scale(1.05)));
+            blockAt = arena.toward(otherFrom, otherFrom.add(axis.scale(DRIVEN_BACK)));
+            bearAt = arena.toward(blockAt, blockAt.subtract(axis.scale(OVER)));
             backTo = arena.toward(selfFrom, selfFrom.subtract(axis.scale(1.4)));
         } else {
             // (Room behind OMORI for it to lie down in.)
@@ -970,9 +986,17 @@ public final class StrangerDuel {
             backTo = arena.toward(selfFrom, selfFrom.subtract(axis.scale(0.9)));
             send(self, StrangerDuelPayload.FACE, player, yawOf(axis), Float.floatToIntBits(yawOf(axis.scale(-1))));
         }
-        send(self, StrangerDuelPayload.LEAP, player, 0, into);
+        Vec3 lands = into == 2 ? bearAt : self.position();
+        PacketDistributor.sendToPlayersTrackingEntity(self, new StrangerDuelPayload(StrangerDuelPayload.LEAP, self.getId(), player.getId(), 0, into,
+                lands.x, lands.y, lands.z));
         clang(self, contact(self, player), 16);
         sound(self, SoundEvents.PLAYER_ATTACK_KNOCKBACK, 1, 1.1F);
+    }
+
+    /** Its leap onto OMORI's knife, {@code t} ticks since it was thrown off: up from {@code from} and down at {@code to}. */
+    public static Vec3 over(Vec3 from, Vec3 to, float t) {
+        float p = Mth.clamp((t - LEAP_FROM) / (LEAP_LANDS - LEAP_FROM), 0, 1);
+        return from.lerp(to, p).add(0, 0.95 * Math.sin(Math.PI * p), 0);
     }
 
     private void leapTick(StrangerPlayer self, ServerPlayer player) {
@@ -981,13 +1005,8 @@ public final class StrangerDuel {
             // Thrown off; gathered; up and over, down on OMORI's knife, which gives way to a knee.
             if (t <= 8) {
                 at = selfFrom.lerp(backTo, out(t / 8F));
-            } else if (t <= LEAP_FROM) {
-                at = backTo;
-            } else if (t <= LEAP_LANDS) {
-                float p = (t - LEAP_FROM) / (float) (LEAP_LANDS - LEAP_FROM);
-                at = backTo.lerp(bearAt, p).add(0, 0.95 * Math.sin(Math.PI * p), 0);
             } else {
-                at = bearAt;
+                at = over(backTo, bearAt, t);
             }
             if (t > LEAP_LANDS) {
                 mine = otherFrom.lerp(blockAt, out((t - LEAP_LANDS) / 4F));
@@ -997,7 +1016,7 @@ public final class StrangerDuel {
                 sound(self, SoundEvents.PLAYER_ATTACK_SWEEP, 1, 0.7F);
             }
             if (t == LEAP_LANDS) {
-                clang(self, mine.add(0, 1.25, 0), 26);
+                clang(self, mine.subtract(axis.scale(0.4)).add(0, 1.5, 0), 26);
                 sound(self, SoundEvents.PLAYER_ATTACK_CRIT, 1.2F, 0.6F);
             }
         } else {
@@ -1094,6 +1113,7 @@ public final class StrangerDuel {
         next(Act.FINALE);
         line = lineAt = 0;
         finalTook = 0;
+        felt = EmotionUtil.get(player);
         // (The story's: whatever keeps its emotions off it.)
         if (!EmotionUtil.setAndSync(player, Emotion.FURIOUS)) {
             EmotionUtil.forceAndSync(player, Emotion.FURIOUS);
@@ -1134,9 +1154,29 @@ public final class StrangerDuel {
             // (Held up by it, its JUICE whole again: the fight goes on.)
             JuiceUtil.setAndSync(self, JuiceUtil.get(self).withCurrent(StrangerConfig.juice()));
             release(player, self);
+            feelsAsBefore(player);
             done();
             // (Its second phase: everything of its dried up.)
             StrangerFight.withers(self);
+        }
+    }
+
+    /**
+     * The finale over, or cut short: OMORI feels again what it felt as it began (the user, 2026-12-31: "despues de que
+     * acabe la animacion la emocion de omori vuelva a como estaba al empezar la animacion para que el jugador no pierda la
+     * emocion que tenia"), unless something else has changed it since.
+     */
+    private void feelsAsBefore(@Nullable ServerPlayer player) {
+        if (felt != null && player != null && EmotionUtil.get(player) == Emotion.FURIOUS) {
+            EmotionUtil.giveBack(player, felt);
+        }
+        felt = null;
+    }
+
+    /** {@code player} leaves the game: what it feels is kept with it, not the finale's. */
+    void leaves(ServerPlayer player) {
+        if (player.getUUID().equals(other)) {
+            feelsAsBefore(player);
         }
     }
 
@@ -1392,6 +1432,9 @@ public final class StrangerDuel {
         if (busy()) {
             send(self, StrangerDuelPayload.STOP, null, 0, 0);
         }
+        if (felt != null && other != null) {
+            feelsAsBefore(self.server.getPlayerList().getPlayer(other));
+        }
         clear();
     }
 
@@ -1400,6 +1443,22 @@ public final class StrangerDuel {
         score = 0;
         spentFor = 0;
         healed = heals = weakClash = false;
+        felt = null;
+    }
+
+    /** For tests: its finale at {@code player} now, where the two of them stand. */
+    void finaleForTests(StrangerPlayer self, ServerPlayer player) {
+        quiet();
+        begin(Act.CLASH, player);
+        round = 3;
+        Vec3 to = player.position().subtract(self.position()).multiply(1, 0, 1);
+        axis = to.lengthSqr() < 1e-4 ? Vec3.directionFromRotation(0, self.getYRot()) : to.normalize();
+        lie = player.position();
+        astride = StrangerFight.arena().toward(lie, lie.add(axis.scale(0.5)));
+        // (As from its third clash: both held, its screen up.)
+        send(self, StrangerDuelPayload.FACE, player, yawOf(axis), Float.floatToIntBits(yawOf(axis.scale(-1))));
+        send(self, StrangerDuelPayload.CLASH, player, 1, round);
+        finale(self, player);
     }
 
     private void release(ServerPlayer player, StrangerPlayer self) {

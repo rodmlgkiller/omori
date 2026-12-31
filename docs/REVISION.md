@@ -3816,3 +3816,77 @@ Decided alone, to be confirmed:
 - No sound of the door while all is black: only the RED HANDS' and OMORI's steps.
 - Those who look on see the RED HANDS and the door; the door opens for them while the main player is in the black.
 - The copy of the knife is taken at the RED HAND's touch: one put away or lost before that is not the one it carries.
+
+## STRANGER: a pause on the floor, OMORI's emotion kept, a dry cactus broken only when about to burst, OMORI's knife across in the second clash (2026-12-31)
+
+The user: "podrias hacer una pausa de unos segundos despues de que el jugador este en el suelo antes del dialogo de
+stranger para que de esta manera el jugador pueda ver su barra de vida y corazones, y haz que al cambiar a la fase 2 en la
+animacion despues de que acabe la animacion la emocion de omori vuelva a como estaba al empezar la animacion para que el
+jugador no pierda la emocion que tenia, y que los cactus de la fase 2 solo se rompan si ya estaban a punto de explotar no
+si aun no empezaron eso solo hara que comienzen la secuencia de explosion". Then, as that was being tested: "en la segunda
+animacion de clash consucutiva que hay antes de la fase 2 cuando stranger salta con las tijeras omori levanta lo 2 brazos
+pero el cuchillo no esta sujeto para que bloquee desde ese angulo"; and "en primera persona el clash si que se ve bien" (the
+third: left as it was).
+
+- Its last stand's cutscene: the seven seconds from the light are as they were; then 3.5 s in which they lie there and
+  nothing is said (`LastScene.PAUSE`). What shook and broke up comes to rest at their start, so that for some 2.8 s their
+  own hearts are seen, still, with nothing over them. Everything after goes on as it was, that much later.
+- The cutscene into its second phase makes OMORI FURIOUS (the story's); as it lets go of OMORI, what it felt as the
+  cutscene began is back, its stats with it, and nothing heard of it (`StrangerDuel.feelsAsBefore`). The same if it is cut
+  short, or if they leave the game in the middle of it. Not over an emotion something else has given them meanwhile.
+- A dry cactus struck by the hand fully charged is cut down only if it was about to burst already (rattling, flashing, its
+  red ring on the floor: its last 0.8 s). Not yet, that blow only sets it off, the whole of that warning ahead of it. This
+  corrects what was made of "un cactus que fuera a explotar" the day before, which cut down any of them. A blow less
+  charged and a skill's set it off as before.
+- The second clash (`client/StrangerMotion`): OMORI's knife pointed back over its head, its other hand far from it, and the
+  shears went by it, through OMORI. Now OMORI has it across before its brow, its edge up at them, one hand on its handle
+  and the other under its blade, and the shears are stopped on it. Every pose of the two is worked out from the point where
+  the blades meet, so they stay together whoever is winning.
+  - The leap to it: OMORI brings the knife across and up as STRANGER is in the air; the shears go back over its head and
+    down in front of it, and land on the knife before its feet do; then its weight drives OMORI down onto a knee. Its body
+    showed some four ticks late in it (what a client is told of its place always does): put by the client's own clock now,
+    as its motion is, so that the shears and it come down together.
+  - Won, OMORI shoves STRANGER off with the knife still across. The sparks fly from where the blades cross.
+  - Sheet, before and now: `docs/stranger/church_26_second_clash.png`.
+- `docs/CREDITOS.md`, with the user's answers: the skins are out of a repertoire and bear nobody's name; "Stasis" is a
+  remix of "Sweet Paralysis" made with AI, and the box names that and Pedro Silva already.
+- Tests: church_stranger_dry, church_stranger_phase2, church_stranger_last, church_stranger_scene.
+
+Decided alone, to be confirmed:
+
+- The pause's length: 3.5 s.
+- No sound as the emotion comes back (an emotion given makes its own).
+- In the second clash the two stand 1.45 blocks apart (as in the first) and not 1.05: any nearer, their arms and the shears
+  go through one another.
+- The shears point ahead and a little down in it, not straight down out of STRANGER's fists.
+
+## STRANGER fought to "Duelo" and "Dominium" (2026-12-31)
+
+The user, with two files of theirs: "ahora podrias poner estos 2 temas como musica del boss, duelo para la fase 1 y dominium
+que empezara a soner justo cuando stranger diga im so tired en la fase 2 / estos ponlos en un disco color morado ya que no
+son un remix de ninguna cancion existente, estos no necesitan tampoco nombre de autor porque las he hecho yo".
+
+- "Duelo" (`sounds/music/duelo.ogg`, 248 s) from the moment the fight begins (its bar), through its clashes; it fades away
+  in 0.7 s as OMORI turns FURIOUS, gone by the black its STAB comes in.
+- "Dominium" (`sounds/music/dominium.ogg`, 243.2 s) in the same tick as "I'm so tired", through its second phase and its
+  last stand; the ceiling breaking cuts it off. The last scene has no song, as before.
+- Each goes round and round by itself while the fight lasts, as "Stasis" does. The server says what is to be heard
+  (`stranger/StrangerMusic`: to whoever is there, fighting or not), the client plays it
+  (`client/stranger/StrangerMusicClient`): one who steps off the stage has it fade away in 3 s, and up again if they are
+  back before it is gone; one taken or dead hears nothing; another fight has it from its beginning. Out of its egg too, on
+  any ground.
+- Its box: a purple record (`vinyl_purple.png`, the black and white one with purple for black: `tools/ColorVinyl`, which
+  was `tools/RedVinyl`), the title, and nobody's name: its two lines in the middle of it.
+- "Dominium" begins with STRANGER's line up at the foot of the screen, where its box comes up: a song's box sits over a
+  line's box (and its face's) now, whichever song and line they are, and goes back down to its corner as it is over
+  (`NowPlaying`, `OmoriMessageBox.topOver`). It is always as wide too: it grew and shrank with the figures of its time,
+  and at some sizes of the window jumped from over the hotbar to the corner and back.
+- No downloads. The two files' own tags (a title, a maker, a date and a picture each) are not in the mod's.
+- Tests: church_stranger_music, church_stranger_phase2, church_stranger_last; white_space_fight (another song's box).
+
+Decided alone, to be confirmed:
+
+- The names shown are the ones the user gave them ("Duelo", "Dominium"), not the titles within their files.
+- "Dominium" began with some four seconds next to nothing, too quiet to be heard: they are cut off, so that it is heard as
+  the line comes, its first blow 1.5 s after. The second or two of silence at the end of each is cut off too.
+- "Duelo" stops for the finale, and "Dominium" as the ceiling breaks.

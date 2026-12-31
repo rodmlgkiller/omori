@@ -1,6 +1,8 @@
 package com.omori.omorimod.client;
 
 import com.omori.omorimod.stranger.StrangerDuel;
+import org.joml.Quaternionf;
+import org.joml.Vector3f;
 
 import java.util.List;
 
@@ -285,38 +287,153 @@ final class StrangerMotion {
 
     // ---------------------------------------------------------------- low in HEART: its second clash
 
-    /** STRANGER bearing down on OMORI's knife, stood over it, both hands on the shears. */
-    private static final FollowUpMotion.Pose BEARING = pose().torso(0.42F, 0.08F, 0).head(0.22F, -0.04F, 0)
-            .lArm(-1.78F, 0.2F, -0.05F, 0.32F).rArm(-1.65F, -0.45F, 0.1F, 0.55F)
-            .lLeg(-0.6F, 0, -0.06F, 0.65F).rLeg(0.55F, 0, 0.06F, 0.25F).root(0, 0, 0.1F);
-    /** ...and OMORI under it, down on a knee, the knife up over its head, its other hand bracing it. */
-    private static final FollowUpMotion.Pose BLOCKING = pose().torso(-0.06F, -0.08F, 0).head(-0.42F, 0.05F, 0)
-            .rArm(-2.45F, -0.2F, 0.12F, 0.75F).lArm(-2.2F, 0.55F, -0.1F, 1.0F)
-            .lLeg(-1.48F, 0, -0.06F, 1.55F).rLeg(0.25F, 0, 0.08F, 1.9F);
+    // (The user, 2026-12-31: "cuando stranger salta con las tijeras omori levanta los 2 brazos pero el cuchillo no esta
+    // sujeto para que bloquee desde ese angulo": it pointed back over OMORI's head, and the shears went by it, through
+    // OMORI. Now each pose of the two is worked out from where the blades meet: OMORI's knife across before its brow, its
+    // edge up at the shears, its other hand under its blade; the shears down over it, across it.)
+
+    /** Which way OMORI's knife lies as it stops the shears (its model's space): across to its left, its point a little down and ahead. */
+    private static final Vector3f ACROSS = new Vector3f(0.85F, 0.44F, -0.28F).normalize();
+    /** ...which way its edge faces: up and ahead, to what comes down on it. */
+    private static final Vector3f UP_AT_IT = new Vector3f(0, -0.95F, -0.3F).normalize();
+    /** How far along its knife from its fist the shears are stopped, and where its other hand is under it (pixels). */
+    private static final float STOPS = 5.4F, PALM = 9.0F;
+    /** Which way the shears point as they are stopped (STRANGER's model's space: ahead and a little down), and how far along them from its fist (pixels). */
+    private static final Vector3f DOWN_ON_IT = new Vector3f(0, 0.24F, -0.97F).normalize();
+    private static final float STOPPED = 7.6F;
+
+    /** OMORI's pose with its knife there, held to stop the shears: its fist at that point (its model's space), its other hand under the blade. */
+    private static FollowUpMotion.Pose blocks(FollowUpMotion.Pose p, float x, float y, float z) {
+        Vector3f fist = new Vector3f(x, y, z), to = new Vector3f(fist);
+        for (int i = 0; i < 4; i++) {
+            MementoMotion.reach(p.v, false, to.x, to.y, to.z);
+            // (Its knife turned in its fist: which way it points, then which way its edge does.)
+            Quaternionf fore = FollowUpMotion.armWay(p.v, p.v[FollowUpMotion.R_ARM_SPIN]).rotateX(-p.v[R_ELBOW]).conjugate();
+            Vector3f way = fore.transform(new Vector3f(ACROSS)), edge = fore.transform(new Vector3f(UP_AT_IT));
+            p.v[FollowUpMotion.R_WRIST] = (float) Math.asin(Math.max(-1, Math.min(1, way.y)));
+            p.v[FollowUpMotion.R_TWIST] = (float) Math.atan2(-way.x, -way.z);
+            edge.rotateY(-p.v[FollowUpMotion.R_TWIST]).rotateX(-p.v[FollowUpMotion.R_WRIST]);
+            p.v[FollowUpMotion.R_FLIP] = (float) Math.atan2(-edge.x, edge.y);
+            // (Turned so, it is held a little off where a fist holds it: its arm moved by as much.)
+            to.add(fist).sub(onKnife(p.v, 0, 0));
+        }
+        Vector3f palm = onKnife(p.v, PALM, -1.3F);
+        MementoMotion.reach(p.v, true, palm.x, palm.y, palm.z);
+        return p;
+    }
+
+    /** A point of its knife in that pose (its model's space): so far along it from its fist, so far towards its edge (pixels). */
+    private static Vector3f onKnife(float[] v, float along, float towardsEdge) {
+        return SadMotion.onKnife(v, FollowUpMotion.GRIP_X, FollowUpMotion.GRIP_Y + towardsEdge, FollowUpMotion.GRIP_Z - along);
+    }
+
+    /** How far its other hand is from its knife's blade in that pose (pixels). */
+    static float palmOff(float[] v) {
+        Vector3f palm = AngryMotion.leftHand(v);
+        float least = Float.MAX_VALUE;
+        for (float along = 3.5F; along <= 11.5F; along += 0.25F) {
+            least = Math.min(least, palm.distance(onKnife(v, along, 0)));
+        }
+        return least;
+    }
+
+    /** STRANGER's pose with the shears down on OMORI's knife, where that pose of OMORI's holds it: both hands on them. */
+    private static FollowUpMotion.Pose bears(FollowUpMotion.Pose p, FollowUpMotion.Pose omori, float apart) {
+        Vector3f at = opposite(omori.v, onKnife(omori.v, STOPS, 2.2F), p.v, apart).sub(new Vector3f(DOWN_ON_IT).mul(STOPPED));
+        MementoMotion.reach(p.v, true, at.x, at.y, at.z);
+        MementoMotion.reach(p.v, false, at.x - 3.4F, at.y + 0.6F, at.z + 1.2F);
+        return p;
+    }
+
+    /** A point of one's (its model's space, in that pose) in that of the one it faces, in that pose, {@code apart} blocks from it. */
+    static Vector3f opposite(float[] one, Vector3f at, float[] other, float apart) {
+        float block = 0.9375F / 16;
+        float left = at.x * block + one[FollowUpMotion.ROOT_X], up = (24 - at.y) * block + one[ROOT_Y] - FollowUpMotion.drop(one),
+                ahead = -at.z * block + one[FollowUpMotion.ROOT_Z];
+        return new Vector3f((-left - other[FollowUpMotion.ROOT_X]) / block, 24 - (up - other[ROOT_Y] + FollowUpMotion.drop(other)) / block,
+                -(apart - ahead - other[FollowUpMotion.ROOT_Z]) / block);
+    }
+
+    /** OMORI down on a knee under it, the more it gives way the lower the knife and the further back its chest ({@code much}: -1 to 1). */
+    private static FollowUpMotion.Pose under(float much) {
+        float lost = Math.max(0, much), won = Math.max(0, -much);
+        return blocks(pose().torso(-0.04F - 0.2F * lost + 0.1F * won, 0.06F, 0).head(-0.4F + 0.08F * lost + 0.05F * won, 0.05F, 0)
+                        .rArm(-2.3F, -0.1F, 0.1F, 0.5F).lArm(-1.9F, 0.5F, -0.1F, 0.6F)
+                        .lLeg(-1.48F, 0, -0.06F, 1.55F).rLeg(0.25F, 0, 0.08F, 1.9F),
+                -4.8F, -5.2F + 2.4F * lost - 0.9F * won, -5.7F + 0.6F * lost + 0.4F * won);
+    }
+
+    /** ...and STRANGER over it, both hands on the shears, its weight on them, the further forward the more OMORI gives way. */
+    private static FollowUpMotion.Pose over(float much, FollowUpMotion.Pose omori) {
+        return bears(pose().torso(0.3F + 0.12F * much, 0.16F, 0).head(0.2F + 0.05F * much, -0.1F, 0)
+                .lArm(-2.0F, 0.4F, -0.1F, 0.5F).rArm(-1.9F, -0.3F, 0.1F, 0.6F)
+                .lLeg(-0.5F, 0, -0.06F, 0.45F).rLeg(0.5F, 0, 0.06F, 0.15F).root(0, 0.03F, 0.06F + 0.05F * much), omori, StrangerDuel.OVER);
+    }
+
+    /** The two of them as OMORI wins it, as neither does, and as it gives way. */
+    private static final FollowUpMotion.Pose[] UNDER = {under(-1), under(0), under(1)}, OVER = {over(-1, UNDER[0]), over(0, UNDER[1]), over(1, UNDER[2])};
+    private static final FollowUpMotion.Pose BLOCKING = UNDER[1], BEARING = OVER[1];
+
+    /** Where the two are, OMORI giving way that much (-1 to 1; both by the same, so their blades stay together): STRANGER's weight thrown on them again and again. */
+    private static float giving(float t, float push) {
+        return Math.max(-1.1F, Math.min(1.1F, push + 0.16F * heave(t, 17)));
+    }
+
+    private static void through(FollowUpMotion.Pose[] three, float k, float[] v) {
+        for (int c = 0; c < CHANNELS; c++) {
+            float a = three[0].v[c], b = three[1].v[c], d = three[2].v[c];
+            v[c] = b + k * (d - a) / 2 + k * k * ((d + a) / 2 - b);
+        }
+    }
 
     /** STRANGER's in the second clash ({@code push} the more it is giving way). Into {@code v}. */
     static void bearing(float t, float push, float[] v) {
-        System.arraycopy(BEARING.v, 0, v, 0, CHANNELS);
-        v[TORSO_PITCH] -= 0.22F * push;
-        v[HEAD_PITCH] -= 0.1F * push;
-        // (Weight thrown on it again and again.)
-        float heave = heave(t, 17);
-        v[TORSO_PITCH] += 0.07F * heave;
-        v[ROOT_Y] += 0.02F * Math.max(0, -heave);
-        tremble(t, 1.2F + 0.6F * Math.abs(push), v, L_ARM_PITCH);
+        through(OVER, giving(t, -push), v);
+        tremble(t, 0.7F + 0.4F * Math.abs(push), v, L_ARM_PITCH);
     }
 
     /** OMORI's in the second clash ({@code push} the more it is giving way). Into {@code v}. */
     static void blocking(float t, float push, float[] v) {
-        System.arraycopy(BLOCKING.v, 0, v, 0, CHANNELS);
-        v[R_ARM_PITCH] += 0.34F * push;
-        v[L_ARM_PITCH] += 0.3F * push;
-        v[R_ELBOW] += 0.3F * Math.max(0, push);
-        v[L_ELBOW] += 0.3F * Math.max(0, push);
-        v[TORSO_PITCH] -= 0.18F * push;
-        v[HEAD_PITCH] += 0.1F * push;
-        tremble(t + 17, 1.2F + 0.8F * Math.max(0, push), v, R_ARM_PITCH);
+        through(UNDER, giving(t, push), v);
+        tremble(t + 17, 0.7F + 0.5F * Math.max(0, push), v, R_ARM_PITCH);
     }
+
+    /** Where STRANGER's shears point in it (as {@link #shearsPinning}'s): over OMORI's knife, their flat to whoever sees the two from beside. */
+    static float[] shearsBearing() {
+        return between(ONTO, ONTO, 0, 1);
+    }
+
+    /**
+     * ...and as it leaps down on it (LEAP's ticks): up off its hand's own hold as its arms go up, back over its head at the
+     * top, then over and down in front of it, faster and faster, to where they are stopped.
+     */
+    static float[] shearsLeap(float t) {
+        float much = FollowUpMotion.ease((t - StrangerDuel.LEAP_FROM) / 3), top = StrangerDuel.LEAP_LANDS - 3F;
+        if (much <= 0) {
+            return null;
+        }
+        float down = Math.max(0, Math.min(1, (t - top) / 3)), lands = (float) Math.atan2(ONTO[1], ONTO[0]);
+        float angle = WOUND + (lands - WOUND) * (float) Math.pow(down, 1.5);
+        return new float[]{much, (float) Math.cos(angle), (float) Math.sin(angle), 0, 0, 0, 1};
+    }
+
+    /** What {@code aim} says, but only so much of it: on its way back to how its hand holds them. */
+    static float[] less(float[] aim, float much) {
+        float[] out = aim.clone();
+        out[0] *= much;
+        return out;
+    }
+
+    /** (Ahead, up, to its left: their blades' way; then their flat's.) */
+    private static final float[] ONTO = {-DOWN_ON_IT.z, -DOWN_ON_IT.y, DOWN_ON_IT.x, 0, 0, 1};
+    /** How far up and back they are at the top of its leap (radians: from straight ahead). */
+    private static final float WOUND = 2.5F;
+
+    /** OMORI's knife up to meet the shears as they come down on it; and driven down by them, its knee to the boards. */
+    private static final FollowUpMotion.Pose MET = blocks(pose().torso(0.06F, 0.06F, 0).head(-0.45F, 0.05F, 0).rArm(-2.3F, -0.1F, 0.1F, 0.4F)
+            .lArm(-1.9F, 0.5F, -0.1F, 0.5F).lLeg(-0.85F, 0, -0.06F, 1.0F).rLeg(0.3F, 0, 0.08F, 1.0F), -4.8F, -6.0F, -5.4F),
+            DRIVEN = blocks(pose().torso(-0.16F, 0.06F, 0).head(-0.3F, 0.05F, 0).rArm(-2.0F, -0.1F, 0.1F, 0.9F).lArm(-1.7F, 0.5F, -0.1F, 1.0F)
+                    .lLeg(-1.6F, 0, -0.06F, 1.75F).rLeg(0.3F, 0, 0.08F, 2.0F), -4.8F, -2.8F, -5.2F);
 
     /** STRANGER thrown off, gathered, leaping up with the shears high and down onto OMORI's knife. */
     static final FollowUpMotion.Clip LEAP = new FollowUpMotion.Maker().rest(0, BRACED)
@@ -330,10 +447,13 @@ final class StrangerMotion {
                     .rArm(-2.75F, -0.3F, 0.1F, 0.45F).lLeg(0.4F, 0, -0.04F, 1.1F).rLeg(0.15F, 0, 0.04F, 1.5F).ground(0))
             .pass(StrangerDuel.LEAP_FROM + 5, pose().torso(-0.36F, 0, 0).head(0.28F, 0, 0).lArm(-3.25F, 0.15F, -0.12F, 0.45F)
                     .rArm(-3.15F, -0.32F, 0.12F, 0.5F).lLeg(-0.7F, 0, -0.04F, 1.7F).rLeg(-0.2F, 0, 0.04F, 1.9F).ground(0))
-            .pass(StrangerDuel.LEAP_LANDS, pose().torso(0.52F, 0, 0).head(0.12F, 0, 0).lArm(-1.7F, 0.18F, 0, 0.2F)
-                    .rArm(-1.6F, -0.4F, 0.1F, 0.3F).lLeg(-0.65F, 0, -0.06F, 0.75F).rLeg(0.55F, 0, 0.06F, 0.45F).root(0, 0, 0.12F))
-            .pass(StrangerDuel.LEAP_LANDS + 3, pose().torso(0.34F, 0.08F, 0).head(0.18F, 0, 0).lArm(-1.95F, 0.22F, -0.05F, 0.5F)
-                    .rArm(-1.8F, -0.45F, 0.1F, 0.7F).lLeg(-0.62F, 0, -0.06F, 0.7F).rLeg(0.56F, 0, 0.06F, 0.3F).root(0, 0, 0.1F))
+            // (Down with all of it onto OMORI's knife, its feet not down yet; then they are, its weight on it.)
+            .pass(StrangerDuel.LEAP_LANDS, bears(pose().torso(0.42F, 0.16F, 0).head(0.3F, -0.1F, 0).lArm(-1.7F, 0.4F, -0.1F, 0.4F)
+                    .rArm(-1.6F, -0.3F, 0.1F, 0.5F).lLeg(-0.95F, 0, -0.06F, 1.2F).rLeg(-0.1F, 0, 0.06F, 1.25F).root(0, 0.26F, 0).ground(0),
+                    MET, StrangerDuel.OVER - StrangerDuel.DRIVEN_BACK))
+            .pass(StrangerDuel.LEAP_LANDS + 4, bears(pose().torso(0.5F, 0.16F, 0).head(0.24F, -0.1F, 0).lArm(-1.9F, 0.4F, -0.1F, 0.5F)
+                    .rArm(-1.8F, -0.3F, 0.1F, 0.6F).lLeg(-0.7F, 0, -0.06F, 0.95F).rLeg(0.5F, 0, 0.06F, 0.55F).root(0, 0, 0.1F),
+                    DRIVEN, StrangerDuel.OVER))
             .rest(StrangerDuel.LEAP_TWO, BEARING).clip(StrangerDuel.LEAP_TWO, 0, 0, false, false)
             .blows(new float[]{StrangerDuel.LEAP_LANDS}, 0.8F, 1.2F);
 
@@ -343,12 +463,11 @@ final class StrangerMotion {
                     .lLeg(-0.9F, 0, -0.05F, 0.95F).rLeg(0.7F, 0, 0.05F, 0.35F))
             .rest(12, pose().torso(0.02F, -0.15F, 0).head(-0.12F, 0.12F, 0).rArm(-0.75F, 0.15F, 0.15F, 0.75F)
                     .lArm(-0.45F, -0.15F, -0.15F, 0.55F).lLeg(-0.35F, 0, -0.05F, 0.35F).rLeg(0.35F, 0, 0.05F, 0.3F))
-            .pass(18, pose().torso(-0.18F, -0.05F, 0).head(-0.62F, 0, 0).rArm(-1.85F, -0.1F, 0.15F, 0.95F)
-                    .lArm(-1.6F, 0.45F, -0.1F, 1.05F).lLeg(-0.4F, 0, -0.05F, 0.5F).rLeg(0.4F, 0, 0.06F, 0.45F))
-            .pass(StrangerDuel.LEAP_LANDS, pose().torso(0, -0.08F, 0).head(-0.55F, 0, 0).rArm(-2.65F, -0.2F, 0.1F, 0.45F)
-                    .lArm(-2.4F, 0.55F, -0.1F, 0.7F).lLeg(-1.0F, 0, -0.06F, 1.1F).rLeg(0.2F, 0, 0.08F, 1.2F))
-            .pass(StrangerDuel.LEAP_LANDS + 4, pose().torso(0.08F, -0.08F, 0).head(-0.36F, 0, 0).rArm(-2.25F, -0.25F, 0.12F, 1.1F)
-                    .lArm(-2.05F, 0.6F, -0.12F, 1.3F).lLeg(-1.55F, 0, -0.06F, 1.65F).rLeg(0.3F, 0, 0.08F, 2.0F))
+            // (The knife turned across and its other hand to it, before its chest; both up to meet it.)
+            .pass(17.5F, blocks(pose().torso(0.02F, -0.1F, 0).head(-0.5F, 0.05F, 0).rArm(-1.4F, -0.1F, 0.1F, 0.9F).lArm(-1.2F, 0.5F, -0.1F, 0.9F)
+                    .lLeg(-0.45F, 0, -0.05F, 0.55F).rLeg(0.4F, 0, 0.06F, 0.45F), -5.2F, 0.4F, -6.6F))
+            .pass(StrangerDuel.LEAP_LANDS, MET)
+            .pass(StrangerDuel.LEAP_LANDS + 4, DRIVEN)
             .rest(StrangerDuel.LEAP_TWO, BLOCKING).clip(StrangerDuel.LEAP_TWO, 0, 0, true, false)
             .blows(new float[]{StrangerDuel.LEAP_LANDS}, 0.8F, 1.2F);
 
@@ -530,10 +649,10 @@ final class StrangerMotion {
             .rest(StrangerDuel.TACKLE, PINNING).clip(StrangerDuel.TACKLE, 0, 0, false, false)
             .blows(new float[]{StrangerDuel.TACKLE_HITS, StrangerDuel.TACKLE_STABS + 2}, 0.8F, 1.3F);
 
-    /** OMORI shoving it off and up to its feet, then taken off them and onto its back, the knife up to meet the shears. */
+    /** OMORI shoving it off (its knife still across, in both hands) and up to its feet, then taken off them and onto its back, the knife up to meet the shears. */
     static final FollowUpMotion.Clip TACKLED = new FollowUpMotion.Maker().rest(0, BLOCKING)
-            .pass(4, pose().torso(0.2F, 0, 0).head(-0.2F, 0, 0).rArm(-2.6F, -0.1F, 0.05F, 0.2F).lArm(-2.4F, 0.4F, -0.05F, 0.3F)
-                    .lLeg(-0.9F, 0, -0.05F, 0.9F).rLeg(0.5F, 0, 0.06F, 0.6F))
+            .pass(4, blocks(pose().torso(0.24F, 0.06F, 0).head(-0.2F, 0, 0).rArm(-2.1F, -0.1F, 0.05F, 0.2F).lArm(-1.9F, 0.4F, -0.05F, 0.3F)
+                    .lLeg(-0.9F, 0, -0.05F, 0.9F).rLeg(0.5F, 0, 0.06F, 0.6F), -4.8F, -3.6F, -8.6F))
             .rest(10, pose().torso(0.08F, -0.2F, 0).head(-0.02F, 0.2F, 0).rArm(-0.95F, 0.15F, 0.15F, 0.8F)
                     .lArm(-0.55F, -0.25F, -0.15F, 0.7F).lLeg(-0.4F, 0, -0.06F, 0.45F).rLeg(0.38F, 0, 0.06F, 0.35F))
             .rest(StrangerDuel.TACKLE_HITS - 3, pose().torso(-0.1F, 0, 0).head(0.05F, 0, 0).rArm(-1.5F, -0.25F, 0.05F, 0.9F)

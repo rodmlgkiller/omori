@@ -51,5 +51,7 @@
   "music.bs_orchard": {"track": 147, "title": "Orchard", "composer": "Pedro Silva", "seconds": 53.31, "disc": "dark"},
   "music.bs_temple": {"track": 148, "title": "Temple", "composer": "Pedro Silva", "seconds": 125.22, "disc": "dark"},
   "music.red_space": {"track": 151, "title": "Listening", "composer": "Pedro Silva", "seconds": 70.56, "disc": "dark"},
-  "music.boss_omori": {"track": 168, "title": "OMORI", "composer": "Pedro Silva", "seconds": 253.19, "disc": "dark"}
+  "music.boss_omori": {"track": 168, "title": "OMORI", "composer": "Pedro Silva", "seconds": 253.19, "disc": "dark"},
+  "music.boss_stranger_1": {"track": 0, "title": "Duelo", "seconds": 248.0, "disc": "purple"},
+  "music.boss_stranger_2": {"track": 0, "title": "Dominium", "seconds": 243.2, "disc": "purple"}
 }

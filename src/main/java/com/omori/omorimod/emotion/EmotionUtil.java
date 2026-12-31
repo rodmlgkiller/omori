@@ -76,6 +76,16 @@ public final class EmotionUtil {
         ModSounds.playAt(entity, ModSounds.forEmotion(emotion));
     }
 
+    /** Server side: back to what they felt before something of the story's made them feel another; nothing heard of it. */
+    public static void giveBack(ServerPlayer player, Emotion emotion) {
+        if (get(player) == emotion) {
+            return;
+        }
+        player.setData(ModAttachments.EMOTION, emotion);
+        sync(player);
+        OmoriStatsApplier.apply(player, false);
+    }
+
     /** Sends the entity's emotion to everyone tracking it (and to itself if it is a player). */
     public static void sync(Entity entity) {
         PacketDistributor.sendToPlayersTrackingEntityAndSelf(entity, SyncEmotionPayload.of(entity));

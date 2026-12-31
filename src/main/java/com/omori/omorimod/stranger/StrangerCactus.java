@@ -134,6 +134,11 @@ public final class StrangerCactus extends Entity {
         return dry() && tickCount >= fuse();
     }
 
+    /** About to burst: rattling, swelling, flashing, its red ring on the floor. */
+    public boolean lit() {
+        return dry() && !bursting() && fuse() - tickCount <= WARNS;
+    }
+
     /** Its fuse: it bursts at {@code at} ticks old, if not sooner already (never before the next tick). */
     public void light(int at) {
         if (dry() && at < fuse()) {
@@ -359,13 +364,15 @@ public final class StrangerCactus extends Entity {
         float hit = charge >= 0.95F ? 1 : Mth.clamp(charge, 0, 1);
         charge = 1;
         if (dry()) {
-            // (A blow of the hand fully charged cuts it down before it can burst, about to or not (the user, 2026-12-30);
-            // brittle: any other sets it off, a moment to step back from it.)
-            if (hit >= 1 && source.is(DamageTypes.PLAYER_ATTACK)) {
+            // (Brittle: a blow sets it off, a moment to step back from it; about to burst already, one of the hand fully
+            // charged cuts it down before it can (the user, 2026-12-31: "solo se rompan si ya estaban a punto de explotar no
+            // si aun no empezaron eso solo hara que comienzen la secuencia de explosion").)
+            boolean hand = source.is(DamageTypes.PLAYER_ATTACK);
+            if (hand && hit >= 1 && lit()) {
                 cut(level, BREAKS);
                 return true;
             }
-            light(tickCount + (hit >= 0.95F ? 10 : WARNS));
+            light(tickCount + (hand ? WARNS : 10));
             level.playSound(null, getX(), getY() + 0.5, getZ(), SoundEvents.BAMBOO_BREAK, SoundSource.HOSTILE, 1.0F, 0.6F);
             return true;
         }

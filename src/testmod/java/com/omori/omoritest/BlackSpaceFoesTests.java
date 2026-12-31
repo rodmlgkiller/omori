@@ -1719,6 +1719,36 @@ final class BlackSpaceFoesTests {
         });
         step(30, () -> {
         });
+        // Fully charged: one not about to burst is only set off, the whole of its warning (the user, 2026-12-31: "solo se
+        // rompan si ya estaban a punto de explotar no si aun no empezaron eso solo hara que comienzen la secuencia de
+        // explosion"); one about to is cut down.
+        StrangerCactus[] calm = new StrangerCactus[1];
+        serverCheck(1, "a blow fully charged on one not about to burst does not break it: its warning begins, whole", player -> {
+            calm[0] = StrangerFight.cacti().cacti().stream().filter(c -> !c.isRemoved() && c.stands() && c.fuse() - c.tickCount > 40)
+                    .findFirst().orElse(null);
+            if (calm[0] == null) {
+                return false;
+            }
+            player.setHealth(player.getMaxHealth());
+            float charge = player.getAttackStrengthScale(0.5F);
+            boolean lit = calm[0].lit();
+            player.attack(calm[0]);
+            LOGGER.info("[OMORITEST] a cactus not lit struck, {} charged: {} ticks to its burst; OMORI's knife takes {} ticks to be charged again",
+                    charge, calm[0].fuse() - calm[0].tickCount, player.getCurrentItemAttackStrengthDelay());
+            return charge >= 0.95F && !lit && !calm[0].isRemoved() && calm[0].cut() == 0 && calm[0].lit()
+                    && calm[0].fuse() - calm[0].tickCount == StrangerCactus.WARNS;
+        });
+        step(8, () -> {
+            var seen = mc.level.getEntity(calm[0].getId());
+            check("...seen so: rattling, its red ring on the floor", seen instanceof StrangerCactus one && one.lit());
+        });
+        int[] sawBurst = new int[1];
+        serverUntil(StrangerCactus.WARNS + 4, "...and it bursts", player -> {
+            sawBurst[0] += calm[0].bursting() ? 1 : 0;
+            return sawBurst[0] > 0;
+        });
+        step(30, () -> {
+        });
         serverCheck(1, "a blow fully charged cuts down one about to burst, before it can", player -> {
             var one = StrangerFight.cacti().cacti().stream().filter(c -> !c.isRemoved() && c.stands()).findFirst().orElse(null);
             if (one == null) {
@@ -1727,6 +1757,17 @@ final class BlackSpaceFoesTests {
             one.light(one.tickCount + 8);
             player.attack(one);
             return one.isRemoved() && !one.bursting();
+        });
+        serverCheck(1, "...and one half drawn does not: it goes on to its burst, no sooner", player -> {
+            var one = StrangerFight.cacti().cacti().stream().filter(c -> !c.isRemoved() && c.stands()).findFirst().orElse(null);
+            if (one == null) {
+                return false;
+            }
+            one.light(one.tickCount + 8);
+            int due = one.fuse();
+            player.resetAttackStrengthTicker();
+            player.attack(one);
+            return !one.isRemoved() && one.fuse() == due;
         });
         // (Its pictures.)
         commands(1, "gamemode creative");
@@ -3134,6 +3175,143 @@ final class BlackSpaceFoesTests {
         commands(1, "vastforest church reset", "blackspace @s reset", "effect clear @s");
     }
 
+    /** What of its music this client hears (client/stranger/StrangerMusicClient). */
+    private static String music() {
+        return com.omori.omorimod.client.stranger.StrangerMusicClient.stateForTests();
+    }
+
+    /** Whether the corner's box is up with that song: a purple record, nobody's name under it. */
+    private static boolean boxOf(String title) {
+        return title.equals(com.omori.omorimod.client.NowPlaying.shownForTests()) && com.omori.omorimod.client.NowPlaying.composerShownForTests() == null
+                && com.omori.omorimod.client.NowPlaying.originalShownForTests() == null
+                && "textures/gui/now_playing/vinyl_purple.png".equals(com.omori.omorimod.client.NowPlaying.vinylShownForTests());
+    }
+
+    /** Seconds that song's file lasts, read whole by the game's own decoder. */
+    private static double seconds(Minecraft mc, String file) {
+        try (var in = mc.getResourceManager().open(net.minecraft.resources.ResourceLocation.fromNamespaceAndPath("omori", "sounds/music/" + file + ".ogg"));
+             var ogg = new net.minecraft.client.sounds.JOrbisAudioStream(in)) {
+            long samples = 0;
+            for (int n; (n = ogg.read(1 << 18).remaining()) > 0; ) {
+                samples += n / 2 / ogg.getFormat().getChannels();
+            }
+            return samples / (double) ogg.getFormat().getSampleRate();
+        } catch (java.io.IOException e) {
+            LOGGER.error("[OMORITEST] {}", file, e);
+            return 0;
+        }
+    }
+
+    /**
+     * Its fight's music (the user, 2026-12-31: "duelo para la fase 1 y dominium que empezara a soner justo cuando stranger
+     * diga im so tired en la fase 2 [...] en un disco color morado [...] no necesitan tampoco nombre de autor"), a part of
+     * its own (-Psections=church_stranger_music): one from the fight's start, cut off by the black its STAB comes in; the
+     * other with that line; gone with whoever leaves; from its beginning again in another fight, out of its egg too.
+     */
+    private static void strangersMusic(Minecraft mc) {
+        section("church_stranger_music");
+        step(1, () -> {
+            double duelo = seconds(mc, "duelo"), dominium = seconds(mc, "dominium");
+            check(String.format(java.util.Locale.ROOT, "its two songs, read whole by the game: %.2f and %.2f seconds, as their box says", duelo, dominium),
+                    Math.abs(duelo - 248) < 0.05 && Math.abs(dominium - 243.2) < 0.05);
+        });
+        onItsStage();
+        until(10, "its fight begun: \"Duelo\" sounding, its name in the corner, its record purple, nobody's name with it",
+                () -> "duelo".equals(music()) && boxOf("Duelo"));
+        step(14, () -> screenshot("omoritest_stranger_duelo.png"));
+        step(60, () -> check("...its box away by itself, the song going on (" + music() + ")",
+                com.omori.omorimod.client.NowPlaying.shownForTests() == null && "duelo".equals(music())));
+        step(1, () -> mc.setScreen(new net.minecraft.client.gui.screens.PauseScreen(true)));
+        step(14, () -> {
+            check("...its name in the pause menu too", boxOf("Duelo"));
+            screenshot("omoritest_stranger_duelo_pause.png");
+            mc.setScreen(null);
+        });
+        serverCheck(5, "(its finale)", player -> {
+            facing(player, 2);
+            StrangerFight.finaleForTests(player);
+            return true;
+        });
+        until(40, "OMORI held, FURIOUS: \"Duelo\" away", () -> "quiet".equals(music()));
+        step(0, () -> {
+            int t = com.omori.omorimod.client.StrangerDuelClient.finaleForTests();
+            check("...by the time the screen is black (tick " + t + " of " + com.omori.omorimod.stranger.StrangerDuel.BLACK_AT + ")",
+                    t >= 8 && t <= com.omori.omorimod.stranger.StrangerDuel.BLACK_AT + 2);
+        });
+        until(120, "\"Please stop it...\"", () -> com.omori.omorimod.client.StrangerDuelClient.saidForTests() == 1);
+        step(30, () -> check("...no song yet; read", "quiet".equals(music())
+                && com.omori.omorimod.client.StrangerDuelClient.pressForTests(org.lwjgl.glfw.GLFW.GLFW_KEY_SPACE)));
+        int[] at = {0, -1, -1};
+        until(20, "\"I'm so tired\": \"Dominium\"", () -> {
+            at[0]++;
+            if (at[1] < 0 && com.omori.omorimod.client.StrangerDuelClient.saidForTests() == 2) {
+                at[1] = at[0];
+            }
+            if (at[2] < 0 && "dominium".equals(music())) {
+                at[2] = at[0];
+            }
+            return at[1] >= 0 && at[2] >= 0;
+        });
+        step(0, () -> check("...the one as the other begins (" + (at[2] - at[1]) + " ticks between them)", at[1] >= 0 && Math.abs(at[2] - at[1]) <= 1));
+        step(5, () -> screenshot("omoritest_stranger_dominium_up.png"));
+        step(14, () -> {
+            var place = com.omori.omorimod.client.NowPlaying.drawnForTests();
+            check("...its name in the corner, its record purple, nobody's name with it", boxOf("Dominium"));
+            check("...over the line's box and its face, not on them (" + java.util.Arrays.toString(place) + ")",
+                    !com.omori.omorimod.client.NowPlaying.onALineForTests() && place[4] > 40 && place[1] > 60
+                            && com.omori.omorimod.client.StrangerDuelClient.saidForTests() == 2);
+            screenshot("omoritest_stranger_dominium.png");
+        });
+        step(16, () -> check("...read", com.omori.omorimod.client.StrangerDuelClient.pressForTests(org.lwjgl.glfw.GLFW.GLFW_KEY_SPACE)));
+        step(14, () -> {
+            var place = com.omori.omorimod.client.NowPlaying.drawnForTests();
+            check("...then back down where it always is (" + java.util.Arrays.toString(place) + ")", boxOf("Dominium") && place[4] == 0);
+            screenshot("omoritest_stranger_dominium_down.png");
+        });
+        serverUntil(140, "(its second phase)", player -> StrangerFight.dry() && StrangerFight.duel().act() == com.omori.omorimod.stranger.StrangerDuel.Act.NONE);
+        step(10, () -> check("...\"Dominium\" going on in it (" + music() + ", " + com.omori.omorimod.client.stranger.StrangerMusicClient.playedForTests()
+                + " ticks)", "dominium".equals(music()) && com.omori.omorimod.client.stranger.StrangerMusicClient.playedForTests() > 60));
+        commands(1, "vastforest church reset", "blackspace @s reset", "execute in minecraft:overworld run tp @s 1000.5 -60 1000.5 -90 10",
+                "execute in minecraft:overworld run fill 994 -60 994 1014 -56 1006 air", "time set day");
+        until(30, "the stage left: fading away", () -> "fading".equals(music()));
+        until(80, "...and gone", () -> "none".equals(music()));
+        // Out of its egg, on any ground: "Duelo", from its beginning.
+        serverUntil(120, "(nothing of it left)", player -> {
+            StrangerFight.stillForTests = true;
+            return ChurchStranger.standing() == null && com.omori.omorimod.headspace.LooseStranger.standing() == null;
+        });
+        serverCheck(1, "(its egg on the ground)", player -> {
+            player.getAbilities().invulnerable = true;
+            player.onUpdateAbilities();
+            var egg = new ItemStack(ModItems.STRANGER_SPAWN_EGG.get());
+            player.setItemInHand(InteractionHand.MAIN_HAND, egg);
+            var hit = new BlockHitResult(new Vec3(1003.5, -60, 1000.5), Direction.UP, new BlockPos(1003, -61, 1000), false);
+            return player.gameMode.useItemOn(player, player.serverLevel(), egg, InteractionHand.MAIN_HAND, hit).consumesAction()
+                    && com.omori.omorimod.headspace.LooseStranger.standing() != null;
+        });
+        until(100, "out of its egg: \"Duelo\" as it begins to fight", () -> "duelo".equals(music())
+                && com.omori.omorimod.client.stranger.StrangerMusicClient.playedForTests() < 20);
+        serverCheck(20, "(sixty blocks off)", player -> {
+            player.connection.teleport(940.5, -60, 1000.5, -90, 0);
+            return true;
+        });
+        until(30, "...away from it: fading", () -> "fading".equals(music()));
+        until(80, "...and gone", () -> "none".equals(music()));
+        serverCheck(1, "(put away)", player -> {
+            var one = com.omori.omorimod.headspace.LooseStranger.standing();
+            if (one != null) {
+                com.omori.omorimod.headspace.LooseStranger.gone();
+            }
+            player.getAbilities().invulnerable = false;
+            player.onUpdateAbilities();
+            StrangerFight.stillForTests = false;
+            StrangerFight.holdForTests = false;
+            com.omori.omorimod.stranger.StrangerDuel.chanceForTests = -1;
+            return true;
+        });
+        commands(1, "execute in minecraft:overworld run tp @s 1000.5 -60 1000.5 0 0", "effect clear @s");
+    }
+
     /**
      * Its second phase's JUICE spent (the user, 2026-12-30), a part of its own (-Psections=church_stranger_drained): no
      * cacti, down on its hands and knees, shaking, no parry, a quarter of each hit under its SOMETHING's tendrils; LITTLE
@@ -3660,6 +3838,7 @@ final class BlackSpaceFoesTests {
         step(1, () -> {
             var drawn = com.omori.omorimod.client.stranger.LastStandRenderer.drawnForTests();
             check("...cracked nearly all over, not yet open (" + drawn[3] + ", open " + drawn[4] + ")", drawn[3] > 0.45F && drawn[4] == 0);
+            check("...\"Dominium\" to the last (" + music() + ")", "dominium".equals(music()));
             screenshot("omoritest_last_crack_3.png");
         });
         until(30, "(it breaks)", () -> cut.get() >= 57);
@@ -3686,6 +3865,7 @@ final class BlackSpaceFoesTests {
             double eyes = view.y - mc.player.getY();
             check("...on its knees, its eyes lowered (" + eyes + ")", "held".equals(com.omori.omorimod.client.StrangerDuelClient
                     .moveForTests(mc.player.getId())) && eyes < mc.player.getEyeHeight() - 0.25);
+            check("...its fight's song cut off by the break (" + music() + ")", "quiet".equals(music()));
         });
         until(30, "(AFRAID)", () -> cut.get() >= 90);
         step(1, () -> {
@@ -3792,6 +3972,27 @@ final class BlackSpaceFoesTests {
                     + screen[5] + " degrees, on it " + on + ")", eyes < 0.5 && screen[5] > 38 && on > 0.985);
             screenshot("omoritest_last_lain.png");
         });
+        // Some seconds of nothing, their hearts to be seen ("una pausa de unos segundos despues de que el jugador este en
+        // el suelo antes del dialogo de stranger").
+        int[] calmDrawn = new int[1];
+        until(40, "(what shook and broke up at rest)", () -> {
+            least[0] = Math.min(least[0], mc.player.getHealth());
+            calmDrawn[0] = com.omori.omorimod.client.OmoriStatusBars.plainDrawnForTests();
+            return cut.get() >= com.omori.omorimod.stranger.LastScene.OVER + 15;
+        });
+        boolean[] still = {true};
+        until(90, "(until STRANGER is about to speak)", () -> {
+            float[] screen = com.omori.omorimod.client.LastStandClient.screenForTests();
+            still[0] &= screen[0] == 0 && screen[4] == 0 && com.omori.omorimod.client.LastStandClient.lineForTests()[0] == -1;
+            return cut.get() >= com.omori.omorimod.stranger.LastScene.SPEAKS - 4;
+        });
+        step(1, () -> {
+            int seen = com.omori.omorimod.client.OmoriStatusBars.plainDrawnForTests() - calmDrawn[0];
+            float quiet = (com.omori.omorimod.stranger.LastScene.SPEAKS - com.omori.omorimod.stranger.LastScene.OVER - 15) / 20F;
+            check("...they lie there and nothing is said: " + quiet + " s of their own hearts to be seen, still, nothing over them (drawn " + seen
+                    + " times; " + mc.player.getHealth() + " HEART)", still[0] && seen > 20 && quiet >= 2 && mc.player.getHealth() == 1);
+            screenshot("omoritest_last_pause.png");
+        });
         until(80, "(its first line written)", () -> {
             least[0] = Math.min(least[0], mc.player.getHealth());
             return cut.get() >= com.omori.omorimod.stranger.LastScene.SPEAKS + 50;
@@ -3801,7 +4002,7 @@ final class BlackSpaceFoesTests {
             int[] line = com.omori.omorimod.client.LastStandClient.lineForTests();
             float[] screen = com.omori.omorimod.client.LastStandClient.screenForTests();
             int length = net.minecraft.network.chat.Component.translatable("headspace.omori.story.stranger.last.1").getString().length();
-            check("...seven seconds from the light STRANGER speaks: its first line whole (" + line[1] + " of " + length + " letters), the world 60 % dark"
+            check("...and then STRANGER speaks: its first line whole (" + line[1] + " of " + length + " letters), the world 60 % dark"
                     + " under their HUD (" + screen[2] + "), nothing thrown or broken up any more (" + screen[0] + ", " + screen[4] + ")", line[0] == 0
                     && line[1] == length && Math.abs(screen[2] - 0.6F) < 0.005F && screen[0] == 0 && screen[4] == 0);
             plainDrawn[0] = com.omori.omorimod.client.OmoriStatusBars.plainDrawnForTests();
@@ -4011,6 +4212,7 @@ final class BlackSpaceFoesTests {
                     && com.omori.omorimod.client.LastStandClient.stranger() < 0 && mc.player.getDisplayName().getString().contains("OMORI")
                     && !com.omori.omorimod.client.LastStandClient.knifeHidden(mc.player, com.omori.omorimod.item.KnifeRules.knifeOf(mc.player)));
             check("...STRANGER's black on the floor before them (" + java.util.Arrays.toString(seen) + ")", seen[2] == 1);
+            check("...nothing of its fight's music any more (" + music() + ")", "none".equals(music()));
             var room = com.omori.omorimod.client.stranger.LastStandRenderer.drawnForTests();
             check("...the room its own again: no ring, no tendril, its ceiling whole (" + room[0] + ", " + room[2] + ", open " + room[4] + ")",
                     room[0] == 0 && room[2] == 0 && room[4] == 0);
@@ -5177,18 +5379,85 @@ final class BlackSpaceFoesTests {
         pressing(200, "OMORI takes it: no slash, it throws itself at OMORI again", () -> phase().equals("leap 2"));
         serverCheck(1, "...it leaps, its HEART untouched", player -> StrangerFight.duel().act() == com.omori.omorimod.stranger.StrangerDuel.Act.LEAP
                 && StrangerFight.duel().round() == 2 && ChurchStranger.standing().getHealth() == 400);
-        step(10, () -> {
-            check("...seen leaping", "leap".equals(move(mc)));
-            shot("leap");
+        // Where the knife and the shears are as they are drawn, frame by frame (the user, 2026-12-31: "el cuchillo no esta
+        // sujeto para que bloquee desde ese angulo"): {ticks since its leap, 0 the leap or 1 the clash, degrees between
+        // them, how far apart (pixels), how far OMORI's other hand is from its blade}.
+        java.util.List<double[]> blades = new java.util.ArrayList<>();
+        boolean[] watching = {true};
+        int[] drawn = {0};
+        step(0, () -> {
+            com.omori.omorimod.client.KnifeSparkles.watchHeld = true;
+            net.neoforged.neoforge.common.NeoForge.EVENT_BUS.addListener((net.neoforged.neoforge.client.event.RenderFrameEvent.Post event) -> {
+                int now = com.omori.omorimod.client.KnifeSparkles.heldDrawn;
+                boolean leaping = phase().equals("leap 2");
+                if (!watching[0] || now == drawn[0] || mc.player == null || !leaping && !phase().equals("clash 2")) {
+                    return;
+                }
+                drawn[0] = now;
+                var handle = new org.joml.Vector3f(com.omori.omorimod.client.KnifeSparkles.heldHandle);
+                var tip = new org.joml.Vector3f(com.omori.omorimod.client.KnifeSparkles.heldTip);
+                var joint = new org.joml.Vector3f(com.omori.omorimod.client.KnifeSparkles.shearsJoint);
+                var ends = new org.joml.Vector3f(com.omori.omorimod.client.KnifeSparkles.shearsEnds);
+                double least = 99, turn = Math.toDegrees(Math.acos(Math.min(1, Math.abs(new org.joml.Vector3f(tip).sub(handle).normalize()
+                        .dot(new org.joml.Vector3f(ends).sub(joint).normalize())))));
+                for (float a = 0.26F; a <= 1; a += 0.02F) {
+                    var on = new org.joml.Vector3f(handle).lerp(tip, a);
+                    for (float b = 0; b <= 1; b += 0.02F) {
+                        least = Math.min(least, on.distance(new org.joml.Vector3f(joint).lerp(ends, b)));
+                    }
+                }
+                blades.add(new double[]{com.omori.omorimod.client.StrangerDuelClient.leapForTests() + event.getPartialTick().getGameTimeDeltaPartialTick(false),
+                        leaping ? 0 : 1, turn, least * 16 / 0.9375, com.omori.omorimod.client.StrangerDuelClient.palmForTests(mc.player.getId())});
+            });
         });
-        step(9, () -> shot("leap_lands"));
+        int[] leapShots = {12, 16, 19, 21, 22, 23, 24, 26}, taken = {0};
+        until(60, "...seen leaping, and coming down", () -> {
+            int at = com.omori.omorimod.client.StrangerDuelClient.leapForTests();
+            if (taken[0] < leapShots.length && at >= leapShots[taken[0]]) {
+                shot("leap_" + leapShots[taken[0]++]);
+            }
+            return taken[0] == leapShots.length && "leap".equals(move(mc));
+        });
         until(80, "the second clash: STRANGER over OMORI's knife", () -> phase().equals("clash 2"));
         step(12, () -> {
             check("...bearing down on OMORI down on a knee", "bearing".equals(move(mc))
                     && "blocking".equals(com.omori.omorimod.client.StrangerDuelClient.moveForTests(mc.player.getId())));
             shot("clash2");
         });
-        pressing(250, "OMORI takes that one too: it throws itself at OMORI again", () -> phase().equals("leap 3"));
+        boolean[] won = {false};
+        pressing(250, "OMORI takes that one too: it throws itself at OMORI again", () -> {
+            if (!won[0] && com.omori.omorimod.client.StrangerDuelClient.scoreForTests() >= 0.85F) {
+                won[0] = true;
+                shot("clash2_wins");
+            }
+            return phase().equals("leap 3");
+        });
+        step(0, () -> {
+            watching[0] = false;
+            com.omori.omorimod.client.KnifeSparkles.watchHeld = false;
+            StringBuilder all = new StringBuilder();
+            double last = 0, turn = 90, apart = 0, palm = 0, landed = 99;
+            int clash = 0;
+            for (double[] b : blades) {
+                if (b[1] == 0 && b[0] - last >= 0.9 && b[0] > 17) {
+                    all.append(String.format(java.util.Locale.ROOT, "  t %.1f: %.0f deg, %.1f px", b[0], b[2], b[3]));
+                    last = b[0];
+                }
+                if (b[1] == 1) {
+                    clash++;
+                    turn = Math.min(turn, b[2]);
+                    apart = Math.max(apart, b[3]);
+                    palm = Math.max(palm, b[4]);
+                } else if (b[0] > 14 && b[3] < 3) {
+                    landed = Math.min(landed, b[0]);
+                }
+            }
+            LOGGER.info("[OMORITEST] the shears down on OMORI's knife as drawn ({} frames), its leap:{}", blades.size(), all);
+            check(String.format(java.util.Locale.ROOT, "...the shears come down on OMORI's knife as they land (tick %.1f of 22)", landed), landed > 20.5 && landed < 23);
+            check(String.format(java.util.Locale.ROOT, "...and all through the clash its knife is held across them, its blade on theirs, its other hand under it"
+                            + " (%d frames: %.0f degrees at the least, %.1f px apart at the most, its hand %.1f px off)", clash, turn, apart, palm),
+                    clash > 20 && turn >= 65 && apart <= 3 && palm <= 3);
+        });
         step(8, () -> shot("tackle_crouch"));
         step(10, () -> shot("tackle_hit"));
         step(8, () -> shot("tackle_fall"));
@@ -5243,6 +5512,13 @@ final class BlackSpaceFoesTests {
                 && !com.omori.omorimod.client.StrangerDuelClient.chasingForTests()));
         // ...and held: seven seconds.
         underHalf();
+        // (What it feels as the animation begins, and its hit with it: its own again after it.)
+        double[] hits = new double[1];
+        serverCheck(1, "(OMORI ECSTATIC)", player -> {
+            com.omori.omorimod.emotion.EmotionUtil.setAndSync(player, com.omori.omorimod.emotion.Emotion.ECSTATIC);
+            hits[0] = player.getAttributeValue(net.minecraft.world.entity.ai.attributes.Attributes.ATTACK_DAMAGE);
+            return com.omori.omorimod.emotion.EmotionUtil.get(player) == com.omori.omorimod.emotion.Emotion.ECSTATIC;
+        });
         clashStarts();
         pressing(200, "(first of three)", () -> phase().equals("leap 2"));
         until(80, "(second)", () -> phase().equals("clash 2"));
@@ -5306,7 +5582,11 @@ final class BlackSpaceFoesTests {
         until(20, "read: \"I'm so tired\"", () -> com.omori.omorimod.client.StrangerDuelClient.saidForTests() == 2);
         step(7, () -> shot("rising1"));
         step(8, () -> shot("rising2"));
-        step(8, () -> shot("rising3"));
+        step(8, () -> {
+            check("...\"Dominium\" sounding, its box over the line's and its face's, not on them", "dominium".equals(music()) && boxOf("Dominium")
+                    && !com.omori.omorimod.client.NowPlaying.onALineForTests());
+            shot("rising3");
+        });
         step(9, () -> {
             float[] v = com.omori.omorimod.client.StrangerDuelClient.channelsForTests(strangerId(mc));
             check("...getting up as it says it is tired, to stand worn out", v[com.omori.omorimod.client.FollowUpMotion.TORSO_PITCH] < 0.45F
@@ -5334,6 +5614,18 @@ final class BlackSpaceFoesTests {
                 && !com.omori.omorimod.client.StrangerDuelClient.clashScreenForTests()));
         step(1, () -> check("...STRANGER in its own worn-out stance again (" + move(mc) + ")", "".equals(move(mc))
                 && com.omori.omorimod.client.StrangerDuelClient.wearyForTests(strangerId(mc))));
+        // OMORI's emotion as it was as the animation began ("para que el jugador no pierda la emocion que tenia").
+        serverCheck(1, "...OMORI ECSTATIC again, as it was as the animation began, and its hit as it was", player -> {
+            double hit = player.getAttributeValue(net.minecraft.world.entity.ai.attributes.Attributes.ATTACK_DAMAGE);
+            LOGGER.info("[OMORITEST] OMORI {} after the finale; its hit {} (before {})", com.omori.omorimod.emotion.EmotionUtil.get(player), hit,
+                    hits[0]);
+            return com.omori.omorimod.emotion.EmotionUtil.get(player) == com.omori.omorimod.emotion.Emotion.ECSTATIC && Math.abs(hit - hits[0]) < 1e-6;
+        });
+        step(1, () -> {
+            check("...seen so (" + com.omori.omorimod.emotion.EmotionUtil.get(mc.player) + ")",
+                    com.omori.omorimod.emotion.EmotionUtil.get(mc.player) == com.omori.omorimod.emotion.Emotion.ECSTATIC);
+            shot("feels_again");
+        });
         // Its broken head and the SOMETHING from all round, and its black dripping.
         int[] bled = new int[2];
         step(1, () -> {
@@ -5413,6 +5705,40 @@ final class BlackSpaceFoesTests {
         // Its last HEART taken by a clash's slash (the user's crash, 2026-12-28): beaten, the game going on. Only its
         // first phase has clashes, so in a fight of its own.
         onItsStage();
+        // (First, its finale cut short, and left in the middle: what OMORI felt comes back too; not over what else it was
+        // made to feel meanwhile.)
+        com.omori.omorimod.emotion.Emotion happy = com.omori.omorimod.emotion.Emotion.HAPPY, sad = com.omori.omorimod.emotion.Emotion.SAD,
+                furious = com.omori.omorimod.emotion.Emotion.FURIOUS;
+        serverCheck(20, "(OMORI HAPPY; its finale)", player -> {
+            facing(player, 2);
+            com.omori.omorimod.emotion.EmotionUtil.forceAndSync(player, happy);
+            StrangerFight.finaleForTests(player);
+            return com.omori.omorimod.emotion.EmotionUtil.get(player) == furious;
+        });
+        serverCheck(5, "the finale cut short: OMORI HAPPY again", player -> {
+            StrangerFight.upForTests();
+            return com.omori.omorimod.emotion.EmotionUtil.get(player) == happy;
+        });
+        serverCheck(5, "(its finale again)", player -> {
+            StrangerFight.finaleForTests(player);
+            return com.omori.omorimod.emotion.EmotionUtil.get(player) == furious;
+        });
+        serverCheck(3, "the game left in the middle of it: OMORI HAPPY as it is saved", player -> {
+            StrangerFight.onLogout(new net.neoforged.neoforge.event.entity.player.PlayerEvent.PlayerLoggedOutEvent(player));
+            boolean before = com.omori.omorimod.emotion.EmotionUtil.get(player) == happy;
+            StrangerFight.upForTests();
+            return before && com.omori.omorimod.emotion.EmotionUtil.get(player) == happy;
+        });
+        serverCheck(5, "...and SAD by something else meanwhile, SAD it stays", player -> {
+            StrangerFight.finaleForTests(player);
+            com.omori.omorimod.emotion.EmotionUtil.forceAndSync(player, sad);
+            StrangerFight.upForTests();
+            boolean kept = com.omori.omorimod.emotion.EmotionUtil.get(player) == sad;
+            com.omori.omorimod.emotion.EmotionUtil.setAndSync(player, com.omori.omorimod.emotion.Emotion.NEUTRAL);
+            return kept;
+        });
+        step(5, () -> check("...and OMORI its own (" + phase() + ")", phase().startsWith("none")
+                && !com.omori.omorimod.client.StrangerDuelClient.lockedForTests()));
         serverCheck(20, "(its knees, OMORI before it)", player -> {
             facing(player, 2);
             StrangerFight.exhaustForTests();
@@ -7809,6 +8135,7 @@ final class BlackSpaceFoesTests {
 
         strangersFight(mc);
         strangersPhaseTwo(mc);
+        strangersMusic(mc);
         strangersTired(mc);
         strangersDrained(mc);
         strangersLast(mc);

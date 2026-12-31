@@ -133,6 +133,8 @@ public final class StrangerFight {
     private static ServerBossEvent bar;
     private static final Set<UUID> fought = new HashSet<>();
     private static int waiting, away, falling;
+    /** How many times it has begun (its music's: another fight, its song from the beginning). */
+    private static int number;
 
     private StrangerFight() {
     }
@@ -180,6 +182,16 @@ public final class StrangerFight {
 
     public static StrangerDuel duel() {
         return DUEL;
+    }
+
+    /** Whom all of this is about: standing before its fight, or in it (null: nobody). */
+    @Nullable
+    public static StrangerPlayer one() {
+        return one;
+    }
+
+    public static int number() {
+        return number;
     }
 
     public static StrangerLastStand last() {
@@ -562,6 +574,14 @@ public final class StrangerFight {
         }
     }
 
+    /** One who leaves in the middle of its finale: with what they felt before it. */
+    @SubscribeEvent
+    public static void onLogout(PlayerEvent.PlayerLoggedOutEvent event) {
+        if (event.getEntity() instanceof ServerPlayer player) {
+            DUEL.leaves(player);
+        }
+    }
+
     /** One wrapped in its roses attacks: their thorns dig in (an attack with the hand; a skill's hit, onSkill). */
     @SubscribeEvent(priority = EventPriority.LOWEST)
     public static void onGrippedAttack(AttackEntityEvent event) {
@@ -686,6 +706,13 @@ public final class StrangerFight {
         return one != null && DUEL.strike(one, target);
     }
 
+    /** For tests: the finale of its third clash, at {@code player}, now. */
+    public static void finaleForTests(ServerPlayer player) {
+        if (one != null) {
+            DUEL.finaleForTests(one, player);
+        }
+    }
+
     /** For tests: its knees give way now. */
     public static void exhaustForTests() {
         DUEL.exhaust();
@@ -693,6 +720,7 @@ public final class StrangerFight {
 
     private static void start(StrangerPlayer stranger) {
         stranger.fights(true);
+        number++;
         base(stranger, Attributes.MAX_HEALTH, StrangerConfig.heart());
         stranger.setHealth(stranger.getMaxHealth());
         base(stranger, Attributes.ARMOR, defense());
@@ -933,6 +961,7 @@ public final class StrangerFight {
     @SubscribeEvent
     public static void onServerStopping(ServerStoppingEvent event) {
         LAST.clear(event.getServer(), one);
+        event.getServer().getPlayerList().getPlayers().forEach(DUEL::leaves);
         DUEL.clear();
         over();
         if (one != null) {

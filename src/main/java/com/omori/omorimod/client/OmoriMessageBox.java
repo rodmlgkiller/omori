@@ -231,6 +231,8 @@ public final class OmoriMessageBox {
      */
     static void draw(GuiGraphics graphics, @Nullable Component speaker, Component text, int typed, float open) {
         Font font = Minecraft.getInstance().font;
+        drawnIn = frames;
+        reaches(graphics, 0);
         graphics.pose().pushPose();
         // Opens from its middle, both ways (openness type 2).
         graphics.pose().translate(BOX_W / 2F, BOX_H / 2F, 0);
@@ -249,6 +251,7 @@ public final class OmoriMessageBox {
         }
         if (face != null) {
             int faceY = -FACE_BOX - NAME_GAP;
+            drawnTop -= (drawnBottom - drawnTop) / BOX_H * -faceY;
             OmoriMenuScreen.box(graphics, BOX_W - FACE_BOX, faceY, FACE_BOX, FACE_BOX);
             com.mojang.blaze3d.systems.RenderSystem.enableBlend();
             graphics.blit(face, BOX_W - FACE_BOX + FACE_PADDING, faceY + FACE_PADDING, 0, MariFaces.frame() * MariFaces.SIZE,
@@ -279,6 +282,36 @@ public final class OmoriMessageBox {
         graphics.pose().popPose();
     }
 
+    /**
+     * Where a line's box was last drawn on the screen (GUI units): its right side, how high it reaches at that side (its
+     * face's box, its choices' or its own), its foot; and in which frame, of how many (not by time: a frame may take long).
+     */
+    private static float drawnRight, drawnTop, drawnBottom;
+    private static int drawnIn = -10, frames;
+
+    @SubscribeEvent
+    public static void onFrame(net.neoforged.neoforge.client.event.RenderFrameEvent.Pre event) {
+        frames++;
+    }
+
+    /** It reaches up to {@code y} at its right side (the box's pixels, at the pose). */
+    private static void reaches(GuiGraphics graphics, float y) {
+        org.joml.Matrix4f pose = graphics.pose().last().pose();
+        org.joml.Vector3f high = pose.transformPosition(new org.joml.Vector3f(BOX_W, y, 0)), foot = pose.transformPosition(new org.joml.Vector3f(BOX_W, BOX_H, 0));
+        drawnRight = high.x;
+        drawnTop = high.y;
+        drawnBottom = foot.y;
+    }
+
+    /**
+     * How high up the screen a line being said now reaches, if anything right of {@code left} and under {@code top} (GUI
+     * units) would be on it; else -1. The song's box in that corner sits over it (NowPlaying).
+     */
+    static float topOver(float left, float top) {
+        // (This frame's, or the one's before: the HUD is drawn first, a screen after it.)
+        return frames - drawnIn <= 1 && drawnRight > left && drawnBottom > top ? drawnTop : -1;
+    }
+
     /** Lines said in OMORI's small text (its "\}"): HECTOR's whispers (hector/Hector). */
     private static final java.util.Set<String> SMALL = java.util.Set.of("headspace." + OmoriMod.MOD_ID + ".hector.near",
             "headspace." + OmoriMod.MOD_ID + ".hector.watching");
@@ -307,6 +340,9 @@ public final class OmoriMessageBox {
         int handSpace = OmoriMenuScreen.HAND_W + 8;
         int w = CHOICE_PADDING * 2 + handSpace + textW, h = CHOICE_PADDING * 2 + choices.size() * CHOICE_ROW;
         int x = BOX_W - w - (text != null && MariFaces.any(text) ? FACE_BOX + NAME_GAP : 0), y = -h - NAME_GAP;
+        if (text == null || !MariFaces.any(text) || h > FACE_BOX) {
+            reaches(graphics, y);
+        }
         OmoriMenuScreen.box(graphics, x, y, w, h);
         for (int i = 0; i < choices.size(); i++) {
             float rowY = y + CHOICE_PADDING + i * CHOICE_ROW;
