@@ -380,6 +380,21 @@ public final class FollowUpMotion {
         return (float) (v[ROOT_Y] - drop(v) + 0.75 * Math.cos(tip) + 0.75 * Math.cos(tip + lean) + 0.25 * Math.cos(tip + v[HEAD_PITCH]));
     }
 
+    /** How high the top of its head is as it stands (blocks): what {@link #head} gives of no pose at all. */
+    public static final float HEAD_UP = 1.9F;
+
+    /**
+     * Where the top of its head is in that pose (blocks, about, from where it stands: to its left, up, forward): with the whole
+     * of it moved, let down for its legs, turned and tipped over its feet, as client/FollowUpClient and the others draw it, and
+     * its back bent. {@code w}: how much of the pose shows; {@code stands}: ...of its place and its legs.
+     */
+    public static Vector3f head(float[] v, float w, float stands) {
+        double tip = v[ROOT_PITCH] * w, back = tip + v[TORSO_PITCH] * w, nods = tip + v[HEAD_PITCH] * w, turn = v[ROOT_YAW] * w;
+        float ahead = (float) (0.75 * Math.sin(tip) + 0.75 * Math.sin(back) + 0.4 * Math.sin(nods));
+        float up = (float) (0.75 * Math.cos(tip) + 0.75 * Math.cos(back) + 0.4 * Math.cos(nods));
+        return new Vector3f(v[ROOT_X] * stands + ahead * (float) Math.sin(turn), v[ROOT_Y] * w - drop(v) * stands + up, v[ROOT_Z] * stands + ahead * (float) Math.cos(turn));
+    }
+
     private static float reach(float thigh, float roll, float knee) {
         return (float) ((6 * Math.cos(thigh) + 6 * Math.cos(thigh + knee)) * Math.cos(roll));
     }

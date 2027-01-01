@@ -459,6 +459,15 @@ public final class AngryClient {
         pose.mulPose(Axis.YP.rotationDegrees(yaw));
     }
 
+    /** client/DrawnOver: where the head of that one is as its motion has it (FollowUpMotion#head), or null: in none of it. */
+    @Nullable
+    static org.joml.Vector3f head(LivingEntity entity, float partial) {
+        Act act = ACTS.isEmpty() ? null : ACTS.get(entity.getId());
+        float[] v = new float[CHANNELS];
+        float w = act == null || !posed(act) ? 0 : sample(act, entity, partial, v);
+        return w <= 0.001F ? null : FollowUpMotion.head(v, w, standing(act, entity, partial) * w);
+    }
+
     @SubscribeEvent(priority = EventPriority.HIGHEST)
     public static void onRenderLivingPost(RenderLivingEvent.Post<?, ?> event) {
         if (MOVED.remove(event.getEntity().getId())) {

@@ -38,8 +38,8 @@ y el mod calcula las estadísticas con las que OMORI, a nivel máximo, queda igu
 mod cuestan lo mismo se elija lo que se elija. Las cuentas, en [`docs/BALANCE.md`](docs/BALANCE.md).
 
 Entre jugadores, las cuatro «ultis» de OMORI (FINAL STRIKE, FRENZY, TERMINATE, MEMENTO MORI) valen lo mismo bien jugadas, y ninguna mata de una a
-quien tenía más del 70 % de su vida: lo deja en un 10 %, una vez cada 10 minutos. Las dos cosas se cambian en Config → «Ultis (contra jugadores)»
-(`config/omori-ultis-server.toml`).
+quien tenía más del 70 % de su vida (salvo a otro OMORI, que tiene su PLOT ARMOR): lo deja en un 10 %, una vez cada 10 minutos, y un corazón con alas se
+rompe encima de él y en su pantalla. Las dos cosas se cambian en Config → «Ultis (contra jugadores)» (`config/omori-ultis-server.toml`).
 
 ## Compilar y probar
 

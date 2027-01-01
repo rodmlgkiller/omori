@@ -1,9 +1,7 @@
 package com.omori.omorimod.network;
 
 import com.omori.omorimod.OmoriMod;
-import net.minecraft.network.RegistryFriendlyByteBuf;
-import net.minecraft.network.chat.Component;
-import net.minecraft.network.chat.ComponentSerialization;
+import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
@@ -15,16 +13,16 @@ import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
 import java.util.function.Consumer;
 
 /**
- * Server -> whoever sees {@code entityId} (message/OverheadText): a line ({@code text}) typed out over it; for
+ * Server -> whoever sees {@code entityId} (message/OverheadText): a line ({@code key}) typed out over it; for
  * {@code blinkTicks} its skin blinks, its colours turned inside out (client/SuccumbBlink).
  */
 @EventBusSubscriber(modid = OmoriMod.MOD_ID)
-public record OverheadTextPayload(int entityId, Component text, int blinkTicks) implements CustomPacketPayload {
+public record OverheadTextPayload(int entityId, String key, int blinkTicks) implements CustomPacketPayload {
 
     public static final Type<OverheadTextPayload> TYPE = new Type<>(ResourceLocation.fromNamespaceAndPath(OmoriMod.MOD_ID, "overhead_text"));
-    public static final StreamCodec<RegistryFriendlyByteBuf, OverheadTextPayload> STREAM_CODEC = StreamCodec.composite(
+    public static final StreamCodec<FriendlyByteBuf, OverheadTextPayload> STREAM_CODEC = StreamCodec.composite(
             ByteBufCodecs.VAR_INT, OverheadTextPayload::entityId,
-            ComponentSerialization.STREAM_CODEC, OverheadTextPayload::text,
+            ByteBufCodecs.STRING_UTF8, OverheadTextPayload::key,
             ByteBufCodecs.VAR_INT, OverheadTextPayload::blinkTicks,
             OverheadTextPayload::new);
 

@@ -1,7 +1,6 @@
 package com.omori.omorimod.battle;
 
 import com.omori.omorimod.OmoriMod;
-import com.omori.omorimod.followup.OneShotGuard;
 import com.omori.omorimod.juice.JuiceUtil;
 import com.omori.omorimod.message.OmoriMessages;
 import com.omori.omorimod.network.PlotArmorPayload;
@@ -119,10 +118,6 @@ public final class PlotArmor {
         if (fellOut(event.getSource())) {
             event.setNewDamage(0);
             OmoriDefeat.start(player);
-            return;
-        }
-        // (An ulti that is not to kill it, by the other players' rule: not this one's to keep it from.)
-        if (OneShotGuard.holds(player)) {
             return;
         }
         float health = player.getHealth(), damage = event.getNewDamage(), last = AsItComes.last(player);

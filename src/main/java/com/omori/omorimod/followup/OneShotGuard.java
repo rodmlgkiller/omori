@@ -2,12 +2,11 @@ package com.omori.omorimod.followup;
 
 import com.omori.omorimod.ModAttachments;
 import com.omori.omorimod.OmoriMod;
-import com.omori.omorimod.message.OmoriMessages;
-import com.omori.omorimod.message.OverheadText;
+import com.omori.omorimod.juice.JuiceUtil;
+import com.omori.omorimod.network.SparedPayload;
 import com.omori.omorimod.skill.OmoriDamageTypes;
 import com.omori.omorimod.sound.ModSounds;
 import com.omori.omorimod.stats.OmoriCombat;
-import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.entity.LivingEntity;
@@ -19,6 +18,7 @@ import net.neoforged.neoforge.event.entity.living.LivingFallEvent;
 import net.neoforged.neoforge.event.entity.living.LivingUseTotemEvent;
 import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 import net.neoforged.neoforge.event.server.ServerStoppedEvent;
+import net.neoforged.neoforge.network.PacketDistributor;
 
 import javax.annotation.Nullable;
 import java.util.HashMap;
@@ -36,17 +36,16 @@ import java.util.function.BooleanSupplier;
  * that hit ({@link #begins}) is not brought down by any of them. They go down to their tenth and stay there, whatever the rest
  * of it would take ({@link #onDamage}); what they are not let take meanwhile is kept, to know whether it would have killed them: if
  * it all comes to less than that, its last blow takes it (under a tenth too: it was not going to kill), and nothing is used
- * up. If it would have: they are spared, it is said ({@link #spare}), and for ten minutes of the world's time no ulti is kept from
+ * up. If it would have: they are spared, it is seen ({@link #spare}), and for ten minutes of the world's time no ulti is kept from
  * killing them again. A totem that saves them, from whatever it is, counts as much.
  * <p>
- * Any player, an OMORI too: its PLOT ARMOR (and a LUCKY TOKEN) is not used up on a blow that this one holds ({@link #holds}).
- * Not what is between an OMORI and the mod's own (OMORI?, STRANGER): those fights are as they were.
+ * Players who are no OMORI: another OMORI it does not protect (the user's, later: "el plot armor no debe proteger a otros omori"),
+ * which has its own PLOT ARMOR (battle/PlotArmor) as it has it from anything. Nor what is between an OMORI and the mod's own
+ * (OMORI?, STRANGER): those fights are as they were.
  */
 @EventBusSubscriber(modid = OmoriMod.MOD_ID)
 public final class OneShotGuard {
 
-    /** Said to whom it spares, and over them for everyone around. */
-    private static final String DID_NOT_SUCCUMB = "battle." + OmoriMod.MOD_ID + ".player_did_not_succumb";
     /**
      * TERMINATE's last cut throws its target up: coming down from that (so many blocks at the most, so many ticks after) is its
      * doing too, and takes nothing more from whom it is not to kill.
@@ -124,7 +123,7 @@ public final class OneShotGuard {
      */
     static void begins(ServerPlayer caster, LivingEntity target, boolean atLast) {
         GUARDED.remove(caster.getUUID());
-        if (!UltisConfig.guard() || !(target instanceof ServerPlayer player) || !Ultis.player(caster, player) || !ready(player)) {
+        if (!UltisConfig.guard() || !(target instanceof ServerPlayer player) || JuiceUtil.isOmori(player) || !Ultis.player(caster, player) || !ready(player)) {
             return;
         }
         boolean setOff = hit != null && hit.at == player.server.getTickCount() && hit.on.equals(player.getUUID()) && hit.by.equals(caster.getUUID());
@@ -154,8 +153,8 @@ public final class OneShotGuard {
         }
     }
 
-    /** Whether what is hurting that one right now is an ulti that is not to kill them: nothing else has to keep them from dying of it. */
-    public static boolean holds(LivingEntity target) {
+    /** Whether what is hurting that one right now is an ulti that is not to kill them. */
+    private static boolean holds(LivingEntity target) {
         return dealing != null && dealing.player == target && (dealing.spared || ready(dealing.player));
     }
 
@@ -192,14 +191,16 @@ public final class OneShotGuard {
         }
     }
 
-    /** It would have killed them: their tenth left, and it is said. */
+    /**
+     * It would have killed them: their tenth left. A heart with wings and a halo is seen to break over them by everyone around,
+     * and on their own screen (client/WingedHearts), OMORI's heartbeat with it (the user's, in place of a line that said so:
+     * "en vez de salir el mensaje de did not succumb saldra un corazon con alas y una aureola rompiendose").
+     */
     private static void spare(ServerPlayer player) {
         used(player);
         // (Lower already, by what was not this ulti's: back up to it.)
         player.setHealth(Math.max(player.getHealth(), tenth(player)));
-        Component line = Component.translatable(DID_NOT_SUCCUMB, player.getDisplayName());
-        OmoriMessages.show(player, line);
-        OverheadText.say(player, line);
+        PacketDistributor.sendToPlayersTrackingEntityAndSelf(player, new SparedPayload(player.getId()));
         player.level().playSound(null, player.getX(), player.getY(), player.getZ(), ModSounds.DEFEAT_HEARTBEAT.get(), SoundSource.PLAYERS, 1, 1);
     }
 

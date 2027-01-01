@@ -27,7 +27,7 @@ import net.minecraft.world.entity.player.Player;
  * heals. On anyone else (Minecraft's creatures, the mod's own) they are what they were.
  * <p>
  * As it comes; switched off ({@link UltisConfig}), on a player too they are what they are by their own rules. And however
- * hard, none of them kills at once a player who had most of their health: {@link OneShotGuard}.
+ * hard, none of them kills at once a player (no OMORI) who had most of their health: {@link OneShotGuard}.
  * <p>
  * Checked by the test "ultis" (src/testmod, UltiTests).
  */

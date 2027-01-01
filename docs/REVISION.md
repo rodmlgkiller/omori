@@ -4318,3 +4318,38 @@ Decided alone, to be confirmed:
 - The 10 minutes are the world's time (none while it is paused or shut), and go on through death and logging out.
 - TERMINATE ends by throwing whom it is done to: the fall of that (five blocks at the most) takes nothing from one it was not to kill.
 - It is said over them and in their box of messages, with PLOT ARMOR's heartbeat.
+
+## A heart with wings that breaks for whoever is not brought down at once; each basic cut its own way; the charms (2027-01-01)
+
+Asked: "el plot armor no debe proteger a otros omori, y al activarse en otros jugadores en vez de salir el mensaje de did not succumb saldra un
+corazon con alas y una aureola rompiendose haz el sprite de manera similar a los demas de efectos que aparecen en el mod cuando un jugador omori
+ve por ejemplo el effecto de vulnerable sobre otro jugador, a los jugadores a los que les salve esta mecanica tambien veran esa animacion en su
+pantalla, ademas otra cosa los ataques basicos de omori siempre siguen la misma animacion de efecto visual de corte sobre el objetivo, podrias
+hacer que tengan una variacion de angulo un poco de posicion y tamaño con su efecto visual y una variacion del pitch aleatoria de entre +20% y
+-20% mas grave o agudo, ademas no lo he comprobado pero vi que hiciste que los objetos curaran proporcionalmente a las stats de omori, eso esta
+correcto pero hiciste lo mismo con los efectos de los charms? si no porfavor hazlo".
+
+- `followup/OneShotGuard`: nothing to another OMORI, which has its own PLOT ARMOR (and a LUCKY TOKEN) against an ulti as against anything else.
+- The heart (`textures/effect/winged_heart.png`, drawn by `tools/WingedHeartArt.java`; `client/WingedHeart`: how it moves; `client/WingedHearts`: where
+  it is): of the family of the marks over heads, on the hearts' own grid, a red heart between two white wings under a gold halo. It pops up, beats
+  twice more with `defeat.heartbeat`, cracks, and at a second breaks: its halves, the wings, the halo in two, feathers and bits fall away; two
+  seconds in all. Over whom it is for, above the marks of their effects (and the numbers of what they lose above it), and with their head wherever
+  the ulti has it: thrown over in TERMINATE, lying in MEMENTO MORI (`client/DrawnOver#headMoved`); from right before them, where an ulti leaves its
+  OMORI, no bigger than from 2.6 blocks and brought down enough to stay in view; and, for that player, large in the middle of their own screen.
+  `network/SparedPayload`. The line "X did not succumb." is gone.
+- Each basic hit of OMORI's its own way (`stats/BasicCut`): up to 35 degrees flatter or steeper than it was, half of them to the left, up to 12 % of
+  the height of whom it is on to either side and 10 % up or down, up to 15 % bigger or smaller; never nearly the same as the one before it. The
+  same for everyone who sees it, and on the screen of whom it lands on. Its sound (its critical's and its miss's too) from 20 % deeper to 20 % sharper.
+- The charms: done already with OMORI's strength (2027-01-01, above): each point of HEART, JUICE, ATTACK and DEFENSE a CHARM or a knife gives is
+  worth what the tables there are say (`OmoriStats.Worth`), so that it adds the same share with any of them; SPEED, LUCK and HIT are shares as they
+  come, and what else a CHARM does (a share of its JUICE, twice what a SNACK gives, the last of its HEART...) too. Never said, and never
+  measured for every CHARM: now it is (charm_shares).
+- Tests: winged_heart (over another player and on one's own screen, moment by moment), basic_cuts, charm_shares; ultis.guard; and those of what was
+  touched: plot_armor, charm_effects, combat, knives.red_slash, happy (FRENZY's cuts, SPRINT), angry.stab, sad.stance, config_screen.
+
+Decided alone, to be confirmed:
+
+- "El plot armor" is the one-shot guard: an OMORI's own PLOT ARMOR still saves it from another's ulti, as from anything.
+- The heart over them is seen by everyone around, not by OMORIs only (as the line was); not over who is invisible.
+- It breaks with VULNERABLE's glass, a little deeper; PLOT ARMOR's heartbeat before that, as it was.
+- SPRINT's dash, CRIPPLING STAB, every other skill's cut and the GARDEN SHEARS' look and sound as they did: only the basic hits vary.

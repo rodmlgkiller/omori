@@ -288,6 +288,10 @@ public final class ModSounds {
 
     /** Server side: everyone near {@code entity} hears it. */
     public static void playAt(Entity entity, Holder<SoundEvent> sound) {
-        entity.level().playSound(null, entity.getX(), entity.getY(), entity.getZ(), sound, SoundSource.PLAYERS, 1, 1);
+        playAt(entity, sound, 1);
+    }
+
+    public static void playAt(Entity entity, Holder<SoundEvent> sound, float pitch) {
+        entity.level().playSound(null, entity.getX(), entity.getY(), entity.getZ(), sound, SoundSource.PLAYERS, 1, pitch);
     }
 }

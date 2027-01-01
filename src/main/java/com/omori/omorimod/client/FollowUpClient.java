@@ -931,6 +931,15 @@ public final class FollowUpClient {
         MOVED.add(entity.getId());
     }
 
+    /** client/DrawnOver: where the head of that one is as its motion has it (FollowUpMotion#head), or null: in none of it. */
+    @Nullable
+    static Vector3f head(LivingEntity entity, float partial) {
+        Act act = ACTS.isEmpty() ? null : ACTS.get(entity.getId());
+        float[] v = new float[CHANNELS];
+        float w = act == null ? 0 : act.sample(v);
+        return w <= 0 ? null : FollowUpMotion.head(v, w, standing(act, entity, partial) * w);
+    }
+
     @SubscribeEvent(priority = EventPriority.HIGHEST)
     public static void onRenderLivingPost(RenderLivingEvent.Post<?, ?> event) {
         if (MOVED.remove(event.getEntity().getId())) {

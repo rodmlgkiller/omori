@@ -121,7 +121,7 @@ public final class BleedingMarkers {
     /**
      * Where a heart over that one goes ({@code pose} at its feet, as it is drawn): over its head, clear of its HEART bar
      * (over OBSERVE's eye, where that is there too), turned to whoever looks, a little towards them, {@code aside} blocks
-     * to their right of its middle. This one's, and VULNERABLE's (client/VulnerableMarkers).
+     * to their right of its middle. This one's, VULNERABLE's (client/VulnerableMarkers), and the others'.
      */
     static void place(PoseStack pose, LivingEntity entity, float partialTick, float aside) {
         placeAt(pose, entity, partialTick, aside);
@@ -151,25 +151,45 @@ public final class BleedingMarkers {
     /**
      * How high over the top of that one's head what is drawn over it for this client's player reaches (blocks), or 0
      * (nothing is): OBSERVE's eye (client/ObservedMarkers), and the row of its effects' marks (this one's heart,
-     * VULNERABLE's, JUICE LEAK's drop, JUICE EXHAUSTION's heart), which is over that eye where it is there too. The numbers
+     * VULNERABLE's, JUICE LEAK's drop, JUICE EXHAUSTION's heart), which is over that eye where it is there too; and the heart
+     * with wings of a player just kept alive, over all that (client/WingedHearts). The numbers
      * of what it loses and gets begin over that (client/EntityOverlays; the user's: "haz que los props numericos (curacion
      * daño juice etc) aparezcan mas arriva si el jugador tiene effectos que se muestren encima de su cabeza como juice leak
      * o observed ya que si no se solapan en esos casos").
      */
     static float reach(LivingEntity entity) {
         boolean eye = ObservedMarkers.shown(entity);
-        if (shown(entity) || VulnerableMarkers.there(entity) || JuiceLeakMarkers.shown(entity) || JuiceExhaustionMarkers.shown(entity)) {
+        float winged = WingedHearts.reach(entity);
+        if (winged >= 0) {
+            return middle(entity) + winged;
+        }
+        if (row(entity)) {
             return (eye ? OVER_EYE : OVER_HEAD) + ROW_OVER;
         }
         return eye ? ObservedMarkers.TOP : 0;
     }
 
+    /** Whether any of the row of its effects' marks is over that one for this client's player. */
+    static boolean row(LivingEntity entity) {
+        return shown(entity) || VulnerableMarkers.there(entity) || JuiceLeakMarkers.shown(entity) || JuiceExhaustionMarkers.shown(entity);
+    }
+
+    /** How high over its head the middle of the row of marks is (blocks): over OBSERVE's eye, where that is there too. */
+    static float middle(LivingEntity entity) {
+        return ObservedMarkers.isObserved(entity.getId()) ? OVER_EYE : OVER_HEAD;
+    }
+
     private static void placeAt(PoseStack pose, LivingEntity entity, float partialTick, float aside) {
+        placeAt(pose, entity, partialTick, aside, middle(entity), Vec3.ZERO);
+    }
+
+    /** The same, {@code over} blocks over its head, and that {@code moved} so far from where it is as it stands (DrawnOver#headMoved). */
+    static void placeAt(PoseStack pose, LivingEntity entity, float partialTick, float aside, float over, Vec3 moved) {
         // (Over most: over its head. Over ABBI: over what of her is before one's eyes.)
         DrawnOver.Spot spot = DrawnOver.of(entity, partialTick, true);
-        float middle = ObservedMarkers.isObserved(entity.getId()) ? OVER_EYE : OVER_HEAD;
-        pose.translate(spot.from().x, spot.from().y + spot.top() + middle, spot.from().z);
-        Vec3 toCamera = Minecraft.getInstance().gameRenderer.getMainCamera().getPosition().subtract(entity.getPosition(partialTick).add(spot.from()));
+        Vec3 from = spot.from().add(moved);
+        pose.translate(from.x, from.y + spot.top() + over, from.z);
+        Vec3 toCamera = Minecraft.getInstance().gameRenderer.getMainCamera().getPosition().subtract(entity.getPosition(partialTick).add(from));
         pose.mulPose(Axis.YP.rotation((float) Mth.atan2(toCamera.x, toCamera.z)));
         pose.translate(aside, 0, (float) Math.min(BEFORE, Math.hypot(toCamera.x, toCamera.z) * 0.4));
     }

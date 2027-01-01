@@ -62,6 +62,23 @@ estadísticas y un jugador con ese equipo, los dos atacando en cuanto pueden. En
 (Con 320 peleas, lo que gana cada uno puede bailar unos cinco puntos y medio arriba o abajo por puro azar. La media de los cinco equipos es
 el 50,3 %.)
 
+### Los CHARMS y los cuchillos, igual de útiles
+
+Un CHARM da puntos, y con otras estadísticas un punto no vale lo mismo: +100 de HEART sería casi el doble de vida para un OMORI que tiene 102.
+Por eso cada punto de HEART, JUICE, ATTACK y DEFENSE que da un CHARM o un cuchillo vale lo que digan las estadísticas que haya: **el mismo CHARM da siempre la
+misma parte** de lo que OMORI tiene. El menú dice lo que da de verdad. A nivel 50, con el RED KNIFE:
+
+| CHARM | OMORI tal como viene | Igualado con un jugador de netherita | Lo que suma, en los dos |
+|---|---|---|---|
+| FLOWER CROWN | HEART +100, JUICE +25 | HEART +28, JUICE +25 | 28 % de su HEART, 10 % de su JUICE |
+| PRETTY BOW | HEART +50, ATK +10, DEF +3 | HEART +14, ATK +2,6, DEF +0,8 | 14 % de su HEART, 4,5 % de su golpe, 4 % de su DEFENSE |
+| OVEN MITTS | DEF +13, HEART +30 | DEF +3,5, HEART +8,5 | 16 % de su DEFENSE, 8 % de su HEART |
+| FINGER | ATK +10, DEF -5 | ATK +2,6, DEF -1,4 | 4,5 % de su golpe, -6 % de su DEFENSE |
+
+Lo demás ya es una parte de por sí y no cambia: SPEED, LUCK y HIT RATE, el 5 % de JUICE del CHEF'S HAT, el doble de las golosinas con las BREADPHONES,
+la vida que deja el LUCKY TOKEN, los CLAMS, la EXP y las emociones con que se empieza. Comprobado con los 78 CHARMS, a cinco niveles, con 0 y con 10 de
+ENERGY y con cuatro juegos de estadísticas (prueba `charm_shares`, `src/testmod/java/com/omori/omoritest/CharmShareTests.java`).
+
 ## 2. Los jefes y los enemigos, igual de difíciles con cualquier OMORI
 
 Cada enemigo del mod sigue pensado para **el nivel de OMORI que tenía**, y ese nivel no cambia aunque las estadísticas de OMORI se hagan más
@@ -197,9 +214,12 @@ minutos**, ni tampoco en los 10 minutos después de que lo salve un TÓTEM DE LA
 - El 70 % se mira justo antes de la ulti, y antes del cuchillazo que la empieza.
 - Cuenta la ulti entera: se queda en ese 10 % aunque aún le falten golpes. Cualquier otro golpe de después sí puede matarlo.
 - Si la ulti no lo iba a matar, quita lo que quita (aunque lo deje con menos de un 10 %) y la protección no se gasta.
-- Vale para cualquier jugador, también para otro OMORI: su PLOT ARMOR y su LUCKY TOKEN no se gastan en esa ulti. Un tótem en la mano, tampoco.
+- **No protege a otros OMORI**: ellos tienen su propio PLOT ARMOR (y su LUCKY TOKEN), y es lo único que los salva, también de una ulti.
+- Un tótem en la mano no se gasta en la ulti de la que salva esto.
 - Los 10 minutos son del tiempo del mundo, y siguen contando si muere o se desconecta.
-- Cuando salta, se lee «(su nombre) no sucumbió.» encima de él y en su cuadro de mensajes, y se oye un latido.
+- Cuando salta, aparece encima de él **un corazón con alas y una aureola**: late tres veces con el latido de PLOT ARMOR y al tercero **se rompe**, con
+  el sonido de cristal del VULNERABLE. Dura dos segundos, sigue a su cabeza aunque la ulti lo tenga en el suelo o por los aires, y lo ve todo el que lo
+  tenga delante. El jugador que se ha salvado lo ve igual, en grande, en mitad de su propia pantalla. No se lee nada.
 
 ### Las opciones
 
@@ -216,4 +236,7 @@ Las dos vienen **activadas**. Se cambian con un mundo abierto en Mods → OMORI 
 
 ![La lista de opciones y a quién protege](balance/3_ultis.png)
 
-Comprobado con la prueba `ultis` del mod de pruebas (`src/testmod/java/com/omori/omoritest/UltiTests.java`).
+![El corazón, momento a momento, y dentro del juego](balance/4_corazon.png)
+
+Comprobado con las pruebas `ultis` y `winged_heart` del mod de pruebas (`src/testmod/java/com/omori/omoritest/UltiTests.java` y
+`WingedHeartTests.java`).

@@ -69,6 +69,14 @@ final class UltiTests {
     private static boolean listening;
     /** What was last said over the one it is done to, as this client saw it (null: nothing since it began). */
     private static String saidOver;
+    /** The heart with wings over that one (client/WingedHearts): the last moment of it this client saw since it began (ms; -1: none). */
+    private static long winged;
+    /** Its pictures to be taken: their name (null: none), and how many have been. */
+    private static String wingedShots;
+    private static int wingedShot;
+    /** ...how long after the heart comes each of them is taken (ms); the most pixels of its own red any of them had, out of the HUD. */
+    private static final int[] WINGED_AT = {150, 330, 700, 1120, 1500};
+    private static int wingedReds;
     /** What each took, one use after another: "even final_strike 1000", as they were asked for; whether it brought its target down. */
     private record Use(float took, boolean died) {
     }
@@ -105,6 +113,12 @@ final class UltiTests {
             net.minecraft.network.chat.Component line = com.omori.omorimod.client.OverheadLines.lineForTests(fdTarget);
             if (line != null) {
                 saidOver = line.getString();
+            }
+            long since = com.omori.omorimod.client.WingedHearts.sinceForTests(fdTarget);
+            winged = Math.max(winged, since);
+            if (wingedShots != null && wingedShot < WINGED_AT.length && since >= WINGED_AT[wingedShot]) {
+                screenshot("omoritest_ultis_guard_" + wingedShots + "_" + ++wingedShot + ".png");
+                wingedReds = Math.max(wingedReds, WingedHeartTests.reds(Minecraft.getInstance(), 0.17, 0.08, 1, 0.86));
             }
         });
         NeoForge.EVENT_BUS.addListener((net.neoforged.neoforge.event.entity.living.LivingDeathEvent event) -> {
@@ -154,6 +168,9 @@ final class UltiTests {
             mc.player.setYRot(0);
             mc.player.setXRot(0);
             saidOver = null;
+            winged = -1;
+            wingedShot = 0;
+            wingedReds = 0;
         });
         serverCheck(3, "(" + what + ", " + emotion.toUpperCase(Locale.ROOT) + ": ready)", player -> {
             FD_HITS.clear();
@@ -306,23 +323,30 @@ final class UltiTests {
         });
     }
 
+    /** The pictures of the heart over the one it is done to, as it is done: five of them, of that name. */
+    private static void shoot(String what) {
+        step(1, () -> wingedShots = what.toLowerCase(Locale.ROOT).replace(' ', '_'));
+    }
+
     /**
      * Done to one it was not to kill at once (followup/OneShotGuard): left with a tenth of their 20, no less at any moment; its ten
-     * minutes begun; said over them.
+     * minutes begun; a heart with wings seen to break over them (client/WingedHearts), nothing said.
      */
-    private static void spared(Minecraft mc, String what, boolean shot) {
-        step(1, () -> {
-            LOGGER.info("[OMORITEST] GUARD;{};said over them: {}", what, saidOver);
-            check(what + ": said over whom it spared, for everyone to see", "Test1 did not succumb.".equals(saidOver));
-            if (shot) {
-                screenshot("omoritest_ultis_guard_" + what.toLowerCase(Locale.ROOT).replace(' ', '_') + ".png");
-            }
-        });
+    private static void spared(Minecraft mc, String what) {
         serverCheck(30, what + ": not killed by it, nor by the fall it ends in: left with a tenth, no less at any moment; its ten minutes begun", player -> {
             TestPlayer other = FollowUpDamageTests.fdWhom(player) instanceof TestPlayer test ? test : null;
             LOGGER.info("[OMORITEST] GUARD;{};{};least {};now {};used {} ticks ago", what, died ? "dead" : "alive", least, other == null ? null : other.getHealth(),
                     other == null ? null : OneShotGuard.usedForTests(other));
             return !died && Math.abs(least - 2) < 0.01 && other != null && other.getHealth() > 1.99F && OneShotGuard.usedForTests(other) >= 0 && !OneShotGuard.ready(other);
+        });
+        step(1, () -> {
+            LOGGER.info("[OMORITEST] GUARD;{};the heart over them, seen up to {} ms of it;said: {}", what, winged, saidOver);
+            check(what + ": a heart with wings seen to break over whom it spared; no line over them", winged >= com.omori.omorimod.client.WingedHeart.BREAKS && saidOver == null);
+            if (wingedShots != null) {
+                LOGGER.info("[OMORITEST] GUARD;{};{} pixels of its red at the most", what, wingedReds);
+                check("...in view of the OMORI who did it, wherever it has thrown them", wingedReds > 100);
+            }
+            wingedShots = null;
         });
     }
 
@@ -343,20 +367,25 @@ final class UltiTests {
         });
         serverUntil(40, "(written)", player -> com.omori.omorimod.stats.OmoriStatsConfig.changed());
         // Each of the four, played well, on one in netherite with all their health, whom it would bring down ("ultis.even").
+        shoot("FINAL STRIKE");
         finalStrike(mc, "guard", 20, true);
-        spared(mc, "FINAL STRIKE", true);
+        spared(mc, "FINAL STRIKE");
+        shoot("FRENZY");
         frenzy(mc, "guard", "manic", 20, 5);
-        spared(mc, "FRENZY", true);
+        spared(mc, "FRENZY");
+        shoot("TERMINATE");
         terminate(mc, "guard", "furious", 20, 5, other -> {
         });
-        spared(mc, "TERMINATE", true);
+        spared(mc, "TERMINATE");
+        shoot("MEMENTO MORI");
         memento(mc, "guard", "sad", 20);
-        spared(mc, "MEMENTO MORI", false);
+        spared(mc, "MEMENTO MORI");
         // Its ten minutes: not again within them; again after.
         terminate(mc, "guard", "furious", 20, 5, other -> OneShotGuard.usedForTests(other, 1200));
         serverCheck(1, "spared a minute ago: the next one kills", player -> died);
+        step(1, () -> check("...and no heart with wings", winged < 0));
         terminate(mc, "guard", "furious", 20, 5, other -> OneShotGuard.usedForTests(other, 12000));
-        spared(mc, "ten minutes after", false);
+        spared(mc, "ten minutes after");
         // More than seven tenths of their health: as it was before the knife hit that set it off.
         terminate(mc, "guard", "furious", 20, 5, other -> other.setHealth(14));
         serverCheck(1, "with seven tenths of their health and no more: it kills; its time not begun", player -> died);
@@ -368,7 +397,7 @@ final class UltiTests {
             }
             return first != null && 14.5F - first.took < 14;
         });
-        spared(mc, "with more than that before its knife hit", false);
+        spared(mc, "with more than that before its knife hit");
         // No armor on: what it throws them up for would hurt them as they come down.
         terminate(mc, "guard", "furious", 20, 5, other -> {
             for (net.minecraft.world.entity.EquipmentSlot slot : net.minecraft.world.entity.EquipmentSlot.values()) {
@@ -379,11 +408,11 @@ final class UltiTests {
             // (Its knife hit alone takes them half of their 20: no more of it than the wrath needs.)
             other.setHealth(20);
         });
-        spared(mc, "no armor", false);
+        spared(mc, "no armor");
         // A totem in their hand: not used up by what they are spared; used (it saves them), ten minutes of no guard.
         ItemStack totem = new ItemStack(Items.TOTEM_OF_UNDYING);
         terminate(mc, "guard", "furious", 20, 5, other -> other.setItemInHand(InteractionHand.OFF_HAND, totem.copy()));
-        spared(mc, "a totem in their hand", false);
+        spared(mc, "a totem in their hand");
         serverCheck(1, "...the totem still theirs", player -> FollowUpDamageTests.fdWhom(player) instanceof TestPlayer other && other.getOffhandItem().is(Items.TOTEM_OF_UNDYING));
         terminate(mc, "guard", "furious", 20, 5, other -> {
             other.setItemInHand(InteractionHand.OFF_HAND, totem.copy());
@@ -469,17 +498,26 @@ final class UltiTests {
             com.omori.omorimod.exp.OmoriExp.setTotalAndSync(omori[0], com.omori.omorimod.exp.OmoriLevels.totalFor(50));
             return true;
         });
-        serverCheck(10, "an OMORI: a tenth of its HEART left, its PLOT ARMOR not used; again within the ten minutes, its PLOT ARMOR", player -> {
+        // (The user's: "el plot armor no debe proteger a otros omori".)
+        int[] id = {0};
+        serverCheck(10, "another OMORI: not kept from it; its own PLOT ARMOR is what it has against it, and used up", player -> {
+            TestPlayer other = omori[0];
+            id[0] = other.getId();
+            float most = other.getMaxHealth();
+            other.setHealth(most);
+            boolean armor = PlotArmor.ready(other);
+            OneShotGuard.ultiForTests(player, other, false, most, most);
+            LOGGER.info("[OMORITEST] GUARD;an OMORI of {};{} left, PLOT ARMOR {} -> {};its guard used {}", most, other.getHealth(), armor, PlotArmor.ready(other), OneShotGuard.usedForTests(other));
+            return most > 50 && armor && !PlotArmor.ready(other) && Math.abs(other.getHealth() - com.omori.omorimod.stats.AsItComes.last(other)) < 1e-3
+                    && OneShotGuard.usedForTests(other) < 0 && OneShotGuard.ready(other);
+        });
+        step(6, () -> check("...no heart with wings over it", com.omori.omorimod.client.WingedHearts.sinceForTests(id[0]) < 0));
+        serverCheck(1, "...with no PLOT ARMOR left it is beaten by it", player -> {
             TestPlayer other = omori[0];
             float most = other.getMaxHealth();
             other.setHealth(most);
             OneShotGuard.ultiForTests(player, other, false, most, most);
-            float left = other.getHealth();
-            boolean armor = PlotArmor.ready(other);
-            other.setHealth(most);
-            OneShotGuard.ultiForTests(player, other, false, most, most);
-            LOGGER.info("[OMORITEST] GUARD;an OMORI of {};{} left, PLOT ARMOR {};again {} left, PLOT ARMOR {}", most, left, armor, other.getHealth(), PlotArmor.ready(other));
-            return most > 50 && Math.abs(left - most / 10) < 1e-2 && armor && !PlotArmor.ready(other) && other.getHealth() < left && other.isAlive();
+            return OneShotGuard.usedForTests(other) < 0 && (other.getHealth() <= com.omori.omorimod.stats.AsItComes.last(other) + 1e-3 || com.omori.omorimod.battle.OmoriDefeat.active(other));
         });
         commands(1, "testplayer remove");
 
@@ -498,7 +536,7 @@ final class UltiTests {
         });
         commands(1, "testplayer remove");
 
-        // As whom it spares sees it: a player of no class, in the middle of it.
+        // As whom it spares sees it: a player of no class (its pictures, moment by moment: WingedHeartTests).
         commands(1, "class @s none", "gamemode survival", "effect clear @s", ARENA);
         step(10, () -> mc.options.setCameraType(CameraType.FIRST_PERSON));
         serverCheck(5, "(this client's own player, no OMORI, all their health: an ulti that would kill them)", player -> {
@@ -510,11 +548,11 @@ final class UltiTests {
             LOGGER.info("[OMORITEST] GUARD;this client's own;{} of {} left", player.getHealth(), player.getMaxHealth());
             return player.getMaxHealth() == 20 && Math.abs(player.getHealth() - 2) < 1e-3;
         });
-        until(60, "...told so in the box of messages", () -> {
-            net.minecraft.network.chat.Component line = com.omori.omorimod.client.OmoriMessageBox.currentText();
-            return line != null && line.getString().equals(mc.player.getName().getString() + " did not succumb.");
-        });
-        step(30, () -> screenshot("omoritest_ultis_guard_own.png"));
+        int[] drawn = {0};
+        step(1, () -> drawn[0] = com.omori.omorimod.client.WingedHearts.drawnForTests()[1]);
+        until(60, "...a heart with wings breaks in the middle of their own screen", () -> com.omori.omorimod.client.WingedHearts.sinceForTests(mc.player.getId()) >= com.omori.omorimod.client.WingedHeart.BREAKS
+                && com.omori.omorimod.client.WingedHearts.drawnForTests()[1] > drawn[0]);
+        step(1, () -> check("...nothing said in the box of messages", com.omori.omorimod.client.OmoriMessageBox.currentText() == null));
         serverCheck(1, "(as it was)", player -> {
             OneShotGuard.usedForTests(player, -1);
             player.getFoodData().setFoodLevel(20);

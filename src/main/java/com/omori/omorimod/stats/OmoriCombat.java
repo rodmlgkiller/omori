@@ -138,7 +138,7 @@ public final class OmoriCombat {
             if (random.nextDouble() * 100 >= stats.hit()) {
                 event.setCanceled(true);
                 Popups.showAround(target, Popup.MISS, 0);
-                ModSounds.playAt(target, ModSounds.MISS);
+                ModSounds.playAt(target, ModSounds.MISS, BasicCut.pitch(attacker));
                 return;
             }
             if (event.getSource().getDirectEntity() == attacker) {
@@ -148,7 +148,7 @@ public final class OmoriCombat {
             critical = com.omori.omorimod.followup.SadFollowUps.stabs(attacker, target) || random.nextDouble() * 100 < stats.luck();
             if (critical) {
                 bonus = critBonus(attacker, target);
-                ModSounds.playAt(target, ModSounds.CRITICAL_HIT);
+                ModSounds.playAt(target, ModSounds.CRITICAL_HIT, BasicCut.pitch(attacker));
             }
         }
         double mocked = statMultipliers(source, target);
@@ -316,8 +316,8 @@ public final class OmoriCombat {
 
     /**
      * Every knife swing at a living entity shows OMORI's slash on it (to everyone watching, and over the screen of a
-     * player that is hit), and every swing of STRANGER's GARDEN SHEARS, whoever's, their cut. Hitting something that can't
-     * be hurt (invulnerable mob, creative player...) is a MISS.
+     * player that is hit), each its own way ({@link BasicCut}), and every swing of STRANGER's GARDEN SHEARS, whoever's, their
+     * cut. Hitting something that can't be hurt (invulnerable mob, creative player...) is a MISS.
      */
     @SubscribeEvent
     public static void onAttack(AttackEntityEvent event) {
@@ -330,14 +330,15 @@ public final class OmoriCombat {
         }
         // (Which knife it swings: the RED KNIFE's slash is red; the GARDEN SHEARS have their own cut, not a knife's. A stab of a
         // SAD OMORI's STABBING STANCE has its own cut, as it lands: followup/SadFollowUps.)
+        int which = BasicCut.swings(attacker);
         if (!com.omori.omorimod.followup.SadFollowUps.stabbing(attacker)) {
-            int cut = com.omori.omorimod.item.GardenShearsItem.heldBy(attacker)
-                    ? SlashPayload.SHEARS : com.omori.omorimod.item.KnifeRules.kind(attacker).ordinal();
-            PacketDistributor.sendToPlayersTrackingEntityAndSelf(target, new SlashPayload(target.getId(), cut));
+            PacketDistributor.sendToPlayersTrackingEntityAndSelf(target, com.omori.omorimod.item.GardenShearsItem.heldBy(attacker)
+                    ? new SlashPayload(target.getId(), SlashPayload.SHEARS)
+                    : new SlashPayload(target.getId(), com.omori.omorimod.item.KnifeRules.kind(attacker).ordinal(), which));
         }
         if (target.isInvulnerableTo(attacker.damageSources().playerAttack(attacker))) {
             Popups.showAround(target, Popup.MISS, 0);
-            ModSounds.playAt(target, ModSounds.MISS);
+            ModSounds.playAt(target, ModSounds.MISS, BasicCut.pitch(attacker));
         }
     }
 
@@ -367,7 +368,7 @@ public final class OmoriCombat {
         }
         if (shears || attacker != null && attacker != target && event.getSource().getDirectEntity() == attacker
                 && !event.getSource().is(OmoriDamageTypes.IS_SKILL)) {
-            ModSounds.playAt(target, ModSounds.KNIFE_HIT);
+            ModSounds.playAt(target, ModSounds.KNIFE_HIT, attacker == null ? 1 : BasicCut.pitch(attacker));
         }
         // A skill shakes the screen of the (non-omori) player it hurts, as OMORI's skills shake the battle.
         if (event.getSource().is(OmoriDamageTypes.IS_SKILL) && target instanceof ServerPlayer hurt && omoriPlayer(hurt) == null) {

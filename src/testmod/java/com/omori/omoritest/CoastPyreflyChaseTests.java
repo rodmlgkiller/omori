@@ -1021,6 +1021,9 @@ final class CoastPyreflyChaseTests {
         ConfigScreenTests.sectionsConfigScreen(mc);
         BalanceTests.sectionsBalance(mc);
         UltiTests.sectionsUltis(mc);
+        WingedHeartTests.sectionsWingedHeart(mc);
+        BasicCutTests.sectionsBasicCuts(mc);
+        CharmShareTests.sectionsCharmShares(mc);
         EvenTests.sectionsEven(mc);
         ForestEntryTests.sectionsForestEntry(mc);
         ByYourSideTests.sectionsByYourSide(mc);

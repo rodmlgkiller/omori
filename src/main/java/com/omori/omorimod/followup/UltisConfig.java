@@ -21,7 +21,8 @@ public final class UltisConfig {
                         "health; played badly, little. false: as they are by their own rules (TERMINATE by far the most, FRENZY the least).",
                         "Minecraft's creatures and the mod's own enemies and bosses: as they were, either way.")
                 .define("evenAgainstPlayers", true);
-        GUARD = builder.comment("true: an ulti that would kill a player who had most of their health leaves them a little of it instead.")
+        GUARD = builder.comment("true: an ulti that would kill a player who had most of their health leaves them a little of it instead.",
+                        "Not another OMORI: that one has its own PLOT ARMOR, as ever.")
                 .define("oneShotGuard", true);
         GUARD_FROM = builder.comment("Whom it keeps from dying: who had more than this % of their health before the ulti (and the knife hit that sets it off).")
                 .defineInRange("oneShotGuardFrom", 70, 0, 100);
