@@ -3605,6 +3605,19 @@ final class BlackSpaceFoesTests {
      */
     private static void strangersLast(Minecraft mc) {
         section("church_stranger_last");
+        // Its portrait (the user, 2027-01-01: "la portrait de stranger mientras esta hablando al final de la fase 2 no esta
+        // dañada como ocurre en la cinematica inicial de la fase 2"): whole till OMORI's STAB breaks its head, broken from then on.
+        step(1, () -> {
+            String its = "headspace.omori.story.stranger.";
+            java.util.function.Predicate<String> broken = key -> String.valueOf(com.omori.omorimod.client.MariFaces.other(Component.translatable(key)))
+                    .endsWith("stranger_broken.png");
+            List<String> lines = net.minecraft.locale.Language.getInstance().getLanguageData().keySet().stream()
+                    .filter(key -> key.startsWith(its)).sorted().toList();
+            List<String> wrong = lines.stream().filter(key -> broken.test(key) == key.substring(its.length()).matches("\\d+|church\\.\\d+|duel\\.hate")).toList();
+            long after = lines.stream().filter(broken).count();
+            check("its portrait broken in all it says once its head is (" + after + " lines), whole in all it says before (" + (lines.size() - after)
+                    + "); otherwise: " + wrong, wrong.isEmpty() && after >= 31 && lines.size() - after >= 24);
+        });
         onItsStage();
         var last = StrangerFight.last();
         float[] heart = new float[1];

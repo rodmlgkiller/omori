@@ -149,16 +149,18 @@ public final class MariFaces {
 
     /**
      * ...and after OMORI's STAB in its fight broke its right eye's side open (the user, 2026-12-28: "no solo en sprite si
-     * no que tambien en el modelo"): its face so (tools/stranger/BrokenArt), for its lines from then on.
+     * no que tambien en el modelo"): its face so (tools/stranger/BrokenArt), for all it says from then on: as its second
+     * phase begins, in its last stand and in what follows it (client/LastStandClient), and hung in the church.
      */
     private static final ResourceLocation STRANGER_BROKEN_FACE = OmoriSprites.rl("textures/blackspace/faces/stranger_broken.png");
-    private static final String STRANGER_BROKEN_LINES = STRANGER_LINES + "duel.broken.", STRANGER_HUNG_LINES = STRANGER_LINES + "hung.";
+    private static final java.util.List<String> STRANGER_BROKEN_LINES = java.util.List.of(STRANGER_LINES + "duel.broken.",
+            STRANGER_LINES + "duel.have_you", STRANGER_LINES + "last.", STRANGER_LINES + "hung.");
 
     /** The face someone else (not "Mari?") says this line with, or null. */
     @Nullable
     public static ResourceLocation other(Component text) {
         if (text.getContents() instanceof TranslatableContents t && t.getKey().startsWith(STRANGER_LINES)) {
-            return t.getKey().startsWith(STRANGER_BROKEN_LINES) || t.getKey().startsWith(STRANGER_HUNG_LINES) ? STRANGER_BROKEN_FACE : STRANGER_FACE;
+            return STRANGER_BROKEN_LINES.stream().anyMatch(t.getKey()::startsWith) ? STRANGER_BROKEN_FACE : STRANGER_FACE;
         }
         return text.getContents() instanceof TranslatableContents t ? OTHERS.get(t.getKey()) : null;
     }

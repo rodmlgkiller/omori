@@ -4159,3 +4159,13 @@ Decided alone, to be confirmed:
 
 Seen and left as it was: whoever taps a movement key while sat for less than it takes to get up (six ticks) is up for itself, but
 still sat for the server and for the others until it does move (`client/SitClient`).
+
+## STRANGER's portrait broken to the end of its fight (2027-01-01)
+
+The user: "la portrait de stranger mientras esta hablando al final de la fase 2 no esta dañada como ocurre en la cinematica inicial de la
+fase 2".
+
+- Its portrait is chosen by the line (`client/MariFaces`), and only those of the second phase's beginning and of the church had the broken
+  one. Now so do "I have you now", as its last stand has OMORI, and the eleven lines of what follows it: all it says once OMORI's STAB has
+  broken its head. What it says before that (BASIL's house, the church's door, "I hate you" in the third clash) has the whole one still.
+- Tests: church_stranger_last (every line of STRANGER's in the lang file has the one it should). Sheet: `docs/stranger/church_35_last_portrait.png`.
