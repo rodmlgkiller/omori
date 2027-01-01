@@ -1020,6 +1020,7 @@ final class CoastPyreflyChaseTests {
         StationTests.sectionsBridgeFog(mc);
         ConfigScreenTests.sectionsConfigScreen(mc);
         BalanceTests.sectionsBalance(mc);
+        UltiTests.sectionsUltis(mc);
         EvenTests.sectionsEven(mc);
         ForestEntryTests.sectionsForestEntry(mc);
         ByYourSideTests.sectionsByYourSide(mc);

@@ -285,6 +285,7 @@ public class FollowUpDamage {
         out.append("- OMORI de **nivel ").append(level).append("**, con el **SHINY KNIFE** (mantenido nuevo) y **sin CHARM**.\n");
         out.append("- Emociones **al máximo**: NEUTRAL (no tiene niveles), **MANIC**, **FURIOUS** y **MISERABLE**.\n");
         out.append("- Objetivo: un husk **sin armadura** (DEF 0) y **sin emoción** (ni ventaja ni desventaja emocional), con 1000 de HEART, curado a cada tick.\n");
+        out.append("- Contra **otro jugador**, FINAL STRIKE, FRENZY, TERMINATE y MEMENTO MORI valen otra cosa: [`BALANCE.md`](BALANCE.md), 3.\n");
         out.append("- Cada follow-up se usa varias veces. De cada golpe se apunta, con los eventos del propio juego: lo que la regla pide al juego (la **base**), ")
                 .append("lo que queda tras las reglas de combate de OMORI (HIT, LUCK, variación) y el HEART que quita de verdad.\n\n");
         out.append("## Las reglas de un golpe\n\n");

@@ -97,6 +97,16 @@ public final class ModAttachments {
                     .copyOnDeath()
                     .build());
 
+    /**
+     * omori:one_shot_guard, players only: when an ulti was last kept from killing them, or a totem saved them (the world's game
+     * time; -1: never; see followup/OneShotGuard). Kept on death.
+     */
+    public static final Supplier<AttachmentType<Long>> ONE_SHOT_GUARD = ATTACHMENTS.register("one_shot_guard",
+            () -> AttachmentType.builder(() -> -1L)
+                    .serialize(Codec.LONG, used -> used >= 0)
+                    .copyOnDeath()
+                    .build());
+
     /** omori:clams, players only: OMORI's money (see ClamsUtil). Kept on death. */
     public static final Supplier<AttachmentType<Integer>> CLAMS = ATTACHMENTS.register("clams",
             () -> AttachmentType.builder(() -> 0)

@@ -362,10 +362,12 @@ final class HappyTests {
             step(8, () -> {
                 Emotion feels = EmotionUtil.get(mc.player);
                 var has = com.omori.omorimod.followup.FollowUp.of(feels);
-                boolean happy = feels.family() == Emotion.HAPPY;
-                check(emotion.toUpperCase(java.util.Locale.ROOT) + ": " + (happy ? "the same three, in its own colours" : "ATTACK AGAIN, TRIP and FINAL STRIKE, as ever"),
+                boolean happy = feels.family() == Emotion.HAPPY, neutral = feels == Emotion.NEUTRAL;
+                check(emotion.toUpperCase(java.util.Locale.ROOT) + ": " + (happy ? "the same three, in its own colours" : neutral ? "ATTACK AGAIN, TRIP and FINAL STRIKE"
+                                : "three of its own, none of HAPPY's nor of NEUTRAL's"),
                         feels.id().equals(emotion) && (happy ? has[0] == sprint && has[1] == trickshot && has[2] == frenzy
-                                : has[0] == attackAgain && has[1] == trip && has[2] == finalStrike));
+                                : neutral ? has[0] == attackAgain && has[1] == trip && has[2] == finalStrike
+                                : java.util.Arrays.stream(has).noneMatch(java.util.Set.of(sprint, trickshot, frenzy, attackAgain, trip, finalStrike)::contains)));
                 screenshot("omoritest_happy_wheel_" + emotion + ".png");
             });
         }
@@ -1245,9 +1247,9 @@ final class HappyTests {
                 });
                 step(1, () -> screenshot(tag + "_down.png"));
                 serverCheck(1, "...down for the server too (nothing of its own to do until it has got up)", player -> com.omori.omorimod.followup.FollowUps.held((ServerPlayer) done[0]));
-                serverCheck(24, "all its cuts (seven knife hits' worth between them, each its share, dealt as FRENZY's own: never a MISS) and its last (three knife hits'"
-                        + " worth: three tenths of it all), which throws whom it cut about six blocks on from where it had driven it", player -> {
-                    double knife = player.getAttributeValue(Attributes.ATTACK_DAMAGE);
+                serverCheck(24, "all its cuts (on a player fourteen knife hits' worth in all, followup/Ultis; seven tenths of that between them, each its share, dealt as FRENZY's"
+                        + " own: never a MISS) and its last (the other three tenths), which throws whom it cut about six blocks on from where it had driven it", player -> {
+                    double knife = player.getAttributeValue(Attributes.ATTACK_DAMAGE), worth = com.omori.omorimod.followup.Ultis.FRENZY_WORTH;
                     int[] ended = com.omori.omorimod.followup.HappyFollowUps.lastFrenzyForTests(player);
                     double sum = 0, lastCut = HAPPY_DEALT.isEmpty() ? 0 : HAPPY_DEALT.get(HAPPY_DEALT.size() - 1)[0];
                     boolean own = true;
@@ -1262,7 +1264,7 @@ final class HappyTests {
                             EmotionUtil.get(player)));
                     // (Driven on some two blocks more as that cut is wound up, then thrown its six.)
                     return ended != null && ended[1] == 1 && ended[0] >= chord - 3 && HAPPY_DEALT.size() == ended[0] + 1 && own
-                            && Math.abs(sum / knife - 7.0 * ended[0] / chord) < 0.1 && Math.abs(lastCut / knife - 3) < 0.05 && thrown > 6 && thrown < 11.5
+                            && Math.abs(sum / knife - 0.7 * worth * ended[0] / chord) < 0.15 && Math.abs(lastCut / knife - 0.3 * worth) < 0.05 && thrown > 6 && thrown < 11.5
                             && player.getHealth() >= heart[1] && com.omori.omorimod.followup.HappyFollowUps.goingForTests(player) == null;
                 });
                 continue;

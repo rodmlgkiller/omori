@@ -816,11 +816,12 @@ public final class HappyFollowUps {
         going.happier = 0;
         going.until = now + (long) Math.ceil(FrenzyChart.ends()) + FrenzyChart.waits(FrenzyChart.chord(), ping(player)) + 2;
         // (All its cuts together against its armor once, each its share of what is left: as FINAL STRIKE's.)
-        going.cut = SkillEffects.afterArmorOf(player, target, AsItComes.hit(player, target) * CUTS_WORTH) / (FrenzyChart.count() - 1);
+        going.cut = Ultis.frenzy(player, target, false) / (FrenzyChart.count() - 1);
+        OneShotGuard.begins(player, target, false);
         // (All of it and its finish: STRANGER may cover itself before its cuts. It stays covered while they come (coming,
         // below), and no longer: not the whole time they could have taken, its marks missed.)
         StrangerFight.threatened(player, target, SkillEffects.expected(player, target, going.cut * (FrenzyChart.count() - 1)
-                + SkillEffects.afterArmorOf(player, target, AsItComes.hit(player, target) * FINISH_WORTH), OmoriDamageTypes.SKILL_FRENZY), 0);
+                + Ultis.frenzy(player, target, true), OmoriDamageTypes.SKILL_FRENZY), 0);
         reach(player, 1);
         player.resetAttackStrengthTicker();
         // (In its vines: nothing of it driven on, OMORI stays before them.)
@@ -947,7 +948,7 @@ public final class HappyFollowUps {
             last[0]++;
         }
         act(player, target, HappyActPayload.CUT, 0, index);
-        if (target.hurt(OmoriDamageTypes.source(player, OmoriDamageTypes.SKILL_FRENZY), going.cut)) {
+        if (OneShotGuard.blow(player, target, false, () -> target.hurt(OmoriDamageTypes.source(player, OmoriDamageTypes.SKILL_FRENZY), going.cut))) {
             float through = Math.min(1, FrenzyChart.marks().get(index).at() / FrenzyChart.TICKS);
             target.level().playSound(null, target.getX(), target.getY(), target.getZ(), ModSounds.KNIFE_HIT, SoundSource.PLAYERS, 0.75F, 0.9F + 0.5F * through);
         }
@@ -976,8 +977,8 @@ public final class HappyFollowUps {
             if (!SkillEffects.stillThere(target) || target.level() != player.level()) {
                 return;
             }
-            float worth = SkillEffects.afterArmorOf(player, target, AsItComes.hit(player, target) * FINISH_WORTH);
-            if (target.hurt(OmoriDamageTypes.source(player, OmoriDamageTypes.SKILL_FRENZY), worth)) {
+            float worth = Ultis.frenzy(player, target, true);
+            if (OneShotGuard.blow(player, target, true, () -> target.hurt(OmoriDamageTypes.source(player, OmoriDamageTypes.SKILL_FRENZY), worth))) {
                 ModSounds.playAt(target, ModSounds.KNIFE_HIT);
                 ModSounds.playAt(target, ModSounds.CRITICAL_HIT);
             }

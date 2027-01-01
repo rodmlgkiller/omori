@@ -604,7 +604,8 @@ public final class AngryFollowUps {
         going.target = target;
         going.letGo = false;
         going.carry = 0;
-        going.total = SkillEffects.afterArmorOf(player, target, AsItComes.hit(player, target) * TERMINATE_HARD * going.wrath);
+        going.total = SkillEffects.afterArmorOf(player, target, AsItComes.hit(player, target) * Ultis.terminateHard(player, target) * going.wrath);
+        OneShotGuard.begins(player, target, true);
         StrangerFight.threatened(player, target, SkillEffects.expected(player, target, going.total, OmoriDamageTypes.SKILL_FRENZY), EXEC_RIP);
         float[] last = LAST_END.get(player.getUUID());
         if (last != null) {
@@ -646,7 +647,7 @@ public final class AngryFollowUps {
         if (last != null) {
             last[2]++;
         }
-        target.hurt(OmoriDamageTypes.source(player, OmoriDamageTypes.SKILL_FRENZY), going.total * share);
+        OneShotGuard.blow(player, target, false, () -> target.hurt(OmoriDamageTypes.source(player, OmoriDamageTypes.SKILL_FRENZY), going.total * share));
         if (which == 0) {
             sound(target, "angry.pierce", 1, 1);
             sound(target, "angry.wound", 0.9F, 0.8F);
@@ -691,7 +692,8 @@ public final class AngryFollowUps {
             return;
         }
         going.ripping = true;
-        target.hurt(OmoriDamageTypes.source(player, OmoriDamageTypes.SKILL_FRENZY), going.total * (1 - FIRST_SHARE - TWISTS * TWIST_SHARE) + going.carry);
+        OneShotGuard.blow(player, target, true, () -> target.hurt(OmoriDamageTypes.source(player, OmoriDamageTypes.SKILL_FRENZY),
+                going.total * (1 - FIRST_SHARE - TWISTS * TWIST_SHARE) + going.carry));
         going.ripping = false;
         going.letGo = true;
         Vulnerable.over(player);

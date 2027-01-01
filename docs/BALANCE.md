@@ -1,4 +1,4 @@
-# Balance: la fuerza de OMORI y la dificultad de los enemigos
+# Balance: la fuerza de OMORI, la dificultad de los enemigos y las ultis
 
 Las tablas salen de `tools/BalanceTable.java` con lo que escriben en el registro las pruebas `balance` y `even` del mod de pruebas
 (`src/testmod/java/com/omori/omoritest/BalanceTests.java` y `EvenTests.java`). Para repetirlas:
@@ -155,3 +155,65 @@ follow-ups). Los enemigos que salen con varios niveles están con el más bajo y
 | ARAÑA BEBÉ | 48 | 13 | 2 / 9 | 2 / 12 | 1 / 16 | — | — |
 | ¿CONEJO ENDER? | 50 | 140 | 13 / 4 | 11 / 5 | 10 / 7 | — | — |
 | SOMETHING IN THE WATER | 50 | 538 | 47 / 3 | 43 / 4 | 39 / 6 | — | — |
+
+## 3. Las cuatro ultis contra otros jugadores
+
+Las «ultis» son los cuatro terceros follow-ups: FINAL STRIKE (NEUTRAL), FRENZY (HAPPY), TERMINATE (ANGRY) y MEMENTO MORI (SAD). Todo lo de
+esta sección vale **solo contra otros jugadores**: contra los jefes, los enemigos del mod y las criaturas de Minecraft valen lo de siempre
+([`FOLLOWUP_DAMAGE.md`](FOLLOWUP_DAMAGE.md)).
+
+### Por qué unas mataban de una y otras no
+
+1. **No valían lo mismo.** En golpes de cuchillo: FRENZY 10, FINAL STRIKE 12, MEMENTO MORI 15, y TERMINATE 9 por cada punto de su wrath: 18
+   con un ×2, 45 con un ×5. TERMINATE multiplica dos veces (el ×1,8 de FURIOUS y un minijuego sin tope).
+2. **La armadura de Minecraft agranda la diferencia**: cuanto más fuerte es un golpe, menos le quita. La de netherite para el 54 % de FRENZY
+   y el 42 % de FINAL STRIKE, y solo el 16 % (lo mínimo) de las otras dos.
+3. **FRENZY dura quince segundos**, y mientras tanto el otro se cura: de 5 a 9 de vida si ha comido bien.
+4. Con OMORI tal como viene no se notaba, porque las cuatro sobran para matar a un jugador. Se nota en cuanto se le iguala con uno (sección 1).
+
+### Las cuatro igual de fuertes
+
+Bien jugadas, las cuatro valen casi lo mismo, lo bastante para vencer a un jugador de netherite con toda su vida; mal jugadas, ninguna. Lo que
+le quitan a uno con armadura de netherite y Protección 4, medido en el juego (tiene 20 de vida), por un OMORI de nivel 50 igualado con él y con
+el RUSTY KNIFE:
+
+| Ulti | Antes | Ahora | Ahora, a uno con sus 20 de vida y sin el anti-oneshot |
+|---|---|---|---|
+| FINAL STRIKE, los cortes a tiempo | 14 | 24 | Lo mata |
+| FINAL STRIKE, ninguno a tiempo | sin medir | 5,5 | No |
+| FRENZY (MANIC), todas las teclas | 15 | 32 | Lo mata con el último corte, aunque se cure mientras tanto |
+| TERMINATE (FURIOUS), wrath ×1 | 12 | 2,4 | No |
+| TERMINATE (FURIOUS), wrath ×2 | 28 | 5,6 | No |
+| TERMINATE (FURIOUS), wrath ×5 | 77 | 25 | Lo mata |
+| MEMENTO MORI | 28 | 26 | Lo mata |
+
+Un ×5 de TERMINATE son unas diez líneas por el centro del corazón, unos seis segundos; un ×2, un par de segundos.
+
+### Anti-oneshot
+
+Un jugador con **más del 70 %** de su vida al que una ulti fuera a matar **se queda con un 10 %**. Después no vuelve a pasar **hasta dentro de 10
+minutos**, ni tampoco en los 10 minutos después de que lo salve un TÓTEM DE LA INMORTALIDAD.
+
+- El 70 % se mira justo antes de la ulti, y antes del cuchillazo que la empieza.
+- Cuenta la ulti entera: se queda en ese 10 % aunque aún le falten golpes. Cualquier otro golpe de después sí puede matarlo.
+- Si la ulti no lo iba a matar, quita lo que quita (aunque lo deje con menos de un 10 %) y la protección no se gasta.
+- Vale para cualquier jugador, también para otro OMORI: su PLOT ARMOR y su LUCKY TOKEN no se gastan en esa ulti. Un tótem en la mano, tampoco.
+- Los 10 minutos son del tiempo del mundo, y siguen contando si muere o se desconecta.
+- Cuando salta, se lee «(su nombre) no sucumbió.» encima de él y en su cuadro de mensajes, y se oye un latido.
+
+### Las opciones
+
+Las dos vienen **activadas**. Se cambian con un mundo abierto en Mods → OMORI → Config → **«Ultis (contra jugadores)»**, o en el archivo
+`config/omori-ultis-server.toml` (en un servidor, el suyo):
+
+| En el juego | En el archivo | De serie | Qué es |
+|---|---|---|---|
+| Las cuatro igual de fuertes | `evenAgainstPlayers` | sí | Si no, cada una vale contra un jugador lo que vale contra lo demás |
+| Anti-oneshot | `oneShotGuard` | sí | La protección de arriba |
+| Anti-oneshot: más del (%) | `oneShotGuardFrom` | 70 | La vida que hay que tener |
+| Anti-oneshot: deja (%) | `oneShotGuardLeaves` | 10 | La vida que queda |
+| Anti-oneshot: vuelve (min) | `oneShotGuardMinutes` | 10 | Los minutos hasta que vuelve a proteger |
+
+![La lista de opciones y a quién protege](balance/3_ultis.png)
+
+Comprobado con la prueba `ultis` del mod de pruebas (`src/testmod/java/com/omori/omoritest/UltiTests.java`).

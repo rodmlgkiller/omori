@@ -611,6 +611,7 @@ public final class MementoMori {
         going.letGo = false;
         going.carry = 0;
         going.total = SkillEffects.afterArmorOf(player, target, HARD * (AsItComes.hit(player, target) * OmoriCombat.CRIT_MULTIPLIER + OmoriCombat.critBonus(player, target)));
+        OneShotGuard.begins(player, target, true);
         // (STRANGER may cover itself before its stabs: stranger/StrangerCocoon.)
         StrangerFight.threatened(player, target, SkillEffects.expected(player, target, going.total, OmoriDamageTypes.SKILL_MEMENTO), EXEC_LAST);
         float[] last = LAST.get(player.getUUID());
@@ -654,7 +655,7 @@ public final class MementoMori {
         if (last != null) {
             last[2]++;
         }
-        target.hurt(OmoriDamageTypes.source(player, OmoriDamageTypes.SKILL_MEMENTO), going.total * share);
+        OneShotGuard.blow(player, target, false, () -> target.hurt(OmoriDamageTypes.source(player, OmoriDamageTypes.SKILL_MEMENTO), going.total * share));
         if (which == 0) {
             sound(target, "sad.cut", 1, 0.8F);
             ModSounds.playAt(target, ModSounds.KNIFE_HIT);
@@ -694,7 +695,8 @@ public final class MementoMori {
             return;
         }
         going.last = true;
-        target.hurt(OmoriDamageTypes.source(player, OmoriDamageTypes.SKILL_MEMENTO), going.total * (1 - CUT_SHARE - QUICK_STABS * QUICK_SHARE) + going.carry);
+        OneShotGuard.blow(player, target, true, () -> target.hurt(OmoriDamageTypes.source(player, OmoriDamageTypes.SKILL_MEMENTO),
+                going.total * (1 - CUT_SHARE - QUICK_STABS * QUICK_SHARE) + going.carry));
         going.last = false;
         going.letGo = true;
         Vulnerable.over(player);

@@ -9,6 +9,7 @@ Generado por `tools/FollowUpDamage.java` a partir de la prueba `fdmg` del mod de
 - OMORI de **nivel 30**, con el **SHINY KNIFE** (mantenido nuevo) y **sin CHARM**.
 - Emociones **al máximo**: NEUTRAL (no tiene niveles), **MANIC**, **FURIOUS** y **MISERABLE**.
 - Objetivo: un husk **sin armadura** (DEF 0) y **sin emoción** (ni ventaja ni desventaja emocional), con 1000 de HEART, curado a cada tick.
+- Contra **otro jugador**, FINAL STRIKE, FRENZY, TERMINATE y MEMENTO MORI valen otra cosa: [`BALANCE.md`](BALANCE.md), 3.
 - Cada follow-up se usa varias veces. De cada golpe se apunta, con los eventos del propio juego: lo que la regla pide al juego (la **base**), lo que queda tras las reglas de combate de OMORI (HIT, LUCK, variación) y el HEART que quita de verdad.
 
 ## Las reglas de un golpe

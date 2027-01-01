@@ -53,7 +53,8 @@ public final class CharmEffects {
     @SubscribeEvent(priority = EventPriority.LOWEST)
     public static void onDamage(LivingDamageEvent.Pre event) {
         LivingEntity entity = event.getEntity();
-        if (event.getSource().is(DamageTypeTags.BYPASSES_INVULNERABILITY) || !wears(entity, CharmEffect.SECOND_CHANCE)) {
+        if (event.getSource().is(DamageTypeTags.BYPASSES_INVULNERABILITY) || !wears(entity, CharmEffect.SECOND_CHANCE)
+                || com.omori.omorimod.followup.OneShotGuard.holds(entity)) {
             return;
         }
         float health = entity.getHealth(), last = com.omori.omorimod.stats.AsItComes.last(entity);

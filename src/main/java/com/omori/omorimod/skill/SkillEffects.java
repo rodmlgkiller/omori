@@ -530,22 +530,24 @@ public final class SkillEffects {
      * what the armor leaves of ATTACK x 3, 4, 5 or 6 by OMORI's emotion's stage, {@code times} as hard; the last one three
      * cuts' worth), and of that, {@code share}; its knife heard as it lands. {@code mistimed}: one its player did not time
      * (followup/StrikeTiming): never critical, its damage shown in grey (OmoriDamageTypes.SKILL_MISTIMED), its knife
-     * heard dull.
+     * heard dull. Whether it landed.
      */
-    public static void finalStrikeCut(ServerPlayer caster, LivingEntity target, int cut, float times, float share, boolean mistimed) {
+    public static boolean finalStrikeCut(ServerPlayer caster, LivingEntity target, int cut, float times, float share, boolean mistimed) {
         if (!stillThere(target) || !caster.isAlive() || caster.isRemoved()) {
-            return;
+            return false;
         }
         float weight = cut == FINAL_STRIKE_HIT_TICKS.length - 1 ? FINAL_STRIKE_LAST_CUT : 1;
         float total = AsItComes.hit(caster, target) * (3 + EmotionUtil.get(caster).tier()) * times;
         float damage = afterArmor(target, total, OmoriDamageTypes.source(caster, OmoriDamageTypes.SKILL)) / FINAL_STRIKE_HIT_TICKS.length * weight * share;
-        if (target.hurt(OmoriDamageTypes.source(caster, mistimed ? OmoriDamageTypes.SKILL_MISTIMED : OmoriDamageTypes.SKILL_ARMOR_APPLIED), damage)) {
-            if (mistimed) {
-                target.level().playSound(null, target.getX(), target.getY(), target.getZ(), ModSounds.KNIFE_HIT, net.minecraft.sounds.SoundSource.PLAYERS, 0.45F, 0.7F);
-            } else {
-                ModSounds.playAt(target, ModSounds.KNIFE_HIT);
-            }
+        if (!target.hurt(OmoriDamageTypes.source(caster, mistimed ? OmoriDamageTypes.SKILL_MISTIMED : OmoriDamageTypes.SKILL_ARMOR_APPLIED), damage)) {
+            return false;
         }
+        if (mistimed) {
+            target.level().playSound(null, target.getX(), target.getY(), target.getZ(), ModSounds.KNIFE_HIT, net.minecraft.sounds.SoundSource.PLAYERS, 0.45F, 0.7F);
+        } else {
+            ModSounds.playAt(target, ModSounds.KNIFE_HIT);
+        }
+        return true;
     }
 
     /**

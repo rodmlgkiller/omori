@@ -142,7 +142,7 @@ final class ConfigScreenTests {
                 }
             });
             LOGGER.info("[OMORITEST] {} config files, {} entries, missing {}", configs().size(), count[0], missing);
-            check("every config entry has its names and its tooltip", configs().size() == 10 && count[0] > 90 && missing.isEmpty());
+            check("every config entry has its names and its tooltip", configs().size() == 11 && count[0] > 95 && missing.isEmpty());
         });
         language(mc, "es_es");
         step(5, () -> check("the mod's Config button has its screen", openConfig(mc)));
@@ -173,6 +173,17 @@ final class ConfigScreenTests {
         step(10, () -> screenshot("omoritest_config_6_dark.png"));
         step(1, () -> mc.screen.onClose());
         step(2, () -> mc.screen.onClose());
+        // OMORI's ultis on other players: both settings there, on as they come; one switched off there and back on.
+        step(2, () -> check("...the ultis", press("Ultis (contra jugadores)")));
+        step(5, () -> check("(both on, as they come)", com.omori.omorimod.followup.UltisConfig.even() && com.omori.omorimod.followup.UltisConfig.guard()));
+        step(5, () -> screenshot("omoritest_config_8_ultis.png"));
+        step(1, () -> check("\"Anti-oneshot\" switched off", pressAfter("Anti-oneshot")));
+        step(2, () -> mc.screen.onClose());
+        step(5, () -> check("...off in the game, the other still on", !com.omori.omorimod.followup.UltisConfig.guard() && com.omori.omorimod.followup.UltisConfig.even()));
+        step(1, () -> {
+            com.omori.omorimod.followup.UltisConfig.setForTests(true, true);
+            com.omori.omorimod.followup.UltisConfig.SPEC.save();
+        });
         // A value changed there: saved to its file, and what the game reads.
         step(2, () -> check("...OMORI's name", press("Nombre de OMORI")));
         step(5, () -> check("...its section", pressAfter("Nombre")));

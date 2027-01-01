@@ -4283,3 +4283,38 @@ Decided alone, to be confirmed:
 - SOMETHING kept its own 143 of HEART and of DEFENSE ("el mismo no escala"): the same with any tables, as everything else now.
 - What the config has of armor, emotions and BLEEDING (omori-server.toml) still changes the mod's fights too: those are rules of everyone's,
   not OMORI's stats.
+
+## The four ultis on other players; nobody brought down at once by one (2027-01-01)
+
+Asked, after "perfecto gran trabajo esta muy bien hecho": "ahora podrias hacer un repaso de balanceo a las ultis de omori por ejemplo
+normalmente lo que consigo con el followup 3 de angry es un multiplier de x5 de daño y uno de x2 que se consigue un segundo despues de iniciar
+el minijuego es suficiente para oneshotear un jugador full equipamiento maxeado, sin embargo la skill 3 de happy no llega a matar a un
+jugador ni siquiera al acertar el minijuego al maximo, lo mismo con la skill neutral, y la skill de sad tambien oneshotea, podrias decirme
+cual es la causa de porque esto es asi". Told why, and that the four could be worth the same on other players: "si haz que sea una
+configuracion activa de base, y tambien haz que haya una opcion para evitar anti oneshots, si un jugador esta por encima de 70% de vida se
+quedara a un 10% al recibir una ulti que lo oneshotease, esto se desactiva durante 10 minutos despues de activarse o despues de que el
+jugado use un totem, estara activado tambien por defecto".
+
+Why it was so, what each takes before and after, and the settings: `docs/BALANCE.md`, 3.
+
+- `followup/Ultis`: what the third follow-ups are worth on another player. FINAL STRIKE 4 times the skill's (2.85 on anyone else), TERMINATE
+  1.7 hits a point of its wrath (5), FRENZY 14 hits, its armor once on the whole of it (7 and 3, each after its armor); MEMENTO MORI as it was.
+  Against Minecraft's creatures, the mod's enemies and bosses, STRANGER and OMORI? nothing has changed.
+- `followup/OneShotGuard`: whoever has more than 70 % of their health before an ulti is not brought down by it, if it would: 10 % left. Not
+  again for 10 minutes, nor in the 10 minutes after a totem saves them (`omori:one_shot_guard`, kept on death).
+- `config/omori-ultis-server.toml` (`followup/UltisConfig`; in the game, "Ultis (contra jugadores)"): both on as they come, and the three
+  numbers.
+- The lines over whoever is not OMORI (`message/OverheadText`) can now be any line, a name in it too: "X did not succumb."
+- Tests: ultis (.even, .comes: what each takes and whether it kills; .guard: the rest), config_screen; and those of what was touched: happy
+  (FRENZY), angry (TERMINATE), memento, followups.final_strike, fdmg, and plot armor's, the charms' and KITE KID's lines.
+
+Decided alone, to be confirmed:
+
+- The 70 % is looked at before the knife hit that sets the ulti off, and the ulti is the whole of it: they stay at 10 % whatever blows are left.
+  Any other hit after it can finish them.
+- An ulti that was not going to kill takes what it takes, under 10 % too, and nothing is used up.
+- Any player, an OMORI too: its PLOT ARMOR and its LUCKY TOKEN are not used up by that ulti, nor is a totem in their hand.
+- Any totem that saves them counts, whatever it saves them from.
+- The 10 minutes are the world's time (none while it is paused or shut), and go on through death and logging out.
+- TERMINATE ends by throwing whom it is done to: the fall of that (five blocks at the most) takes nothing from one it was not to kill.
+- It is said over them and in their box of messages, with PLOT ARMOR's heartbeat.

@@ -731,7 +731,8 @@ public final class FollowUps {
     private static void finalStrike(ServerPlayer caster, LivingEntity target) {
         int last = SkillEffects.finalStrikeLastCut();
         Running running = begin(caster, target, FollowUp.FINAL_STRIKE, FollowUpActPayload.FINAL_STRIKE, last + FINAL_STRIKE_AFTER);
-        StrangerFight.threatened(caster, target, SkillEffects.expectedFinalStrike(caster, target, FINAL_STRIKE_TIMES), last);
+        OneShotGuard.begins(caster, target, false);
+        StrangerFight.threatened(caster, target, SkillEffects.expectedFinalStrike(caster, target, Ultis.finalStrikeTimes(caster, target)), last);
 
         // (The knife hit that set it off and all its cuts: one hit to VULNERABLE, over with the last of them: cutFalls.)
         Vulnerable.oneUse(caster, last + FINAL_STRIKE_AFTER);
@@ -812,19 +813,21 @@ public final class FollowUps {
         LivingEntity target = running.target;
         for (int i = 0; i <= cut; i++) {
             if (timed.dealt[i] == 0) {
-                boolean hit = i < StrikeTiming.FREE || timed.said[i] == StrikeTiming.HIT;
+                int falls = i;
+                boolean hit = i < StrikeTiming.FREE || timed.said[i] == StrikeTiming.HIT, last = i == timed.cuts.length - 1;
                 timed.dealt[i] = hit ? 1 : 2;
                 // (Its last, falling on one thrown by it already, its click a little after its moment or waited for: that throw
                 // is all that moves it. This hit does not knock it on (onKnockBack), so there is nothing new to tell anyone of
                 // how it moves either: a player in the air, moved by its own client, is not set back to what is reckoned here.)
                 boolean told = target.hurtMarked;
                 running.late = running.letGo;
-                SkillEffects.finalStrikeCut(caster, target, i, FINAL_STRIKE_TIMES, hit ? StrikeTiming.TIMED : StrikeTiming.MISTIMED, !hit);
+                OneShotGuard.blow(caster, target, last, () -> SkillEffects.finalStrikeCut(caster, target, falls, Ultis.finalStrikeTimes(caster, target),
+                        hit ? StrikeTiming.TIMED : StrikeTiming.MISTIMED, !hit));
                 if (running.late) {
                     target.hurtMarked = told;
                     running.late = false;
                 }
-                if (i == timed.cuts.length - 1) {
+                if (last) {
                     Vulnerable.over(caster);
                 }
             }

@@ -65,9 +65,9 @@ public final class OmoriCombat {
      */
     private static final java.util.Map<LivingEntity, Float> SHOWN_AS = new WeakHashMap<>();
 
-    /** The damage being dealt to that one right now is to be shown as that much. */
+    /** The damage being dealt to that one right now is to be shown as that much (said by more than one: the most of them). */
     public static void showAs(LivingEntity target, float amount) {
-        SHOWN_AS.put(target, amount);
+        SHOWN_AS.merge(target, amount, Math::max);
     }
 
     /** ...or as nothing: none of it is to be taken (stranger/StrangerCocoon). */
@@ -283,6 +283,12 @@ public final class OmoriCombat {
      */
     @SubscribeEvent(priority = EventPriority.LOWEST)
     public static void onDamagePre(LivingDamageEvent.Pre event) {
+        felt(event);
+        // (And that done with, what is left of it: an ulti's on a player it is not to kill at once.)
+        com.omori.omorimod.followup.OneShotGuard.onDamage(event);
+    }
+
+    private static void felt(LivingDamageEvent.Pre event) {
         LivingEntity entity = event.getEntity();
         if (entity.level().isClientSide() || event.getNewDamage() <= 0 || event.getSource().is(OmoriDamageTypes.EXACT)) {
             return;
