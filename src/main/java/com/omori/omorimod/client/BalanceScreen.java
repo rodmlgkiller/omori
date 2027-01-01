@@ -1,10 +1,13 @@
 package com.omori.omorimod.client;
 
 import com.omori.omorimod.OmoriMod;
+import com.omori.omorimod.balance.Armory;
 import com.omori.omorimod.balance.Balance;
 import com.omori.omorimod.balance.BalanceConfig;
 import com.omori.omorimod.balance.BalanceRules;
+import com.omori.omorimod.balance.Gear;
 import com.omori.omorimod.balance.Loadout;
+import com.omori.omorimod.balance.Worn;
 import com.omori.omorimod.item.KnifeKind;
 import com.omori.omorimod.sound.ModSounds;
 import com.omori.omorimod.stats.OmoriStats;
@@ -12,12 +15,9 @@ import net.minecraft.Util;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.Screen;
-import net.minecraft.client.resources.sounds.SimpleSoundInstance;
-import net.minecraft.core.Holder;
+import net.minecraft.client.server.IntegratedServer;
 import net.minecraft.network.chat.Component;
-import net.minecraft.sounds.SoundEvent;
-import net.minecraft.util.FormattedCharSequence;
-import net.minecraft.world.entity.player.Player;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -28,6 +28,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.concurrent.CompletableFuture;
+import java.util.function.BiFunction;
 import java.util.function.IntConsumer;
 import java.util.function.Supplier;
 
@@ -38,44 +39,44 @@ import java.util.function.Supplier;
  * fight; on the right what the tables there are now come to beside what is recommended for that, each time anything is
  * changed; below, what the thing pointed at is, and what can be done: have the recommended ones written, have OMORI's
  * own back, take what the player wears.
+ * Its weapon and armor are of any mod: Z or a click on one of them opens the list of all there are (GearPickScreen); what
+ * they come to is told, and can be written by hand where they do not say it themselves (GearNumbersScreen).
  * In the style of OMORI's menu: up and down with the arrows (or W, S), left and right (A, D) change, Z presses, X leaves.
  * Leaving changes nothing of what is used. (With no world open they are written as one opens; on a server of someone
  * else's only whoever runs it can: /omoribalance.)
  */
-public class BalanceScreen extends Screen {
+public class BalanceScreen extends CanvasScreen {
 
     private static final String KEY = "balance." + OmoriMod.MOD_ID + ".";
-    private static final int W = 640, H = 480, WHITE = 0xFFFFFFFF, GREY = 0xFF8C8C8C, YELLOW = 0xFFFFE65C;
     /** The list's window, its rows; the report's; what is told of it; the buttons. */
-    private static final int LIST_X = 10, TOP = 47, LIST_W = 300, ROW = 22, PANELS_H = 302, REPORT_X = 316, REPORT_W = 314,
+    private static final int LIST_X = 10, TOP = 47, LIST_W = 300, ROW = 21, PANELS_H = 302, REPORT_X = 316, REPORT_W = 314,
             ABOUT_Y = 354, ABOUT_H = 62, BUTTONS_Y = 421, BUTTONS_H = 48;
     private static final int[] BUTTONS_X = {10, 222, 400, 544}, BUTTONS_W = {206, 172, 138, 86};
     private static final int LABEL_X = LIST_X + 38, VALUE_X = LIST_X + LIST_W - 26;
-    private static final float TEXT = 1.25F;
-    /** From one line of a longer text to the next. */
-    private static final int LEADING = 12;
     /** What an enchantment goes up to here (a command's: as far as it is). */
     private static final int ENCHANTMENT = 10;
     /** The levels told of, each with one of the knives in their order. */
     private static final int[] LEVELS = {1, 10, 25, 40, 50};
 
-    /** A row of the list: its name, what it has now, how it is changed (by so many steps), the thing it is if it is one. */
-    private record Row(String name, Supplier<Component> value, IntConsumer change, @Nullable Supplier<Item> item) {
+    /** A row of the list: its name, what it has now, how it is changed (by so many steps), the thing it is if it is one, what it opens if it does. */
+    private record Row(String name, Supplier<Component> value, @Nullable IntConsumer change, @Nullable Supplier<Item> item, @Nullable Runnable opens) {
+
+        Row(String name, Supplier<Component> value, IntConsumer change) {
+            this(name, value, change, null, null);
+        }
     }
 
     /** What is told on the right: the tables there are, those recommended, how many of 100 fights each wins, how many such players each is worth. */
     private record Report(Balance.Tables now, Balance.Reckoned recommended, double wins, double worth, double recommendedWorth) {
     }
 
-    private final Screen parent;
     private final List<Row> rows = new ArrayList<>();
-    private final List<Loadout.Armor> armors = Loadout.armors();
-    private final List<Item> weapons = Loadout.weapons();
-    private final List<List<Item>> pieces = List.of(Loadout.pieces(0), Loadout.pieces(1), Loadout.pieces(2), Loadout.pieces(3));
+    private final Armory armory = Armory.look();
     private Loadout loadout = BalanceConfig.loadout();
     private BalanceConfig.Counted counted = BalanceConfig.counted();
+    /** What the loadout comes to. */
+    private Gear gear = loadout.gear();
     private int selected;
-    private float scale = 1, originX, originY;
     /** The report shown, and the one being reckoned (its number: an older one is not wanted any more). */
     @Nullable
     private Report report;
@@ -85,42 +86,64 @@ public class BalanceScreen extends Screen {
     private Component done;
 
     public BalanceScreen(Screen parent) {
-        super(Component.translatable(KEY + "title"));
-        this.parent = parent;
-        rows.add(new Row("armor", this::armor, step -> {
-            int now = armors.stream().map(Loadout.Armor::pieces).toList().indexOf(loadout.armor());
-            loadout = loadout.withArmor(armors.get(Math.floorMod(now + step + (now < 0 && step < 0 ? 1 : 0), armors.size())).pieces());
-        }, null));
-        rows.add(new Row("weapon", () -> name(loadout.weapon(), "weapon"), step -> loadout = loadout.withWeapon(next(weapons, loadout.weapon(), step)), () -> loadout.weapon()));
+        super(Component.translatable(KEY + "title"), parent);
+        rows.add(gear("armor", this::armor, armory.armors(), () -> loadout.armor(), (gear, armor) -> gear.withArmor(armor.items()), null));
+        rows.add(gear("weapon", () -> name(loadout.weapon(), "weapon"), armory.weapons(), () -> List.of(loadout.weapon()),
+                (gear, weapon) -> gear.withWeapon(weapon.item()), () -> loadout.weapon()));
         rows.add(new Row("sharpness", () -> level(loadout.sharpness()), step -> loadout = loadout.withSharpness(
-                Math.clamp(loadout.sharpness() + step, 0, Math.max(ENCHANTMENT, loadout.sharpness()))), null));
+                Math.clamp(loadout.sharpness() + step, 0, Math.max(ENCHANTMENT, loadout.sharpness())))));
         String[] names = {"helmet", "chestplate", "leggings", "boots"};
         for (int i = 0; i < names.length; i++) {
             int piece = i;
-            rows.add(new Row(names[i], () -> name(loadout.armor().get(piece), names[piece]),
-                    step -> loadout = loadout.withPiece(piece, next(pieces.get(piece), loadout.armor().get(piece), step)), () -> loadout.armor().get(piece)));
+            rows.add(gear(names[i], () -> name(loadout.armor().get(piece), names[piece]), armory.pieces().get(piece), () -> List.of(loadout.armor().get(piece)),
+                    (gear, worn) -> gear.withPiece(piece, worn.item()), () -> loadout.armor().get(piece)));
         }
         rows.add(new Row("protection", this::protection, step -> {
             int most = loadout.protection().stream().mapToInt(level -> level).max().orElse(0);
             loadout = loadout.withProtection(Math.clamp(most + step, 0, Math.max(ENCHANTMENT, most)));
-        }, null));
+        }));
+        rows.add(new Row("numbers", () -> Component.translatable(KEY + "numbers." + (loadout.byHand().isEmpty() ? "as_said" : "by_hand")), null, null,
+                () -> minecraft.setScreen(new GearNumbersScreen(this, loadout, this::chosen))));
         rows.add(new Row("power", () -> Component.literal(counted.power() + "%"), step -> counted = new BalanceConfig.Counted(power(step),
-                counted.skills(), counted.regeneration(), counted.plotArmor(), counted.criticals()), null));
+                counted.skills(), counted.regeneration(), counted.plotArmor(), counted.criticals())));
         rows.add(new Row("skills", () -> yes(counted.skills()), step -> counted = new BalanceConfig.Counted(counted.power(),
-                !counted.skills(), counted.regeneration(), counted.plotArmor(), counted.criticals()), null));
+                !counted.skills(), counted.regeneration(), counted.plotArmor(), counted.criticals())));
         rows.add(new Row("regeneration", () -> yes(counted.regeneration()), step -> counted = new BalanceConfig.Counted(counted.power(),
-                counted.skills(), !counted.regeneration(), counted.plotArmor(), counted.criticals()), null));
+                counted.skills(), !counted.regeneration(), counted.plotArmor(), counted.criticals())));
         rows.add(new Row("plot_armor", () -> yes(counted.plotArmor()), step -> counted = new BalanceConfig.Counted(counted.power(),
-                counted.skills(), counted.regeneration(), !counted.plotArmor(), counted.criticals()), null));
+                counted.skills(), counted.regeneration(), !counted.plotArmor(), counted.criticals())));
         rows.add(new Row("criticals", () -> yes(counted.criticals()), step -> counted = new BalanceConfig.Counted(counted.power(),
-                counted.skills(), counted.regeneration(), counted.plotArmor(), !counted.criticals()), null));
+                counted.skills(), counted.regeneration(), counted.plotArmor(), !counted.criticals())));
         reckon();
     }
 
     // ---------------------------------------------------------------- what there is to choose
 
-    private static Item next(List<Item> items, Item now, int step) {
-        return items.get(Math.floorMod(Math.max(0, items.indexOf(now)) + step, items.size()));
+    /** A row of its weapon or its armor: one after another with left and right, or chosen among {@code all} there are. */
+    private Row gear(String name, Supplier<Component> value, List<Armory.Choice> all, Supplier<List<Item>> now, BiFunction<Loadout, Armory.Choice, Loadout> with,
+                     @Nullable Supplier<Item> item) {
+        List<Armory.Choice> arms = Armory.arms(all);
+        return new Row(name, value, step -> {
+            int at = arms.stream().map(Armory.Choice::items).toList().indexOf(now.get());
+            loadout = with.apply(loadout, arms.get(Math.floorMod(at + step + (at < 0 && step < 0 ? 1 : 0), arms.size())));
+        }, item, () -> minecraft.setScreen(new GearPickScreen(this, name, all, now.get(), with, choice -> {
+            // (A gun, a staff: what it does is to be written, there, and no Sharpness of the sword before it is on it.)
+            boolean untold = name.equals("weapon") && choice.kind() == Armory.Kind.UNTOLD;
+            if (!choice.items().equals(now.get())) {
+                Loadout having = with.apply(loadout, choice);
+                chosen(untold ? having.withSharpness(0) : having);
+            }
+            if (untold && !loadout.byHand().containsKey(Gear.Stat.DAMAGE)) {
+                pointAt("numbers");
+                done = Component.translatable(KEY + "done.untold");
+            }
+        })));
+    }
+
+    private void chosen(Loadout loadout) {
+        this.loadout = loadout;
+        done = null;
+        reckon();
     }
 
     /** By tens up to 200 %, by fifties past it. */
@@ -139,13 +162,12 @@ public class BalanceScreen extends Screen {
     }
 
     private static Component name(Item item, String none) {
-        return item == Items.AIR ? Component.translatable(KEY + "none." + none) : OmoriWindows.caps(item.getDescription());
+        return item == Items.AIR ? Component.translatable(KEY + "none." + none) : GearWords.capitals(GearWords.name(item));
     }
 
     private Component armor() {
-        return armors.stream().filter(armor -> armor.pieces().equals(loadout.armor())).findFirst().map(armor -> (Component) Component.translatableWithFallback(
-                        KEY + "armor." + armor.material().toString().replace(':', '.'), armor.material().getPath().replace('_', ' ').toUpperCase(Locale.ROOT)))
-                .orElseGet(() -> Component.translatable(KEY + "armor.mixed"));
+        Armory.Choice armor = armory.armor(loadout.armor());
+        return armor == null ? Component.translatable(KEY + "armor.mixed") : GearWords.armor(armor);
     }
 
     private Component protection() {
@@ -159,6 +181,7 @@ public class BalanceScreen extends Screen {
     /** What is asked now reckoned, out of the way; told once it is (unless something else is asked by then). */
     private void reckon() {
         int number = ++asked;
+        gear = loadout.gear();
         Balance.Asked question = counted.with(loadout);
         OmoriStats row = OmoriStats.forLevel(Balance.LEVEL);
         Balance.Tables now = BalanceRules.now();
@@ -202,27 +225,52 @@ public class BalanceScreen extends Screen {
                 }
             }
             case 2 -> {
-                Player player = Minecraft.getInstance().player;
-                Loadout worn = player == null ? null : Loadout.worn(player);
-                if (worn == null || worn.bare()) {
-                    done = Component.translatable(KEY + "done.nothing_worn");
-                    play(ModSounds.MENU_BUZZER);
-                    return;
+                Minecraft mc = Minecraft.getInstance();
+                IntegratedServer server = mc.getSingleplayerServer();
+                ServerPlayer there = server == null || mc.player == null ? null : server.getPlayerList().getPlayer(mc.player.getUUID());
+                if (there == null) {
+                    worn(mc.player == null ? null : Worn.of(mc.player));
+                } else {
+                    // (Its own world knows what its enchantments do.)
+                    server.submit(() -> Worn.of(there)).thenAcceptAsync(this::worn, mc);
                 }
-                loadout = worn;
-                done = Component.translatable(KEY + "done.worn");
-                play(ModSounds.MENU_SELECT);
-                reckon();
             }
             default -> onClose();
         }
     }
 
+    /** What the player wears taken, if it is anything. */
+    private void worn(@Nullable Loadout worn) {
+        if (worn == null || worn.bare()) {
+            done = Component.translatable(KEY + "done.nothing_worn");
+            play(ModSounds.MENU_BUZZER);
+            return;
+        }
+        chosen(worn);
+        done = Component.translatable(KEY + (worn.byHand().isEmpty() ? "done.worn" : "done.worn.by_hand"));
+        play(ModSounds.MENU_SELECT);
+    }
+
     private void change(int step) {
-        rows.get(selected).change.accept(step);
+        Row row = rows.get(selected);
+        if (row.change == null) {
+            return;
+        }
+        row.change.accept(step);
         done = null;
         play(ModSounds.MENU_CURSOR);
         reckon();
+    }
+
+    /** Pressed: what it opens, or what comes next of it. */
+    private void use() {
+        Row row = rows.get(selected);
+        if (row.opens == null) {
+            change(1);
+            return;
+        }
+        play(ModSounds.MENU_SELECT);
+        row.opens.run();
     }
 
     private void point(int at) {
@@ -236,29 +284,7 @@ public class BalanceScreen extends Screen {
     // ---------------------------------------------------------------- drawn
 
     @Override
-    protected void init() {
-        double guiScale = minecraft.getWindow().getGuiScale();
-        double fit = Math.min(width * guiScale / W, height * guiScale / H);
-        double pixels = fit >= 1 ? Math.floor(fit) : fit;
-        scale = (float) (pixels / guiScale);
-        originX = (width - W * scale) / 2;
-        originY = (height - H * scale) / 2;
-    }
-
-    /** Over the world as it is, as OMORI's menu; with no world, over the title's own view. */
-    @Override
-    public void renderBackground(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
-        if (minecraft.level == null) {
-            renderPanorama(graphics, partialTick);
-        }
-    }
-
-    @Override
-    public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
-        renderBackground(graphics, mouseX, mouseY, partialTick);
-        graphics.pose().pushPose();
-        graphics.pose().translate(originX, originY, 0);
-        graphics.pose().scale(scale, scale, 1);
+    protected void draw(GuiGraphics graphics) {
         OmoriMenuScreen.box(graphics, 10, 8, 620, 34);
         text(graphics, title, 24, 19, WHITE, 1.5F);
         Component used = Component.translatable(KEY + "used." + used());
@@ -266,40 +292,44 @@ public class BalanceScreen extends Screen {
         list(graphics);
         report(graphics);
         OmoriMenuScreen.box(graphics, 10, ABOUT_Y, 620, ABOUT_H);
-        Component about = done != null ? done : Component.translatable(KEY + (selected < rows.size() ? rows.get(selected).name : "button." + (selected - rows.size())) + ".about");
-        wrapped(graphics, about, 24, ABOUT_Y + 10, 594, done != null ? YELLOW : WHITE, 1.2F);
+        wrapped(graphics, done != null ? done : about(), 24, ABOUT_Y + 10, 594, done != null ? YELLOW : WHITE, 1.2F, 3);
         for (int i = 0; i < BUTTONS_X.length; i++) {
-            OmoriMenuScreen.box(graphics, BUTTONS_X[i], BUTTONS_Y, BUTTONS_W[i], BUTTONS_H);
-            boolean pointed = selected == rows.size() + i;
-            Component name = Component.translatable(KEY + "button." + i);
-            fitted(graphics, name, BUTTONS_X[i] + 37, BUTTONS_Y + 19, BUTTONS_W[i] - 46, i < 2 && !mine() ? GREY : WHITE);
-            if (pointed) {
-                OmoriMenuScreen.hand(graphics, BUTTONS_X[i] + 4, BUTTONS_Y + 17, true);
-            }
+            button(graphics, Component.translatable(KEY + "button." + i), BUTTONS_X[i], BUTTONS_Y, BUTTONS_W[i], BUTTONS_H, i < 2 && !mine() ? GREY : WHITE, selected == rows.size() + i);
         }
-        graphics.pose().popPose();
+    }
+
+    /** What the thing pointed at is. */
+    private Component about() {
+        if (selected >= rows.size()) {
+            return Component.translatable(KEY + "button." + (selected - rows.size()) + ".about");
+        }
+        // (What its weapon and its armor come to, all of it.)
+        return Component.translatable(KEY + rows.get(selected).name + ".about", Loadout.number(gear.damage()), Loadout.number(gear.sharpness()), Loadout.number(gear.swings()),
+                Loadout.number(gear.armor()), Loadout.number(gear.toughness()), Loadout.number(gear.protection()), Loadout.number(gear.health()));
     }
 
     private void list(GuiGraphics graphics) {
         OmoriMenuScreen.box(graphics, LIST_X, TOP, LIST_W, PANELS_H);
         for (int i = 0; i < rows.size(); i++) {
             Row row = rows.get(i);
-            int y = TOP + 9 + i * ROW;
+            int y = TOP + 5 + i * ROW;
             Component value = row.value.get();
             if (row.item != null) {
                 Item item = row.item.get();
-                if (item != Items.AIR) {
-                    graphics.renderItem(new ItemStack(item), LABEL_X, y);
-                }
+                GearWords.picture(graphics, item, LABEL_X, y);
                 fitted(graphics, value, LABEL_X + 22, y + 4, VALUE_X - LABEL_X - 26, item == Items.AIR ? GREY : WHITE);
             } else {
-                text(graphics, Component.translatable(KEY + row.name), LABEL_X, y + 4, WHITE, TEXT);
-                text(graphics, value, VALUE_X - 8 - width(value, TEXT), y + 4, YELLOW, TEXT);
+                Component name = Component.translatable(KEY + row.name);
+                int left = LABEL_X + width(name, TEXT) + 10, wide = Math.min(width(value, TEXT), VALUE_X - 8 - left);
+                text(graphics, name, LABEL_X, y + 4, WHITE, TEXT);
+                fitted(graphics, value, VALUE_X - 8 - wide, y + 4, wide, YELLOW);
             }
             if (i == selected) {
                 OmoriMenuScreen.hand(graphics, LIST_X + 6, y + 3, true);
-                text(graphics, Component.literal("<"), VALUE_X, y + 4, WHITE, TEXT);
-                text(graphics, Component.literal(">"), VALUE_X + 11, y + 4, WHITE, TEXT);
+                if (row.change != null) {
+                    text(graphics, Component.literal("<"), VALUE_X, y + 4, WHITE, TEXT);
+                    text(graphics, Component.literal(">"), VALUE_X + 11, y + 4, WHITE, TEXT);
+                }
             }
         }
     }
@@ -357,44 +387,6 @@ public class BalanceScreen extends Screen {
         centred(graphics, Component.literal(String.format(Locale.ROOT, "%.1f", tables.hit(level, knife))), middle + 34, y, color);
     }
 
-    private void text(GuiGraphics graphics, Component text, float x, float y, int color, float size) {
-        graphics.pose().pushPose();
-        graphics.pose().translate(x, y, 0);
-        graphics.pose().scale(size, size, 1);
-        graphics.drawString(font, OmoriMenuScreen.text(text.copy()), 0, 0, color, false);
-        graphics.pose().popPose();
-    }
-
-    /** In as many lines as it needs for that room, with air between them (OMORI's letters are tall). */
-    private void wrapped(GuiGraphics graphics, Component text, float x, float y, int room, int color, float size) {
-        for (FormattedCharSequence line : font.split(OmoriMenuScreen.text(text.copy()), (int) (room / size))) {
-            graphics.pose().pushPose();
-            graphics.pose().translate(x, y, 0);
-            graphics.pose().scale(size, size, 1);
-            graphics.drawString(font, line, 0, 0, color, false);
-            graphics.pose().popPose();
-            y += LEADING * size;
-        }
-    }
-
-    private void centred(GuiGraphics graphics, Component text, float x, float y, int color) {
-        centred(graphics, text, x, y, color, TEXT);
-    }
-
-    private void centred(GuiGraphics graphics, Component text, float x, float y, int color, float size) {
-        text(graphics, text, x - width(text, size) / 2F, y, color, size);
-    }
-
-    /** As big as the others, or as it fits. */
-    private void fitted(GuiGraphics graphics, Component text, float x, float y, int room, int color) {
-        float size = Math.min(TEXT, room / (float) Math.max(1, font.width(OmoriMenuScreen.text(text.copy()))));
-        text(graphics, text, x, y + (TEXT - size) * 4, color, size);
-    }
-
-    private int width(Component text, float size) {
-        return Math.round(font.width(OmoriMenuScreen.text(text.copy())) * size);
-    }
-
     // ---------------------------------------------------------------- used
 
     @Override
@@ -410,7 +402,7 @@ public class BalanceScreen extends Screen {
                 if (button) {
                     press(selected - rows.size());
                 } else {
-                    change(1);
+                    use();
                 }
             }
             case GLFW.GLFW_KEY_X, GLFW.GLFW_KEY_ESCAPE -> onClose();
@@ -431,8 +423,8 @@ public class BalanceScreen extends Screen {
 
     /** What is at that place of the screen: a row's or a button's number; -1: nothing. */
     private int at(double mouseX, double mouseY) {
-        double x = (mouseX - originX) / scale, y = (mouseY - originY) / scale;
-        int row = (int) Math.floor((y - TOP - 7) / ROW);
+        double x = canvasX(mouseX), y = canvasY(mouseY);
+        int row = (int) Math.floor((y - TOP - 3) / ROW);
         if (x >= LIST_X && x < LIST_X + LIST_W && row >= 0 && row < rows.size()) {
             return row;
         }
@@ -461,10 +453,16 @@ public class BalanceScreen extends Screen {
         point(at);
         if (at >= rows.size()) {
             press(at - rows.size());
+            return true;
+        }
+        // (On "<", or with the other button: back; on ">": on; anywhere else of it: pressed.)
+        double x = canvasX(mouseX);
+        if (button == GLFW.GLFW_MOUSE_BUTTON_RIGHT || rows.get(at).change != null && x >= VALUE_X - 3 && x < VALUE_X + 9) {
+            change(-1);
+        } else if (rows.get(at).change != null && x >= VALUE_X + 9) {
+            change(1);
         } else {
-            // (On "<", or with the other button: back.)
-            double x = (mouseX - originX) / scale;
-            change(button == GLFW.GLFW_MOUSE_BUTTON_RIGHT || x >= VALUE_X - 3 && x < VALUE_X + 9 ? -1 : 1);
+            use();
         }
         return true;
     }
@@ -482,12 +480,11 @@ public class BalanceScreen extends Screen {
 
     @Override
     public void onClose() {
-        play(ModSounds.MENU_CANCEL);
         // (What was being chosen is kept for the next time, if that does not write anything: OMORI's own are the ones used.)
         if (BalanceConfig.use() == BalanceConfig.Use.OMORI && !(loadout.equals(BalanceConfig.loadout()) && counted.equals(BalanceConfig.counted()))) {
             BalanceConfig.choose(BalanceConfig.Use.OMORI, loadout, counted);
         }
-        minecraft.setScreen(parent);
+        super.onClose();
     }
 
     /** For tests: whether what is asked is told. */
@@ -513,7 +510,9 @@ public class BalanceScreen extends Screen {
         if (name.startsWith("button.")) selected = rows.size() + Integer.parseInt(name.substring("button.".length()));
     }
 
-    private static void play(Holder<SoundEvent> sound) {
-        Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(sound.value(), 1));
+    /** For tests: the middle of that row, on the screen; or its ">", its "<". */
+    public double[] rowForTests(String name, int side) {
+        int row = rows.stream().map(Row::name).toList().indexOf(name);
+        return place(side == 0 ? LABEL_X + 72 : side < 0 ? VALUE_X + 3 : VALUE_X + 14, TOP + 3 + (row + 0.5) * ROW);
     }
 }

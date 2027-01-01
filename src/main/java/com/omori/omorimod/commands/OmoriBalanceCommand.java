@@ -7,6 +7,7 @@ import com.omori.omorimod.balance.Balance;
 import com.omori.omorimod.balance.BalanceConfig;
 import com.omori.omorimod.balance.BalanceRules;
 import com.omori.omorimod.balance.Loadout;
+import com.omori.omorimod.balance.Worn;
 import com.omori.omorimod.item.KnifeKind;
 import com.omori.omorimod.stats.OmoriStats;
 import com.omori.omorimod.stats.OmoriStatsConfig;
@@ -27,8 +28,8 @@ import java.util.Locale;
  * where there is no screen for it (a server of someone else's).
  * <ul>
  * <li>/omoribalance: which OMORI there is, what it comes to, and what is recommended for the loadout written.</li>
- * <li>/omoribalance copy [player]: what that player holds and wears taken as the loadout. (Any other, and what is
- * counted: omori-balance.toml.)</li>
+ * <li>/omoribalance copy [player]: what that player holds and wears, of any mod, taken as the loadout (Worn). (Any other,
+ * and what is counted: omori-balance.toml.)</li>
  * <li>/omoribalance apply: the recommended numbers written into OMORI's stats; /omoribalance default: OMORI's own back.</li>
  * </ul>
  */
@@ -61,8 +62,12 @@ public final class OmoriBalanceCommand {
                         : Component.translatable(KEY + "used." + (OmoriStatsConfig.changed() ? "hand" : "default")),
                 Component.translatable(KEY + "now", now.heart().getLast(), now.defense().getLast(), hit(now), Math.round(Balance.wins(now, row, asked)),
                         String.format(Locale.ROOT, "%.1f", Balance.worth(now, row, asked))),
-                Component.translatable(KEY + "recommended", BalanceConfig.loadout().words(), recommended.tables().heart().getLast(),
+                Component.translatable(KEY + "recommended", told(BalanceConfig.loadout()), recommended.tables().heart().getLast(),
                         recommended.tables().defense().getLast(), hit(recommended.tables()), Math.round(recommended.wins())));
+    }
+
+    private static String told(Loadout loadout) {
+        return loadout.words() + " (" + loadout.numbers() + ")";
     }
 
     private static String hit(Balance.Tables tables) {
@@ -81,13 +86,13 @@ public final class OmoriBalanceCommand {
     }
 
     private static int copy(CommandContext<CommandSourceStack> ctx, ServerPlayer player) throws CommandSyntaxException {
-        Loadout worn = Loadout.worn(player);
+        Loadout worn = Worn.of(player);
         if (worn.bare()) {
             ctx.getSource().sendFailure(Component.translatable(KEY + "nothing", player.getDisplayName()));
             return 0;
         }
         BalanceConfig.choose(BalanceConfig.use(), worn, BalanceConfig.counted());
-        ctx.getSource().sendSuccess(() -> Component.translatable(KEY + "copied", worn.words()), true);
+        ctx.getSource().sendSuccess(() -> Component.translatable(KEY + "copied", told(worn)), true);
         return tell(ctx);
     }
 }

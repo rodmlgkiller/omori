@@ -2,6 +2,7 @@ package com.omori.omoritest;
 
 import com.mojang.authlib.GameProfile;
 import com.omori.omorimod.ModAttachments;
+import com.omori.omorimod.balance.Gear;
 import com.omori.omorimod.balance.Loadout;
 import com.omori.omorimod.battle.OmoriBattle;
 import com.omori.omorimod.battle.PlotArmor;
@@ -28,6 +29,8 @@ import net.minecraft.core.registries.Registries;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.entity.ai.attributes.Attribute;
+import net.minecraft.world.entity.ai.attributes.AttributeModifier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.food.FoodData;
@@ -41,6 +44,7 @@ import net.minecraft.world.phys.Vec3;
 
 import java.nio.charset.StandardCharsets;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 /**
@@ -99,6 +103,11 @@ final class Fighter extends TestPlayer {
         for (int i = 0; i < Loadout.PIECES.size(); i++) {
             setItemSlot(Loadout.PIECES.get(i), piece(gear.armor().get(i), Enchantments.PROTECTION, gear.protection().get(i)));
         }
+        // (What is written by hand of it: as much more or less than its things say. Of its enchantments, nothing can be.)
+        Map<Gear.Stat, Holder<Attribute>> attributes = Map.of(Gear.Stat.DAMAGE, Attributes.ATTACK_DAMAGE, Gear.Stat.SWINGS, Attributes.ATTACK_SPEED, Gear.Stat.ARMOR, Attributes.ARMOR,
+                Gear.Stat.TOUGHNESS, Attributes.ARMOR_TOUGHNESS, Gear.Stat.HEALTH, Attributes.MAX_HEALTH);
+        gear.byHand().forEach((stat, much) -> getAttribute(attributes.get(stat)).addOrReplacePermanentModifier(new AttributeModifier(MakeBelieveGear.id("by_hand." + stat.id.toLowerCase(java.util.Locale.ROOT)),
+                much - gear.says().get(stat), AttributeModifier.Operation.ADD_VALUE)));
     }
 
     private ItemStack piece(Item item, net.minecraft.resources.ResourceKey<Enchantment> enchantment, int level) {
@@ -142,6 +151,11 @@ final class Fighter extends TestPlayer {
         setItemSlot(EquipmentSlot.MAINHAND, new ItemStack(knife.item()));
         KnifeRules.refreshMainHandModifiers(this);
         OmoriStatsApplier.apply(this, true);
+    }
+
+    /** Its next hit is a whole one, whatever it has just taken in its hand. */
+    void ready() {
+        attackStrengthTicker = 1000;
     }
 
     /** As one that comes to a fight: unhurt, fed, all its JUICE, its PLOT ARMOR back, in no fight. */

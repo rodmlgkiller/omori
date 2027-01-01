@@ -12,12 +12,13 @@ RED KNIFE** queda **igualado con él en un 1 contra 1** (gana la mitad de las ve
 curva de siempre. Hay tres sitios para hacerlo, y los tres son lo mismo:
 
 - **En el juego**: Mods → OMORI → Config → **«Fuerza de OMORI (armas y armaduras)»**, o el menú de OMORI (O) → **OPTIONS** → **FUERZA DE
-  OMORI**. A la izquierda se elige el equipo; a la derecha se ve lo que hay ahora junto a lo recomendado, y abajo **APLICAR
-  RECOMENDADO**, **OMORI TAL COMO VIENE**, **COPIAR LO MÍO** y **LISTO**. También desde la pantalla de título: se escribe al abrir un
-  mundo.
+  OMORI**. A la izquierda se elige el equipo, también de otros mods (abajo: cómo); a la derecha se ve lo que hay ahora junto a lo recomendado,
+  y debajo **APLICAR RECOMENDADO**, **OMORI TAL COMO VIENE**, **COPIAR LO MÍO** y **LISTO**. También desde la pantalla de título: se escribe al
+  abrir un mundo.
 - **Fuera del juego**: el archivo `config/omori-balance.toml`. `use = "LOADOUT"` para usar lo recomendado, `"OMORI"` para el de siempre; el
-  equipo, en `[loadout]` (sirve cualquier objeto por su id, también los de otros mods). Lo recomendado se escribe solo en
-  `[recommended]` cada vez que cambia algo, aunque no se use. Con el mundo abierto se aplica al guardar el archivo.
+  equipo, en `[loadout]` (sirve cualquier objeto por su id, también los de otros mods: `"create_ironworks:steel_sword"`), y en `[byHand]` lo que
+  se quiera escribir a mano. Lo recomendado se escribe solo en `[recommended]` cada vez que cambia algo, aunque no se use. Con el mundo abierto
+  se aplica al guardar el archivo.
 - **Con comandos** (operadores): `/omoribalance` (cómo está), `/omoribalance copy [jugador]` (su equipo puesto), `/omoribalance apply`,
   `/omoribalance default`.
 
@@ -30,6 +31,32 @@ cuenta** en la pelea: sus SKILLS, la regeneración del jugador bien comido, el P
 ![La lista de Config, la pantalla, lo recomendado ya aplicado y OMORI al 110 %](balance/1_pantalla.png)
 
 ![El menú de OMORI, OPTIONS, con FUERZA DE OMORI al final](balance/2_menu.png)
+
+### Armas y armaduras de otros mods
+
+Sirve cualquier objeto que haya en el juego, del mod que sea. Se mira **lo que da**, no cómo se llama ni de qué clase es: un arma es lo que pega
+más que la mano; una pieza de armadura, lo que se lleva puesto y da armadura, dureza o vida; una armadura entera, las piezas de un mismo material
+(aunque solo sean dos, como un traje de buzo).
+
+- **Z o clic en la armadura, el arma o una pieza** abre la lista de todo lo que hay, con lo que da cada cosa: por mods (Minecraft primero) o las
+  más fuertes primero (TAB). Lo que se escribe se busca por nombre o por mod, sin importar acentos ni orden. Con las flechas, a izquierda y derecha,
+  se sigue pasando de una en una sin abrir la lista.
+- Las **herramientas** que pegan (un pico, un martillo que en realidad es un pico) solo salen al buscarlas; y también **lo que no dice cuánto quita**:
+  arcos, pistolas, bastones, espadas montadas por piezas. Salen con «?».
+- **LO QUE DAN** enseña los siete números que cuentan: daño de cada golpe, lo que añaden los encantamientos, golpes por segundo, armadura, dureza,
+  protección y vida. En una columna lo que dicen los objetos, en la otra lo que se cuenta, que se puede **escribir a mano**: para lo que un mod hace
+  por su cuenta y el objeto no dice (una pistola, veneno, magia, lo que dé llevar el conjunto entero).
+- **COPIAR LO MÍO** (y `/omoribalance copy`) lee los objetos **que se llevan**, no los de fábrica: una espada montada por piezas, las mejoras, los
+  encantamientos de otros mods, los corazones que dé un amuleto. Lo que no diga el objeto de por sí queda escrito a mano en LO QUE DAN. Las pociones
+  que se lleven encima no cuentan. (En un servidor ajeno, los encantamientos de otros mods solo los sabe él: ahí, mejor el comando.)
+- Lo que no cambia un uno contra uno (velocidad, empuje, nadar más rápido…) no se cuenta; la lista lo dice de cada cosa.
+- Comprobado objeto por objeto: puestas en un jugador las 172 armas, piezas y armaduras de seis mods reales (Immersive Armors, Create, Create:
+  Ironworks, Farmer's Delight, Hybrid Aquatic y Upgrade Aquatic), el juego cuenta de todas lo mismo que dice la lista, y un golpe de verdad quita lo
+  calculado con todas menos una: la espada de cartón de Create, que dice quitar 6 y, de broma, no quita nada. Para algo así está el número a mano.
+- Si para aguantar a ese jugador hicieran falta más de 1024 de HEART, que es lo más que deja el juego, el resto se pone en DEFENSE.
+- Un objeto de un mod que ya no está es como no llevar nada en ese sitio (se avisa en el registro).
+
+![La lista de armaduras, la de armas, lo que dan y lo recomendado, con armas y armaduras de otros mods](balance/5_otros_mods.png)
 
 ### Lo que sale para cada equipo
 
@@ -61,6 +88,17 @@ estadísticas y un jugador con ese equipo, los dos atacando en cuanto pueden. En
 
 (Con 320 peleas, lo que gana cada uno puede bailar unos cinco puntos y medio arriba o abajo por puro azar. La media de los cinco equipos es
 el 50,3 %.)
+
+Y con armas y armaduras de otros mods: dos equipos de mods reales y tres de uno inventado para las pruebas, leyendo lo que dan o con los números
+escritos a mano. (Con 128 peleas, el azar mueve hasta nueve puntos. La media de los cinco es el 51,0 %.)
+
+| Duelo | Peleas | Gana OMORI (de verdad / calculado) | Dura (de verdad / calculado) |
+|---|---|---|---|
+| espada de acero de Create: Ironworks y traje de buzo reforzado de Hybrid Aquatic, Filo 3, Protección 2 | 128 | 55,5 % / 49,8 % | 10,4 s / 10,3 s |
+| cuchillo de netherita de Farmer's Delight y armadura pesada de Immersive Armors, Filo 5, Protección 4 | 128 | 50,0 % / 50,0 % | 21,9 s / 21,8 s |
+| cuchillo y armadura de un mod inventado, Filo 4, Protección 3 | 128 | 47,7 % / 50,0 % | 25,2 s / 25,4 s |
+| pistola que quita 14, dos veces por segundo, y 60 de vida, a mano | 128 | 53,9 % / 49,9 % | 10,5 s / 10,4 s |
+| martillo que quita 40, armadura de 60 y 100 de vida, a mano | 128 | 47,7 % / 49,9 % | 50,7 s / 50,8 s |
 
 ### Los CHARMS y los cuchillos, igual de útiles
 

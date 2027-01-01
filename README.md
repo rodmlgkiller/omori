@@ -33,9 +33,9 @@ En el juego, `/whitespace <jugador>` lleva a WHITE SPACE; `/class <jugador> omor
 están en `src/main/java/com/omori/omorimod/commands`.
 
 Un OMORI es, a propósito, mucho más fuerte que un jugador. Para ajustarlo a otra partida: Mods → OMORI → Config →
-«Fuerza de OMORI (armas y armaduras)» (o el menú de OMORI → OPTIONS, o `config/omori-balance.toml`, o `/omoribalance`): se elige el equipo de un jugador
-y el mod calcula las estadísticas con las que OMORI, a nivel máximo, queda igualado con él. Los jefes y los enemigos del
-mod cuestan lo mismo se elija lo que se elija. Las cuentas, en [`docs/BALANCE.md`](docs/BALANCE.md).
+«Fuerza de OMORI (armas y armaduras)» (o el menú de OMORI → OPTIONS, o `config/omori-balance.toml`, o `/omoribalance`): se elige el equipo de un jugador,
+con armas y armaduras de cualquier mod, y el mod calcula las estadísticas con las que OMORI, a nivel máximo, queda igualado con él. Los jefes y los
+enemigos del mod cuestan lo mismo se elija lo que se elija. Las cuentas, en [`docs/BALANCE.md`](docs/BALANCE.md).
 
 Entre jugadores, las cuatro «ultis» de OMORI (FINAL STRIKE, FRENZY, TERMINATE, MEMENTO MORI) valen lo mismo bien jugadas, y ninguna mata de una a
 quien tenía más del 70 % de su vida (salvo a otro OMORI, que tiene su PLOT ARMOR): lo deja en un 10 %, una vez cada 10 minutos, y un corazón con alas se

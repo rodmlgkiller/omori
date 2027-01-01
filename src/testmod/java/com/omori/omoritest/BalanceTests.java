@@ -10,6 +10,7 @@ import com.omori.omorimod.client.OmoriMenuScreen;
 import com.omori.omorimod.commands.OmoriBalanceCommand;
 import com.omori.omorimod.exp.OmoriLevels;
 import com.omori.omorimod.item.KnifeKind;
+import com.omori.omorimod.mixin.LivingEntityAccessor;
 import com.omori.omorimod.network.SyncStatsPayload;
 import com.omori.omorimod.stats.OmoriArmor;
 import com.omori.omorimod.stats.OmoriStats;
@@ -97,7 +98,11 @@ final class BalanceTests {
         screen(mc);
         menu(mc);
         title(mc);
-        duels(mc);
+        duels("balance.duels", List.of(new Duels("netherite, its basic hits alone", NETHERITE, new BalanceConfig.Counted(100, false, true, true, false), false),
+                new Duels("netherite, Sharpness 5, Protection 4", NETHERITE, EVEN, false), new Duels("iron", IRON, EVEN, false),
+                new Duels("diamond, Sharpness 3, Protection 2", DIAMOND, EVEN, false), new Duels("a netherite axe, Sharpness 5, Protection 4", AXE, EVEN, false),
+                new Duels("netherite, OMORI as it comes", NETHERITE, EVEN, true)));
+        onceRegistered(() -> OtherGearTests.sections(mc));
         section("balance.end");
         serverCheck(1, "(OMORI's own again)", player -> {
             BalanceRules.apply(OMORI, NETHERITE, EVEN);
@@ -109,7 +114,7 @@ final class BalanceTests {
     // ---------------------------------------------------------------- the rules
 
     /** Fifty of each, none less than the one before; the knives too, and nothing of no HEART or no hit. */
-    private static boolean sound(Balance.Tables tables) {
+    static boolean sound(Balance.Tables tables) {
         for (List<Integer> table : List.of(tables.heart(), tables.attack(), tables.defense())) {
             if (table.size() != OmoriLevels.MAX_LEVEL || !table.stream().sorted().toList().equals(table)) {
                 return false;
@@ -120,7 +125,7 @@ final class BalanceTests {
     }
 
     /** Whether that player's OMORI is what those tables say of its level with its knife and no CHARM: its HEART, its DEFENSE, its hit. */
-    private static boolean has(ServerPlayer player, Balance.Tables tables) {
+    static boolean has(ServerPlayer player, Balance.Tables tables) {
         int level = com.omori.omorimod.exp.OmoriExp.getLevel(player);
         KnifeKind knife = com.omori.omorimod.item.KnifeRules.kind(player);
         double defense = tables.defense().get(level - 1), comes = OmoriStats.defaultsForLevel(level).defense();
@@ -133,11 +138,11 @@ final class BalanceTests {
         return so;
     }
 
-    private static boolean asItComes(ServerPlayer player) {
+    static boolean asItComes(ServerPlayer player) {
         return !OmoriStatsConfig.changed() && !BalanceRules.written() && BalanceRules.now().equals(Balance.asItComes()) && has(player, Balance.asItComes());
     }
 
-    private static Balance.Tables recommended(Loadout gear) {
+    static Balance.Tables recommended(Loadout gear) {
         return BalanceRules.recommended(EVEN.with(gear)).tables();
     }
 
@@ -146,7 +151,7 @@ final class BalanceTests {
     }
 
     /** Lines of omori-balance.toml written by hand: its name, what it is from now. */
-    private static boolean byHand(Map<String, String> changes) {
+    static boolean byHand(Map<String, String> changes) {
         try {
             Path file = file(BalanceConfig.SPEC);
             String text = Files.readString(file);
@@ -356,15 +361,19 @@ final class BalanceTests {
             step(5, () -> screenshot("omoritest_balance_es_es_1_plain.png"));
             // One by one, by mouse: a helmet less.
             step(1, () -> {
-                double[] at = at(mc, "helmet");
+                double[] at = open(mc).rowForTests("helmet", 0);
                 mc.screen.mouseMoved(at[0], at[1]);
                 check("the mouse over a thing and its wheel", mc.screen.mouseScrolled(at[0], at[1], 0, 1));
             });
             step(1, () -> check("...another helmet", open(mc).loadout().armor().get(0) != Items.NETHERITE_HELMET && open(mc).loadout().armor().get(1) == Items.NETHERITE_CHESTPLATE));
             step(1, () -> {
-                double[] at = at(mc, "helmet");
+                double[] at = open(mc).rowForTests("helmet", 0), on = open(mc).rowForTests("helmet", 1), back = open(mc).rowForTests("helmet", -1);
                 mc.screen.mouseClicked(at[0], at[1], GLFW.GLFW_MOUSE_BUTTON_RIGHT);
                 check("...back with its right button", open(mc).loadout().armor().get(0) == Items.NETHERITE_HELMET);
+                mc.screen.mouseClicked(on[0], on[1], GLFW.GLFW_MOUSE_BUTTON_LEFT);
+                check("...on with a click on its >", open(mc) != null && open(mc).loadout().armor().get(0) != Items.NETHERITE_HELMET);
+                mc.screen.mouseClicked(back[0], back[1], GLFW.GLFW_MOUSE_BUTTON_LEFT);
+                check("...back with one on its <", open(mc).loadout().armor().get(0) == Items.NETHERITE_HELMET);
             });
             step(1, () -> {
                 open(mc).pointAt("power");
@@ -385,22 +394,26 @@ final class BalanceTests {
             step(1, () -> {
                 open(mc).pointAt("button.2");
                 press(GLFW.GLFW_KEY_ENTER);
-                check("COPY MY GEAR: an OMORI has none to take", open(mc).loadout().equals(plain));
             });
+            step(5, () -> check("COPY MY GEAR: an OMORI has none to take", open(mc).loadout().equals(plain)));
             step(3, () -> screenshot("omoritest_balance_es_es_4_nothing.png"));
             commands(1, "class @s none", "item replace entity @s armor.head with diamond_helmet[enchantments={levels:{\"minecraft:protection\":3}}]",
                     "item replace entity @s armor.chest with diamond_chestplate[enchantments={levels:{\"minecraft:protection\":3}}]",
                     "item replace entity @s armor.legs with iron_leggings", "item replace entity @s armor.feet with diamond_boots",
                     "item replace entity @s weapon.mainhand with diamond_axe[enchantments={levels:{\"minecraft:sharpness\":2}}]");
-            step(5, () -> {
+            step(20, () -> {
                 open(mc).pointAt("button.2");
                 press(GLFW.GLFW_KEY_SPACE);
-                check("...a player's: its weapon, its armor and what is on them", open(mc).loadout().equals(new Loadout(Items.DIAMOND_AXE, 2,
-                        List.of(Items.DIAMOND_HELMET, Items.DIAMOND_CHESTPLATE, Items.IRON_LEGGINGS, Items.DIAMOND_BOOTS), List.of(3, 3, 0, 0))));
             });
+            until(40, "...a player's: its weapon, its armor and what is on them, nothing by hand", () -> open(mc).loadout().equals(new Loadout(Items.DIAMOND_AXE, 2,
+                    List.of(Items.DIAMOND_HELMET, Items.DIAMOND_CHESTPLATE, Items.IRON_LEGGINGS, Items.DIAMOND_BOOTS), List.of(3, 3, 0, 0))));
             told(mc, "...and told");
             step(3, () -> screenshot("omoritest_balance_es_es_5_mine.png"));
             commands(1, "clear @s", "class @s omori", "omoriexp @s level 50", "omoriknife set red_knife");
+            serverCheck(1, "(the game is paused: what was taken off it, off its DEFENSE now, not at its next tick)", player -> {
+                ((LivingEntityAccessor) player).omori$countEquipment();
+                return true;
+            });
             step(5, () -> {
                 open(mc).pointAt("button.1");
                 press(GLFW.GLFW_KEY_Z);
@@ -431,18 +444,10 @@ final class BalanceTests {
         });
     }
 
-    /** The middle of that row, on the screen. */
-    private static double[] at(Minecraft mc, String row) {
-        double guiScale = mc.getWindow().getGuiScale(), fit = Math.min(mc.screen.width * guiScale / 640, mc.screen.height * guiScale / 480);
-        double scale = (fit >= 1 ? Math.floor(fit) : fit) / guiScale;
-        int n = List.of("armor", "weapon", "sharpness", "helmet", "chestplate", "leggings", "boots", "protection", "power", "skills", "regeneration", "plot_armor", "criticals").indexOf(row);
-        return new double[]{(mc.screen.width - 640 * scale) / 2 + 120 * scale, (mc.screen.height - 480 * scale) / 2 + (47 + 7 + n * 22 + 11) * scale};
-    }
-
     // ---------------------------------------------------------------- with no world open
 
     /** The world left; {@code there} at the title, tick after tick, until it is done; and the world again. */
-    private static void throughTheTitle(Minecraft mc, Predicate<Integer> there) {
+    static void throughTheTitle(Minecraft mc, Predicate<Integer> there) {
         LOGGER.info("[OMORITEST] leaving the world, for the title");
         int[] ticks = {0};
         boolean[] done = {false};
@@ -661,18 +666,16 @@ final class BalanceTests {
         });
     }
 
-    private static void duels(Minecraft mc) {
-        section("balance.duels");
+    /** Duels of that loadout with an OMORI written for it, those things counted; or ({@code comes}) with one as it comes. */
+    record Duels(String name, Loadout gear, BalanceConfig.Counted counted, boolean comes) {
+    }
+
+    static void duels(String section, List<Duels> all) {
+        section(section);
         int pairs = 16, rounds = DpsTests.setting("omoritest.balance.rounds", 8);
         step(1, BalanceTests::listen);
         // (Far from whoever watches: their noise is nobody's.)
         commands(1, "execute in minecraft:overworld run tp @s 1000.5 -60 1000.5 0 0", "tick rate 400");
-        record Duels(String name, Loadout gear, BalanceConfig.Counted counted, boolean comes) {
-        }
-        List<Duels> all = List.of(new Duels("netherite, its basic hits alone", NETHERITE, new BalanceConfig.Counted(100, false, true, true, false), false),
-                new Duels("netherite, Sharpness 5, Protection 4", NETHERITE, EVEN, false), new Duels("iron", IRON, EVEN, false),
-                new Duels("diamond, Sharpness 3, Protection 2", DIAMOND, EVEN, false), new Duels("a netherite axe, Sharpness 5, Protection 4", AXE, EVEN, false),
-                new Duels("netherite, OMORI as it comes", NETHERITE, EVEN, true));
         int only = DpsTests.setting("omoritest.balance.duels", all.size());
         for (Duels duels : all.subList(0, Math.min(only, all.size()))) {
             int each = duels.comes ? 1 : rounds;

@@ -4353,3 +4353,37 @@ Decided alone, to be confirmed:
 - The heart over them is seen by everyone around, not by OMORIs only (as the line was); not over who is invisible.
 - It breaks with VULNERABLE's glass, a little deeper; PLOT ARMOR's heartbeat before that, as it was.
 - SPRINT's dash, CRIPPLING STAB, every other skill's cut and the GARDEN SHEARS' look and sound as they did: only the basic hits vary.
+
+## OMORI's strength reckoned for the weapons and armors of any mod (2027-01-01)
+
+Asked: "podrias ahora en el calculador de fuerza hacer que admita armas y armaduras de otros mods"; and, for trying it: "no lleva ningun mod de
+armaduras que yo recuerde, si quieres descarga uno para probar".
+
+What it did before with eleven real jars there (1847 items of other mods): plain swords, axes and `ArmorItem` armors were listed and well read. What was
+missed: weapons made as tools (Farmer's Delight's knives, Create Ironworks' hammers), armors of two or three pieces (Create's and Hybrid Aquatic's diving
+gear), whatever does not say what it does; none of it could be looked for among dozens, and a thing put together of parts was read by its kind.
+
+- `balance/Armory`: what there is to choose, of any mod, by what it gives. Tools and what does not say what it takes (Kind) are there too, for whoever
+  looks for them. `balance/Worn`: what one wears ("COPY MY GEAR", `/omoribalance copy`), each thing as it is, and what the game itself reckons of
+  one's hit and one's protection (other mods' enchantments, hearts of a charm's); what its things do not say of their kind is written by hand. What
+  was put on this very moment, or with the game paused, is counted first (`mixin/LivingEntityAccessor`: the game does it at one's next tick).
+- `balance/Gear.Stat`, `Loadout#byHand`, `[byHand]` in `omori-balance.toml`: the seven numbers, by hand over what the things say.
+- Screens: `client/GearPickScreen` (the list: by mods or the strongest first, looked through by what is typed), `client/GearNumbersScreen` (the numbers),
+  on `client/CanvasScreen`, which `BalanceScreen` is on now too; `client/GearWords` (names of armors in any language, out of their pieces').
+- `balance/Balance`: no more HEART than the game allows (1024), DEFENSE for the rest; no hit over 2048. Of duels that would last minutes, fewer are
+  tried: whatever is written by hand is reckoned in less than a second. `Gear#takes`: no armor takes more than four fifths off, however many points.
+- The tables' words (`omori-server.toml`, writtenFor) tell what the loadout comes to: if a mod changes its sword, they are written again. Those of before
+  are as good: not written again for that.
+- Tests: balance.gear, .gear_list, .gear_numbers, .gear_mine, .gear_file, .gear_title, .gear_duels, with the gear of a mod that is not
+  (`MakeBelieveGear`, each made as some real mod makes its own); balance.mods, .mods_worn (each thing there is on a player, what the game counts
+  of it beside what the list says, and a real hit with it or on it) and .mods_duels, with real ones in `run-test/mods` (never in the repository):
+  Immersive Armors, Create, Create: Ironworks, Farmer's Delight, Hybrid Aquatic, Upgrade Aquatic (of 249 things, 172 of them theirs, none counted
+  otherwise; one hit that was not what it said: Create's cardboard sword, that hurts nobody); and those of what was touched: balance.rules, .screen,
+  .menu, .title, config_screen.
+
+Decided alone, to be confirmed:
+
+- Z or a click on the weapon, the armor or a piece opens the list (before, it went to the next one: left and right still do).
+- What was written by hand goes when another weapon, or another armor, is chosen: it was of the one before.
+- "COPY MY GEAR" counts what other mods give a player (rings, more hearts), not what was drunk.
+- Speed, knockback and the like do not count, nor what a mod does by its own code: told, and written by hand if it is to.

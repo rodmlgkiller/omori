@@ -1,0 +1,11 @@
+{
+  "description": {"text": "Ward"},
+  "supported_items": ["omoritest:steel_helmet", "omoritest:steel_chestplate", "omoritest:steel_leggings", "omoritest:steel_boots"],
+  "weight": 1,
+  "max_level": 4,
+  "min_cost": {"base": 1, "per_level_above_first": 1},
+  "max_cost": {"base": 50, "per_level_above_first": 1},
+  "anvil_cost": 1,
+  "slots": ["armor"],
+  "effects": {"minecraft:damage_protection": [{"effect": {"type": "minecraft:add", "value": {"type": "minecraft:linear", "base": 2, "per_level_above_first": 2}}}]}
+}

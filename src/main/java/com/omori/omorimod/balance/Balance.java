@@ -6,6 +6,9 @@ import com.omori.omorimod.item.ShinyKnifeItem;
 import com.omori.omorimod.stats.OmoriCombat;
 import com.omori.omorimod.stats.OmoriStats;
 import com.omori.omorimod.stats.OmoriStatsConfig;
+import net.minecraft.core.Holder;
+import net.minecraft.world.entity.ai.attributes.Attribute;
+import net.minecraft.world.entity.ai.attributes.Attributes;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -69,6 +72,8 @@ public final class Balance {
     private static final double FIRST = 0.75;
     /** Duels at each try of a hit, and for the last count. */
     private static final int TRIES = 700, LAST = 2000, LASTS = 300;
+    /** Of duels longer than so many ticks, as much fewer (no fewer than those): the more blows there are in one, the less of it is chance. */
+    private static final int LONG = 1200, FEWEST = 100;
     private static final long CHANCE = 20270101L;
     /** How many whole hits a second a knife gives, its OMORI having no SPEED. */
     private static final double SWINGS = 4 + ShinyKnifeItem.ATTACK_SPEED_BONUS;
@@ -133,11 +138,13 @@ public final class Balance {
     }
 
     private static double wins(Duel.Omori omori, Gear gear, double strength, Duel.Counts counts, int duels) {
-        int won = 0;
-        for (int i = 0; i < duels; i++) {
-            won += Duel.fight(omori, gear, strength, counts, new SplittableRandom(CHANCE + i)).omori() ? 1 : 0;
+        int won = 0, fought = 0;
+        for (long ticks = 0; fought < duels && (fought < FEWEST || ticks < (long) LONG * duels); fought++) {
+            Duel.End end = Duel.fight(omori, gear, strength, counts, new SplittableRandom(CHANCE + fought));
+            won += end.omori() ? 1 : 0;
+            ticks += end.ticks();
         }
-        return won / (double) duels;
+        return won / (double) fought;
     }
 
     private static double lasts(Duel.Omori omori, Gear gear, double strength, Duel.Counts counts) {
@@ -161,17 +168,32 @@ public final class Balance {
         // Its HEART and DEFENSE, as much of OMORI's as last that long (its DEFENSE whole points: its HEART makes up for that).
         Tables comes = asItComes();
         Duel.Omori base = omori(comes, row, LEVEL, KNIFE);
-        double heart = base.heart(), defense = base.defense();
+        double heart = base.heart(), defense = base.defense(), points = comes.defense.get(LEVEL - 1), tallest = most(Attributes.MAX_HEALTH);
         double part = most(1e-4, 1e4, 48, t -> lasts(base.with(heart * t, defense * t, 1, 0, 0), gear, strength, counts) - lasts);
-        int guard = (int) Math.round(comes.defense.get(LEVEL - 1) * part);
-        double guarded = defense * guard / comes.defense.get(LEVEL - 1);
-        int most = (int) Math.max(1, Math.round(most(0.5, 1e6, 48, h -> lasts(base.with(h, guarded, 1, 0, 0), gear, strength, counts) - lasts)));
+        int guard = (int) Math.round(points * part);
+        double guarded = defense * guard / points, needs = most(0.5, 1e6, 48, h -> lasts(base.with(h, guarded, 1, 0, 0), gear, strength, counts) - lasts);
+        if (needs > tallest) {
+            // (More HEART than the game lets anyone have, as some mods' weapons would need: all there can be, and DEFENSE for the rest, as far as that goes.)
+            double top = 25 + gear.damage() * 1.5 + gear.sharpness();
+            guard = (int) Math.round(most(Math.min(Math.max(1, guard), top), top, 48, d -> lasts(base.with(tallest, defense * d / points, 1, 0, 0), gear, strength, counts) - lasts));
+        }
+        int most = (int) Math.max(1, Math.round(Math.min(needs, tallest)));
         // Its hit: the one that wins half of the duels.
+        Duel.Omori lasting = base.with(most, defense * guard / points, 1, 0, 0);
         double wholeHit = comes.hit(LEVEL, KNIFE);
-        double near = most(0.02, 1e5, 11, x -> wins(base.with(most, guarded, x, OmoriCombat.CRIT_BONUS * x / wholeHit, 0), gear, strength, counts, TRIES) - 0.5);
-        double hit = most(near / 1.06, near * 1.08, 9, x -> wins(base.with(most, guarded, x, OmoriCombat.CRIT_BONUS * x / wholeHit, 0), gear, strength, counts, LAST) - 0.5);
+        DoubleUnaryOperator tries = x -> wins(hitting(lasting, x, wholeHit), gear, strength, counts, TRIES) - 0.5, last = x -> wins(hitting(lasting, x, wholeHit), gear, strength, counts, LAST) - 0.5;
+        double near = most(0.02, 1e5, 11, tries), hit = Math.min(most(near / 1.06, near * 1.08, 9, last), most(Attributes.ATTACK_DAMAGE));
         Tables tables = tables(comes, most, guard, hit, Math.min(OmoriStatsConfig.DEFAULT_BASIC_LEAST, gear.takes(hit * 0.8)));
         return new Reckoned(tables, lasts / 20, wins(tables, row, asked));
+    }
+
+    private static Duel.Omori hitting(Duel.Omori omori, double hit, double wholeHit) {
+        return omori.with(omori.heart(), omori.defense(), hit, OmoriCombat.CRIT_BONUS * hit / wholeHit, 0);
+    }
+
+    /** As much of that as the game lets anyone have. */
+    private static double most(Holder<Attribute> attribute) {
+        return attribute.value().sanitizeValue(Integer.MAX_VALUE);
     }
 
     /** The most of what makes that no more than nothing, between those two (each try halves, in times, what is left between them). */

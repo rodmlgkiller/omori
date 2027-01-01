@@ -116,6 +116,9 @@ public final class BalanceRules {
     }
 
     private static void settle() {
+        if (!BalanceConfig.unknown().isEmpty()) {
+            LOGGER.warn("omori-balance.toml: there is no such item, so nothing is there: {}", String.join(", ", BalanceConfig.unknown()));
+        }
         BalanceConfig.recommend(recommended());
         MinecraftServer server = ServerLifecycleHooks.getCurrentServer();
         if (server != null) {
@@ -126,8 +129,8 @@ public final class BalanceRules {
     /** OMORI's tables written for what is asked, if they are not yet ({@code again}: even so). Server thread. */
     private static void write(boolean again) {
         boolean loadout = BalanceConfig.use() == BalanceConfig.Use.LOADOUT;
-        String whose = loadout ? BalanceConfig.words() : "";
-        if (!again && whose.equals(OmoriStatsConfig.writtenFor())) {
+        String whose = loadout ? BalanceConfig.words() : "", before = OmoriStatsConfig.writtenFor();
+        if (!again && (loadout ? BalanceConfig.asked(before) : before.isEmpty())) {
             return;
         }
         if (loadout) {

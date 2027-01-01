@@ -117,6 +117,14 @@ public class BalanceTable {
     private static final Map<String, String> THINGS = Map.of("sword", "espada", "axe", "hacha", "helmet", "casco", "chestplate", "peto", "leggings", "grebas", "boots", "botas");
     private static final Map<String, String> OF = Map.of("wooden", "madera", "stone", "piedra", "leather", "cuero", "chainmail", "malla", "iron", "hierro",
             "golden", "oro", "diamond", "diamante", "netherite", "netherita");
-    private static final Map<String, String> SAID = Map.of("no weapon", "sin arma", "no armor", "sin armadura", "netherite", "netherita", "iron", "hierro", "diamond", "diamante",
-            "a netherite axe", "hacha y armadura de netherita", "its basic hits alone", "solo golpes normales", "OMORI as it comes", "contra OMORI tal como viene");
+    private static final Map<String, String> SAID = new HashMap<>(Map.of("no weapon", "sin arma", "no armor", "sin armadura", "netherite", "netherita", "iron", "hierro", "diamond", "diamante",
+            "a netherite axe", "hacha y armadura de netherita", "its basic hits alone", "solo golpes normales", "OMORI as it comes", "contra OMORI tal como viene"));
+
+    /** Duels with other mods' gear (OtherGearTests). */
+    static {
+        SAID.putAll(Map.of("another mod's carver and steel", "cuchillo y armadura de un mod inventado", "a gun and more health", "pistola que quita 14, dos veces por segundo, y 60 de vida", "by hand", "a mano",
+                "a hammer that hits for 40", "martillo que quita 40", "whole armor of 60", "armadura de 60 y 100 de vida, a mano",
+                "the steel sword of Create Ironworks' and the reinforced diving suit of Hybrid Aquatic's", "espada de acero de Create: Ironworks y traje de buzo reforzado de Hybrid Aquatic",
+                "the netherite knife of Farmer's Delight's and the heavy armor of Immersive Armors'", "cuchillo de netherita de Farmer's Delight y armadura pesada de Immersive Armors"));
+    }
 }

@@ -155,7 +155,9 @@ public final class OmoriTestMod {
     static float recordedHealth;
     static int recordedExp;
 
-    public OmoriTestMod() {
+    public OmoriTestMod(net.neoforged.bus.api.IEventBus bus) {
+        MakeBelieveGear.register(bus);
+        bus.addListener((net.neoforged.fml.event.lifecycle.FMLLoadCompleteEvent event) -> event.enqueueWork(() -> ONCE_REGISTERED.reversed().forEach(Runnable::run)));
         Minecraft mc = Minecraft.getInstance();
         int startingGuiScale = mc.options.guiScale().get();
         // The test window must keep running (and the singleplayer server unpaused) when it loses focus.
@@ -301,6 +303,19 @@ public final class OmoriTestMod {
         }
         String group = section.substring(0, dot), part = section.substring(dot + 1);
         return SECTIONS.contains(group) || (part.equals("setup") || part.equals("end")) && SECTIONS.stream().anyMatch(s -> s.startsWith(group + "."));
+    }
+
+    private static final List<Runnable> ONCE_REGISTERED = new ArrayList<>();
+
+    /** Sections that need things of the test mod's own to be told of (MakeBelieveGear): their steps made once those are registered, in their place among the others. */
+    static void onceRegistered(Runnable sections) {
+        int at = steps.size();
+        ONCE_REGISTERED.add(() -> {
+            List<Step> after = new ArrayList<>(steps.subList(at, steps.size()));
+            steps.subList(at, steps.size()).clear();
+            sections.run();
+            steps.addAll(after);
+        });
     }
 
     static void step(int waitTicks, Runnable action) {
