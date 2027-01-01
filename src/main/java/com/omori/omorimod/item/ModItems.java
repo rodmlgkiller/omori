@@ -50,6 +50,8 @@ public final class ModItems {
     public static final DeferredItem<HectorItem> HECTOR = ITEMS.register("hector", HectorItem::new);
     /** The EMOTION CHART: one of OMORI's IMPORTANT things (headspace/EmotionChart); used, into its POCKET. */
     public static final DeferredItem<EmotionChartItem> EMOTION_CHART = ITEMS.register("emotion_chart", EmotionChartItem::new);
+    /** The KEY of the RECITAL STAGE's hall, an error of the game's: one of OMORI's IMPORTANT things (stairs/HandStairs); used, into its POCKET. */
+    public static final DeferredItem<HallKeyItem> HALL_KEY = ITEMS.register("hall_key", HallKeyItem::new);
     /** The LEVEL WAND (creative): the Vast Forest's heights changed in game (LevelWandItem). */
     public static final DeferredItem<LevelWandItem> LEVEL_WAND = ITEMS.register("level_wand", LevelWandItem::new);
     /**

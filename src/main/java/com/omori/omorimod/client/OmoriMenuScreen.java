@@ -6,6 +6,7 @@ import com.omori.omorimod.OmoriClientConfig;
 import com.omori.omorimod.OmoriMod;
 import com.omori.omorimod.battle.OmoriBattle;
 import com.omori.omorimod.clams.ClamsUtil;
+import com.omori.omorimod.client.glitch.GlitchedKey;
 import com.omori.omorimod.charm.Charm;
 import com.omori.omorimod.charm.CharmData;
 import com.omori.omorimod.charm.CharmUtil;
@@ -13,6 +14,7 @@ import com.omori.omorimod.emotion.EmotionUtil;
 import com.omori.omorimod.exp.OmoriExp;
 import com.omori.omorimod.hector.HectorSettings;
 import com.omori.omorimod.juice.Juice;
+import com.omori.omorimod.item.LostDataItem;
 import com.omori.omorimod.juice.JuiceUtil;
 import com.omori.omorimod.ModAttachments;
 import com.omori.omorimod.classes.OmoriAvatar;
@@ -203,7 +205,35 @@ public class OmoriMenuScreen extends Screen {
         LocalPlayer player = Minecraft.getInstance().player;
         if (player == null || !OmoriUnmask.looksOmori(player)) {
             onClose();
+            return;
         }
+        // (The KEY of the RECITAL STAGE's hall, looked at: heard as it breaks up, low.)
+        int mood = GlitchedKey.mood(Util.getMillis());
+        if (mood != keyMood) {
+            keyMood = mood;
+            float strength = GlitchedKey.strength(Util.getMillis());
+            if (strength >= 0.3F && keyLookedAt()) {
+                Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(ModSounds.MARI_GLITCH.get(),
+                        0.55F + 1.1F * player.getRandom().nextFloat(), 0.16F * strength));
+            }
+        }
+    }
+
+    /** The KEY's mood when last heard here. */
+    private int keyMood = -1;
+
+    /** Whether the cursor is on the KEY of the RECITAL STAGE's hall, in the POCKET. */
+    private boolean keyLookedAt() {
+        if (focus != Focus.POCKET_ITEMS || player() == null) {
+            return false;
+        }
+        List<PocketItem> items = pocketItems();
+        return pocketIndex < items.size() && items.get(pocketIndex) == PocketItem.HALL_KEY;
+    }
+
+    /** What it is called and what is said of it: the KEY's, an error's (its name as LOST DATA's, the rest to be read all the same). */
+    private static MutableComponent said(PocketItem item, Component words, float broken) {
+        return item == PocketItem.HALL_KEY ? LostDataItem.glitched(words.getString(), Util.getMillis(), broken) : words.copy();
     }
 
     // ---------------------------------------------------------------- input
@@ -928,7 +958,7 @@ public class OmoriMenuScreen extends Screen {
             PocketItem item = items.get(i);
             // (IMPORTANT things are one each: no count, their names the whole column.)
             boolean important = item.category() == PocketItem.Category.IMPORTANT;
-            drawFitted(graphics, text(item.displayName().copy()), x, y, important ? 185 : 130, WHITE, false);
+            drawFitted(graphics, text(said(item, item.displayName(), 1)), x, y, important ? 185 : 130, WHITE, false);
             if (!important) {
                 drawRight(graphics, text(Component.literal("x" + pocket.count(item))), x + 175, y, WHITE);
             }
@@ -949,10 +979,11 @@ public class OmoriMenuScreen extends Screen {
         box(graphics, 10, 347, 620, 128);
         if (inItems) {
             PocketItem item = items.get(pocketIndex);
-            drawText(graphics, text(item.displayName().copy()), 22, 357, WHITE, 1.25F);
-            drawFitted(graphics, text(item.description().copy()), 22, 387, 590, WHITE, false);
+            int wide = item == PocketItem.HALL_KEY ? 430 : 590;
+            drawText(graphics, text(said(item, item.displayName(), 1)), 22, 357, WHITE, 1.25F);
+            drawFitted(graphics, text(said(item, item.description(), 0.3F)), 22, 387, wide, WHITE, false);
             // (HECTOR's: what he does for OMORI, once he is used.)
-            drawFitted(graphics, text(hector ? Component.translatable(KEY + "hector.hint") : item.effect().copy()), 22, 410, 590, WHITE, false);
+            drawFitted(graphics, text(hector ? Component.translatable(KEY + "hector.hint") : said(item, item.effect(), 0.3F)), 22, 410, wide, WHITE, false);
             // (TV GIRL's REMOTE EXECUTOR's: whether it is equipped, in the last hotbar slot.)
             if (item == PocketItem.REMOTE_EXECUTOR) {
                 drawFitted(graphics, text(Component.translatable(KEY + (RemoteExecutor.data(player()).equipped() ? "executor.equipped" : "executor.equip"))),
@@ -967,7 +998,21 @@ public class OmoriMenuScreen extends Screen {
                 String seconds = String.format(Locale.ROOT, "%.1f", cooldown * PocketUtil.cooldownTicks(item.category()) / 20F);
                 drawRight(graphics, text(Component.translatable(KEY + "skills.wait", seconds)), 612, 357, GREY);
             }
+            if (item == PocketItem.HALL_KEY) {
+                drawKey(graphics);
+            }
         }
+    }
+
+    /** The KEY itself, an error there as in the hall: breaking up over its description's right end, and out of its box. */
+    private void drawKey(GuiGraphics graphics) {
+        graphics.flush();
+        graphics.pose().pushPose();
+        graphics.pose().translate(546, 397, 200);
+        float size = 152 / GlitchedKey.TALL;
+        graphics.pose().scale(size, -size, size);
+        GlitchedKey.draw(graphics.pose(), graphics.bufferSource(), 0, Util.getMillis(), 0);
+        graphics.pose().popPose();
     }
 
     private List<PocketItem> pocketItems() {

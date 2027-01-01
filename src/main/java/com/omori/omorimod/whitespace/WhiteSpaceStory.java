@@ -172,6 +172,10 @@ public final class WhiteSpaceStory {
             com.omori.omorimod.blackspace.BlackSpace.comeIn(player);
             return;
         }
+        if (action == SceneActionPayload.Action.FACE_STRANGER) {
+            com.omori.omorimod.blackspace.BlackSpace.faceStranger(player);
+            return;
+        }
         if (action == SceneActionPayload.Action.INTRO_DONE) {
             WhiteSpace.arrived(player);
             com.omori.omorimod.battle.OmoriDefeat.introDone(player);

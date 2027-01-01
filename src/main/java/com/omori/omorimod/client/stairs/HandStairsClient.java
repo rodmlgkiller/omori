@@ -8,7 +8,6 @@ import com.omori.omorimod.client.BrightTypes;
 import com.omori.omorimod.client.FollowUpMotion;
 import com.omori.omorimod.client.glitch.GlitchedKey;
 import com.omori.omorimod.headspace.Headspace;
-import com.omori.omorimod.neighbors.NeighborsRoom;
 import com.omori.omorimod.network.HandStairsPayload;
 import com.omori.omorimod.sound.ModSounds;
 import com.omori.omorimod.stairs.HandStairs;
@@ -215,6 +214,12 @@ public final class HandStairsClient {
         return upSince >= 0 && Util.getMillis() - upSince < TOP_GIVES_UP && roomSince < 0;
     }
 
+    /** Whether they are not up there any more: in NEIGHBOR'S ROOM, or wherever else they have been taken meanwhile. */
+    private static boolean elsewhere(LocalPlayer me) {
+        int map = BlackSpace.inSequences(me.level()) ? Headspace.mapAt(me.getX(), me.getY(), me.getZ()) : -2;
+        return map != -1 && map != HandStairs.MAP;
+    }
+
     /** How loud the stage's hum is, by how far down its hall one is. */
     public static float hum(double z) {
         double front = HandStairs.foot() - 2 * (Headspace.map(HandStairs.MAP).height - HandStairs.FRONT_ROW);
@@ -229,7 +234,7 @@ public final class HandStairsClient {
         float white = 0;
         if (upSince >= 0) {
             Minecraft mc = Minecraft.getInstance();
-            if (roomSince < 0 && mc.level != null && NeighborsRoom.isIn(mc.level) && !(mc.screen instanceof ReceivingLevelScreen)) {
+            if (roomSince < 0 && mc.player != null && mc.level != null && !(mc.screen instanceof ReceivingLevelScreen) && elsewhere(mc.player)) {
                 roomSince = now;
             }
             long t = now - upSince;

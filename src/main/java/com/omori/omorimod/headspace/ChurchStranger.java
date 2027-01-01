@@ -7,6 +7,7 @@ import com.omori.omorimod.blackspace.BlackSpace;
 import com.omori.omorimod.emotion.Emotion;
 import com.omori.omorimod.emotion.EmotionUtil;
 import com.omori.omorimod.juice.JuiceUtil;
+import com.omori.omorimod.network.BlackSpaceEffectPayload;
 import com.omori.omorimod.testplayer.TestPlayers;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
@@ -18,6 +19,7 @@ import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.server.ServerStoppingEvent;
 import net.neoforged.neoforge.event.tick.PlayerTickEvent;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
+import net.neoforged.neoforge.network.PacketDistributor;
 
 import javax.annotation.Nullable;
 import java.util.UUID;
@@ -38,6 +40,8 @@ public final class ChurchStranger {
     /** On the stage, face to face, in tiles: OMORI (looking east), and STRANGER (looking west). */
     public static final double OMORI_X = 11.5, STRANGER_X = 17.5, FACE_Y = 11.9;
     public static final float OMORI_YAW = -90, STRANGER_YAW = 90;
+    /** Where BLACK SPACE's door to it stands open as one comes in by it (tiles). */
+    public static final double DOOR_X = 14.5, DOOR_Y = 3.5;
 
     @Nullable
     private static StrangerPlayer standing;
@@ -50,6 +54,11 @@ public final class ChurchStranger {
 
     public static boolean done(ServerPlayer player) {
         return player.getData(ModAttachments.CHURCH_STRANGER);
+    }
+
+    /** Whether that OMORI has been in its fight and not finished it (WHITE SPACE's LAPTOP asks about it then: BlackSpace). */
+    public static boolean unfinished(ServerPlayer player) {
+        return done(player) && !com.omori.omorimod.stranger.StrangerFight.beaten(player);
     }
 
     /** To happen again (/vastforest church reset; tests). */
@@ -85,11 +94,9 @@ public final class ChurchStranger {
             if (!done(player)) {
                 ForestStory.beat(player, BEAT);
             } else if (!com.omori.omorimod.stranger.StrangerFight.beaten(player)) {
-                // (Seen already, STRANGER not beaten: straight to it again.)
+                // (Seen already, STRANGER not beaten: straight to it again. Once beaten nothing takes them from there, where
+                // it hangs: the way back to the stage is BLACK SPACE's own door to it, byDoor.)
                 arrive(player);
-            } else if (!com.omori.omorimod.stairs.HandStairsStory.climbed(player)) {
-                // (Beaten, and left before what comes after it was over: back there, the way down to the hall open.)
-                back(player);
             }
         }
     }
@@ -155,16 +162,33 @@ public final class ChurchStranger {
     /** There, whoever stands there or not; its level (null: it is not there). */
     @Nullable
     public static ServerLevel back(ServerPlayer player) {
+        return onto(player, onStage(OMORI_X, FACE_Y), OMORI_YAW);
+    }
+
+    /**
+     * There by BLACK SPACE's own door to it (the user, 2026-12-31: "1 nueva que llevara al escenario"): at the back of its
+     * boards, before their middle, looking down into its hall; the door closes behind, as its others' do. (STRANGER still to
+     * beat: face to face with it.)
+     */
+    public static void byDoor(ServerPlayer player) {
+        if (!com.omori.omorimod.stranger.StrangerFight.beaten(player)) {
+            arrive(player);
+        } else if (onto(player, onStage(DOOR_X, DOOR_Y + 1.4), 0) != null) {
+            PacketDistributor.sendToPlayer(player, new BlackSpaceEffectPayload(BlackSpaceEffectPayload.Effect.CLOSING_DOOR, onStage(DOOR_X, DOOR_Y)));
+        }
+    }
+
+    @Nullable
+    private static ServerLevel onto(ServerPlayer player, Vec3 at, float yaw) {
         ServerLevel level = player.server.getLevel(Headspace.levelOf(Headspace.RECITAL_STAGE));
         if (level == null) {
             return null;
         }
         Headspace.ensure(level, Headspace.RECITAL_STAGE);
-        Vec3 at = onStage(OMORI_X, FACE_Y);
         player.stopRiding();
         player.resetFallDistance();
         player.setDeltaMovement(Vec3.ZERO);
-        player.teleportTo(level, at.x, at.y, at.z, OMORI_YAW, 0);
+        player.teleportTo(level, at.x, at.y, at.z, yaw, 0);
         return level;
     }
 

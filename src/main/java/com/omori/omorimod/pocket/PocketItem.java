@@ -96,7 +96,9 @@ public enum PocketItem {
     HECTOR("hector", Category.IMPORTANT, ModItems.HECTOR),
     REMOTE_EXECUTOR("tv_girls_remote_executor", Category.IMPORTANT, ModItems.TV_GIRLS_REMOTE_EXECUTOR),
     // HERO's guide of the EMOTIONS, found on the way to BASIL's crops (headspace/EmotionChart); used, it is looked at.
-    EMOTION_CHART("emotion_chart", Category.IMPORTANT, ModItems.EMOTION_CHART);
+    EMOTION_CHART("emotion_chart", Category.IMPORTANT, ModItems.EMOTION_CHART),
+    // The KEY at the far end of the RECITAL STAGE's hall (stairs/HandStairs): it opens every door of BLACK SPACE.
+    HALL_KEY("hall_key", Category.IMPORTANT, ModItems.HALL_KEY);
 
     public enum Category { SNACKS, TOYS, IMPORTANT }
 

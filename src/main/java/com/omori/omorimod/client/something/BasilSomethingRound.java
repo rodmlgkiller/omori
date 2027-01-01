@@ -36,7 +36,7 @@ public final class BasilSomethingRound {
     /** How big a pixel of the drawing is on STRANGER (its model's pixels). */
     public static final float SCALE = 0.34F;
     /** Its colours: near black all over, the tips of its tendrils a little less so (to be seen on the black). */
-    private static final int LIMB = 0x0B0B0E, LIMB_DARK = 0x060608, LIMB_TIP = 0x17171C;
+    public static final int LIMB = 0x0B0B0E, LIMB_DARK = 0x060608, LIMB_TIP = 0x17171C;
     private static final int MASS = 0x0C0C0F, MASS_DARK = 0x050506, KNOT = 0x09090B, GUM = 0x040405, INSIDE = 0x000000;
     /** How far its mouth hangs open, always. */
     private static final float OPEN = 0.03F;
@@ -142,6 +142,29 @@ public final class BasilSomethingRound {
         round.draw(buffers);
     }
 
+    /**
+     * It without its tendrils, its mouth round the hips as ever, at {@code time} (ticks): its cubes into {@code cubes}, the
+     * pieces of the drawing into what {@code drawing} makes of its picture. Where it holds STRANGER up in the CHURCH OF
+     * SOMETHING its tendrils are wound round the columns there (client/stranger/HungTendrils).
+     */
+    public static void body(MultiBufferSource buffers, PoseStack pose, float time, RenderType cubes, java.util.function.Function<ResourceLocation, RenderType> drawing) {
+        BasilSomethingRound round = new BasilSomethingRound(pose, time, 1);
+        pose.pushPose();
+        float breath = round.breath();
+        pose.scale(breath, breath, breath);
+        round.model.cubes = buffers.getBuffer(cubes);
+        round.mass();
+        round.jaws();
+        round.model.sprites = buffers.getBuffer(drawing.apply(FACE));
+        round.teeth();
+        round.eyes();
+        pose.popPose();
+    }
+
+    private float breath() {
+        return 1 + 0.015F * (float) Math.sin(time * 0.045F);
+    }
+
     /** For tests: of its tendrils as last drawn in that stand, how many were before STRANGER's head, how many bowed aside or drawn in (-1: not drawn so). */
     public static int[] partedForTests() {
         return net.minecraft.Util.getMillis() - partedDrawnAt < 250 ? new int[]{coveringDrawn, partedDrawn} : new int[]{-1, -1};
@@ -149,7 +172,7 @@ public final class BasilSomethingRound {
 
     private void draw(MultiBufferSource buffers) {
         pose.pushPose();
-        float breath = 1 + 0.015F * (float) Math.sin(time * 0.045F);
+        float breath = breath();
         pose.scale(breath, breath, breath);
         if (keep != null) {
             // (Their eyes are where the pose is from. Both into its own pixels; across their sight, level.)

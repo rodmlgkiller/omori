@@ -79,6 +79,13 @@ public final class BrightTypes extends RenderType {
                             () -> RenderSystem.depthFunc(GL11.GL_LEQUAL)))
                     .createCompositeState(false));
 
+    /** One colour and nothing else, its own whatever the light: for what is made of many such faces, near ones before far ones. */
+    private static final RenderType SOLID = create("omori_solid", DefaultVertexFormat.POSITION_COLOR, VertexFormat.Mode.QUADS, 786432, false, false,
+            CompositeState.builder()
+                    .setShaderState(new ShaderStateShard(net.minecraft.client.renderer.GameRenderer::getPositionColorShader))
+                    .setCullState(NO_CULL)
+                    .createCompositeState(false));
+
     private BrightTypes() {
         super(null, null, null, 0, false, false, null, null);
     }
@@ -109,5 +116,9 @@ public final class BrightTypes extends RenderType {
 
     public static RenderType over() {
         return OVER;
+    }
+
+    public static RenderType solid() {
+        return SOLID;
     }
 }

@@ -23,7 +23,8 @@ import java.util.function.Consumer;
 /**
  * /blackspace [targets]: to BLACK SPACE. /blackspace <targets> leave: back to where they were. /blackspace <targets>
  * reset: their way through it starts over. /blackspace <targets> sequence <1..19>: straight into one of its sequences.
- * /blackspace [targets] stranger: to STRANGER's fight. /blackspace [targets] stairs: to what comes after it.
+ * /blackspace [targets] stranger: to STRANGER's fight. /blackspace [targets] stairs: to what comes after it. /blackspace
+ * [targets] church: to the CHURCH OF SOMETHING as it is once STRANGER is beaten.
  */
 @EventBusSubscriber(modid = OmoriMod.MOD_ID)
 public final class BlackSpaceCommand {
@@ -44,6 +45,9 @@ public final class BlackSpaceCommand {
                 // What comes after it: the stage with it beaten, the way down to the hall open (stairs/HandStairsStory#toHall).
                 .then(Commands.literal("stairs")
                         .executes(ctx -> run(ctx, List.of(ctx.getSource().getPlayerOrException()), "stairs", HandStairsStory::toHall)))
+                // The CHURCH OF SOMETHING, STRANGER hung there (stairs/HandStairsStory#toChurch).
+                .then(Commands.literal("church")
+                        .executes(ctx -> run(ctx, List.of(ctx.getSource().getPlayerOrException()), "church", HandStairsStory::toChurch)))
                 .then(Commands.argument("targets", EntityArgument.players())
                         .executes(ctx -> run(ctx, EntityArgument.getPlayers(ctx, "targets"), "enter", BlackSpace::send))
                         .then(Commands.literal("leave")
@@ -54,6 +58,8 @@ public final class BlackSpaceCommand {
                                 .executes(ctx -> run(ctx, EntityArgument.getPlayers(ctx, "targets"), "stranger", ChurchStranger::toFight)))
                         .then(Commands.literal("stairs")
                                 .executes(ctx -> run(ctx, EntityArgument.getPlayers(ctx, "targets"), "stairs", HandStairsStory::toHall)))
+                        .then(Commands.literal("church")
+                                .executes(ctx -> run(ctx, EntityArgument.getPlayers(ctx, "targets"), "church", HandStairsStory::toChurch)))
                         .then(Commands.literal("sequence")
                                 .then(Commands.argument("number", IntegerArgumentType.integer(1, BlackSpaceSequence.ALL.size()))
                                         .executes(ctx -> {

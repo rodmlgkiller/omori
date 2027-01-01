@@ -132,6 +132,7 @@ public final class BlackSpaceClient {
             case CLOSING_DOOR -> DOORS.add(new ClosingDoor(at, Util.getMillis()));
             case WHITE_FLASH -> flashSince = Util.getMillis();
             case ENTRY -> mc.setScreen(new BlackSpaceEntryScreen());
+            case FACE_STRANGER -> mc.setScreen(new FaceStrangerScreen());
             // (Changed once what it says is over: no screen open.)
             case SWITCHED -> SWITCHED_AT.put(key(at), PENDING);
             case WAS_SWITCHED -> {
@@ -449,10 +450,13 @@ public final class BlackSpaceClient {
             return;
         }
         if (event.getStage() == RenderLevelStageEvent.Stage.AFTER_LEVEL && sequence != null) {
-            // (Its darkness over all there is, and then what has a light of its own: the RED HANDS.)
+            // (Its darkness over all there is, and then what has a light of its own: the RED HANDS, STRANGER hung in the church.)
             renderOverlay(sequence);
             PoseStack view = new PoseStack();
             view.mulPose(event.getModelViewMatrix());
+            if (com.omori.omorimod.client.stranger.HungStranger.there()) {
+                com.omori.omorimod.client.stranger.HungStranger.draw(view, buffers, event.getCamera().getPosition(), event.getFrustum());
+            }
             drawHands(view, buffers, event.getCamera().getPosition(), sequence);
             return;
         }
@@ -497,7 +501,7 @@ public final class BlackSpaceClient {
      * estubieran iluminadas en todo el rato").
      */
     private static void drawHands(PoseStack pose, MultiBufferSource.BufferSource buffers, Vec3 camera, BlackSpaceSequence sequence) {
-        if (!BlackSpace.clientProgress.keyFound(sequence.index())) {
+        if (Minecraft.getInstance().player == null || !BlackSpace.handsCome(Minecraft.getInstance().player, sequence)) {
             return;
         }
         long now = Util.getMillis();
@@ -607,6 +611,10 @@ public final class BlackSpaceClient {
             }
             if (sprite == null || BlackSpaceScene.hides(sequence, event.name())) {
                 // (Nothing to see, or one of its scene's: PLAYGROUND's friends.)
+                continue;
+            }
+            if (sprite.sheet().equals(BasilSomethingWall.SHEET) && com.omori.omorimod.client.stranger.HungStranger.there()) {
+                // (STRANGER beaten: it and the SOMETHING of the fight, where BASIL's was.)
                 continue;
             }
             if (event.vanish() > 0 && mc.player != null) {

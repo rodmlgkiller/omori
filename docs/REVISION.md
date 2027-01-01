@@ -3950,3 +3950,65 @@ Decided alone, to be confirmed:
 - The songs' names come up at each layer, as everywhere.
 - The two songs' new files are at a lower quality than OMORI's (9.8 MB and 4.5 MB; 2.5 MB and 1.4 MB).
 - Whoever had beaten STRANGER before this finds the hall open too, from the church's landing.
+
+## STRANGER hung in the CHURCH OF SOMETHING; the KEY in the POCKET; every door of BLACK SPACE again and one to the stage; the LAPTOP asks (2027-01-01)
+
+The user (2026-12-31), with a picture of BASIL hung in OMORI's church: "esa llave se añadira al inventario en important items, al
+volver al blackspace estaran todas las puertas que llevan a cada 1 de los segmentos, pero habra 1 nueva que llevara al escenario,
+ahora en la church of something estara stranger colgado por los tentaculos de something, donde antes estaba el cuerpo de basil con
+su avatar de jugador con muchos agujeros cortes y daño goteando sangre y debajo de cada una de sus partes un charco negro (la sangre
+de stranger es negra) con 2 manos rojas tirandole de los brazos, otra cosa una vez el jugador haya entrado en la pelea de stranger
+y hasta que la termine , ya que es una pelea complicada al interactuar con el portatil del whitespace que ahora lleva al blackspace
+saldra la opcion de "Do you want to face STRANGER?" si le da a YES ira al inicio de la pelea si le da a NO entrara al blackspace de
+normal". Later that day: "aunque es cierto que omori tiene el sprite de la llave, mi intencion es que se muestre como un error
+asique deja el sprite realista glicheado que hiciste ya que encaja mejor con ese estilo". And on 2027-01-01: "su something estara
+como estaba en la pelea, y enrolla sus tentaculos en los pilares como en el juego original".
+
+- STRANGER in the church (`client/stranger/Hung*`), for whoever has beaten it, where the wall's flat SOMETHING was (that one stays
+  for whoever has not):
+  - Its body is its player's skin as the fight left it (`stranger_skin_broken`), built of the skin's own pixels as cubes one deep,
+    so that a hole is a hole: right through its belly, its chest, its arms and its legs, chewed edges, the open side of its head as
+    OMORI's STAB left it; cuts, black runs down from them. Nothing of it is taken off. One eye, all but out; now and then it lifts its
+    head and the eye lights. It hangs leaning out from the wall (28 degrees): whoever stands on the landing, twelve blocks under it, sees
+    its face and what was done to it, not only the underside of SOMETHING.
+  - The SOMETHING of the fight, the same model, round its hips; its twelve tendrils go to the church's two great columns and wind
+    round them, up to the capitals and down to six blocks under it, as in OMORI's picture, creeping; others hold its belly, its arms and its legs.
+  - The two RED HANDS (OMORI's own drawing, DW_OBJECTS_WSNB, a cube a pixel, bent round its wrists) pull at its arms in turn, now
+    and then both at once: the arm is drawn straight, the body gives that way and swings back, head and legs after it.
+  - Black blood: from its head, both arms, both feet and its SOMETHING strands grow, let go, and fall the thirteen blocks to the
+    platform; six puddles, one under each of those, that ripple and splash as a drop lands. Heard: the drops, and something wet at each pull.
+  - Drawn after the church's darkness, with its own light, as the RED HANDS are: seen from the church's doors.
+  - Used from the ladder under it: "..." (STRANGER's name, its broken face), in place of BASIL's words.
+- The KEY (`item/HallKeyItem`, POCKET item `hall_key`): one of the POCKET's IMPORTANT things as soon as it is had (whoever had it already
+  finds it there on coming in), shown as the error it is: the photographed key breaking up over its box, its name never whole, its glitches
+  heard low while it is looked at. A Minecraft item too (creative tab, `/give`), as LOST DATA is. `/pocket <targets> give|take hall_key`:
+  had or not, with all it opens; `all` leaves it out (it would open the whole of BLACK SPACE).
+- BLACK SPACE's room (`BlackSpace.everyDoor`): STRANGER beaten, its 18 doors and SNOWY HILL's are all there again, each to its own
+  segment (the first to the first...), and a new one to the RECITAL STAGE, as far to OMORI's right as SNOWY HILL's is to its left. The
+  KEY opens the 19 and is never used up; the stage's was never locked. In a segment gone back to, the RED HANDS are there at once.
+- WHITE SPACE's LAPTOP (`BlackSpace.enterFromWhiteSpace`): from the moment one has been in STRANGER's fight until it is beaten,
+  "Do you want to face STRANGER?". YES: the screen breaks up and goes black as from the church, and the fight begins. NO: BLACK SPACE as ever.
+- `/blackspace [targets] church`: to the church as it is once STRANGER is beaten.
+- Found while checking it:
+  - The staircase of hands: whoever was taken out of NEIGHBOR'S ROOM the moment they came to it (a command, a death) kept the white they
+    came in for up to 15 seconds; it goes now wherever they are.
+  - `/give` of LOST DATA to an OMORI gave one more than asked for since LOST DATA is kept (2026-11-02): the one the command throws for show
+    went back into the inventory too (`GiveCommandMixin`).
+- The first time in the church since the game was started, it takes a moment to be built (up to some seconds): STRANGER is not drawn until
+  it is there, and the black screen one arrives with waits for it too (four seconds at most, as anywhere).
+- Tests: hung (church, key, doors, laptop). Old checks brought up to date with what the user changed since: hangman (the test world is a
+  copy of theirs, ABBI beaten in it: she is put back first), bs_sequence_2 (the LOQUACIOUS CAT spoken to by its drawing, solid since
+  2026-12-24; no BASIL's shadow by the KEY, point 27 of 2026-12-22), bs_sequence_5 (the SOMETHINGs about there kept away), bs_sequence_19
+  (the church's doors shut without the FLOWER CROWN), hector_whispers (HECTOR alone in the POCKET).
+  Sheets: `docs/stranger/church_30_hung.png` and `.gif` (eight seconds of it), `church_31_hung_near.png`, `church_32_doors_key.png`.
+
+Decided alone, to be confirmed:
+
+- STRANGER's size: one and a half times a player (at a player's size SOMETHING's mouth hid it from the landing).
+- No tendril is round its neck.
+- The church's landing takes nobody back to the stage any more once STRANGER is beaten (it would have kept them from it): BLACK SPACE's new door does.
+- The KEY's words in the menu: "The key to the truth." (OMORI's own for its KEY) and "Opens every door of BLACK SPACE.".
+- Without the KEY (STRANGER beaten, the hall not walked yet) the doors are there, but locked unless one has a BLACK KEY; the stage's is open.
+- A segment gone back to is as the first time (what is said and used there), but without its boss: its BLACK KEY is had already. Dying there undoes nothing.
+- The new door looks as the others do.
+- Closing the LAPTOP's question without choosing is NO. It asks even if the HANGMAN is not done (`/blackspace stranger`); NO then shows the HANGMAN.

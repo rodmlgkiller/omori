@@ -3568,7 +3568,9 @@ final class ForestMariDefeatTests {
         step(10, () -> {
             var hit = mc.hitResult;
             boolean talk = hit instanceof BlockHitResult b && hit.getType() == net.minecraft.world.phys.HitResult.Type.BLOCK
-                    && mc.level.getBlockState(b.getBlockPos()).is(com.omori.omorimod.headspace.HeadspaceBlocks.TALK_WALL.get());
+                    && (mc.level.getBlockState(b.getBlockPos()).is(com.omori.omorimod.headspace.HeadspaceBlocks.TALK_WALL.get())
+                    // (Or its own drawing, walked into and used wherever it is drawn.)
+                    || com.omori.omorimod.headspace.Headspace.thingEvent(b.getBlockPos()) != null);
             LOGGER.info("[OMORITEST] aiming at {}", hit instanceof BlockHitResult b ? mc.level.getBlockState(b.getBlockPos()) : hit);
             check("...aimed at, it can be talked to", talk);
             if (talk) {
@@ -3587,26 +3589,29 @@ final class ForestMariDefeatTests {
         });
         step(1, () -> screenshot("omoritest_bs2_cat_reply.png"));
         step(1, () -> mc.setScreen(null));
-        serverCheck(1, "...NEVERMIND just ends it", player -> {
-            var at = com.omori.omorimod.headspace.HsWorld.placement(445);
-            int ground = 2 * com.omori.omorimod.headspace.Headspace.map(445).level(40, 19);
-            BlockPos pos = new BlockPos(at.blockX(40), at.y() + 1 + ground, at.blockZ(19));
-            player.level().getBlockState(pos).useWithoutItem(player.level(), player, new BlockHitResult(Vec3.atCenterOf(pos), Direction.UP, pos, false));
-            return true;
+        step(1, () -> {
+            if (mc.hitResult instanceof BlockHitResult hit) {
+                mc.gameMode.useItemOn(mc.player, net.minecraft.world.InteractionHand.MAIN_HAND, hit);
+            }
         });
-        step(10, () -> scene().choose(7));
-        step(10, () -> check("...closed", mc.screen == null));
-        // BASIL's shadow (51, 61), by the BLACK KEY.
-        serverCheck(1, "BASIL's shadow used", player -> {
+        until(40, "...asked again", () -> scene() != null && scene().choices().size() == 8);
+        step(1, () -> {
+            if (scene() != null) {
+                scene().choose(7);
+            }
+        });
+        step(10, () -> check("...NEVERMIND just ends it", mc.screen == null));
+        // By the BLACK KEY (51, 61), where BASIL's shadow was: nobody to talk to (the user's list, 2026-12-22, point 27).
+        serverCheck(1, "by the BLACK KEY: BASIL's shadow not there", player -> {
             var at = com.omori.omorimod.headspace.HsWorld.placement(445);
             int ground = 2 * com.omori.omorimod.headspace.Headspace.map(445).level(51, 61);
             player.connection.teleport(at.blockX(51) + 1, at.y() + 1 + ground, at.blockZ(59), 0, 20);
             BlockPos pos = new BlockPos(at.blockX(51), at.y() + 1 + ground, at.blockZ(61));
             var state = player.level().getBlockState(pos);
             state.useWithoutItem(player.level(), player, new BlockHitResult(Vec3.atCenterOf(pos), Direction.UP, pos, false));
-            return state.is(com.omori.omorimod.headspace.HeadspaceBlocks.TALK_WALL.get());
+            return !state.is(com.omori.omorimod.headspace.HeadspaceBlocks.TALK_WALL.get()) && com.omori.omorimod.headspace.Headspace.thingEvent(pos) == null;
         });
-        step(10, () -> check("...\"Lost in this confusion lies the root of everything.\"", sceneLineIs("blackspace.omori.bs_basils_shadow.message_20")));
+        step(10, () -> check("...nothing said", mc.screen == null));
         step(1, () -> screenshot("omoritest_bs2_basil.png"));
         step(1, () -> mc.setScreen(null));
         step(1, () -> SceneScreen.speed = 1);
@@ -3736,6 +3741,8 @@ final class ForestMariDefeatTests {
         // FOREST OF STUMPS (map 454): its stumps and arms standing; "Liar." said again and again, more of it further on;
         // the footprints lying on the floor; SOMETHING says "SUNNY... I love you...", then goes along with OMORI.
         commands(1, "class @s omori", "gamemode survival", "blackspace @s reset", "execute in minecraft:overworld run tp @s 1000.5 -60 1000.5 0 0");
+        // (No SOMETHING about there by itself meanwhile, something/SequenceSomethings: this OMORI is of level 1.)
+        step(1, () -> com.omori.omorimod.something.SequenceSomethings.holdForTests = true);
         commands(20, "blackspace @s sequence 5");
         serverCheck(40, "in FOREST OF STUMPS (map 454)", player -> com.omori.omorimod.blackspace.BlackSpace.inSequences(player.level())
                 && com.omori.omorimod.headspace.Headspace.mapAt(player.getX(), player.getY(), player.getZ()) == 454);
@@ -3787,7 +3794,7 @@ final class ForestMariDefeatTests {
             BlockPos pos = new BlockPos(at.blockX(184), at.y() + 1, at.blockZ(6));
             var state = player.level().getBlockState(pos);
             state.useWithoutItem(player.level(), player, new BlockHitResult(Vec3.atCenterOf(pos), Direction.UP, pos, false));
-            return state.is(com.omori.omorimod.headspace.HeadspaceBlocks.TALK_WALL.get());
+            return state.is(com.omori.omorimod.headspace.HeadspaceBlocks.TALK_WALL.get()) || com.omori.omorimod.headspace.Headspace.thingEvent(pos) != null;
         });
         // (A "Liar." said at the same moment comes first: SOMETHING's line waits for it.)
         for (int i = 0; i < 20; i++) {
@@ -3815,7 +3822,10 @@ final class ForestMariDefeatTests {
             mc.player.setXRot(15);
         });
         step(10, () -> screenshot("omoritest_bs5_following.png"));
-        step(1, () -> SceneScreen.speed = 1);
+        step(1, () -> {
+            SceneScreen.speed = 1;
+            com.omori.omorimod.something.SequenceSomethings.holdForTests = false;
+        });
         commands(1, "blackspace @s reset", "execute in minecraft:overworld run tp @s 1000.5 -60 1000.5 0 0");
     }
 }

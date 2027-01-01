@@ -14,6 +14,7 @@ import com.omori.omorimod.network.BlackSpaceEffectPayload;
 import com.omori.omorimod.network.BlackSpaceStatePayload;
 import com.omori.omorimod.network.DialoguePayload;
 import com.omori.omorimod.sound.ModSounds;
+import com.omori.omorimod.stairs.HandStairs;
 import com.omori.omorimod.whitespace.FloorDrawingBlock;
 import com.omori.omorimod.whitespace.ReturnPoint;
 import com.omori.omorimod.whitespace.Scene;
@@ -69,6 +70,9 @@ import java.util.UUID;
  * CHURCH OF SOMETHING is) is there once the BLACK KEY of every sequence before it has been found (the user,
  * 2026-12-26). A sequence left without its key is what the next door leads to. WHITE SPACE's own LAPTOP (its static) is the way back; omori players who have finished the HANGMAN come
  * in through WHITE SPACE's LAPTOP (map 87's event 3, page 6). One tile is {@link #TILE} blocks, as in WHITE SPACE.
+ * <p>
+ * STRANGER beaten, all of its doors are there again, each to a sequence of its own, and one more to the RECITAL STAGE; the
+ * KEY of its hall (stairs/HandStairs) opens them all, and is never used up ({@link #everyDoor}).
  */
 @EventBusSubscriber(modid = OmoriMod.MOD_ID)
 public final class BlackSpace {
@@ -104,6 +108,13 @@ public final class BlackSpace {
     /** The door to SNOWY HILL (event 40, where WHITE SPACE's door is), there once every BLACK KEY before it is found. */
     public static final BlockPos SNOWY_HILL = tile(-2, 1, -4);
     public static final int SNOWY_HILL_DOOR = DOOR_TILES.length;
+    /**
+     * The door to the RECITAL STAGE (the user, 2026-12-31: "al volver al blackspace estaran todas las puertas que llevan a
+     * cada 1 de los segmentos, pero habra 1 nueva que llevara al escenario"): as far to OMORI's right as SNOWY HILL's is to
+     * its left; there with all the others ({@link #everyDoor}), and never locked.
+     */
+    public static final BlockPos STAGE = tile(2, 1, -4);
+    public static final int STAGE_DOOR = SNOWY_HILL_DOOR + 1;
     /** The last sequence (SNOWY HILL), where every door leads after all the others. */
     public static final int LAST = BlackSpaceSequence.ALL.size() - 1;
 
@@ -117,8 +128,8 @@ public final class BlackSpace {
     /** The client's own player's (BlackSpaceStatePayload). */
     public static volatile BlackSpaceProgress clientProgress = BlackSpaceProgress.NEW;
 
-    /** Who is going through which door, since when (game time). */
-    private record Entering(BlockPos door, int doorIndex, int sequence, long since) {
+    /** Who is going through which door, since when (game time); its sequence, -1: the RECITAL STAGE; {@code kept}: nothing used up. */
+    private record Entering(BlockPos door, int doorIndex, int sequence, long since, boolean kept) {
     }
 
     private static final Map<UUID, Entering> ENTERING = new HashMap<>();
@@ -134,6 +145,10 @@ public final class BlackSpace {
     private static final Map<UUID, Set<String>> SWITCHED = new HashMap<>();
     /** Omori players on their way in from WHITE SPACE's LAPTOP (until their screen says it is time). */
     private static final Set<UUID> COMING = new HashSet<>();
+    /** Those asked at that LAPTOP whether to face STRANGER; and those who said YES (until their screen says it is time). */
+    private static final Set<UUID> ASKED = new HashSet<>(), FACING = new HashSet<>();
+    /** What that question's answer is to (DialoguePayload.Ask.answerTo). */
+    private static final String FACE_STRANGER = "laptop:stranger";
 
     private BlackSpace() {
     }
@@ -198,9 +213,23 @@ public final class BlackSpace {
         com.omori.omorimod.stranger.StrangerFight.restartFor(player);
     }
 
-    /** The door at {@code pos} (0 to 17, {@link #SNOWY_HILL_DOOR}), or -1. */
+    /** The door at {@code pos} (0 to 17, {@link #SNOWY_HILL_DOOR}, {@link #STAGE_DOOR}), or -1. */
     public static int doorIndex(BlockPos pos) {
-        return pos.equals(SNOWY_HILL) ? SNOWY_HILL_DOOR : DOORS.indexOf(pos);
+        return pos.equals(SNOWY_HILL) ? SNOWY_HILL_DOOR : pos.equals(STAGE) ? STAGE_DOOR : DOORS.indexOf(pos);
+    }
+
+    /**
+     * Whether all of the room's doors are there for that player, each to its own sequence (the first to the first...), and
+     * the RECITAL STAGE's with them: STRANGER beaten (or the KEY of its hall had some other way).
+     */
+    public static boolean everyDoor(Player player) {
+        HandStairs.State has = HandStairs.has(player);
+        return has.beaten() || has.key();
+    }
+
+    /** Whether the RED HANDS come for that player in that sequence: they only do for one with a key, its own or that of every door. */
+    public static boolean handsCome(Player player, BlackSpaceSequence sequence) {
+        return progress(player).keyFound(sequence.index()) || HandStairs.has(player).key();
     }
 
     /**
@@ -240,7 +269,8 @@ public final class BlackSpace {
 
     /**
      * Whether a thing of BLACK SPACE's room isn't there for this player (each has its own way through): a door it went
-     * through, the door to SNOWY HILL before its time, the BLACK KEY once taken.
+     * through, the doors to SNOWY HILL and to the RECITAL STAGE before their time, the BLACK KEY once taken (or with no use
+     * for it any more).
      */
     public static boolean hiddenFor(@Nullable Player player, BlockPos pos, WhiteSpaceObject object) {
         if (player == null) {
@@ -256,9 +286,9 @@ public final class BlackSpace {
         BlackSpaceProgress progress = progress(player);
         if (object == WhiteSpaceObject.WHITE_DOOR) {
             int door = doorIndex(pos);
-            return door == SNOWY_HILL_DOOR ? !allKeys(progress) : door >= 0 && doorGone(progress, door);
+            return !everyDoor(player) && (door == STAGE_DOOR || (door == SNOWY_HILL_DOOR ? !allKeys(progress) : door >= 0 && doorGone(progress, door)));
         }
-        return object == WhiteSpaceObject.BLACK_KEY && !roomKeyShown(progress);
+        return object == WhiteSpaceObject.BLACK_KEY && (!roomKeyShown(progress) || HandStairs.has(player).key());
     }
 
     // ---------------------------------------------------------------- dying in a sequence
@@ -270,7 +300,8 @@ public final class BlackSpace {
      * Dead in a sequence (an OMORI defeated or STABbed, anyone else killed): it doesn't count as gone through (the
      * user, 2026-12-26: "que morir dentro de un segmento no lo cuente como completado, que esa puerta no desaparezca y
      * el jugador deba repetirlo"). Its door is there again, the BLACK KEY that opened it held again, its own BLACK KEY
-     * not found (even if picked up there), and what was done there forgotten.
+     * not found (even if picked up there), and what was done there forgotten. (Whoever has the KEY to every door has been
+     * through them all: nothing of that is undone, only what was done there this time forgotten.)
      */
     public static void died(ServerPlayer player) {
         if (!inSequences(player.level())) {
@@ -282,6 +313,10 @@ public final class BlackSpace {
             return;
         }
         int i = sequence.index();
+        if (HandStairs.has(player).key()) {
+            forgetSequence(player, i);
+            return;
+        }
         BlackSpaceProgress progress = progress(player);
         int doors = progress.usedDoors();
         if (player.getPersistentData().contains(DOOR_TAG) && player.getPersistentData().getInt(DOOR_SEQUENCE_TAG) == i) {
@@ -347,6 +382,7 @@ public final class BlackSpace {
             place(level, door, WhiteSpaceObject.WHITE_DOOR, facingSpot(door), false);
         }
         place(level, SNOWY_HILL, WhiteSpaceObject.WHITE_DOOR, Direction.SOUTH, false);
+        place(level, STAGE, WhiteSpaceObject.WHITE_DOOR, Direction.SOUTH, false);
     }
 
     /** Facing OMORI's spot, the nearest of the four ways. */
@@ -420,15 +456,54 @@ public final class BlackSpace {
 
     /**
      * WHITE SPACE's LAPTOP used by an omori player who has finished the HANGMAN (its word: WELCOME TO BLACK SPACE): its
-     * screen shows the way (client/BlackSpaceEntryScreen), then {@link #comeIn}.
+     * screen shows the way (client/BlackSpaceEntryScreen), then {@link #comeIn}. One who has been in STRANGER's fight and not
+     * finished it is asked first (the user, 2026-12-31: "una vez el jugador haya entrado en la pelea de stranger y hasta que
+     * la termine [...] saldra la opcion de "Do you want to face STRANGER?" si le da a YES ira al inicio de la pelea si le da a
+     * NO entrara al blackspace de normal"): see {@link #answered}.
      */
     public static boolean enterFromWhiteSpace(ServerPlayer player) {
-        if (!JuiceUtil.isOmori(player) || Hangman.state(Hangman.get(player)) != Hangman.State.COMPLETE) {
+        if (!JuiceUtil.isOmori(player)) {
+            return false;
+        }
+        if (com.omori.omorimod.headspace.ChurchStranger.unfinished(player)) {
+            ASKED.add(player.getUUID());
+            PacketDistributor.sendToPlayer(player, new DialoguePayload(List.of(), Optional.of(new DialoguePayload.Ask(
+                    new DialoguePayload.Line("", "blackspace." + OmoriMod.MOD_ID + ".face_stranger"),
+                    List.of("whitespace." + OmoriMod.MOD_ID + ".yes", "whitespace." + OmoriMod.MOD_ID + ".no"), List.of(1), List.of(), FACE_STRANGER))));
+            return true;
+        }
+        return wayIn(player);
+    }
+
+    /** The LAPTOP's own way into BLACK SPACE, there once the HANGMAN is done. */
+    private static boolean wayIn(ServerPlayer player) {
+        if (Hangman.state(Hangman.get(player)) != Hangman.State.COMPLETE) {
             return false;
         }
         COMING.add(player.getUUID());
         PacketDistributor.sendToPlayer(player, new BlackSpaceEffectPayload(BlackSpaceEffectPayload.Effect.ENTRY, Vec3.ZERO));
         return true;
+    }
+
+    /** Whether to face STRANGER, answered at that LAPTOP: YES, its screen glitches first (client/FaceStrangerScreen); NO, as ever. */
+    private static void toFace(ServerPlayer player, boolean yes) {
+        if (!ASKED.remove(player.getUUID()) || !WhiteSpace.isIn(player.level()) || !JuiceUtil.isOmori(player)) {
+            return;
+        }
+        if (yes && com.omori.omorimod.headspace.ChurchStranger.unfinished(player)) {
+            FACING.add(player.getUUID());
+            PacketDistributor.sendToPlayer(player, new BlackSpaceEffectPayload(BlackSpaceEffectPayload.Effect.FACE_STRANGER, Vec3.ZERO));
+        } else if (!wayIn(player)) {
+            // (The HANGMAN not done: what that LAPTOP shows till then.)
+            WhiteSpaceStory.play(player, Scene.LAPTOP);
+        }
+    }
+
+    /** Its screen all black: on the RECITAL STAGE, where STRANGER's fight begins. */
+    public static void faceStranger(ServerPlayer player) {
+        if (FACING.remove(player.getUUID()) && WhiteSpace.isIn(player.level()) && com.omori.omorimod.headspace.ChurchStranger.unfinished(player)) {
+            com.omori.omorimod.headspace.ChurchStranger.arrive(player);
+        }
     }
 
     /** The way in shown: into BLACK SPACE, facing up (as map 87's event leaves OMORI). */
@@ -477,25 +552,39 @@ public final class BlackSpace {
         }
     }
 
-    /** CE 217: locked without a BLACK KEY; with one, it is used up, the door opens and leads to the next sequence. */
+    /**
+     * CE 217: locked without a BLACK KEY; with one, it is used up, the door opens and leads to the next sequence. With all of
+     * them there ({@link #everyDoor}) each leads to its own; the KEY of the RECITAL STAGE's hall opens them, and stays with
+     * its player. The one to that stage was never locked.
+     */
     private static void door(ServerPlayer player, BlockPos pos) {
         int door = doorIndex(pos);
         if (door < 0 || ENTERING.containsKey(player.getUUID())) {
             return;
         }
+        long now = player.level().getGameTime();
+        if (door == STAGE_DOOR) {
+            ENTERING.put(player.getUUID(), new Entering(pos, door, -1, now - OPENS_AFTER + 1, true));
+            return;
+        }
         BlackSpaceProgress progress = progress(player);
-        int sequence = door == SNOWY_HILL_DOOR ? LAST : behindDoor(progress);
-        if (!progress.hasKey() || !Headspace.known(BlackSpaceSequence.ALL.get(sequence).map())) {
+        boolean every = HandStairs.has(player).key();
+        int sequence = door == SNOWY_HILL_DOOR ? LAST : everyDoor(player) ? door : behindDoor(progress);
+        if (!every && !progress.hasKey() || !Headspace.known(BlackSpaceSequence.ALL.get(sequence).map())) {
             heard(player, ModSounds.BLACK_SPACE_LOCKED);
             OmoriMessages.show(player, Component.translatable("blackspace." + OmoriMod.MOD_ID + ".locked"));
             return;
         }
         heard(player, ModSounds.BLACK_SPACE_UNLOCK);
+        if (every) {
+            ENTERING.put(player.getUUID(), new Entering(pos, door, sequence, now, true));
+            return;
+        }
         // The key used up; the door is gone for it once gone through (kept, to give it back should it die there).
         player.getPersistentData().putInt(DOOR_TAG, door);
         player.getPersistentData().putInt(DOOR_SEQUENCE_TAG, sequence);
         set(player, new BlackSpaceProgress(progress.roomKeyTaken(), false, Math.max(progress.next(), sequence + 1), progress.usedDoors(), progress.keysFound(), progress.mewoCut()));
-        ENTERING.put(player.getUUID(), new Entering(pos, door, sequence, player.level().getGameTime()));
+        ENTERING.put(player.getUUID(), new Entering(pos, door, sequence, now, false));
     }
 
     /** The door opening, then OMORI through it into its sequence (the door closing behind, in the room). */
@@ -527,12 +616,20 @@ public final class BlackSpace {
         } else if (since >= THROUGH_AFTER) {
             ENTERING.remove(player.getUUID());
             ServerLevel room = player.serverLevel();
-            if (entering.doorIndex != SNOWY_HILL_DOOR) {
+            if (entering.doorIndex != SNOWY_HILL_DOOR && !entering.kept) {
                 BlackSpaceProgress progress = progress(player);
                 set(player, new BlackSpaceProgress(progress.roomKeyTaken(), progress.hasKey(), progress.next(),
                         progress.usedDoors() | 1 << entering.doorIndex, progress.keysFound(), progress.mewoCut()));
             }
-            goTo(player, BlackSpaceSequence.ALL.get(entering.sequence));
+            if (entering.sequence < 0) {
+                com.omori.omorimod.headspace.ChurchStranger.byDoor(player);
+            } else {
+                if (entering.kept && entering.sequence != LAST) {
+                    // (Been there before: what is said and used there, as the first time. SNOWY HILL's church stays open.)
+                    forgetSequence(player, entering.sequence);
+                }
+                goTo(player, BlackSpaceSequence.ALL.get(entering.sequence));
+            }
             doorEvent(room, entering.door, WhiteSpaceObjectBlockEntity.CLOSE);
         }
     }
@@ -690,7 +787,7 @@ public final class BlackSpace {
         }
         if (!onHands) {
             ARRIVED_ON_HANDS.remove(player.getUUID());
-        } else if (progress.keyFound(sequence.index()) && !ARRIVED_ON_HANDS.contains(player.getUUID())) {
+        } else if (handsCome(player, sequence) && !ARRIVED_ON_HANDS.contains(player.getUUID())) {
             backToRoom(player, true);
             return true;
         }
@@ -862,6 +959,11 @@ public final class BlackSpace {
         }
         if (sequence.spider() != null && (event.name().equals("omoriWeb") || event.name().equals("Block"))) {
             spider(player, sequence, event);
+            return;
+        }
+        if (sequence.map() == com.omori.omorimod.headspace.ChurchStranger.MAP && event.name().equals("Something") && HandStairs.has(player).beaten()) {
+            // (Not BASIL in it any more: STRANGER, client/stranger/HungStranger.)
+            say(player, List.<String[]>of(STRANGER_HUNG));
             return;
         }
         if (event.needs() != null && !along(player, event.needs())) {
@@ -1179,6 +1281,10 @@ public final class BlackSpace {
 
     /** A question the server answers (DialogueChoicePayload): MEWO's. */
     public static void answered(ServerPlayer player, String eventKey, int choice) {
+        if (eventKey.equals(FACE_STRANGER)) {
+            toFace(player, choice == 0);
+            return;
+        }
         int map;
         try {
             map = Integer.parseInt(eventKey.substring(0, eventKey.indexOf(':')));
@@ -1362,6 +1468,8 @@ public final class BlackSpace {
 
     /** "You got a KEY." */
     private static final String[] KEY_LINE = {"", "blackspace.omori.dw_map_of_truth.message_53"};
+    /** What is left of STRANGER, in the CHURCH OF SOMETHING. */
+    private static final String[] STRANGER_HUNG = {"blackspace.omori.speaker.stranger", "headspace.omori.story.stranger.duel.broken.hung"};
 
     /** One of what the BLACK KEY is in there (WATERMELON's melons: the last broken) that player has not broken yet, or null. */
     @Nullable
@@ -1505,13 +1613,13 @@ public final class BlackSpace {
         return dx * dx + dy * dy < reach * reach;
     }
 
-    /** SE_key_drop (pitch 80), as CE 230. */
-    /** A KEY not one of its sequences' (the RECITAL STAGE's hall's, stairs/HandStairs): had as theirs are, its sound and its words. */
-    public static void gotKey(ServerPlayer player) {
+    /** A KEY not one of its sequences' (the RECITAL STAGE's hall's, stairs/HandStairs): had as theirs are, its sound and its words, then {@code also}. */
+    public static void gotKey(ServerPlayer player, String also) {
         keySound(player);
-        say(player, List.<String[]>of(KEY_LINE));
+        say(player, List.of(KEY_LINE, new String[]{"", also}));
     }
 
+    /** SE_key_drop (pitch 80), as CE 230. */
     private static void keySound(ServerPlayer player) {
         player.playNotifySound(ModSounds.BLACK_SPACE_KEY.value(), SoundSource.PLAYERS, 0.9F, 0.8F);
     }
@@ -1549,6 +1657,8 @@ public final class BlackSpace {
     public static void onLogout(PlayerEvent.PlayerLoggedOutEvent event) {
         ENTERING.remove(event.getEntity().getUUID());
         COMING.remove(event.getEntity().getUUID());
+        ASKED.remove(event.getEntity().getUUID());
+        FACING.remove(event.getEntity().getUUID());
         AUTORUN.remove(event.getEntity().getUUID());
         TOUCHED.remove(event.getEntity().getUUID());
     }

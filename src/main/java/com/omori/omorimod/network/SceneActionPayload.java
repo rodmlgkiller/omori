@@ -92,7 +92,9 @@ public record SceneActionPayload(Action action) implements CustomPacketPayload {
         /** ...BASIL fallen: a body with STRANGER's skin in his place. */
         CHURCH_BODY,
         /** ...BASIL fallen, the screen glitched: OMORI on the RECITAL STAGE, face to face with STRANGER. */
-        CHURCH_STAGE
+        CHURCH_STAGE,
+        /** WHITE SPACE's LAPTOP, asked to face STRANGER (client/FaceStrangerScreen): all black now, onto the RECITAL STAGE. */
+        FACE_STRANGER
     }
 
     public static final Type<SceneActionPayload> TYPE =

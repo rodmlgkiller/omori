@@ -213,6 +213,26 @@ public class HeadspaceAnchorRenderer implements BlockEntityRenderer<HsAnchorBloc
         LATE.clear();
     }
 
+    private static long key(int id, int variant, int cx, int cy) {
+        return ((long) id << 44) | ((long) variant << 40) | ((long) (cx & 0xFFFFF) << 20) | (cy & 0xFFFFF);
+    }
+
+    /** Whether the parts of a map that near a place of it (blocks) have all been built: there to be seen from then on. */
+    public static boolean built(int id, Vec3 at, double near) {
+        HsMap map = com.omori.omorimod.headspace.BasilStage.seen(id);
+        HsWorld.Placement place = HsWorld.placement(id);
+        for (int cy = 0; cy < map.height; cy += SIZE) {
+            for (int cx = 0; cx < map.width; cx += SIZE) {
+                int x = place.blockX(cx), z = place.blockZ(cy);
+                double dx = Math.max(Math.max(x - at.x, at.x - (x + 2 * SIZE)), 0), dz = Math.max(Math.max(z - at.z, at.z - (z + 2 * SIZE)), 0);
+                if (dx * dx + dz * dz < near * near && !CHUNKS.containsKey(key(id, FoggyPierClient.variant(id, cx, cy), cx, cy))) {
+                    return false;
+                }
+            }
+        }
+        return true;
+    }
+
     /** The part of a map whose anchor is at pos (pose at pos). */
     private static void drawPart(BlockPos pos, PoseStack pose, MultiBufferSource buffers) {
         int id = Headspace.anchorMap(pos.getY());
@@ -224,7 +244,7 @@ public class HeadspaceAnchorRenderer implements BlockEntityRenderer<HsAnchorBloc
         int cx = (pos.getX() - at.blockX(0)) / 2, cy = (pos.getZ() - at.blockZ(0)) / 2;
         // (Built as it is for the player now: the FOGGY BRIDGE's pier with or without its walkways that come and go.)
         int variant = FoggyPierClient.variant(id, cx, cy);
-        long key = ((long) id << 44) | ((long) variant << 40) | ((long) (cx & 0xFFFFF) << 20) | (cy & 0xFFFFF);
+        long key = key(id, variant, cx, cy);
         Chunk chunk = CHUNKS.get(key);
         if (chunk == null) {
             // (All the parts in sight built in one frame froze it, walking into the forest: a few a frame.)

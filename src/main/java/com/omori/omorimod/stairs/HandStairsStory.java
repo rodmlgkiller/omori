@@ -3,10 +3,13 @@ package com.omori.omorimod.stairs;
 import com.omori.omorimod.ModAttachments;
 import com.omori.omorimod.OmoriMod;
 import com.omori.omorimod.blackspace.BlackSpace;
+import com.omori.omorimod.blackspace.BlackSpaceSequence;
 import com.omori.omorimod.headspace.ChurchStranger;
 import com.omori.omorimod.headspace.Headspace;
 import com.omori.omorimod.neighbors.NeighborsRoom;
 import com.omori.omorimod.network.HandStairsPayload;
+import com.omori.omorimod.pocket.PocketItem;
+import com.omori.omorimod.pocket.PocketUtil;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.phys.Vec3;
@@ -24,8 +27,9 @@ import java.util.UUID;
 
 /**
  * What the server does of what comes after STRANGER (stairs/HandStairs): tells each what they have (the way down to the
- * hall open once they have beaten it, the way up once they have its KEY), gives them the KEY as they come to it, lays the
- * staircase's steps as someone comes to them, and takes whoever is up it to NEIGHBOR'S ROOM.
+ * hall open once they have beaten it, the way up once they have its KEY; and by both, BLACK SPACE's doors), gives them the
+ * KEY as they come to it (in their POCKET's IMPORTANT things from then on: the user, 2026-12-31), lays the staircase's
+ * steps as someone comes to them, and takes whoever is up it to NEIGHBOR'S ROOM.
  */
 @EventBusSubscriber(modid = OmoriMod.MOD_ID)
 public final class HandStairsStory {
@@ -58,6 +62,42 @@ public final class HandStairsStory {
         player.setData(ModAttachments.HALL_KEY, false);
         player.setData(ModAttachments.STAIRS_CLIMBED, false);
         ARRIVING.remove(player.getUUID());
+        pocket(player);
+    }
+
+    /** The KEY is that player's, in its POCKET's IMPORTANT things. Whether it was not yet. */
+    public static boolean give(ServerPlayer player) {
+        if (player.getData(ModAttachments.HALL_KEY)) {
+            return false;
+        }
+        player.setData(ModAttachments.HALL_KEY, true);
+        pocket(player);
+        if (BlackSpace.anywhere(player.level())) {
+            tell(player);
+        }
+        return true;
+    }
+
+    /** The KEY is not that player's any more (/pocket take hall_key): neither in its POCKET, nor for what it opens. */
+    public static void lose(ServerPlayer player) {
+        player.setData(ModAttachments.HALL_KEY, false);
+        pocket(player);
+    }
+
+    /** In its POCKET as many as it has: one, or none. */
+    private static void pocket(ServerPlayer player) {
+        int there = PocketUtil.get(player).count(PocketItem.HALL_KEY), due = player.getData(ModAttachments.HALL_KEY) ? 1 : 0;
+        if (there != due) {
+            PocketUtil.add(player, PocketItem.HALL_KEY, due - there);
+        }
+    }
+
+    /** (Had before it was one of the POCKET's things: there from now on.) */
+    @SubscribeEvent
+    public static void onLogin(PlayerEvent.PlayerLoggedInEvent event) {
+        if (event.getEntity() instanceof ServerPlayer player) {
+            pocket(player);
+        }
     }
 
     /** Straight to what comes after STRANGER, it beaten and the KEY still there (/blackspace stairs). */
@@ -69,13 +109,21 @@ public final class HandStairsStory {
         ChurchStranger.back(player);
     }
 
+    /** To the CHURCH OF SOMETHING, STRANGER beaten and hung there (/blackspace church); all else as they had it. */
+    public static void toChurch(ServerPlayer player) {
+        BlackSpace.rememberWayBack(player);
+        player.setData(ModAttachments.CHURCH_STRANGER, true);
+        player.setData(ModAttachments.STRANGER_BEATEN, true);
+        BlackSpace.goTo(player, BlackSpaceSequence.onMap(ChurchStranger.MAP));
+    }
+
     @SubscribeEvent
     public static void onPlayerTick(PlayerTickEvent.Post event) {
-        if (!(event.getEntity() instanceof ServerPlayer player) || !BlackSpace.inSequences(player.level())) {
+        if (!(event.getEntity() instanceof ServerPlayer player) || !BlackSpace.anywhere(player.level())) {
             return;
         }
         HandStairs.State has = tell(player);
-        if (!player.isAlive() || player.isSpectator()) {
+        if (!BlackSpace.inSequences(player.level()) || !player.isAlive() || player.isSpectator()) {
             return;
         }
         Vec3 at = player.position();
@@ -135,11 +183,10 @@ public final class HandStairsStory {
         return dx * dx + dz * dz < HandStairs.KEY_REACH * HandStairs.KEY_REACH && Math.abs(at.y - HandStairs.floor()) < 3;
     }
 
-    /** The KEY is that player's: as BLACK SPACE's own are had. */
+    /** The KEY come to: as BLACK SPACE's own are had; and where it is kept. */
     private static void take(ServerPlayer player) {
-        player.setData(ModAttachments.HALL_KEY, true);
-        tell(player);
-        BlackSpace.gotKey(player);
+        give(player);
+        BlackSpace.gotKey(player, "message." + OmoriMod.MOD_ID + ".hall_key.got");
     }
 
     /** The steps about that one, laid if they have not been since the server started. */

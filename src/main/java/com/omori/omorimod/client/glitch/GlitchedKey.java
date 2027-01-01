@@ -27,13 +27,14 @@ import java.util.List;
  * an item in the hand is; and never whole for long. What is wrong with it changes every {@link #MOOD} ms, and how, every
  * {@link #BEAT}: torn in bands thrown aside, broken in squares hanging about, three of it at once, gone; and one time in
  * three whole, that its design be seen. Its colours come apart, parts of it are the wrong colours or noise, rows of it run
- * on sideways, bits of it come off. Had, it goes to pieces for good.
+ * on sideways, bits of it come off. Had, it goes to pieces for good; and so, an error, it is seen in the POCKET too, and as
+ * an item (the user, 2026-12-31: "mi intencion es que se muestre como un error asique deja el sprite realista glicheado").
  */
 public final class GlitchedKey {
 
     private static final ResourceLocation TEXTURE = ResourceLocation.fromNamespaceAndPath(OmoriMod.MOD_ID, "textures/blackspace/stairs/picture_key.png");
     /** How tall it is (blocks), and how thick (its pixels). */
-    private static final float TALL = 1.7F;
+    public static final float TALL = 1.7F;
     private static final int THICK = 13;
     private static final int MOOD = 420, BEAT = 58;
     private static final int[] WRONG = {0xFF2B4E, 0x2BF6FF, 0xFFFFFF, 0xF800F8, 0xFFFFFF};
@@ -89,8 +90,16 @@ public final class GlitchedKey {
         return mood % 3 == (which == 0 && last == 2 ? 1 : which);
     }
 
-    /** It, floating with its middle at {@code at}; {@code going}: had, how far gone (0: not). */
+    /** It, floating with its middle at {@code at}, turned to whoever looks; {@code going}: had, how far gone (0: not). */
     public static void draw(PoseStack view, MultiBufferSource.BufferSource buffers, Vec3 at, Vec3 camera, long now, float going) {
+        view.pushPose();
+        view.translate(at.x - camera.x, at.y - camera.y, at.z - camera.z);
+        draw(view, buffers, (float) Mth.atan2(camera.x - at.x, camera.z - at.z) * Mth.RAD_TO_DEG, now, going);
+        view.popPose();
+    }
+
+    /** It in a place of its own (the POCKET, an item held): its middle where the pose is, {@link #TALL} high, its front that way. */
+    public static void draw(PoseStack view, MultiBufferSource.BufferSource buffers, float facing, long now, float going) {
         if (!load()) {
             return;
         }
@@ -101,9 +110,8 @@ public final class GlitchedKey {
         if (kind == Mood.GONE && !gone) {
             kind = Mood.TORN;
         }
-        double toX = camera.x - at.x, toZ = camera.z - at.z;
-        // Turned to whoever looks, swaying so that it shows how thick it is; thrown round a moment as it breaks.
-        float yaw = (float) Mth.atan2(toX, toZ) * Mth.RAD_TO_DEG + 34 * Mth.sin(now / 1300F);
+        // Swaying so that it shows how thick it is; thrown round a moment as it breaks.
+        float yaw = facing + 34 * Mth.sin((now % 100_000_000L) / 1300F);
         float roll = 0, wide = 1, tall = 1;
         float jump = kind == Mood.WHOLE ? 0.015F : 0.07F;
         double x = (h(beat, 7) - 0.5F) * 2 * jump, y = 0.07 * Math.sin(now / 760.0) + (h(beat, 8) - 0.5F) * jump, z = (h(beat, 9) - 0.5F) * 2 * jump;
@@ -124,7 +132,7 @@ public final class GlitchedKey {
             }
         }
         view.pushPose();
-        view.translate(at.x + x - camera.x, at.y + y - camera.y, at.z + z - camera.z);
+        view.translate(x, y, z);
         view.mulPose(Axis.YP.rotationDegrees(yaw));
         view.pushPose();
         view.mulPose(Axis.ZP.rotationDegrees(roll));

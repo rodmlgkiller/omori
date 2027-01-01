@@ -7563,9 +7563,9 @@ final class BlackSpaceFoesTests {
         serverUntil(40, "...on the stoop before them, a block over the snow", player -> player.onGround()
                 && Math.abs(player.getY() - (floorY(455, 20, 13) + 1)) < 0.05 && com.omori.omorimod.headspace.Headspace.tileY(455, player.getZ()) < 14);
         step(6, () -> mc.options.keyUp.setDown(false));
-        // (Walking on, into its doors: inside the church now, see bs_church.)
-        serverUntil(60, "...and on into its doors: inside the CHURCH OF SOMETHING", player ->
-                com.omori.omorimod.headspace.Headspace.mapAt(player.getX(), player.getY(), player.getZ()) == 456);
+        // (Walking on, into its doors: shut till the FLOWER CROWN is taken, see church_doors.)
+        serverCheck(40, "...and on into its doors: shut without the FLOWER CROWN", player -> !com.omori.omorimod.headspace.Headspace.taking(player)
+                && com.omori.omorimod.headspace.Headspace.mapAt(player.getX(), player.getY(), player.getZ()) == 455);
         serverCheck(1, "(back on the stoop, its back to the doors)", player -> {
             var at = com.omori.omorimod.headspace.HsWorld.placement(455);
             player.connection.teleport(at.blockX(20) + 1, floorY(455, 20, 13) + 2, at.blockZ(13) + 1, 0, 10);
@@ -7902,7 +7902,8 @@ final class BlackSpaceFoesTests {
         // BASIL's SOMETHING hangs; SOMETHING used from there (looked up at: its block on the wall, over the ladder).
         var hung = com.omori.omorimod.blackspace.BlackSpaceSequence.onMap(456).events().stream().filter(e -> e.name().equals("Something")).findFirst().orElseThrow();
         step(1, () -> SceneScreen.speed = 10);
-        serverCheck(1, "(on its platform, before the ladder up its far wall)", player -> {
+        serverCheck(1, "(on its platform, before the ladder up its far wall; STRANGER to beat still: BASIL's there, not it)", player -> {
+            player.setData(com.omori.omorimod.ModAttachments.STRANGER_BEATEN, false);
             var at = com.omori.omorimod.headspace.HsWorld.placement(456);
             player.connection.teleport(at.blockX(10) + 1, floorY(456, 10, 15), at.blockZ(15) + 1, 180, 0);
             return true;

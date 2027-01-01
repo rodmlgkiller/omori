@@ -24,6 +24,8 @@ public record BlackSpaceEffectPayload(Effect effect, Vec3 at) implements CustomP
         WHITE_FLASH,
         /** WHITE SPACE's LAPTOP used once the HANGMAN is done: the way into BLACK SPACE (map 87's event 3, page 6). */
         ENTRY,
+        /** Yes, to face STRANGER, asked at that LAPTOP: the screen glitches, and OMORI is on the RECITAL STAGE (client/FaceStrangerScreen). */
+        FACE_STRANGER,
         /** A sequence's event used: what it is after (BlackSpaceSequence.After), at {@code at} = (map, x, y). */
         SWITCHED,
         /** One used before: so already when OMORI comes back (map, x, y); (map, -1, -1): none of that map's yet. */

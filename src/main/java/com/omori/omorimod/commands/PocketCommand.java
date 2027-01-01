@@ -10,6 +10,7 @@ import com.omori.omorimod.OmoriMod;
 import com.omori.omorimod.pocket.PocketData;
 import com.omori.omorimod.pocket.PocketItem;
 import com.omori.omorimod.pocket.PocketUtil;
+import com.omori.omorimod.stairs.HandStairsStory;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
 import net.minecraft.commands.SharedSuggestionProvider;
@@ -28,7 +29,8 @@ import java.util.stream.Stream;
 
 /**
  * /pocket <targets>: lists their POCKET. /pocket <targets> give|take <item|all> [amount] puts SNACKS / TOYS in it or
- * takes them out (the Minecraft items can also be had with /give).
+ * takes them out (the Minecraft items can also be had with /give). The KEY of the RECITAL STAGE's hall, a part of BLACK
+ * SPACE's story, only by its own name: not one of "all".
  */
 @EventBusSubscriber(modid = OmoriMod.MOD_ID)
 public final class PocketCommand {
@@ -64,7 +66,7 @@ public final class PocketCommand {
         String argument = StringArgumentType.getString(context, "item");
         List<PocketItem> items;
         if (argument.equals(ALL)) {
-            items = List.of(PocketItem.values());
+            items = Arrays.stream(PocketItem.values()).filter(item -> item != PocketItem.HALL_KEY).toList();
         } else if (PocketItem.byId(argument) != null) {
             items = List.of(PocketItem.byId(argument));
         } else {
@@ -74,6 +76,15 @@ public final class PocketCommand {
         Collection<ServerPlayer> targets = EntityArgument.getPlayers(context, "targets");
         for (ServerPlayer target : targets) {
             for (PocketItem item : items) {
+                if (item == PocketItem.HALL_KEY) {
+                    // (One or none, and what it opens with it.)
+                    if (sign > 0) {
+                        HandStairsStory.give(target);
+                    } else {
+                        HandStairsStory.lose(target);
+                    }
+                    continue;
+                }
                 // Never below zero.
                 int change = sign > 0 ? amount : -Math.min(amount, PocketUtil.get(target).count(item));
                 if (change != 0) {

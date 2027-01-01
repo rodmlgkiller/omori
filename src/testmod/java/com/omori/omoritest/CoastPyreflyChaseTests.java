@@ -492,7 +492,8 @@ final class CoastPyreflyChaseTests {
         // HECTOR in OMORI's IMPORTANT things (hector/Hector): "someone is near" (another player within 200 blocks) and
         // "someone is watching" (one looking at OMORI, nothing in between), in his small voice with his face, each once
         // every 30 s; not with what he tells turned off (OMORI menu: POCKET, IMPORTANT, HECTOR), nor in a fight with a player.
-        commands(1, "class @s omori", "gamemode survival", "effect clear @s", "emotion @s neutral", "pocket @s take kite", "pocket @s take hector",
+        // (HECTOR alone in the POCKET, whatever the world's copy has there: his choices in the menu are found by the keys.)
+        commands(1, "class @s omori", "gamemode survival", "effect clear @s", "emotion @s neutral", "pocket @s take all 99", "pocket @s take hall_key",
                 "pocket @s give hector", "hector set near on", "hector set watching on", "hector cooldown reset",
                 "execute in minecraft:overworld run fill 995 -60 1003 1006 -56 1007 air", "execute in minecraft:overworld run tp @s 1000.5 -60 1000.5 0 0");
         net.neoforged.neoforge.common.util.FakePlayer[] someone = {null};
@@ -1020,6 +1021,7 @@ final class CoastPyreflyChaseTests {
         ConfigScreenTests.sectionsConfigScreen(mc);
         ForestEntryTests.sectionsForestEntry(mc);
         HandStairsTests.sectionsHandStairs(mc);
+        StrangerHungTests.sectionsHung(mc);
         StationTests.sectionsStation(mc);
         SeaRiftTests.sectionsFirewall(mc);
         SeaRiftTests.sectionsSeaRift(mc);

@@ -41,6 +41,11 @@ public class LostDataItem extends Item {
 
     /** Its name, as it shows at that moment (a new way every 70 ms). */
     public static MutableComponent glitched(String name, long millis) {
+        return glitched(name, millis, 1);
+    }
+
+    /** Any words so, {@code much} of them broken at once (1: as its name is; less: to be read all the same). */
+    public static MutableComponent glitched(String name, long millis, float much) {
         long frame = millis / 70;
         Random r = new Random(frame * 0x9E3779B97F4A7C15L + name.hashCode());
         boolean burst = r.nextFloat() < 0.12F;
@@ -48,24 +53,24 @@ public class LostDataItem extends Item {
         for (int i = 0; i < name.length(); i++) {
             char c = name.charAt(i);
             float roll = r.nextFloat();
-            if (roll < 0.05F && c != ' ') {
+            if (roll < 0.05F * much && c != ' ') {
                 // (A letter gone.)
                 continue;
             }
-            String s = roll < (burst ? 0.5F : 0.2F) && c != ' ' ? String.valueOf(GLYPHS.charAt(r.nextInt(GLYPHS.length()))) : String.valueOf(c);
-            if (r.nextFloat() < 0.06F) {
+            String s = roll < (burst ? 0.5F : 0.2F) * much && c != ' ' ? String.valueOf(GLYPHS.charAt(r.nextInt(GLYPHS.length()))) : String.valueOf(c);
+            if (r.nextFloat() < 0.06F * much) {
                 s = s + s;
             }
             Style style = Style.EMPTY;
             float hue = r.nextFloat();
-            style = hue < 0.12F ? style.withColor(RED) : hue < 0.24F ? style.withColor(CYAN) : hue < 0.3F ? style.withColor(ChatFormatting.DARK_GRAY)
-                    : style.withColor(ChatFormatting.WHITE);
-            if (r.nextFloat() < (burst ? 0.4F : 0.1F)) {
+            style = hue < 0.12F * much ? style.withColor(RED) : hue < 0.24F * much ? style.withColor(CYAN)
+                    : hue < 0.3F * much ? style.withColor(ChatFormatting.DARK_GRAY) : style.withColor(ChatFormatting.WHITE);
+            if (r.nextFloat() < (burst ? 0.4F : 0.1F) * much) {
                 style = style.withObfuscated(true);
             }
             out.append(Component.literal(s).withStyle(style));
         }
-        int extra = r.nextFloat() < 0.25F ? 1 + r.nextInt(3) : 0;
+        int extra = r.nextFloat() < 0.25F * much ? 1 + r.nextInt(3) : 0;
         for (int i = 0; i < extra; i++) {
             out.append(Component.literal(String.valueOf(GLYPHS.charAt(r.nextInt(GLYPHS.length()))))
                     .withStyle(Style.EMPTY.withObfuscated(r.nextBoolean()).withColor(r.nextBoolean() ? RED : CYAN)));

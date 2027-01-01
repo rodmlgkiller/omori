@@ -61,6 +61,11 @@ public final class HandStairs {
     private HandStairs() {
     }
 
+    /** What that player has: to the server, its own; to a client, what it was told of its player. */
+    public static State has(Player player) {
+        return player instanceof ServerPlayer server ? HandStairsStory.has(server) : client;
+    }
+
     // ---------------------------------------------------------------- where
 
     private static HsWorld.Placement at() {
@@ -144,7 +149,7 @@ public final class HandStairs {
         if (player.level().isClientSide() && !player.isLocalPlayer()) {
             return true;
         }
-        State has = player instanceof ServerPlayer server ? HandStairsStory.has(server) : client;
+        State has = has(player);
         return switch (way) {
             case STAGE -> has.beaten();
             case STAIRS -> has.key();

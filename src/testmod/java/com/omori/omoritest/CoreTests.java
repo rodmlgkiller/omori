@@ -1405,6 +1405,9 @@ final class CoreTests {
         // (No "Mari?" following the player from the user's world: her in front would take the clicks.)
         commands(1, "mari reset", "keys @s reset", "kill @e[type=omori:key]", "gamemode survival", "class @s omori",
                 "tp @s 1000.5 -60 1000.5 0 45", "item replace entity @s hotbar.1 with omori:key_w 2");
+        // (ABBI may be beaten in the world this one is a copy of: no HANGMAN then.)
+        commands(1, "abyss abbi revive");
+        until(60, "(ABBI there: the HANGMAN with her)", () -> !com.omori.omorimod.abyss.AbyssStatePayload.abbiGone());
         step(5, () -> HangmanScreen.open());
         step(2, () -> check("no KEYS yet: the HANGMAN doesn't open", mc.screen == null));
         step(1, () -> selectSlot(1));

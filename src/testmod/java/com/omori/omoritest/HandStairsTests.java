@@ -163,6 +163,8 @@ final class HandStairsTests {
         until(60, "\"You got a KEY.\"", () -> sceneLineIs("blackspace.omori.dw_map_of_truth.message_53"));
         step(5, () -> check("...the hands wait for it to be read", HandStairsClient.handsForTests()[0] + HandStairsClient.handsForTests()[1] == 0));
         advance("blackspace.omori.dw_map_of_truth.message_53");
+        until(60, "...and where it is kept", () -> sceneLineIs("message.omori.hall_key.got"));
+        advance("message.omori.hall_key.got");
         until(60, "the RED HANDS begin to come", () -> HandStairsClient.handsForTests()[1] > 0);
         go("(back a little, to see)", 14.5, 75.4, 0, 0, -8);
         for (int i = 1; i <= 7; i++) {
@@ -245,12 +247,7 @@ final class HandStairsTests {
             player.teleportTo(level, at.blockX(10) + 1, floorY(ChurchStranger.MAP, 10, 18), at.blockZ(18) + 1, 180, 0);
             return true;
         });
-        serverCheck(60, "climbed: nothing takes them from there", player -> Headspace.mapAt(player.getX(), player.getY(), player.getZ()) == ChurchStranger.MAP);
-        serverCheck(1, "(not climbed)", player -> {
-            player.setData(ModAttachments.STAIRS_CLIMBED, false);
-            return true;
-        });
-        serverUntil(60, "not climbed yet: back to the stage and its hall", player -> Headspace.mapAt(player.getX(), player.getY(), player.getZ()) == HandStairs.MAP);
+        serverCheck(60, "nothing takes them from there", player -> Headspace.mapAt(player.getX(), player.getY(), player.getZ()) == ChurchStranger.MAP);
 
         section("hand_stairs.layers");
         serverCheck(1, "(with the KEY)", player -> {
@@ -321,5 +318,7 @@ final class HandStairsTests {
         });
         commands(1, "blackspace @s reset", "gamemode survival", "execute in minecraft:overworld run tp @s 1000.5 -60 1000.5 0 0");
         serverCheck(20, "reset: all of it to come again", player -> HandStairsStory.has(player).equals(HandStairs.State.NOTHING) && !HandStairsStory.climbed(player));
+        // (Taken out of NEIGHBOR'S ROOM the moment they came to it.)
+        until(80, "the white they came in goes, wherever they are", () -> HandStairsClient.whiteForTests() == 0 && !HandStairsClient.arriving());
     }
 }
