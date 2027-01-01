@@ -3,6 +3,7 @@ package com.omori.omorimod.juice;
 import com.omori.omorimod.abyss.TheAbyss;
 import com.omori.omorimod.popup.Popup;
 import com.omori.omorimod.popup.Popups;
+import com.omori.omorimod.stats.AsItComes;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.syncher.EntityDataAccessor;
@@ -282,7 +283,8 @@ public class JuiceDropEntity extends Entity {
     /** That player has it: so much more JUICE (no more than it can hold), shown over it and heard. */
     private void takenUp(ServerPlayer player) {
         Juice juice = JuiceUtil.get(player);
-        int gets = Math.min(amount(), juice.max() - juice.current());
+        // (With another JUICE table, the same share of what it can hold: stats/AsItComes; a part of a point, by chance.)
+        int gets = Math.min((int) (amount() * AsItComes.juiceTimes(player) + random.nextFloat() * 0.9999F), juice.max() - juice.current());
         if (gets > 0) {
             JuiceUtil.setAndSync(player, juice.withCurrent(juice.current() + gets), false);
             // (Its number over it: not one for each drop, a column of them; all it takes up in a moment as one: showTaken.)

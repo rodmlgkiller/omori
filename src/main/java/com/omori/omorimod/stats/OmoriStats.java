@@ -8,16 +8,18 @@ import com.omori.omorimod.emotion.Emotion;
 import com.omori.omorimod.emotion.EmotionUtil;
 import com.omori.omorimod.exp.OmoriExp;
 import com.omori.omorimod.exp.OmoriLevels;
+import com.omori.omorimod.item.KnifeKind;
+import com.omori.omorimod.item.KnifeRules;
 import net.minecraft.world.entity.player.Player;
 import net.neoforged.neoforge.common.ModConfigSpec;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.List;
-import java.util.concurrent.atomic.AtomicInteger;
 
 /**
  * OMORI's stats: the table values of a level (see {@link OmoriStatsConfig}), plus what its knife gives besides its
- * attack damage and a charm, changed by an emotion.
+ * attack damage and a charm, changed by an emotion. As the config has them ({@link #current}), or with the tables as they
+ * come ({@link #asItComes}: what the mod's own fights are reckoned in, AsItComes).
  */
 public record OmoriStats(int heart, int juice, double attack, double defense, double speed, double luck, double hit) {
 
@@ -26,7 +28,7 @@ public record OmoriStats(int heart, int juice, double attack, double defense, do
      * charm's (at its battle ENERGY), with its emotion applied.
      */
     public static OmoriStats current(Player player) {
-        return current(player, EmotionUtil.get(player));
+        return of(player, EmotionUtil.get(player), false);
     }
 
     /**
@@ -35,28 +37,68 @@ public record OmoriStats(int heart, int juice, double attack, double defense, do
      * count twice.
      */
     public static OmoriStats unfelt(Player player) {
-        return current(player, Emotion.NEUTRAL);
+        return of(player, Emotion.NEUTRAL, false);
     }
 
-    private static OmoriStats current(Player player, Emotion emotion) {
-        OmoriStats stats = of(OmoriExp.getLevel(player), com.omori.omorimod.item.KnifeRules.kind(player), CharmUtil.worn(player),
-                emotion, OmoriBattle.energy(player));
+    /** What it would have were the tables as they come: its level, its knife, its charm, its ENERGY and what it feels, as they are. */
+    public static OmoriStats asItComes(Player player) {
+        return of(player, EmotionUtil.get(player), true);
+    }
+
+    /** The same, were it feeling nothing (as {@link #unfelt}). */
+    static OmoriStats unfeltAsItComes(Player player) {
+        return of(player, Emotion.NEUTRAL, true);
+    }
+
+    private static OmoriStats of(Player player, Emotion emotion, boolean asItComes) {
+        int level = OmoriExp.getLevel(player);
+        KnifeKind knife = KnifeRules.kind(player);
+        OmoriStats stats = (asItComes ? defaultsForLevel(level) : forLevel(level))
+                .with(knife, CharmUtil.worn(player), OmoriBattle.energy(player), asItComes ? Worth.ONE : Worth.of(level, knife)).withEmotion(emotion);
         // SNO-CONE: LUCK +20% too (its ATTACK, DEFENSE and SPEED act in OmoriCombat and as attribute modifiers).
         return player.hasEffect(ModEffects.SNO_CONE) ? new OmoriStats(stats.heart, stats.juice, stats.attack, stats.defense,
                 stats.speed, stats.luck * (1 + ModEffects.SNO_CONE_BOOST), stats.hit) : stats;
     }
 
-    /** Also used by the EQUIP menu to preview another charm. */
-    public static OmoriStats of(int level, com.omori.omorimod.item.KnifeKind knife, @Nullable Charm charm, Emotion emotion, int energy) {
-        return forLevel(level).withKnife(knife).withCharm(charm, energy).withEmotion(emotion);
+    /** Used by the EQUIP menu, to preview another charm. */
+    public static OmoriStats of(int level, KnifeKind knife, @Nullable Charm charm, Emotion emotion, int energy) {
+        return forLevel(level).with(knife, charm, energy, Worth.of(level, knife)).withEmotion(emotion);
     }
 
     /**
-     * What one of OMORI's knives gives besides its attack damage: its DEF, SPD and LUCK (OMORI's weapons' table,
-     * item/KnifeKind). Its ATK is no stat here: it is what the knife itself hits for (ShinyKnifeItem).
+     * What each point of HEART, JUICE, ATTACK and DEFENSE that a knife or a CHARM gives is worth: one with the tables as they
+     * come. With others, as many times what they give an OMORI of that level (of ATTACK: its whole hit, its knife's part
+     * too), so that a CHARM does as much for an OMORI whatever its stats: FLOWER CROWN's +100 HEART is a quarter more of
+     * 360, and it would be twice over of 90. (SPEED, LUCK and HIT are shares of something already: as they are.)
      */
-    public OmoriStats withKnife(com.omori.omorimod.item.KnifeKind knife) {
-        return new OmoriStats(heart, juice, attack, defense + knife.defense(), speed + knife.speed(), luck + knife.luck(), hit);
+    public record Worth(double heart, double juice, double attack, double defense) {
+
+        public static final Worth ONE = new Worth(1, 1, 1, 1);
+
+        public static Worth of(int level, KnifeKind knife) {
+            OmoriStats now = forLevel(level), comes = defaultsForLevel(level);
+            return new Worth(now.heart / (double) comes.heart, now.juice / (double) comes.juice,
+                    (OmoriStatsConfig.knife(knife) + now.attack / 10) / (knife.attack() + comes.attack / 10), now.defense / comes.defense);
+        }
+    }
+
+    /**
+     * With what one of OMORI's knives gives besides its attack damage, its DEF, SPD and LUCK (OMORI's weapons' table,
+     * item/KnifeKind; its ATK is no stat here: it is what the knife itself hits for, ShinyKnifeItem), and what a charm does:
+     * its flat bonuses (and those that grow with ENERGY) first, then CONTRACT-like HEART / JUICE percentages (never below 1).
+     */
+    private OmoriStats with(KnifeKind knife, @Nullable Charm charm, int energy, Worth worth) {
+        OmoriStats held = new OmoriStats(heart, juice, attack, defense + knife.defense() * worth.defense, speed + knife.speed(), luck + knife.luck(), hit);
+        if (charm == null) {
+            return held;
+        }
+        int[] byEnergy = charm.energyBonus(energy);
+        return new OmoriStats(
+                Math.max(1, (int) Math.round((heart + charm.heart() * worth.heart) * charm.heartFactor())),
+                Math.max(1, (int) Math.round((juice + charm.juice() * worth.juice) * charm.juiceFactor())),
+                Math.max(0, attack + (charm.attack() + byEnergy[0]) * worth.attack), Math.max(0, held.defense + (charm.defense() + byEnergy[1]) * worth.defense),
+                Math.max(0, held.speed + charm.speed() + byEnergy[2]), Math.max(0, held.luck + charm.luck() + byEnergy[3]),
+                Math.max(0, hit + charm.hit()));
     }
 
     public static OmoriStats forLevel(int level) {
@@ -69,23 +111,6 @@ public record OmoriStats(int heart, int juice, double attack, double defense, do
                 value(OmoriStatsConfig.SPEED, OmoriStatsConfig.DEFAULT_SPEED, index),
                 value(OmoriStatsConfig.LUCK, OmoriStatsConfig.DEFAULT_LUCK, index),
                 value(OmoriStatsConfig.HIT, OmoriStatsConfig.DEFAULT_HIT, index));
-    }
-
-    /**
-     * Flat bonuses (and those that grow with ENERGY) first, then CONTRACT-like HEART / JUICE percentages (never below
-     * 1).
-     */
-    public OmoriStats withCharm(@Nullable Charm charm, int energy) {
-        if (charm == null) {
-            return this;
-        }
-        int[] byEnergy = charm.energyBonus(energy);
-        return new OmoriStats(
-                Math.max(1, (int) Math.round((heart + charm.heart()) * charm.heartFactor())),
-                Math.max(1, (int) Math.round((juice + charm.juice()) * charm.juiceFactor())),
-                Math.max(0, attack + charm.attack() + byEnergy[0]), Math.max(0, defense + charm.defense() + byEnergy[1]),
-                Math.max(0, speed + charm.speed() + byEnergy[2]), Math.max(0, luck + charm.luck() + byEnergy[3]),
-                Math.max(0, hit + charm.hit()));
     }
 
     /** HEART and JUICE are never changed by emotions; the rest is multiplied, and HIT loses the emotion's penalty ({@link #hitFeeling}). */
@@ -118,18 +143,6 @@ public record OmoriStats(int heart, int juice, double attack, double defense, do
                 OmoriStatsConfig.DEFAULT_ATTACK.get(index), OmoriStatsConfig.DEFAULT_DEFENSE.get(index),
                 OmoriStatsConfig.DEFAULT_SPEED.get(index), OmoriStatsConfig.DEFAULT_LUCK.get(index),
                 OmoriStatsConfig.DEFAULT_HIT.get(index));
-    }
-
-    private static final AtomicInteger TABLE_VERSION = new AtomicInteger();
-
-    /** Grows each time the table may have changed (the config reloaded): who took its stats from it takes them again. */
-    public static int tableVersion() {
-        return TABLE_VERSION.get();
-    }
-
-    /** The config reloaded (OmoriStatsApplier). */
-    public static void tableChanged() {
-        TABLE_VERSION.incrementAndGet();
     }
 
     /** The configured value, or the default one if the config isn't loaded yet or its list is not 50 long. */

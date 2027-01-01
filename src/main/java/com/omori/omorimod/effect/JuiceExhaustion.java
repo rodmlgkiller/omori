@@ -4,6 +4,7 @@ import com.omori.omorimod.OmoriMod;
 import com.omori.omorimod.juice.Juice;
 import com.omori.omorimod.juice.JuiceUtil;
 import com.omori.omorimod.network.JuiceExhaustionPayload;
+import com.omori.omorimod.stats.AsItComes;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.entity.Entity;
@@ -73,13 +74,15 @@ public final class JuiceExhaustion {
             return;
         }
         Juice juice = JuiceUtil.get(entity);
+        // (How much HEART a point of its JUICE is worth: one; of an OMORI's with other tables, as much of it as it was.)
+        float each = (float) AsItComes.heartPerJuice(entity);
         float part = PART.getOrDefault(entity, 0F), room = juice.max() - juice.current() - part;
         if (room <= 0) {
             // (Its JUICE full: its HEART back as ever.)
             PART.remove(entity);
             return;
         }
-        float goes = Math.min(event.getAmount(), room), all = part + goes;
+        float goes = Math.min(event.getAmount(), room * each), all = part + goes / each;
         int whole = (int) Math.floor(all + 1e-4F);
         if (whole > 0) {
             JuiceUtil.setAndSync(entity, juice.withCurrent(Math.min(juice.max(), juice.current() + whole)));

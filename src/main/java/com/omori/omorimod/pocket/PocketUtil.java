@@ -12,6 +12,7 @@ import com.omori.omorimod.juice.Juice;
 import com.omori.omorimod.juice.JuiceUtil;
 import com.omori.omorimod.network.SyncPocketPayload;
 import com.omori.omorimod.sound.ModSounds;
+import com.omori.omorimod.stats.AsItComes;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.util.Mth;
@@ -85,17 +86,20 @@ public final class PocketUtil {
         ModSounds.playAt(player, ModSounds.ITEM_MUNCH);
         // PRUNE JUICE, ROTTEN MILK: part of the current HEART goes first (as in OMORI: lost, not damage).
         if (snack.loss() > 0) {
-            player.setHealth(Math.max(1, player.getHealth() - Mth.floor(player.getHealth() * snack.loss())));
+            // (Whole points of the HEART it has as it comes, and never the last: with other tables, the same share of it.)
+            float each = AsItComes.heartTimes(player);
+            player.setHealth(Math.max(AsItComes.last(player), player.getHealth() - Mth.floor(player.getHealth() / each * snack.loss()) * each));
         }
         // BREADPHONES: snacks heal twice as much.
         Charm charm = CharmUtil.worn(player);
         int times = charm != null && charm.has(CharmEffect.SNACKS_X2) ? 2 : 1;
-        float heart = snack.heart() + (float) (snack.heartShare() * player.getMaxHealth());
+        // (So many points of them: with other tables than OMORI's own, the same share of what it can hold; stats/AsItComes.)
+        float heart = heart(player, snack) + (float) (snack.heartShare() * player.getMaxHealth());
         if (heart > 0) {
-            player.heal(heart * times);
+            AsItComes.heal(player, heart * times);
         }
         Juice juice = JuiceUtil.get(player);
-        int juiceGained = snack.juice() + Mth.floor(snack.juiceShare() * juice.max());
+        int juiceGained = juice(player, snack) + Mth.floor(snack.juiceShare() * juice.max());
         if (juiceGained > 0) {
             JuiceUtil.setCurrentAndSync(player, Math.min(juice.max(), juice.current() + juiceGained * times));
         }
@@ -112,6 +116,16 @@ public final class PocketUtil {
         }
         startCooldown(player, PocketItem.Category.SNACKS);
         return true;
+    }
+
+    /** The points of HEART that snack gives that player, besides a share of its own (PocketItem#heart). Both sides. */
+    public static float heart(Player player, PocketItem snack) {
+        return snack.heart() * AsItComes.heartTimes(player);
+    }
+
+    /** ...and of JUICE. */
+    public static int juice(Player player, PocketItem snack) {
+        return Math.round(snack.juice() * AsItComes.juiceTimes(player));
     }
 
     /** Eats one from the POCKET (menu). */

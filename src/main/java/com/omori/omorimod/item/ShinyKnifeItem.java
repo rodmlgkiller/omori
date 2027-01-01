@@ -105,7 +105,7 @@ public class ShinyKnifeItem extends SwordItem {
     @Override
     public void appendHoverText(ItemStack stack, TooltipContext context, List<Component> lines, TooltipFlag flag) {
         lines.add(Component.translatable("knife.omori." + kind.id() + ".description").withStyle(ChatFormatting.GRAY));
-        String more = kind.stats(false);
+        String more = kind.stats(false, com.omori.omorimod.stats.StatWords.reader.get());
         if (!more.isEmpty()) {
             lines.add(Component.literal(more).withStyle(ChatFormatting.BLUE));
         }

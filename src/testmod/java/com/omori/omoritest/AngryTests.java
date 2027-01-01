@@ -565,6 +565,8 @@ final class AngryTests {
             step(1, () -> screenshot("omoritest_angry_stab_own_" + at + ".png"));
         }
         serverUntil(60, "(over)", player -> com.omori.omorimod.followup.AngryFollowUps.goingForTests(player) == null);
+        // (Its client is done with it a frame or two after its server.)
+        until(20, "(...for its client too)", () -> com.omori.omorimod.client.AngryClient.timeForTests(mc.player) < 0);
         step(1, () -> {
             alongside = null;
             LOGGER.info("[OMORITEST] CRIPPLING STAB, through its own eyes: its arm drawn {} times; its fist as far as {} blocks out before it",

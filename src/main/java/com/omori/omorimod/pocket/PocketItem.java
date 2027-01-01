@@ -186,8 +186,9 @@ public enum PocketItem {
         return Component.translatable("pocket." + OmoriMod.MOD_ID + "." + id + ".description");
     }
 
+    /** What it does (so many points of HEART or JUICE: as many as they are for who reads it, stats/StatWords). */
     public Component effect() {
-        return Component.translatable("pocket." + OmoriMod.MOD_ID + "." + id + ".effect");
+        return com.omori.omorimod.stats.StatWords.snack(Component.translatable("pocket." + OmoriMod.MOD_ID + "." + id + ".effect"));
     }
 
     @Nullable

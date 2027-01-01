@@ -121,7 +121,7 @@ public class MariThrown extends ThrowableItemProjectile {
                 }
                 SkillEffects.later(24, () -> {
                     if (SkillEffects.stillThere(player)) {
-                        player.heal(player.getMaxHealth() * 0.25F);
+                        com.omori.omorimod.stats.AsItComes.heal(player, player.getMaxHealth() * 0.25F);
                         sound(player, ModSounds.MARI_HEART_HEAL.get());
                     }
                 });

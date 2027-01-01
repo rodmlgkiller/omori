@@ -4211,3 +4211,75 @@ Decided alone, to be confirmed:
 - Its elbows bent, where the knife goes in, how big it is, and the camera (all so that the blade is seen).
 - The bulb on the photo's corner while the door is looked at; only for an OMORI (STRANGER has only "..." for the others).
 - In worlds where BLACK SPACE has been played already the LAPTOP can be skipped at once: what they have done there says they have seen it.
+
+
+
+## How strong OMORI is, chosen by a player's weapon and armor; the mod's bosses and enemies as hard as ever whatever it is made (2027-01-01)
+
+The user: "Que el cuchillo sea del mismo tamaño no mas grande, ahora como bien sabras el mod usa estadísticas del juego original y las
+aplica a Minecraft, esto hace grandes diferencias de poder entre un jugador normal y uno omori, asique me gustaría que revisaras el combate
+y el balance para que en el apartado de config ingame y fuera del juego, se pudiera elegir un loadout de armas y armaduras con o sin
+encantamientos y que en base a eso se calcule el escalado de las estadísticas de omori para que a nivel máximo llegara a ese nivel de poder
+en el sentido de que esos 2 estuvieran igualados en 1 contra 1, ese calculo daria unos valores como recomendación y la opción de aplicarlos
+comodamente, el objetivo es que el personaje omori sea fácilmente ajustable a los diferentes gameplays y gustos del jugador por ejemplo en
+el modo por defecto omori es extremadamente poderoso de manera intencional [...] Seguido de eso haz una revisión y ajustes para que los
+bosses, enemigos y peleas del mod se mantengan a la misma dificultad sin importar el como esten distribuidas las estadísticas de omori, eso
+si en referente al nivel para el que estan pensados los bosses no cambia aunque se hiciera mas fuerte o mas debil las estadísticas de omori
+si va a un mayor o menor nivel a un boss eso deberia afectarle de la misma manera y en la misma medida positiva o negativamente".
+
+What it comes to, its tables and how it was checked: `docs/BALANCE.md` (made with `tools/BalanceTable.java`).
+
+- The STAB's knife is as big as it was again (0.544; `DefeatClient.KNIFE_SCALE`). Its edge up, its elbows and its camera stay.
+- OMORI as strong as a player with a loadout (`balance/`): `Gear` (what a player with those things hits for, how often, what its armor,
+  toughness and Protection take off, read from the things themselves: another mod's too), `Duel` (the two of them fighting by the game's own
+  rules, tick by tick), `Balance` (the HEART, ATTACK, DEFENSE, knives and least of a basic hit an OMORI of level 50 with the RED KNIFE needs to
+  win half of them; the other levels go up to there as the tables they come with do; it takes up to a quarter of a second).
+  - How long a fight lasts is that of two such players; what OMORI hits for and what it stands are kept in the proportion its own have,
+    as far as being even lets them.
+  - The duel is the game's own tick by tick: who goes first each tick, a hit whole every so many ticks (a sword's 13, not 12: 1.6 a second
+    is a hair less in the game), ATTACK AGAIN made ready with 3 ENERGY and set off by the next knife hit that lands, its cuts 3 and 16
+    ticks on. The first real duels (128 of each) gave OMORI 58 of 100 where 50 were reckoned, for want of the last two: put right, 320 of
+    each give 50.0, 47.5, 54.4, 47.8 and 51.6, and last what was reckoned to a fifth of a second.
+  - `config/omori-balance.toml` (`BalanceConfig`, `BalanceRules`): `use = OMORI` as it comes (the default: nothing of it changes), `LOADOUT`
+    as strong as the player written there. What is recommended is always written in it, used or not. Applied, it goes into omori-server.toml's
+    tables, where it can be changed by hand: it is written over again only when something else is asked for.
+  - In the game: Mods, OMORI, Config, "OMORI's strength (weapons and armor)" (`client/BalanceScreen`, as OMORI's menu): the loadout on the left,
+    what there is beside what is recommended on the right (HEART, DEFENSE and hit at five levels, how many of 100 fights each wins, how many
+    such players each is worth), APPLY RECOMMENDED, OMORI AS IT COMES, COPY MY GEAR, DONE. From the title too (written as a world opens),
+    and from OMORI's own menu: OPTIONS, OMORI'S STRENGTH (which says what there is: as it comes, as a player's, written by hand).
+  - `/omoribalance`, `copy [player]`, `apply`, `default` (whoever runs a server; everyone in it has the new numbers at once:
+    `network/SyncStatsPayload`).
+- The mod's own fights as hard as ever (`stats/AsItComes`): between an OMORI and one of the mod's own (`foe/OmoriFoe`, STRANGER and what it
+  calls, OMORI?) everything is reckoned with OMORI's tables as they come, at its level: what it deals is what it would deal with them; what
+  it is dealt is the same share of the HEART it has; what its skills cost there and what snacks, JUICE and potions give back, the same share of
+  what it can hold. Swinging faster or slower, its basic hits are as much softer or harder. Bosses' levels and numbers are what they were.
+  With the tables as they come none of it does anything.
+  - Before (2026-10-14) the enemies themselves were made bigger with the tables: their HEART as much as OMORI hit harder at their own level,
+    their hits as its HEART there. Right for an OMORI of an enemy's own level and its basic hits; not for one of another level, nor its skills'
+    cost and its snacks; and SOMETHING, STRANGER and OMORI? were left out. Now the enemies are what they are, whatever the tables, and it is
+    what passes between them that is evened.
+  - The last of OMORI's HEART (PLOT ARMOR's, a LUCKY TOKEN's) is 1 as it comes; with less HEART than that, as much less of it
+    (`AsItComes.last`): of a low level's 3, 1 was a third. In sixty-fourths: with any other number what a blow left could be a hair
+    under it, and then a blow of nothing at all brought OMORI down (the real duels showed it: one of them never ended).
+  - What OMORI's menus say of HEART and JUICE (skills' costs, snacks, charms) is what it comes to with the tables there are (`stats/StatWords`).
+- Tests: balance.rules, .screen, .menu, .title, .duels (16 pairs fighting in the game, 320 duels for each loadout); even (every enemy's blows on
+  OMORIs of seven levels and three emotions, the five knives on every enemy, snacks, BLEEDING, OMORI?, STRANGER, every skill and toy, with five
+  sets of tables); even_fdmg (the twelve follow-ups with the tables all askew); and those of what was touched: fdmg, shun, charm_effects, toys,
+  snacks, skills, foe_config, config_screen.
+  (Some of the old ones were wrong, not the mod: skills hurt its OMORI with the void's damage, which has taken it to WHITE SPACE since
+  2026-10; snacks' SNO-CONE did not count what its knife gives of LUCK, and its CHOCOLATE could find less to heal than it gives; BLOCK
+  SCANNER's ground was not always where its ore was put; a drop of JUICE from its side at midnight was asked a hair too much light; the
+  follow-ups' damage began with whatever OMORI held; CRIPPLING STAB's last look at its own arm did not wait for the client. And no
+  GLITCH RIFT comes by itself during the tests any more (`GlitchRifts.holdForTests`): each time a section had its OMORI in creative and
+  back its first one was on its way again, and what came out of it hit and shoved it in the middle of the follow-ups' damage. A run
+  also says when its window is brought to the front, where the mouse and the keys of whoever is at the computer reach it.)
+
+Decided alone, to be confirmed:
+
+- "Nivel máximo" is level 50 with the RED KNIFE, no CHARM, feeling nothing. A CHARM, an emotion or a follow-up still gives it an edge.
+- What is counted of the fight: each as soon as its attack is whole, one of its skills every four seconds or so while its JUICE lasts, ATTACK
+  AGAIN, the player well fed, PLOT ARMOR once; no shield, totem, potions, snacks nor bows. Of the enchantments, Sharpness and Protection.
+- Its SPEED, LUCK, HIT and JUICE are not touched by it; how fast it walks is not evened out (a tenth at the most).
+- SOMETHING kept its own 143 of HEART and of DEFENSE ("el mismo no escala"): the same with any tables, as everything else now.
+- What the config has of armor, emotions and BLEEDING (omori-server.toml) still changes the mod's fights too: those are rules of everyone's,
+  not OMORI's stats.

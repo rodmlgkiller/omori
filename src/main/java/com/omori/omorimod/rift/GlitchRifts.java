@@ -107,6 +107,8 @@ public final class GlitchRifts {
     private static final int FIRST_DELAY = 1200;
     /** Per player: when (game time) the next rift may come near them. */
     private static final Map<UUID, Long> NEXT = new HashMap<>();
+    /** For tests: none comes by itself, only when it is told to ({@link #nextForTests}). */
+    public static boolean holdForTests;
 
     private GlitchRifts() {
     }
@@ -150,6 +152,9 @@ public final class GlitchRifts {
             if (open.isEmpty() || !comeTo(player)) {
                 // (Its first one some time after there is one to come: the Firewall off again too.)
                 NEXT.remove(player.getUUID());
+                continue;
+            }
+            if (holdForTests && !NEXT.containsKey(player.getUUID())) {
                 continue;
             }
             long next = NEXT.computeIfAbsent(player.getUUID(), id -> now + FIRST_DELAY / 2 + level.random.nextInt(FIRST_DELAY));

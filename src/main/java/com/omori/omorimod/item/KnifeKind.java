@@ -113,6 +113,13 @@ public enum KnifeKind {
         return out.toString();
     }
 
+    /** The same, as it is for that OMORI with the tables the config has (its ATK: what the config says the knife hits for). */
+    public String stats(boolean attack, @Nullable net.minecraft.world.entity.player.Player of) {
+        String more = com.omori.omorimod.stats.StatWords.gives(stats(false), of);
+        return attack ? "ATK +" + com.omori.omorimod.stats.StatWords.number(com.omori.omorimod.stats.OmoriStatsConfig.knife(this), false)
+                + (more.isEmpty() ? "" : ", " + more) : more;
+    }
+
     /** How much HEART taken off others with it wears it into the next one; 0: it wears no further. */
     public float wears() {
         return wears;

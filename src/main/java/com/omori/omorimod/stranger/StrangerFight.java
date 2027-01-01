@@ -53,6 +53,7 @@ import net.neoforged.neoforge.event.entity.living.LivingDeathEvent;
 import net.neoforged.neoforge.event.entity.living.LivingKnockBackEvent;
 import net.neoforged.neoforge.event.entity.living.MobEffectEvent;
 import com.omori.omorimod.skill.SkillEffects;
+import com.omori.omorimod.stats.AsItComes;
 
 import net.neoforged.neoforge.event.entity.living.LivingEvent;
 import org.joml.Vector3f;
@@ -267,12 +268,15 @@ public final class StrangerFight {
 
     // ---------------------------------------------------------------- its hits
 
-    /** What a hit of its of that {@code share} takes from that one, after its DEFENSE (OmoriFoe#through), STRESSED OUT's ATTACK counted. */
+    /**
+     * What a hit of its of that {@code share} takes from that one, after its DEFENSE (OmoriFoe#through), STRESSED OUT's ATTACK
+     * counted: with the tables as they come, as that share of the HEART an OMORI has (stats/AsItComes).
+     */
     public static float hitOn(LivingEntity target, float share) {
         float times = (float) (StrangerConfig.damage() * EmotionEffects.of(Emotion.STRESSED_OUT).attack());
         if (JuiceUtil.isOmori(target)) {
-            OmoriStats mine = OmoriStats.forLevel(LEVEL);
-            return OmoriFoe.through(share * mine.heart(), (float) mine.defense(), (float) OmoriArmor.uncappedArmor(target)) * times;
+            OmoriStats mine = OmoriStats.defaultsForLevel(LEVEL);
+            return OmoriFoe.through(share * mine.heart(), (float) mine.defense(), (float) AsItComes.defense(target)) * times * AsItComes.heartTimes(target);
         }
         return share * 20 * times;
     }
@@ -280,7 +284,7 @@ public final class StrangerFight {
     /** The same, nothing of DEFENSE or armor taken off it (its gladioli: "un daño considerable que ignorara armadura"). */
     public static float hitThrough(LivingEntity target, float share) {
         float times = (float) (StrangerConfig.damage() * EmotionEffects.of(Emotion.STRESSED_OUT).attack());
-        return share * (JuiceUtil.isOmori(target) ? (float) OmoriStats.forLevel(LEVEL).heart() : 20) * times;
+        return share * (JuiceUtil.isOmori(target) ? OmoriStats.defaultsForLevel(LEVEL).heart() * AsItComes.heartTimes(target) : 20) * times;
     }
 
     /**
@@ -344,10 +348,9 @@ public final class StrangerFight {
         }
     }
 
-    /** Its DEFENSE: an OMORI's of its level, as STRESSED OUT has it. */
-
+    /** Its DEFENSE: an OMORI's of its level as it comes, as STRESSED OUT has it. */
     public static double defense() {
-        return OmoriStats.forLevel(LEVEL).defense() * EmotionEffects.of(Emotion.STRESSED_OUT).defense();
+        return OmoriStats.defaultsForLevel(LEVEL).defense() * EmotionEffects.of(Emotion.STRESSED_OUT).defense();
     }
 
     /** Its GARDEN SHEARS' cut on a player: that much (after its DEFENSE already). */

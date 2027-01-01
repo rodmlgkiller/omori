@@ -152,6 +152,9 @@ import static com.omori.omoritest.CoreTests.*;
  * <p>
  * Its parts, each of which runs by itself too: fdmg.neutral, fdmg.happy, fdmg.angry, fdmg.sad. How it is run
  * (DpsTests.setting): omoritest.fdmg.level (30), omoritest.fdmg.runs (4 uses of each; the long ones: fewer).
+ * <p>
+ * Again as even_fdmg, each once: on one of the mod's own (the husk taken for one: AsItComes) with OMORI's tables all
+ * askew, each hit what it is by the same rules with the tables as they come (EvenTests has the rest of that).
  */
 final class FollowUpDamageTests {
 
@@ -187,6 +190,20 @@ final class FollowUpDamageTests {
     /** What a use has to say for itself besides its hits (written with it). */
     static volatile String fdNote = "";
     static boolean fdListening;
+    /** With OMORI's tables made others (even_fdmg); what its knife hits for and its LUCK are with them as they come, feeling each. */
+    private static boolean fdEven;
+    private static final java.util.Map<Emotion, double[]> FD_COMES = new java.util.EnumMap<>(Emotion.class);
+
+    /** What a hit of its knife's is worth here, what these rules are of. */
+    private static double fdKnife(ServerPlayer player) {
+        return fdEven ? FD_COMES.get(EmotionUtil.get(player))[0] : player.getAttributeValue(Attributes.ATTACK_DAMAGE);
+    }
+
+    /** ...and its LUCK. */
+    private static double fdLuck(ServerPlayer player) {
+        return fdEven ? FD_COMES.get(EmotionUtil.get(player))[1] : OmoriStats.current(player).luck();
+    }
+
     /** What was asked of the game for the hit going on, as it was before OMORI's own rules (a listener of the lowest priority has only what they left). */
     private static float fdBefore;
 
@@ -221,6 +238,13 @@ final class FollowUpDamageTests {
                     last.took = event.getNewDamage();
                     last.landed = true;
                 }
+            }
+        });
+        // What hurts OMORI itself meanwhile (nothing should, but the husk it goes up to): said.
+        NeoForge.EVENT_BUS.addListener((net.neoforged.neoforge.event.entity.living.LivingDamageEvent.Post event) -> {
+            if (fdCounting && event.getEntity() instanceof ServerPlayer player && !(player instanceof com.omori.omorimod.testplayer.TestPlayer)) {
+                LOGGER.info(String.format(java.util.Locale.ROOT, "[OMORITEST] FHURT;%s;%s;%.3f;%.1f;%.2f,%.2f,%.2f", event.getSource().getMsgId(),
+                        event.getSource().getEntity(), event.getNewDamage(), player.getHealth(), player.getX(), player.getY(), player.getZ()));
             }
         });
         NeoForge.EVENT_BUS.addListener((net.neoforged.neoforge.event.tick.ServerTickEvent.Post event) -> {
@@ -374,7 +398,12 @@ final class FollowUpDamageTests {
     }
 
     static void sectionsFollowUpDamage(Minecraft mc) {
-        int level = setting("omoritest.fdmg.level", 30), runs = setting("omoritest.fdmg.runs", 4);
+        sections(mc, "fdmg", false, setting("omoritest.fdmg.runs", 4));
+        sections(mc, "even_fdmg", true, 1);
+    }
+
+    private static void sections(Minecraft mc, String group, boolean even, int runs) {
+        int level = setting("omoritest.fdmg.level", 30);
         var attackAgain = com.omori.omorimod.followup.FollowUp.ATTACK_AGAIN;
         var trip = com.omori.omorimod.followup.FollowUp.TRIP;
         var finalStrike = com.omori.omorimod.followup.FollowUp.FINAL_STRIKE;
@@ -390,7 +419,7 @@ final class FollowUpDamageTests {
         int[] count = new int[4];
         float[] heart = new float[8];
 
-        section("fdmg.setup");
+        section(group + ".setup");
         step(1, FollowUpDamageTests::fdListen);
         commands(1, "class @s omori", "gamemode survival", "difficulty normal", "time set noon", "gamerule doDaylightCycle false", "gamerule doMobSpawning false",
                 "effect clear @s", "emotion @s neutral", "charm @s equip none", "mari reset", "omoriexp @s level " + level, "omoriknife set shiny_knife",
@@ -410,9 +439,16 @@ final class FollowUpDamageTests {
             noChat = true;
             com.omori.omorimod.client.KeysOff.offForTests = false;
             com.omori.omorimod.client.SadClient.wantForTests(-1);
+            // (Its knife in its hand, whatever it held before.)
+            for (int i = 0; i < 9; i++) {
+                if (KnifeRules.isKnife(mc.player.getInventory().getItem(i))) {
+                    mc.player.getInventory().selected = i;
+                }
+            }
         });
-        serverCheck(3, "(an OMORI of level " + level + " with its SHINY KNIFE, no CHARM and its follow-ups)", player ->
+        serverCheck(3, "(an OMORI of level " + level + " with its SHINY KNIFE in its hand, no CHARM and its follow-ups)", player ->
                 OmoriExp.getLevel(player) == level && KnifeRules.kind(player) == com.omori.omorimod.item.KnifeKind.SHINY
+                        && KnifeRules.isKnife(player.getMainHandItem())
                         && com.omori.omorimod.charm.CharmUtil.worn(player) == null && com.omori.omorimod.followup.FollowUps.unlocked(player));
         // Nothing else there that would hit it or shove it between its uses: with other sections done first, in a world that
         // still let its own mobs come (this flat ground's, at noon too), those that had come hit it, a little each time, pushed
@@ -431,17 +467,30 @@ final class FollowUpDamageTests {
             commands(1, "emotion @s " + emotion);
             serverCheck(3, "(its numbers, " + emotion.toUpperCase(java.util.Locale.ROOT) + ")", player -> {
                 OmoriStats stats = OmoriStats.current(player);
+                double knife = player.getAttributeValue(Attributes.ATTACK_DAMAGE);
+                FD_COMES.put(EmotionUtil.get(player), new double[]{knife, stats.luck()});
                 LOGGER.info(String.format(java.util.Locale.ROOT, "[OMORITEST] FSTAT;%s;%d;%.4f;%.2f;%.1f;%.1f;%.4f;%.1f;%d;%d", emotion, OmoriExp.getLevel(player),
-                        player.getAttributeValue(Attributes.ATTACK_DAMAGE), stats.attack(), stats.luck(), stats.hit(), player.getAttributeValue(Attributes.ATTACK_SPEED),
+                        knife, stats.attack(), stats.luck(), stats.hit(), player.getAttributeValue(Attributes.ATTACK_SPEED),
                         player.getCurrentItemAttackStrengthDelay(), stats.heart(), stats.juice()));
                 return EmotionUtil.get(player).id().equals(emotion);
             });
+        }
+        if (even) {
+            // (Its SPEED as it comes: a basic hit is as much harder as it swings slower, and these rules are of one.)
+            serverCheck(1, "(OMORI's tables made others; the husk one of the mod's own)", player -> {
+                com.omori.omorimod.stats.AsItComes.ownForTests = entity -> entity instanceof Husk && entity.getTags().contains("fu");
+                EvenTests.askew();
+                fdEven = true;
+                return true;
+            });
+            serverUntil(40, "(written)", player -> com.omori.omorimod.stats.OmoriStatsConfig.changed()
+                    && player.getAttributeValue(Attributes.ATTACK_DAMAGE) < 0.6 * fdKnife(player));
         }
         // FINAL STRIKE against the other emotions' third follow-ups (the user's, with these tables before them: "Final strike
         // deberia llegar a almenos un 70 % del daño medio de otros follow up 3"): by the rules themselves, every cut timed
         // and every key hit, each at its emotion's strongest, with the SHINY KNIFE, at its first level, at this one's and at
         // its last. TERMINATE's wrath has no one number: taken at 1 (what it begins with) and at 3, as the tables have it.
-        serverCheck(1, "FINAL STRIKE with every cut timed is worth seven tenths at the least of the mean of the other emotions' third follow-ups (FRENZY, TERMINATE with"
+        if (!even) serverCheck(1, "FINAL STRIKE with every cut timed is worth seven tenths at the least of the mean of the other emotions' third follow-ups (FRENZY, TERMINATE with"
                 + " its wrath at 1 and at 3, MEMENTO MORI), at levels 1, 30 and 50", player -> {
             boolean enough = true;
             var shiny = com.omori.omorimod.item.KnifeKind.SHINY;
@@ -470,7 +519,7 @@ final class FollowUpDamageTests {
 
         // ---------------------------------------------------------------- feeling nothing
 
-        section("fdmg.neutral");
+        section(group + ".neutral");
         for (int use = 0; use < runs; use++) {
             int run = use;
             // ATTACK AGAIN: its knife hit, then two cuts, each (twice its knife hit and a tenth of its LUCK) less three tenths.
@@ -481,7 +530,7 @@ final class FollowUpDamageTests {
             step(20, () -> {
             });
             fdEnd("attack_again", "neutral", run, (player, hits) -> {
-                double knife = player.getAttributeValue(Attributes.ATTACK_DAMAGE), each = (knife * 2 + OmoriStats.current(player).luck() / 10) * 0.7;
+                double knife = fdKnife(player), each = (knife * 2 + fdLuck(player) / 10) * 0.7;
                 List<Hit> skill = fdOf(hits, "skill");
                 return skill.size() == 2 && fdNear(skill.get(0).said, each) && fdNear(skill.get(1).said, each) ? null : "two cuts of " + each + " each";
             });
@@ -493,7 +542,7 @@ final class FollowUpDamageTests {
             step(30, () -> {
             });
             fdEnd("trip", "neutral", run, (player, hits) -> {
-                double shove = player.getAttributeValue(Attributes.ATTACK_DAMAGE) + OmoriStats.current(player).luck() / 10;
+                double shove = fdKnife(player) + fdLuck(player) / 10;
                 List<Hit> skill = fdOf(hits, "skill");
                 return skill.size() == 1 && fdNear(skill.get(0).said, shove) ? null : "one shove of " + shove;
             });
@@ -517,7 +566,7 @@ final class FollowUpDamageTests {
             });
             step(40, () -> alongside = null);
             fdEnd(strike, "neutral", run, (player, hits) -> {
-                double all = player.getAttributeValue(Attributes.ATTACK_DAMAGE) * 3 * com.omori.omorimod.followup.FollowUps.FINAL_STRIKE_TIMES;
+                double all = fdKnife(player) * 3 * com.omori.omorimod.followup.FollowUps.FINAL_STRIKE_TIMES;
                 List<Hit> said = hits.stream().filter(hit -> hit.type.startsWith("skill")).toList();
                 int[] fell = com.omori.omorimod.followup.FollowUps.lastStrikeForTests(player);
                 if (said.size() != cuts.length || fell == null) {
@@ -536,7 +585,7 @@ final class FollowUpDamageTests {
 
         // ---------------------------------------------------------------- MANIC
 
-        section("fdmg.happy");
+        section(group + ".happy");
         for (int use = 0; use < runs; use++) {
             int run = use;
             // SPRINT: at its fastest a knife hit is a dash past its target, a cut of twice its knife hit; as often as its
@@ -558,7 +607,7 @@ final class FollowUpDamageTests {
             step(15, () -> {
             });
             fdEnd("sprint", "manic", run, (player, hits) -> {
-                double dash = player.getAttributeValue(Attributes.ATTACK_DAMAGE) * 2;
+                double dash = fdKnife(player) * 2;
                 List<Hit> skill = fdOf(hits, "skill");
                 return !skill.isEmpty() && skill.stream().allMatch(hit -> fdNear(hit.said, dash)) && hits.size() == skill.size() ? null : "dashes of " + dash + " each, nothing else";
             });
@@ -574,7 +623,7 @@ final class FollowUpDamageTests {
             step(10, () -> {
             });
             fdEnd(shot, "manic", run, (player, hits) -> {
-                double knife = player.getAttributeValue(Attributes.ATTACK_DAMAGE);
+                double knife = fdKnife(player);
                 List<Hit> certain = fdOf(hits, "skill_certain");
                 if (certain.size() != 2 || !fdNear(certain.get(0).said, knife * 2)) {
                     return "its knife's " + knife * 2 + " and its kick";
@@ -616,7 +665,7 @@ final class FollowUpDamageTests {
                 serverUntil(520, "(its fifteen seconds of cuts, every mark hit, and its last cut)", player -> com.omori.omorimod.followup.HappyFollowUps.goingForTests(player) == null);
                 step(10, () -> alongside = null);
                 fdEnd("frenzy", "manic", run, (player, hits) -> {
-                    double knife = player.getAttributeValue(Attributes.ATTACK_DAMAGE);
+                    double knife = fdKnife(player);
                     int marks = com.omori.omorimod.followup.FrenzyChart.count() - 1;
                     List<Hit> said = fdOf(hits, "skill_frenzy");
                     int[] ended = com.omori.omorimod.followup.HappyFollowUps.lastFrenzyForTests(player);
@@ -636,7 +685,7 @@ final class FollowUpDamageTests {
 
         // ---------------------------------------------------------------- FURIOUS
 
-        section("fdmg.angry");
+        section(group + ".angry");
         for (int use = 0; use < runs; use++) {
             int run = use;
             // CRIPPLING STAB: its knife hit, then a stab of three.
@@ -647,7 +696,7 @@ final class FollowUpDamageTests {
             step(15, () -> {
             });
             fdEnd("crippling_stab", "furious", run, (player, hits) -> {
-                double stab = player.getAttributeValue(Attributes.ATTACK_DAMAGE) * 3;
+                double stab = fdKnife(player) * 3;
                 List<Hit> skill = fdOf(hits, "skill");
                 net.minecraft.world.entity.LivingEntity whom = fdWhom(player);
                 fdNote = "vulnerable=" + (whom != null && whom.hasEffect(com.omori.omorimod.effect.ModEffects.VULNERABLE));
@@ -685,7 +734,7 @@ final class FollowUpDamageTests {
                 });
             }
             fdEnd("laceration", "furious", run, (player, hits) -> {
-                double cut = player.getAttributeValue(Attributes.ATTACK_DAMAGE) * 4;
+                double cut = fdKnife(player) * 4;
                 List<Hit> skill = fdOf(hits, "skill");
                 return skill.size() == 1 && fdNear(skill.get(0).said, cut) ? null : "a cut of " + cut;
             });
@@ -707,7 +756,7 @@ final class FollowUpDamageTests {
                 step(10, () -> {
                 });
                 fdEnd(name, "furious", run, (player, hits) -> {
-                    double all = player.getAttributeValue(Attributes.ATTACK_DAMAGE) * 5 * wrath;
+                    double all = fdKnife(player) * 5 * wrath;
                     List<Hit> said = fdOf(hits, "skill_frenzy");
                     double sum = said.stream().mapToDouble(hit -> hit.said).sum();
                     float[] last = com.omori.omorimod.followup.AngryFollowUps.lastEndForTests(player);
@@ -719,7 +768,7 @@ final class FollowUpDamageTests {
 
         // ---------------------------------------------------------------- MISERABLE
 
-        section("fdmg.sad");
+        section(group + ".sad");
         for (int use = 0; use < runs; use++) {
             int run = use;
             // DEFENSIVE RECOVERY: a blow from before it turned aside and answered: a knife hit and a half. Three of them.
@@ -753,7 +802,7 @@ final class FollowUpDamageTests {
             });
             step(10, () -> com.omori.omorimod.client.SadClient.wantForTests(-1));
             fdEnd("defensive_recovery", "miserable", run, (player, hits) -> {
-                double answer = player.getAttributeValue(Attributes.ATTACK_DAMAGE) * 1.5;
+                double answer = fdKnife(player) * 1.5;
                 List<Hit> certain = fdOf(hits, "skill_certain");
                 return certain.size() == 3 && certain.stream().allMatch(hit -> fdNear(hit.said, answer)) ? null : "three answers of " + answer + " each";
             });
@@ -783,7 +832,7 @@ final class FollowUpDamageTests {
             step(10, () -> {
             });
             fdEnd("stabbing_stance", "miserable", run, (player, hits) -> {
-                double knife = player.getAttributeValue(Attributes.ATTACK_DAMAGE);
+                double knife = fdKnife(player);
                 fdNote = "ticks=" + (player.server.getTickCount() - count[1]) + ",whole=" + (run == 0);
                 for (Hit hit : hits) {
                     // (As hard again on one with no JUICE left: the husk leaks it all in its twenty seconds.)
@@ -810,7 +859,7 @@ final class FollowUpDamageTests {
             step(10, () -> {
             });
             fdEnd("memento_mori", "miserable", run, (player, hits) -> {
-                double all = 10 * (player.getAttributeValue(Attributes.ATTACK_DAMAGE) * 1.5 + 2);
+                double all = 10 * (fdKnife(player) * 1.5 + 2);
                 List<Hit> said = fdOf(hits, "skill_memento");
                 double sum = said.stream().mapToDouble(hit -> hit.said).sum();
                 return said.size() == 7 && fdNear(said.get(0).said, all * 0.08) && fdNear(said.get(1).said, all * 0.08) && Math.abs(sum - all) < 0.05 + all * 0.002
@@ -840,7 +889,7 @@ final class FollowUpDamageTests {
             }
         }
 
-        section("fdmg.end");
+        section(group + ".end");
         step(1, () -> {
             alongside = null;
             fdCounting = false;
@@ -848,6 +897,14 @@ final class FollowUpDamageTests {
             mc.options.setCameraType(CameraType.FIRST_PERSON);
             mc.options.hideGui = false;
             com.omori.omorimod.client.SadClient.wantForTests(-1);
+        });
+        serverCheck(1, "(OMORI's tables as they come)", player -> {
+            fdEven = false;
+            com.omori.omorimod.stats.AsItComes.ownForTests = null;
+            if (even) {
+                com.omori.omorimod.stats.OmoriStatsConfig.writeAsItComes();
+            }
+            return true;
         });
         commands(1, "testplayer remove", FD_CLEAR, "kill @e[type=omori:juice_drop]", "effect clear @s", "emotion @s neutral", "charm @s equip none",
                 "gamerule naturalRegeneration true", "gamemode creative", FD_ARENA);

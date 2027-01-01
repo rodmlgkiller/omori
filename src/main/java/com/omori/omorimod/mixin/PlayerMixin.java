@@ -1,14 +1,17 @@
 package com.omori.omorimod.mixin;
 
+import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import com.omori.omorimod.effect.ModEffects;
 import com.omori.omorimod.effect.StatDowns;
 import com.omori.omorimod.item.KnifeRules;
 import com.omori.omorimod.sound.ModSounds;
+import com.omori.omorimod.stats.AsItComes;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.damagesource.DamageSource;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
@@ -29,6 +32,17 @@ public abstract class PlayerMixin {
         if (KnifeRules.isOmori(player)) {
             cir.setReturnValue(KnifeRules.knifeOf(player));
         }
+    }
+
+    /**
+     * An OMORI's knife hit on one of the mod's own: as hard as with its tables as they come (stats/AsItComes; as much harder
+     * or softer as it swings slower or faster than it would with those, once past the armor: stats/OmoriCombat).
+     */
+    @ModifyExpressionValue(method = "attack", at = @At(value = "INVOKE", ordinal = 0,
+            target = "Lnet/minecraft/world/entity/player/Player;getAttributeValue(Lnet/minecraft/core/Holder;)D"))
+    private double omori$asItComes(double attack, Entity target) {
+        Player player = (Player) (Object) this;
+        return AsItComes.evened(player, target) ? AsItComes.attack(player, target) : attack;
     }
 
     /** No vanilla sweep particle: the knife shows OMORI's slash instead (SlashEffects). */

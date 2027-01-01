@@ -67,10 +67,12 @@ public final class Bleeding {
 
     /**
      * What it loses with {@code has} HEART left: {@link #SHARE} of it, never more than the config says (of the HEART it is said
-     * to have: one with more than Minecraft lets it have loses as much less of what it has there, OmoriFoe#heartScale).
+     * to have: one with more than Minecraft lets it have loses as much less of what it has there, OmoriFoe#heartScale; of an
+     * OMORI's with other tables, the share of it that is of the HEART it would have: stats/AsItComes).
      */
     public static float loses(LivingEntity entity, float has) {
-        return Math.min(has * SHARE, com.omori.omorimod.stats.OmoriStatsConfig.bleedingMost() / (entity instanceof OmoriFoe foe ? foe.heartScale() : 1));
+        return Math.min(has * SHARE, com.omori.omorimod.stats.OmoriStatsConfig.bleedingMost() * com.omori.omorimod.stats.AsItComes.heartTimes(entity)
+                / (entity instanceof OmoriFoe foe ? foe.heartScale() : 1));
     }
 
     /** It loses {@link #loses} of the HEART it has left, now. */

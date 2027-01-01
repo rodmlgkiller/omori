@@ -2,6 +2,8 @@ package com.omori.omorimod.client;
 
 import com.electronwill.nightconfig.core.UnmodifiableConfig;
 import com.omori.omorimod.OmoriMod;
+import com.omori.omorimod.balance.BalanceConfig;
+import com.omori.omorimod.item.KnifeKind;
 import com.omori.omorimod.stats.OmoriStatsConfig;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.components.Button;
@@ -20,7 +22,8 @@ import java.util.function.Supplier;
 
 /**
  * The mod's config files edited in game (OmoriModClient): NeoForge's own screens, but the tables of OMORI's stats and
- * emotions name their rows "Level 1".."Level 50" and "Tier 1".."Tier 3" (NeoForge numbers them from 0).
+ * emotions name their rows "Level 1".."Level 50" and "Tier 1".."Tier 3" (NeoForge numbers them from 0), its knives' by their
+ * names; and how strong an OMORI is (omori-balance.toml) is chosen in a screen of its own, BalanceScreen.
  */
 public final class ConfigScreens {
 
@@ -28,7 +31,8 @@ public final class ConfigScreens {
     }
 
     public static Screen create(ModContainer container, Screen parent) {
-        return new ConfigurationScreen(container, parent, Section::new);
+        return new ConfigurationScreen(container, parent, (list, type, config, title) ->
+                config.getSpec() == BalanceConfig.SPEC ? new BalanceScreen(list) : new Section(list, type, config, title));
     }
 
     /** NeoForge's screen of a section, its sections and tables opened as ours. */
@@ -83,10 +87,11 @@ public final class ConfigScreens {
 
         @Override
         protected AbstractWidget createListLabel(int index) {
-            // (Three values: an emotion's three tiers; else one a level.)
-            String row = spec.getDefault() instanceof List<?> values && values.size() == 3 ? "tier" : "level";
-            return new ListLabelWidget(0, 0, Button.DEFAULT_WIDTH, Button.DEFAULT_HEIGHT,
-                    Component.translatable(OmoriMod.MOD_ID + ".configuration.row." + row, index + 1), index);
+            // (Three values: an emotion's three tiers; as many as knives: theirs; else one a level.)
+            int rows = spec.getDefault() instanceof List<?> values ? values.size() : 0;
+            Component row = rows == KnifeKind.values().length && index < rows ? Component.literal(KnifeKind.values()[index].caps() + ":")
+                    : Component.translatable(OmoriMod.MOD_ID + ".configuration.row." + (rows == 3 ? "tier" : "level"), index + 1);
+            return new ListLabelWidget(0, 0, Button.DEFAULT_WIDTH, Button.DEFAULT_HEIGHT, row, index);
         }
     }
 }

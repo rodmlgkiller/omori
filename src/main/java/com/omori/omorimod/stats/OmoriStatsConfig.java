@@ -1,14 +1,18 @@
 package com.omori.omorimod.stats;
 
 import com.omori.omorimod.exp.OmoriLevels;
+import com.omori.omorimod.item.KnifeKind;
 import net.neoforged.neoforge.common.ModConfigSpec;
 
+import java.util.Arrays;
 import java.util.List;
 import java.util.stream.IntStream;
 
 /**
  * config/omori-server.toml (per world, synced to clients): OMORI's stats per level, one list of 50 values
- * (levels 1 to 50) per stat. A list with the wrong length falls back to the default table.
+ * (levels 1 to 50) per stat, and what each of its knives hits for. A list with the wrong length falls back to the default
+ * table. Written by hand, or by the game for an OMORI as strong as a player with chosen weapon and armor (balance/Balance).
+ * Whatever they say, the mod's own enemies are as hard to an OMORI as with the default ones (AsItComes).
  */
 public final class OmoriStatsConfig {
 
@@ -29,10 +33,16 @@ public final class OmoriStatsConfig {
             51, 53, 54, 57, 58, 60, 62, 64, 65, 66, 68, 70, 71, 74, 77, 79, 82, 85, 88, 90, 92, 94, 96, 98, 100);
     static final List<Integer> DEFAULT_LUCK = constant(5);
     static final List<Integer> DEFAULT_HIT = constant(100);
+    /** What each of OMORI's knives hits for, in their order (item/KnifeKind: its ATK). */
+    static final List<Double> DEFAULT_KNIVES = Arrays.stream(KnifeKind.values()).map(kind -> (double) kind.attack()).toList();
+    /** The least HEART a basic hit of an OMORI takes (the user, 2026-12-27: "como minimo 3 de daño"). */
+    public static final double DEFAULT_BASIC_LEAST = 3;
 
     public static final ModConfigSpec SPEC;
     public static final ModConfigSpec.ConfigValue<List<? extends Integer>> HEART, JUICE, ATTACK, DEFENSE, SPEED, LUCK, HIT;
-    private static final ModConfigSpec.DoubleValue BLEEDING_MOST, MAX_ARMOR_REDUCTION;
+    private static final ModConfigSpec.ConfigValue<List<? extends Double>> KNIVES;
+    private static final ModConfigSpec.DoubleValue BLEEDING_MOST, MAX_ARMOR_REDUCTION, BASIC_LEAST;
+    private static final ModConfigSpec.ConfigValue<String> WRITTEN_FOR;
     /** Damage taken by SAD / DEPRESSED / MISERABLE and ANGRY / ENRAGED / FURIOUS (see {@link #EMOTIONS_MULTIPLY_DAMAGE}). */
     static final List<Double> DEFAULT_SAD_TAKEN = List.of(0.9, 0.85, 0.8), DEFAULT_ANGRY_TAKEN = List.of(1.25, 1.35, 1.5);
     /**
@@ -50,7 +60,9 @@ public final class OmoriStatsConfig {
     static {
         ModConfigSpec.Builder builder = new ModConfigSpec.Builder();
         builder.comment("OMORI stats per level for players with the omori class: 50 values each, for levels 1 to 50.",
-                "Changes apply to online players right away.").push("stats");
+                "Changes apply to online players right away. They change OMORI against Minecraft's creatures and other players;",
+                "the mod's own enemies and bosses are as hard as ever to an OMORI of each level whatever is written here.",
+                "To have them written for an OMORI as strong as a player with some weapon and armor: omori-balance.toml.").push("stats");
         HEART = list(builder, "heart", "Max health (replaces Minecraft's 20).", DEFAULT_HEART);
         JUICE = list(builder, "juice", "Max juice.", DEFAULT_JUICE);
         ATTACK = list(builder, "attack", "Adds attack / 10 to the attack damage.", DEFAULT_ATTACK);
@@ -58,6 +70,14 @@ public final class OmoriStatsConfig {
         SPEED = list(builder, "speed", "Attack speed x (1 + speed / 200), movement speed x (1 + speed / 1000).", DEFAULT_SPEED);
         LUCK = list(builder, "luck", "Critical hit chance in % (critical: damage x 1.5 + 2).", DEFAULT_LUCK);
         HIT = list(builder, "hit", "Chance in % that an attack hits; otherwise it is a MISS.", DEFAULT_HIT);
+        KNIVES = builder.comment("The attack damage of each of OMORI's knives: SHINY KNIFE, KNIFE, DULL KNIFE, RUSTY KNIFE, RED KNIFE.",
+                        "(OMORI's whole hit: this + attack / 10.)")
+                .defineList("knives", DEFAULT_KNIVES, () -> 5.0, value -> value instanceof Number n && n.doubleValue() >= 0 && n.doubleValue() <= 2048);
+        BASIC_LEAST = builder.comment("The least HEART a basic hit of OMORI takes, whatever armor its target wears (the mod's own enemies: always 3).")
+                .defineInRange("basicLeast", DEFAULT_BASIC_LEAST, 0.0, 2048.0);
+        WRITTEN_FOR = builder.comment("Written by the game: the weapon and armor (omori-balance.toml) that heart, attack, defense, knives and basicLeast",
+                        "were reckoned for. Empty: none (OMORI's own numbers, or yours).")
+                .define("writtenFor", "");
         builder.pop();
         MAX_ARMOR_REDUCTION = builder
                 .comment("Highest damage reduction armor can give an omori player (vanilla: 0.8 for everyone).",
@@ -92,6 +112,69 @@ public final class OmoriStatsConfig {
     private OmoriStatsConfig() {
     }
 
+    /** What that knife of OMORI's hits for (KnifeKind#attack, as the config has it; a list that is not five long: as it comes). */
+    public static double knife(KnifeKind kind) {
+        List<?> values = SPEC.isLoaded() ? KNIVES.get() : DEFAULT_KNIVES;
+        return values.size() == DEFAULT_KNIVES.size() && values.get(kind.ordinal()) instanceof Number hits ? hits.doubleValue() : kind.attack();
+    }
+
+    /** The least HEART a basic hit of an OMORI takes (but of the mod's own enemies: {@link #DEFAULT_BASIC_LEAST}). */
+    public static double basicLeast() {
+        return SPEC.isLoaded() ? BASIC_LEAST.get() : DEFAULT_BASIC_LEAST;
+    }
+
+    /** What the tables were last written for by the game itself, as {@link #write} was told (balance/BalanceRules); "": OMORI's own, or someone's. */
+    public static String writtenFor() {
+        return SPEC.isLoaded() ? WRITTEN_FOR.get() : "";
+    }
+
+    /**
+     * The tables written by the game itself, for what {@code whose} says (not loaded: nothing is): HEART, ATTACK and DEFENSE of
+     * each level, what each knife hits for, the least a basic hit takes. Everyone has them at once (OmoriStatsApplier).
+     */
+    public static void write(List<Integer> heart, List<Integer> attack, List<Integer> defense, List<Double> knives, double basicLeast, String whose) {
+        if (!SPEC.isLoaded()) {
+            return;
+        }
+        HEART.set(heart);
+        ATTACK.set(attack);
+        DEFENSE.set(defense);
+        KNIVES.set(knives);
+        BASIC_LEAST.set(basicLeast);
+        WRITTEN_FOR.set(whose);
+        SPEC.save();
+    }
+
+    /** All that an OMORI's strength is made of, as it comes: every table, the knives, the least a basic hit takes. */
+    public static void writeAsItComes() {
+        if (SPEC.isLoaded()) {
+            JUICE.set(DEFAULT_JUICE);
+            SPEED.set(DEFAULT_SPEED);
+            LUCK.set(DEFAULT_LUCK);
+            HIT.set(DEFAULT_HIT);
+            write(DEFAULT_HEART, DEFAULT_ATTACK, DEFAULT_DEFENSE, DEFAULT_KNIVES, DEFAULT_BASIC_LEAST, "");
+        }
+    }
+
+    /** Whether any of OMORI's tables, or what any of its knives hits for, is not as it comes. */
+    public static boolean changed() {
+        if (!SPEC.isLoaded()) {
+            return false;
+        }
+        for (KnifeKind kind : KnifeKind.values()) {
+            if (knife(kind) != kind.attack()) {
+                return true;
+            }
+        }
+        return changed(HEART, DEFAULT_HEART) || changed(JUICE, DEFAULT_JUICE) || changed(ATTACK, DEFAULT_ATTACK) || changed(DEFENSE, DEFAULT_DEFENSE)
+                || changed(SPEED, DEFAULT_SPEED) || changed(LUCK, DEFAULT_LUCK) || changed(HIT, DEFAULT_HIT);
+    }
+
+    private static boolean changed(ModConfigSpec.ConfigValue<List<? extends Integer>> config, List<Integer> defaults) {
+        List<? extends Integer> values = config.get();
+        return values.size() == defaults.size() && !values.equals(defaults);
+    }
+
     /** The most HEART BLEEDING takes each time (bleeding.mostDamage). */
     public static float bleedingMost() {
         return (float) (double) (SPEC.isLoaded() ? BLEEDING_MOST.get() : BLEEDING_MOST.getDefault());
@@ -102,7 +185,7 @@ public final class OmoriStatsConfig {
         BLEEDING_MOST.set(most);
     }
 
-    static double maxArmorReduction() {
+    public static double maxArmorReduction() {
         return SPEC.isLoaded() ? MAX_ARMOR_REDUCTION.get() : MAX_ARMOR_REDUCTION.getDefault();
     }
 

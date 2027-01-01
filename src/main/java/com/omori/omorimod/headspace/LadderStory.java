@@ -199,7 +199,7 @@ public final class LadderStory {
                 if (mari != null && !mari.isToast() && mari.level() == player.level() && mari.distanceTo(player) < 8) {
                     MariPicnic.cookieFor(mari, player);
                 } else {
-                    player.heal(player.getMaxHealth() * 0.25F);
+                    com.omori.omorimod.stats.AsItComes.heal(player, player.getMaxHealth() * 0.25F);
                 }
                 COOKIES.put(uuid, now + COOKIE_EVERY);
             }
@@ -407,7 +407,7 @@ public final class LadderStory {
         player.teleportTo(level, seat.x, seat.y, seat.z, yawTo(seat, mariAt), 10);
         player.fallDistance = 0;
         player.setDeltaMovement(Vec3.ZERO);
-        player.setHealth(Math.max(1, player.getMaxHealth() * 0.1F));
+        player.setHealth(Math.max(com.omori.omorimod.stats.AsItComes.last(player), player.getMaxHealth() * 0.1F));
         Sitting.holdSitting(player);
         MariEntity mari = MariStory.find(player.server);
         if (mari != null) {

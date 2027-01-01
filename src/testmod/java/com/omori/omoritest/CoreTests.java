@@ -273,7 +273,7 @@ final class CoreTests {
         // Being struck by an omori player: the slash crosses the struck player's own screen.
         step(10, () -> com.omori.omorimod.network.SlashPayload.clientHandler.accept(new com.omori.omorimod.network.SlashPayload(mc.player.getId(), 0)));
         step(2, () -> screenshot("omoritest_slash_screen.png"));
-        commands(1, "damage @s 4 minecraft:out_of_world", "juice @s add -5");
+        commands(1, "damage @s 4 minecraft:generic", "juice @s add -5");
         step(8, () -> screenshot("omoritest_combat_hits.png"));
         serverCheck(1, "husk hurt, invulnerable husk not", player -> {
             List<Husk> husks = player.serverLevel().getEntitiesOfClass(Husk.class, player.getBoundingBox().inflate(6));
@@ -595,7 +595,7 @@ final class CoreTests {
                         && JuiceUtil.get(player).current() == 43);
         // Eating it: 60 HEART back, then 5 s before any snack again.
         commands(1, "effect give @s minecraft:instant_health 1 20 true");
-        commands(5, "damage @s 50 minecraft:out_of_world"); // up to 60 with the +-20% variance
+        commands(5, "damage @s 50 minecraft:generic"); // up to 60 with the +-20% variance
         step(1, () -> selectSlot(mc.player.getInventory().findSlotMatchingItem(new ItemStack(ModItems.BREAD.get()))));
         recordHealth(3);
         step(1, () -> KeyMapping.click(mc.options.keyUse.getKey()));
@@ -617,7 +617,7 @@ final class CoreTests {
         serverCheck(2, "sneak + use: BREAD put in the POCKET", player -> PocketUtil.get(player).count(PocketItem.BREAD) == 1
                 && player.getInventory().countItem(ModItems.BREAD.get()) == 0);
         // Eaten from the POCKET menu: SNACKS, BREAD, Z.
-        commands(1, "damage @s 30 minecraft:out_of_world");
+        commands(1, "damage @s 30 minecraft:generic");
         step(5, () -> mc.gui.getChat().clearMessages(false));
         step(1, OmoriMenuScreen::open);
         step(2, () -> press(GLFW.GLFW_KEY_RIGHT)); // POCKET
@@ -1368,7 +1368,8 @@ final class CoreTests {
         // the test hits hurt, and OMORI's places catch the void.)
         commands(1, "execute in minecraft:overworld run tp @s 1000 -60 1000 0 0", "gamemode survival", "omoriexp @s level 20", "emotion @s neutral", "effect clear @s");
         float[] before = new float[2];
-        snackCheck("CHOCOLATE heals 40% of max HEART", PocketItem.CHOCOLATE, "damage @s 60 minecraft:generic", before,
+        // (80: whatever its +-20% makes of it, more than the 56 the CHOCOLATE gives back.)
+        snackCheck("CHOCOLATE heals 40% of max HEART", PocketItem.CHOCOLATE, "damage @s 80 minecraft:generic", before,
                 player -> Math.abs(player.getHealth() - before[0] - player.getMaxHealth() * 0.4F) < 0.01F);
         snackCheck("CHERRY SODA heals 25% of max JUICE", PocketItem.CHERRY_SODA, "juice @s set 0", before,
                 player -> JuiceUtil.get(player).current() == Mth.floor(JuiceUtil.get(player).max() * 0.25));
@@ -1378,9 +1379,10 @@ final class CoreTests {
                 player -> JuiceUtil.get(player).current() == 10 && StatDowns.tier(player, ModEffects.DEFENSE_UP) == 1);
         snackCheck("COFFEE: SPEED UP 3", PocketItem.COFFEE, "juice @s set 0", before,
                 player -> StatDowns.tier(player, ModEffects.SPEED_UP) == 3);
+        // (Its knife's LUCK too: whichever the sections before this one left it with.)
         snackCheck("SNO-CONE: full HEART and JUICE, SNO-CONE (LUCK x 1.2)", PocketItem.SNO_CONE, "damage @s 60 minecraft:generic", before,
                 player -> player.getHealth() == player.getMaxHealth() && JuiceUtil.get(player).current() == JuiceUtil.get(player).max()
-                        && Math.abs(OmoriStats.current(player).luck() - OmoriStats.forLevel(20).luck() * 1.2) < 1e-6);
+                        && Math.abs(OmoriStats.current(player).luck() - (OmoriStats.forLevel(20).luck() + KnifeRules.kind(player).luck()) * 1.2) < 1e-6);
         // DEFENSE UP 1 and SNO-CONE: a 10 hit becomes 10 x 0.9 / 1.2 = 7.5.
         recordHealth(25); // after the hurt cooldown of the test hit above
         commands(1, "damage @s 10 minecraft:magic"); // no armor in the way (not the void: it takes an OMORI to its door)

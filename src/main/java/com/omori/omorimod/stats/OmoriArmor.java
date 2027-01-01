@@ -13,6 +13,8 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.enchantment.EnchantmentHelper;
 
+import java.util.function.ToDoubleFunction;
+
 /**
  * Armor for omori players (and SOMETHING, see {@link #applies}; LivingEntityMixin): the armor value is not capped at 30,
  * and the vanilla formula tops out at {@link OmoriStatsConfig#MAX_ARMOR_REDUCTION} (95%) instead of 80%. Everyone else
@@ -53,7 +55,8 @@ public final class OmoriArmor {
                 && com.omori.omorimod.item.KnifeRules.knifeHit(source, entity) != null) {
             return damage * com.omori.omorimod.stranger.StrangerFight.basicShare();
         }
-        float armor = (float) uncapped(entity.getAttribute(Attributes.ARMOR));
+        // (An OMORI hit by OMORI?, or that one hit by it: as they come, AsItComes; its HEART's share then: OmoriCombat.)
+        float armor = (float) (AsItComes.fight(entity, source.getEntity()) ? AsItComes.defense(entity) : uncappedArmor(entity));
         float toughness = (float) entity.getAttributeValue(Attributes.ARMOR_TOUGHNESS);
         float reduction = reduction(armor, toughness, damage);
         ItemStack weapon = source.getWeaponItem();
@@ -72,23 +75,6 @@ public final class OmoriArmor {
         return points * REDUCTION_PER_POINT;
     }
 
-    /**
-     * How hard a hit must be for an omori with {@code armor} (no toughness) to take {@code taken} of it, after its armor
-     * (what it takes only grows with the hit, so: halving).
-     */
-    public static float hitFor(float armor, float taken) {
-        float lo = 0, hi = Math.max(1, taken) * 40;
-        for (int i = 0; i < 40; i++) {
-            float mid = (lo + hi) / 2;
-            if (mid * (1 - reduction(armor, 0, mid)) < taken) {
-                lo = mid;
-            } else {
-                hi = mid;
-            }
-        }
-        return (lo + hi) / 2;
-    }
-
     /** What an omori with {@code armor} (no toughness) takes of a hit of {@code damage}, after its armor. */
     public static float takenAfter(float armor, float damage) {
         return damage * (1 - reduction(armor, 0, damage));
@@ -100,26 +86,28 @@ public final class OmoriArmor {
     }
 
     private static double uncapped(AttributeInstance instance) {
-        if (instance == null) {
-            return 0;
-        }
+        return instance == null ? 0 : Math.max(0, total(instance, AttributeModifier::amount));
+    }
+
+    /** An attribute's value, no least nor most to it, were each of its modifiers worth what {@code amounts} says. */
+    static double total(AttributeInstance instance, ToDoubleFunction<AttributeModifier> amounts) {
         double value = instance.getBaseValue();
         for (AttributeModifier modifier : instance.getModifiers()) {
             if (modifier.operation() == AttributeModifier.Operation.ADD_VALUE) {
-                value += modifier.amount();
+                value += amounts.applyAsDouble(modifier);
             }
         }
         double total = value;
         for (AttributeModifier modifier : instance.getModifiers()) {
             if (modifier.operation() == AttributeModifier.Operation.ADD_MULTIPLIED_BASE) {
-                total += value * modifier.amount();
+                total += value * amounts.applyAsDouble(modifier);
             }
         }
         for (AttributeModifier modifier : instance.getModifiers()) {
             if (modifier.operation() == AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL) {
-                total *= 1 + modifier.amount();
+                total *= 1 + amounts.applyAsDouble(modifier);
             }
         }
-        return Math.max(0, total);
+        return total;
     }
 }

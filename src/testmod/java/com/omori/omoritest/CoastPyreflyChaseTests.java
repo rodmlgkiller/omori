@@ -1019,6 +1019,8 @@ final class CoastPyreflyChaseTests {
         HiddenKeysTests.sectionsHiddenKeys(mc);
         StationTests.sectionsBridgeFog(mc);
         ConfigScreenTests.sectionsConfigScreen(mc);
+        BalanceTests.sectionsBalance(mc);
+        EvenTests.sectionsEven(mc);
         ForestEntryTests.sectionsForestEntry(mc);
         ByYourSideTests.sectionsByYourSide(mc);
         HandStairsTests.sectionsHandStairs(mc);

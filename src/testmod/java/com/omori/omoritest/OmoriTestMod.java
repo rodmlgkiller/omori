@@ -162,6 +162,10 @@ public final class OmoriTestMod {
         mc.options.pauseOnLostFocus = false;
         // (SOMETHING never comes for the tests of other things, out in the overworld a long while.)
         com.omori.omorimod.stalker.SomethingStalker.holdForTests = true;
+        // (Nor a GLITCH RIFT in the middle of what is being tried: their enemies downed a level 5 OMORI in mari_wait_hit, and one of
+        // level 30 in the follow-ups' damage, its first one on its way again each time it was in creative and back. Those trying
+        // them open one, or say when the next comes.)
+        com.omori.omorimod.rift.GlitchRifts.holdForTests = true;
 
         // A fixed, empty spot far from whatever the user built in this (superflat) world, so screenshots repeat.
         commands(1, "execute in minecraft:overworld run tp @s 1000 -60 1000 0 0");
@@ -177,12 +181,6 @@ public final class OmoriTestMod {
                 && player.getHealth() == 33 && JuiceUtil.get(player).current() == 13 && JuiceUtil.get(player).max() == 20);
         step(1, () -> command("emotion @s afraid"));
         serverCheck(10, "omori ignores AFRAID", player -> EmotionUtil.get(player) == Emotion.HAPPY);
-        // (No GLITCH RIFT of itself in the middle of what is being tried: their enemies downed a level 5 OMORI in mari_wait_hit.
-        // Those trying them open one, or say when the next comes.)
-        serverCheck(1, "(no GLITCH RIFT by itself)", player -> {
-            com.omori.omorimod.rift.GlitchRifts.nextForTests(player, player.serverLevel().getGameTime() + 10_000_000L);
-            return true;
-        });
 
         // (Its sections, each group in a class of its own: what each tries is said over it.)
         sectionsOne(mc, startingGuiScale);

@@ -5,6 +5,7 @@ import com.omori.omorimod.juice.JuiceUtil;
 import com.omori.omorimod.message.OmoriMessages;
 import com.omori.omorimod.network.PlotArmorPayload;
 import com.omori.omorimod.sound.ModSounds;
+import com.omori.omorimod.stats.AsItComes;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
@@ -119,12 +120,12 @@ public final class PlotArmor {
             OmoriDefeat.start(player);
             return;
         }
-        float health = player.getHealth(), damage = event.getNewDamage();
-        if (health - damage >= 1) {
+        float health = player.getHealth(), damage = event.getNewDamage(), last = AsItComes.last(player);
+        if (health - damage >= last) {
             return;
         }
-        // Down to 1, not below.
-        event.setNewDamage(Math.max(0, health - 1));
+        // Down to 1, not below. (With tables that give it less HEART, to as much less of it: AsItComes.)
+        event.setNewDamage(Math.max(0, health - last));
         if (killed(event.getSource())) {
             OmoriDefeat.start(player);
         } else if (!inGrace(player)) {
@@ -139,7 +140,7 @@ public final class PlotArmor {
             return;
         }
         event.setCanceled(true);
-        player.setHealth(1);
+        player.setHealth(AsItComes.last(player));
         if (OmoriDefeat.active(player)) {
             return;
         }

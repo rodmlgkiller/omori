@@ -891,8 +891,7 @@ final class AbyssTests {
         serverCheck(1, "her fight meant for an OMORI of level 43 (the user's): she is of that level (one made for another before, too), her HEART fifty of that "
                 + "OMORI's hits", player -> {
             var abbi = abbiOf(player);
-            float hits = abbi.getMaxHealth() * abbi.heartScale() / (com.omori.omorimod.foe.OmoriFoe.omoriHit(com.omori.omorimod.stats.OmoriStats.defaultsForLevel(43))
-                    * com.omori.omorimod.foe.OmoriFoe.offenseRatio(43));
+            float hits = abbi.getMaxHealth() * abbi.heartScale() / com.omori.omorimod.foe.OmoriFoe.omoriHit(com.omori.omorimod.stats.OmoriStats.defaultsForLevel(43));
             LOGGER.info("[OMORITEST] ...level {}, HEART {} = {} hits; an OMORI of level 43: HEART {}", abbi.omoriLevel(), abbi.getMaxHealth() * abbi.heartScale(), hits,
                     com.omori.omorimod.stats.OmoriStats.defaultsForLevel(43).heart());
             return abbi.omoriLevel() == 43 && com.omori.omorimod.abyss.AbyssFoeKind.ABBI.fewestLevel() == 43 && com.omori.omorimod.abyss.AbyssFoeKind.TENTACLE.mostLevel() == 43

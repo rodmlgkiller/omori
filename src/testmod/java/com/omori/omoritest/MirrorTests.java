@@ -113,7 +113,8 @@ final class MirrorTests {
                     two[n].brain().did.clear();
                     return true;
                 });
-                serverUntil(1000, "...a while of it", player -> {
+                // (A SAD one may want DEFENSIVE RECOVERY first, and with all its HEART it waits until it wants another.)
+                serverUntil(3000, "...a while of it", player -> {
                     player.setHealth(player.getMaxHealth());
                     com.omori.omorimod.battle.PlotArmor.restore(player);
                     two[n].setHealth(two[n].getMaxHealth());

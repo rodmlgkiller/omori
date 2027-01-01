@@ -56,9 +56,9 @@ public final class CharmEffects {
         if (event.getSource().is(DamageTypeTags.BYPASSES_INVULNERABILITY) || !wears(entity, CharmEffect.SECOND_CHANCE)) {
             return;
         }
-        float health = entity.getHealth();
-        if (health > 1 && event.getNewDamage() >= health) {
-            event.setNewDamage(health - 1);
+        float health = entity.getHealth(), last = com.omori.omorimod.stats.AsItComes.last(entity);
+        if (health > last && event.getNewDamage() >= health) {
+            event.setNewDamage(health - last);
         }
     }
 

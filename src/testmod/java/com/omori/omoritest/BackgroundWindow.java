@@ -5,6 +5,8 @@ import net.minecraft.client.Minecraft;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.client.event.ClientTickEvent;
+import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.fml.event.lifecycle.FMLClientSetupEvent;
 import org.lwjgl.glfw.GLFWNativeWin32;
 import org.lwjgl.system.Platform;
@@ -33,6 +35,16 @@ public final class BackgroundWindow {
             User32.ShowWindow(hwnd, User32.SW_SHOWNOACTIVATE);
             User32.SetWindowPos(hwnd, User32.HWND_BOTTOM, 0, 0, 0, 0, User32.SWP_NOMOVE | User32.SWP_NOSIZE | User32.SWP_NOACTIVATE);
             LogUtils.getLogger().info("[OMORITEST] window sent to the background");
+        });
+        // Said when somebody brings it to the front: from then on their own mouse and keys reach it (OMORI walks, turns, jumps
+        // and digs by itself, and what these check of it fails).
+        boolean[] front = {false};
+        NeoForge.EVENT_BUS.addListener((ClientTickEvent.Post tick) -> {
+            boolean now = Minecraft.getInstance().isWindowActive();
+            if (now != front[0]) {
+                front[0] = now;
+                LogUtils.getLogger().info("[OMORITEST] WINDOW;" + (now ? "in front: whoever is at the computer plays in it" : "behind again"));
+            }
         });
     }
 }

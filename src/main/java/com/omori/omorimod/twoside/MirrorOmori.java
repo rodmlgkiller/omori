@@ -14,6 +14,7 @@ import com.omori.omorimod.item.ModItems;
 import com.omori.omorimod.juice.JuiceUtil;
 import com.omori.omorimod.pocket.PocketData;
 import com.omori.omorimod.pocket.PocketItem;
+import com.omori.omorimod.pocket.PocketUtil;
 import com.omori.omorimod.stats.OmoriStatsApplier;
 import com.omori.omorimod.testplayer.TestPlayer;
 import com.omori.omorimod.testplayer.TestPlayers;
@@ -107,10 +108,10 @@ public final class MirrorOmori extends TestPlayer {
     private static PocketData pocket(MirrorOmori of) {
         PocketItem eats = PocketItem.CHICKEN_WING, drinks = PocketItem.PLUM_JUICE;
         for (PocketItem item : new PocketItem[]{PocketItem.HOT_DOG, PocketItem.PANCAKE, PocketItem.PIZZA_SLICE, PocketItem.FISH_TACO, PocketItem.CHEESEBURGER}) {
-            eats = item.heart() <= of.getMaxHealth() * 0.6F ? item : eats;
+            eats = PocketUtil.heart(of, item) <= of.getMaxHealth() * 0.6F ? item : eats;
         }
         for (PocketItem item : new PocketItem[]{PocketItem.APPLE_JUICE, PocketItem.BREADFRUIT_JUICE, PocketItem.LEMONADE, PocketItem.ORANGE_JUICE, PocketItem.PINEAPPLE_JUICE}) {
-            drinks = item.juice() <= JuiceUtil.get(of).max() * 0.6F ? item : drinks;
+            drinks = PocketUtil.juice(of, item) <= JuiceUtil.get(of).max() * 0.6F ? item : drinks;
         }
         RandomSource random = of.getRandom();
         PocketItem feels = new PocketItem[]{PocketItem.SPARKLER, PocketItem.PRESENT, PocketItem.POETRY_BOOK}[random.nextInt(3)];

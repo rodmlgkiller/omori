@@ -84,12 +84,12 @@ public final class OmoriKnifeCommand {
         KnifeData data = KnifeRules.data(player);
         KnifeKind worn = data.worn(), next = data.next();
         List<Component> lines = new java.util.ArrayList<>();
-        lines.add(Component.translatable(KEY + "knife", player.getDisplayName(), worn.caps(), worn.stats(true), OmoriExp.getLevel(player)));
+        lines.add(Component.translatable(KEY + "knife", player.getDisplayName(), worn.caps(), worn.stats(true, player), OmoriExp.getLevel(player)));
         lines.add(Component.translatable("knife." + OmoriMod.MOD_ID + "." + worn.id() + ".description"));
         if (next != null) {
             float needs = data.needs();
             lines.add(Component.translatable(KEY + "wear", number(data.dealt()), number(needs),
-                    (int) Math.floor(100.0 * Math.min(data.dealt(), needs) / needs), number(Math.max(0, needs - data.dealt())), next.caps(), next.stats(true)));
+                    (int) Math.floor(100.0 * Math.min(data.dealt(), needs) / needs), number(Math.max(0, needs - data.dealt())), next.caps(), next.stats(true, player)));
         } else if (data.red()) {
             lines.add(Component.translatable(KEY + "red", number(data.dealt()), data.kind().caps()));
         } else {

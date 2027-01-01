@@ -704,9 +704,10 @@ public final class DefeatClient {
 
     /**
      * The knife's size in its STAB (of what it is held at anyway): its blade from the middle of its handle to its tip less
-     * than from its hands to its chest, held out before it (client/StabArms: its tip just short of its chest, gripped).
+     * than from its hands to its chest, held out before it (client/StabArms: its tip just short of its chest, gripped). The
+     * size it always had there; a quarter bigger for a day, the user wanted it "del mismo tamaño, no mas grande" (2027-01-01).
      */
-    public static final float KNIFE_SCALE = 0.68F;
+    public static final float KNIFE_SCALE = 0.544F;
 
     /** Drawn: its right arm raised a little forward, the knife hanging from it. */
     private static final float DRAWN_RAISE = -0.55F;

@@ -1193,7 +1193,8 @@ final class HappyTests {
                     until(120, "(" + at + " ticks in)", () -> com.omori.omorimod.client.FrenzyBar.timeForTests() >= at || com.omori.omorimod.client.FrenzyBar.timeForTests() < 0);
                     step(1, () -> screenshot(tag + "_" + (shot < 10 ? "0" : "") + shot + "_at_" + at + ".png"));
                 }
-                serverCheck(1, "(a little before its last mark) whom it drives on is right before it the way it faces, round as its player turns it; MANIC by now"
+                // (In one of these ticks: where its client has run to comes now and then two ticks at once, past whom it drives on.)
+                serverUntil(8, "(a little before its last mark) whom it drives on is right before it the way it faces, round as its player turns it; MANIC by now"
                         + " (a stage happier every five seconds)", player -> {
                     Vec3 ahead = Vec3.directionFromRotation(0, player.getYRot());
                     Vec3 to = done[0].position().subtract(player.position());

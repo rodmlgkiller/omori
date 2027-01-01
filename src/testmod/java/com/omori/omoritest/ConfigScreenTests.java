@@ -51,7 +51,7 @@ final class ConfigScreenTests {
     }
 
     /** Presses the first button that says {@code text}. */
-    private static boolean press(String text) {
+    static boolean press(String text) {
         for (AbstractWidget widget : widgets()) {
             if (widget instanceof AbstractButton button && button.getMessage().getString().contains(text)) {
                 button.onPress();
@@ -76,7 +76,7 @@ final class ConfigScreenTests {
         return false;
     }
 
-    private static List<ModConfig> configs() {
+    static List<ModConfig> configs() {
         List<ModConfig> out = new ArrayList<>();
         for (ModConfig.Type type : ModConfig.Type.values()) {
             ModConfigs.getConfigSet(type).stream().filter(c -> c.getModId().equals(OmoriMod.MOD_ID)).forEach(out::add);
@@ -110,7 +110,15 @@ final class ConfigScreenTests {
         });
     }
 
-    private static void language(Minecraft mc, String code) {
+    /** The mod's own Config, as its button among the Mods opens it (over nothing: closed, it is gone). */
+    static boolean openConfig(Minecraft mc) {
+        ModContainer mod = ModList.get().getModContainerById(OmoriMod.MOD_ID).orElseThrow();
+        var factory = IConfigScreenFactory.getForMod(mod.getModInfo());
+        factory.ifPresent(f -> mc.setScreen(f.createScreen(mod, mc.level == null ? mc.screen : null)));
+        return factory.isPresent();
+    }
+
+    static void language(Minecraft mc, String code) {
         step(1, () -> {
             mc.getLanguageManager().setSelected(code);
             mc.reloadResourcePacks();
@@ -134,15 +142,10 @@ final class ConfigScreenTests {
                 }
             });
             LOGGER.info("[OMORITEST] {} config files, {} entries, missing {}", configs().size(), count[0], missing);
-            check("every config entry has its names and its tooltip", configs().size() == 9 && count[0] > 90 && missing.isEmpty());
+            check("every config entry has its names and its tooltip", configs().size() == 10 && count[0] > 90 && missing.isEmpty());
         });
         language(mc, "es_es");
-        step(5, () -> {
-            ModContainer mod = ModList.get().getModContainerById(OmoriMod.MOD_ID).orElseThrow();
-            var factory = IConfigScreenFactory.getForMod(mod.getModInfo());
-            check("the mod's Config button has its screen", factory.isPresent());
-            factory.ifPresent(f -> mc.setScreen(f.createScreen(mod, null)));
-        });
+        step(5, () -> check("the mod's Config button has its screen", openConfig(mc)));
         step(10, () -> screenshot("omoritest_config_0_files.png"));
         step(1, () -> check("...the screen's files named", press("Pantalla e interfaz")));
         step(10, () -> screenshot("omoritest_config_1_client.png"));

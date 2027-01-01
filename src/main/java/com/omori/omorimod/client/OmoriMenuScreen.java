@@ -98,7 +98,9 @@ public class OmoriMenuScreen extends Screen {
     private enum Focus { TABS, EQUIP_SLOTS, EQUIP_LIST, POCKET_CATEGORIES, POCKET_ITEMS, SKILL_SLOTS, SKILL_LIST, OPTIONS, STAB_TARGET, HECTOR, EXECUTOR }
 
     private enum Option {
-        SHOW_PORTRAIT, OMORI_FONT, BAR_SIZE, PORTRAIT_SIZE, MESSAGE_SIZE, AVATAR;
+        SHOW_PORTRAIT, OMORI_FONT, BAR_SIZE, PORTRAIT_SIZE, MESSAGE_SIZE, AVATAR,
+        /** Not changed here: how strong an OMORI is has a screen of its own (BalanceScreen), this opens it. */
+        STRENGTH;
 
         String valueText() {
             return switch (this) {
@@ -109,6 +111,7 @@ public class OmoriMenuScreen extends Screen {
                 case PORTRAIT_SIZE -> "x" + OmoriClientConfig.PORTRAIT_PIXEL_SCALE.get();
                 case MESSAGE_SIZE -> OmoriClientConfig.MESSAGE_BOX_SIZE.get() + "%";
                 case AVATAR -> Component.translatable(KEY + "option.avatar." + avatar().getSerializedName()).getString();
+                case STRENGTH -> Component.translatable(KEY + "option.strength." + BalanceScreen.used()).getString();
             };
         }
 
@@ -126,6 +129,10 @@ public class OmoriMenuScreen extends Screen {
                         player.setData(ModAttachments.AVATAR, avatar().next(direction));
                         PacketDistributor.sendToServer(new AvatarPayload(player.getId(), player.getData(ModAttachments.AVATAR)));
                     }
+                }
+                case STRENGTH -> {
+                    Minecraft.getInstance().setScreen(new BalanceScreen(Minecraft.getInstance().screen));
+                    return;
                 }
             }
             OmoriClientConfig.SPEC.save();
@@ -308,7 +315,7 @@ public class OmoriMenuScreen extends Screen {
                 if (dy != 0) {
                     optionIndex = Math.floorMod(optionIndex + dy, Option.values().length);
                     cursorMoved();
-                } else if (dx != 0) {
+                } else if (dx != 0 && Option.values()[optionIndex] != Option.STRENGTH) {
                     Option.values()[optionIndex].change(dx);
                     play(ModSounds.MENU_CURSOR);
                 }
@@ -849,7 +856,7 @@ public class OmoriMenuScreen extends Screen {
                 drawText(graphics, knife, 178, 247, WHITE, 1.25F);
                 // (What OMORI says of it; what it gives, and that the WEAPON is never another thing than its knife.)
                 drawFitted(graphics, text(Component.translatable("knife.omori." + knifeKind.id() + ".description")), 178, 277, 440, WHITE, false);
-                drawFitted(graphics, text(Component.translatable(KEY + "equip.knife_effect", knifeKind.stats(true))), 178, 300, 440, WHITE, false);
+                drawFitted(graphics, text(Component.translatable(KEY + "equip.knife_effect", knifeKind.stats(true, player()))), 178, 300, 440, WHITE, false);
             } else {
                 drawDescription(graphics, worn);
             }
@@ -885,7 +892,7 @@ public class OmoriMenuScreen extends Screen {
         }
         drawText(graphics, text(Component.literal(charm.name())), 178, 247, WHITE, 1.25F);
         drawFitted(graphics, text(Component.literal(charm.description())), 178, 277, 440, WHITE, false);
-        drawFitted(graphics, text(Component.literal(charm.effect())), 178, 300, 440, WHITE, false);
+        drawFitted(graphics, text(Component.literal(com.omori.omorimod.stats.StatWords.gives(charm.effect(), player()))), 178, 300, 440, WHITE, false);
     }
 
     /** "REPLACE WITH?" in two columns, scrolling; {@code focus} is the list's own focus (for mouse hits). */
@@ -1111,8 +1118,10 @@ public class OmoriMenuScreen extends Screen {
             drawCentered(graphics, text(Component.literal(option.valueText())), 480, y, color);
             if (selected) {
                 hand(graphics, 20, y + 1, true);
-                triangleLeft(graphics, 420, y + 2, 5, WHITE);
-                triangleRight(graphics, 536, y + 2, 5, WHITE);
+                if (option != Option.STRENGTH) {
+                    triangleLeft(graphics, 420, y + 2, 5, WHITE);
+                    triangleRight(graphics, 536, y + 2, 5, WHITE);
+                }
             }
             hits.add(new Hit(10, y - 8, 630, y + 24, Focus.OPTIONS, i));
         }

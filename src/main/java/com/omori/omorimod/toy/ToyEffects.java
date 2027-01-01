@@ -79,7 +79,7 @@ public final class ToyEffects {
     /** OMORI's damage (scaled), then a stat a stage down if it landed. */
     private static void hurt(ServerPlayer user, LivingEntity target, int omoriDamage, ResourceKey<DamageType> type,
                              net.minecraft.core.Holder<net.minecraft.world.effect.MobEffect> statDown) {
-        boolean hit = target.hurt(OmoriDamageTypes.source(user, type), omoriDamage * DAMAGE_SCALE);
+        boolean hit = target.hurt(OmoriDamageTypes.source(user, type), omoriDamage * DAMAGE_SCALE * com.omori.omorimod.stats.AsItComes.attackTimes(user, target));
         if (hit && statDown != null && SkillEffects.stillThere(target)) {
             StatDowns.lower(target, statDown, 1, user);
         }

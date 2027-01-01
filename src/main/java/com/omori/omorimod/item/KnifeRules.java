@@ -8,16 +8,20 @@ import com.omori.omorimod.foe.OmoriFoe;
 import com.omori.omorimod.message.OmoriMessages;
 import com.omori.omorimod.skill.OmoriDamageTypes;
 import com.omori.omorimod.sound.ModSounds;
+import com.omori.omorimod.stats.AsItComes;
 import com.omori.omorimod.stats.OmoriStatsApplier;
+import com.omori.omorimod.stats.OmoriStatsConfig;
 import net.minecraft.core.Holder;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.entity.EquipmentSlotGroup;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.ai.attributes.Attribute;
 import net.minecraft.world.entity.ai.attributes.AttributeInstance;
+import net.minecraft.world.entity.ai.attributes.AttributeModifier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.player.Inventory;
@@ -33,6 +37,7 @@ import com.omori.omorimod.whitespace.WhiteSpaceStory;
 import net.neoforged.bus.api.EventPriority;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.event.ItemAttributeModifierEvent;
 import net.neoforged.neoforge.event.entity.EntityJoinLevelEvent;
 import net.neoforged.neoforge.event.entity.living.LivingDamageEvent;
 import net.neoforged.neoforge.event.entity.living.LivingDropsEvent;
@@ -225,7 +230,7 @@ public final class KnifeRules {
 
     /**
      * What a hit of an OMORI's knife took: the HEART its target lost (no more than it had; of one of OMORI's enemies with
-     * more HEART than a mob can have, as much as it lost of it: OmoriFoe#heartScale).
+     * more HEART than a mob can have, as much as it lost of it: OmoriFoe#heartScale; of OMORI?, as it comes: AsItComes).
      */
     @SubscribeEvent
     public static void onKnifeHit(LivingDamageEvent.Post event) {
@@ -236,7 +241,17 @@ public final class KnifeRules {
             return;
         }
         float taken = Math.min(event.getNewDamage(), before);
-        dealt(attacker, target instanceof OmoriFoe foe ? taken * foe.heartScale() : taken);
+        dealt(attacker, target instanceof OmoriFoe foe ? taken * foe.heartScale() : AsItComes.own(target) ? taken / AsItComes.heartTimes(target) : taken);
+    }
+
+    /** What each of OMORI's knives hits for, as the config has it (OmoriStatsConfig, stats.knives): on it, told of it, and for whoever holds it. */
+    @SubscribeEvent
+    public static void onModifiers(ItemAttributeModifierEvent event) {
+        KnifeKind kind = KnifeKind.of(event.getItemStack());
+        if (kind != null && OmoriStatsConfig.knife(kind) != kind.attack()) {
+            event.replaceModifier(Attributes.ATTACK_DAMAGE, new AttributeModifier(Item.BASE_ATTACK_DAMAGE_ID, OmoriStatsConfig.knife(kind) - 1,
+                    AttributeModifier.Operation.ADD_VALUE), EquipmentSlotGroup.MAINHAND);
+        }
     }
 
     // ---------------------------------------------------------------- always there

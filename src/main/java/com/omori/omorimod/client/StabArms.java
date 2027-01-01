@@ -30,11 +30,13 @@ final class StabArms {
      * for the blow.
      */
     private static final float DOWN = 0.80F, RAISED = 0.95F;
+    /** From the middle of its handle to its blade's tip. */
+    private static final float BLADE = 12.5F * DefeatClient.KNIFE_SCALE;
     /**
-     * From the middle of its handle to its chest, along its blade (its blade 8.5 from there to its tip): held before it,
-     * its tip just short of it; drawn back for the blow; and driven in.
+     * From the middle of its handle to its chest, along its blade: held before it, its tip just short of it; drawn back for
+     * the blow; and driven in.
      */
-    private static final float HELD = 9, BACK = 9.9F, DRIVEN = 6;
+    private static final float HELD = BLADE + 0.5F, BACK = BLADE + 1.4F, DRIVEN = BLADE - 2.5F;
     /**
      * Its fists on the handle: as far apart as they are wide, side by side (slim arms, a pixel more), their middles this
      * much over the handle's, towards its edge (its handle through the lower part of them, its blade out under them).

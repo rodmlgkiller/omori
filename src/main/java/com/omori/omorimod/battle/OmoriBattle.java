@@ -12,6 +12,7 @@ import com.omori.omorimod.emotion.EmotionUtil;
 import com.omori.omorimod.friends.KelBall;
 import com.omori.omorimod.network.SyncBattlePayload;
 import com.omori.omorimod.skill.Skill;
+import com.omori.omorimod.stats.AsItComes;
 import com.omori.omorimod.stats.OmoriStatsApplier;
 import com.omori.omorimod.stranger.StrangerCactus;
 import net.minecraft.server.level.ServerPlayer;
@@ -95,12 +96,30 @@ public final class OmoriBattle {
     /** Its ENERGY set (tests, commands): in a fight from now, as if just hit. */
     public static void setEnergyForTests(ServerPlayer player, int energy) {
         LAST_HIT.put(player.getUUID(), (long) player.server.getTickCount());
-        set(player, new BattleState(true, Math.clamp(energy, 0, BattleState.MAX_ENERGY), get(player).discountReady()));
+        set(player, new BattleState(true, Math.clamp(energy, 0, BattleState.MAX_ENERGY), get(player).discountReady(), get(player).own()));
+    }
+
+    /**
+     * Whether the player's combat now has any of the mod's own in it (stats/AsItComes: OMORI's enemies, STRANGER, OMORI?),
+     * or it is one itself. Both sides.
+     */
+    public static boolean own(Player player) {
+        return get(player).own() || AsItComes.own(player);
     }
 
     /** The JUICE {@code skill} costs this player now: half (rounded down, as in OMORI) if SALES TAG's discount is there. */
     public static int skillCost(Player player, Skill skill) {
-        return hasDiscount(player) ? skill.juiceCost() / 2 : skill.juiceCost();
+        return skillCost(player, skill, own(player));
+    }
+
+    /**
+     * ...in a fight with one of the mod's own, if {@code own}: the same share of the JUICE it can hold as with the tables as
+     * they come (stats/AsItComes), so that it has as many skills for it whatever its JUICE.
+     */
+    public static int skillCost(Player player, Skill skill, boolean own) {
+        int cost = hasDiscount(player) ? skill.juiceCost() / 2 : skill.juiceCost();
+        float times = own ? AsItComes.juiceTimes(player) : 1;
+        return times == 1 || cost <= 0 ? cost : Math.max(1, Math.round(cost * times));
     }
 
     private static boolean hasDiscount(Player player) {
@@ -158,12 +177,12 @@ public final class OmoriBattle {
         }
         boolean betweenPlayers = target instanceof Player && attacker instanceof Player;
         if (isOmori(target)) {
-            combatHit((ServerPlayer) target, true);
+            combatHit((ServerPlayer) target, true, AsItComes.own(attacker));
             noteFoe((ServerPlayer) target, attacker);
             if (betweenPlayers) LAST_PLAYER_HIT.put(target.getUUID(), (long) ((ServerPlayer) target).server.getTickCount());
         }
         if (isOmori(attacker)) {
-            combatHit((ServerPlayer) attacker, false);
+            combatHit((ServerPlayer) attacker, false, AsItComes.own(target));
             noteFoe((ServerPlayer) attacker, target);
             if (betweenPlayers) LAST_PLAYER_HIT.put(attacker.getUUID(), (long) ((ServerPlayer) attacker).server.getTickCount());
         }
@@ -192,15 +211,16 @@ public final class OmoriBattle {
         return get(player).inCombat() && last != null && player.server.getTickCount() - last <= COMBAT_TIMEOUT_TICKS;
     }
 
-    /** A hit in combat; {@code hurt}: the player was the one hit, which may give ENERGY. */
-    private static void combatHit(ServerPlayer player, boolean hurt) {
+    /** A hit in combat; {@code hurt}: the player was the one hit, which may give ENERGY; {@code own}: with one of the mod's own. */
+    private static void combatHit(ServerPlayer player, boolean hurt, boolean own) {
         long now = player.server.getTickCount();
         LAST_HIT.put(player.getUUID(), now);
         BattleState state = get(player);
         if (!state.inCombat()) {
-            state = new BattleState(true, 0, state.discountReady());
+            state = new BattleState(true, 0, state.discountReady(), false);
             startingEmotion(player);
         }
+        state = own ? state.withOwn(true) : state;
         Long lastEnergy = LAST_ENERGY.get(player.getUUID());
         if (hurt && (lastEnergy == null || now - lastEnergy >= ENERGY_COOLDOWN_TICKS)) {
             LAST_ENERGY.put(player.getUUID(), now);

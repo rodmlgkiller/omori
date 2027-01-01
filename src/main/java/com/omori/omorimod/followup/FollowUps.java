@@ -25,7 +25,7 @@ import com.omori.omorimod.skill.SkillEffects;
 import com.omori.omorimod.stranger.StrangerFight;
 import com.omori.omorimod.skill.SkillUtil;
 import com.omori.omorimod.sound.ModSounds;
-import com.omori.omorimod.stats.OmoriStats;
+import com.omori.omorimod.stats.AsItComes;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundSource;
@@ -33,7 +33,6 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.OwnableEntity;
-import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.decoration.ArmorStand;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.phys.Vec3;
@@ -557,7 +556,7 @@ public final class FollowUps {
     private static void attackAgain(ServerPlayer caster, LivingEntity target) {
         Running running = begin(caster, target, FollowUp.ATTACK_AGAIN, FollowUpActPayload.ATTACK_AGAIN, AGAIN_TICKS);
         // (STRANGER may cover itself before its cuts come: stranger/StrangerCocoon.)
-        StrangerFight.threatened(caster, target, AGAIN_CUTS.length * SkillEffects.expected(caster, target, again(caster), OmoriDamageTypes.SKILL),
+        StrangerFight.threatened(caster, target, AGAIN_CUTS.length * SkillEffects.expected(caster, target, again(caster, target), OmoriDamageTypes.SKILL),
                 AGAIN_CUTS[AGAIN_CUTS.length - 1]);
         // (The knife hit that set it off and its two cuts: one hit to VULNERABLE, over with the last of them.)
         Vulnerable.oneUse(caster, AGAIN_CUTS[AGAIN_CUTS.length - 1]);
@@ -567,7 +566,7 @@ public final class FollowUps {
             SkillEffects.later(AGAIN_CUTS[i], () -> {
                 running.letGo |= last;
                 if (both(caster, target) && caster.distanceToSqr(target) <= AGAIN_REACH * AGAIN_REACH) {
-                    if (target.hurt(OmoriDamageTypes.source(caster, OmoriDamageTypes.SKILL), again(caster))) {
+                    if (target.hurt(OmoriDamageTypes.source(caster, OmoriDamageTypes.SKILL), again(caster, target))) {
                         ModSounds.playAt(target, ModSounds.KNIFE_HIT);
                     }
                 }
@@ -579,14 +578,14 @@ public final class FollowUps {
     }
 
     /** What each of ATTACK AGAIN's cuts deals. */
-    private static float again(ServerPlayer caster) {
+    private static float again(ServerPlayer caster, LivingEntity target) {
         // (LUCK on the scale ATTACK has in the attack damage attribute: a tenth of it, as LUCKY SLICE's.)
-        return (float) (caster.getAttributeValue(Attributes.ATTACK_DAMAGE) * 2 + OmoriStats.current(caster).luck() / 10) * (1 - AGAIN_LESS);
+        return (AsItComes.hit(caster, target) * 2 + AsItComes.points(caster, target, AsItComes.against(caster, target).luck())) * (1 - AGAIN_LESS);
     }
 
     /** What TRIP's shove deals. */
-    private static float shoving(ServerPlayer caster) {
-        return (float) (caster.getAttributeValue(Attributes.ATTACK_DAMAGE) + OmoriStats.current(caster).luck() / 10);
+    private static float shoving(ServerPlayer caster, LivingEntity target) {
+        return AsItComes.hit(caster, target) + AsItComes.points(caster, target, AsItComes.against(caster, target).luck());
     }
 
     // ---------------------------------------------------------------- TRIP
@@ -604,7 +603,7 @@ public final class FollowUps {
      */
     private static void trip(ServerPlayer caster, LivingEntity target) {
         begin(caster, target, FollowUp.TRIP, FollowUpActPayload.TRIP, TRIP_TICKS);
-        StrangerFight.threatened(caster, target, SkillEffects.expected(caster, target, shoving(caster), OmoriDamageTypes.SKILL), TRIP_SHOVE);
+        StrangerFight.threatened(caster, target, SkillEffects.expected(caster, target, shoving(caster, target), OmoriDamageTypes.SKILL), TRIP_SHOVE);
         Vec3 to = target.position().subtract(caster.position()).multiply(1, 0, 1);
         Vec3 way = to.lengthSqr() < 1e-4 ? Vec3.directionFromRotation(0, caster.getYRot()) : to.normalize();
         SkillUtil.showAnimation(caster, target, "followup:trip", 0);
@@ -622,7 +621,7 @@ public final class FollowUps {
         if (!both(caster, target)) {
             return;
         }
-        if (!target.hurt(OmoriDamageTypes.source(caster, OmoriDamageTypes.SKILL), shoving(caster))) {
+        if (!target.hurt(OmoriDamageTypes.source(caster, OmoriDamageTypes.SKILL), shoving(caster, target))) {
             return;
         }
         caster.level().playSound(null, target.getX(), target.getY(), target.getZ(), TheAbyss.sound("something.se.ba_basic_attack_solid"), SoundSource.PLAYERS, 0.9F, 1);

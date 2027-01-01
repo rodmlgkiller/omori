@@ -43,6 +43,7 @@ import java.util.WeakHashMap;
  *     <li>Damage dealt by or to an omori player varies randomly by -20% to +20%.</li>
  *     <li>Anyone SAD / DEPRESSED / MISERABLE (omori or not) takes part of its HP damage from JUICE instead; with
  *     emotions.multiplyDamageTaken, anyone SAD or ANGRY takes less or more damage instead of its DEFENSE changing.</li>
+ *     <li>Against one of the mod's own (AsItComes), all that OMORI's stats do is as with the tables as they come.</li>
  * </ul>
  * It also sends the damage / heal props the omori players see.
  */
@@ -114,6 +115,8 @@ public final class OmoriCombat {
                 ? EmotionCombat.damageMultiplier(EmotionUtil.get(source), EmotionUtil.get(target)) : 1;
         // (counted: a blow that is a critical hit's worth already, MEMENTO MORI's: shown and heard as one, made no more of.)
         boolean critical = false, counted = false;
+        // (What a critical hit adds: as much more or less as its OMORI hits with its tables as they are; AsItComes.)
+        float bonus = 0;
         if (attacker != null && attacker != target && event.getSource().is(OmoriDamageTypes.IS_SKILL)) {
             // Like OMORI's "physical" skills: they can MISS by HIT (lower when HAPPY), except the certain hits (TRICK,
             // PAINFUL TRUTH, FINAL STRIKE's cuts after their roll). Critical: always (STAB), never (SUFFOCATE's fixed
@@ -125,12 +128,13 @@ public final class OmoriCombat {
             counted = event.getSource().is(OmoriDamageTypes.CRITICAL_COUNTED);
             critical = !counted && (event.getSource().is(OmoriDamageTypes.ALWAYS_CRITICAL)
                     || !event.getSource().is(OmoriDamageTypes.FIXED_DAMAGE) && !event.getSource().is(OmoriDamageTypes.NEVER_CRITICAL)
-                    && random.nextDouble() * 100 < OmoriStats.current(attacker).luck());
+                    && random.nextDouble() * 100 < AsItComes.against(attacker, target).luck());
+            bonus = critical ? critBonus(attacker, target) : 0;
             if (critical || counted) {
                 ModSounds.playAt(target, ModSounds.CRITICAL_HIT);
             }
         } else if (attacker != null && attacker != target && target.invulnerableTime <= HURT_COOLDOWN_TICKS) {
-            OmoriStats stats = OmoriStats.current(attacker);
+            OmoriStats stats = AsItComes.against(attacker, target);
             if (random.nextDouble() * 100 >= stats.hit()) {
                 event.setCanceled(true);
                 Popups.showAround(target, Popup.MISS, 0);
@@ -143,6 +147,7 @@ public final class OmoriCombat {
             // (A stab of a SAD OMORI's STABBING STANCE is always one: followup/SadFollowUps.)
             critical = com.omori.omorimod.followup.SadFollowUps.stabs(attacker, target) || random.nextDouble() * 100 < stats.luck();
             if (critical) {
+                bonus = critBonus(attacker, target);
                 ModSounds.playAt(target, ModSounds.CRITICAL_HIT);
             }
         }
@@ -159,8 +164,12 @@ public final class OmoriCombat {
             CRITICAL_HITS.add(target);
         }
         double amount = event.getAmount() * emotion * mocked * (critical ? CRIT_MULTIPLIER : 1) * variance;
-        event.setAmount(DamageSanity.check((float) (amount + (critical ? CRIT_BONUS : 0)), event.getAmount(),
-                "incoming damage", target, event.getSource()));
+        event.setAmount(DamageSanity.check((float) (amount + bonus), event.getAmount(), "incoming damage", target, event.getSource()));
+    }
+
+    /** What a critical hit of {@code attacker}'s adds to it on {@code target}. */
+    public static float critBonus(LivingEntity attacker, LivingEntity target) {
+        return CRIT_BONUS * AsItComes.attackTimes(attacker, target);
     }
 
     /**
@@ -197,7 +206,7 @@ public final class OmoriCombat {
     public static float expectedIncoming(LivingEntity attacker, LivingEntity target, float damage, boolean critical) {
         double amount = damage * EmotionCombat.damageMultiplier(EmotionUtil.get(attacker), EmotionUtil.get(target))
                 * statMultipliers(attacker, target) * (critical ? CRIT_MULTIPLIER : 1);
-        return (float) amount + (critical ? CRIT_BONUS : 0);
+        return (float) amount + (critical ? critBonus(attacker, target) : 0);
     }
 
     /**
@@ -206,7 +215,7 @@ public final class OmoriCombat {
      * MANIC). A miss shows the MISS prop and sound.
      */
     private static boolean rollSkillHit(ServerPlayer attacker, LivingEntity target) {
-        if (target.getRandom().nextDouble() * 100 < OmoriStats.current(attacker).hit()) {
+        if (target.getRandom().nextDouble() * 100 < AsItComes.against(attacker, target).hit()) {
             return true;
         }
         Popups.showAround(target, Popup.MISS, 0);
@@ -223,22 +232,31 @@ public final class OmoriCombat {
         return HURT_COOLDOWN_TICKS + Math.min(blocking, VANILLA_INVULNERABILITY_TICKS - HURT_COOLDOWN_TICKS);
     }
 
-    /** One of OMORI's enemies with more HEART than a mob can have (OmoriFoe#heartScale): as much less of each hit. */
+    /**
+     * One of OMORI's enemies with more HEART than a mob can have (OmoriFoe#heartScale): as much less of each hit. And
+     * between an OMORI and OMORI?, whose blows are reckoned as they come: that share of the HEART whom they hit has
+     * (AsItComes; what the mod's other enemies do to an OMORI is so already, as they hit). Before either, an OMORI's basic
+     * hit is as much harder or softer as it swings slower or faster than it would as it comes (AsItComes#swings): here,
+     * past the armor, which takes more of a light blow than of a heavy one.
+     */
     @SubscribeEvent(priority = EventPriority.HIGH)
     public static void onFoeDamagePre(LivingDamageEvent.Pre event) {
+        ServerPlayer striker = com.omori.omorimod.item.KnifeRules.knifeHit(event.getSource(), event.getEntity());
+        if (striker != null) {
+            event.setNewDamage(event.getNewDamage() * AsItComes.swings(striker, event.getEntity()));
+        }
         if (event.getEntity() instanceof com.omori.omorimod.foe.OmoriFoe foe && foe.heartScale() > 1) {
             event.setNewDamage(event.getNewDamage() / foe.heartScale());
+        } else if (!event.getSource().is(OmoriDamageTypes.EXACT) && AsItComes.reckoned(event.getSource().getEntity(), event.getEntity())) {
+            event.setNewDamage(event.getNewDamage() * AsItComes.heartTimes(event.getEntity()));
         }
     }
 
-    /** The least HEART a basic hit of an OMORI takes (the user, 2026-12-27: "como minimo 3 de daño"). */
-    public static final float BASIC_LEAST = 3;
-
     /**
-     * After armor and before what may keep it from dying (LOWEST): an OMORI's basic hit that does harm takes at least
-     * BASIC_LEAST, whatever armor, DEFENSE or a foe's emotion leave of it (its miss and a parry of it are still nothing;
-     * onDamagePre takes the emotion's share off after this, so it is put in beforehand). Not on STRANGER: they get to it
-     * without its DEFENSE, a share of them (OmoriArmor#damageAfterAbsorb).
+     * After armor and before what may keep it from dying (LOWEST): an OMORI's basic hit that does harm takes at least so much
+     * (stats.basicLeast: 3; of one of the mod's own always that), whatever armor, DEFENSE or a foe's emotion leave of it (its
+     * miss and a parry of it are still nothing; onDamagePre takes the emotion's share off after this, so it is put in
+     * beforehand). Not on STRANGER: they get to it without its DEFENSE, a share of them (OmoriArmor#damageAfterAbsorb).
      */
     @SubscribeEvent(priority = EventPriority.LOW)
     public static void onBasicHit(LivingDamageEvent.Pre event) {
@@ -249,7 +267,10 @@ public final class OmoriCombat {
         }
         double taken = event.getSource().is(DamageTypeTags.BYPASSES_ARMOR) ? 1 : EmotionEffects.damageTaken(EmotionUtil.get(target));
         float scale = target instanceof com.omori.omorimod.foe.OmoriFoe foe ? Math.max(1, foe.heartScale()) : 1;
-        float least = (float) (BASIC_LEAST / scale / Math.max(0.01, taken));
+        ServerPlayer attacker = omoriPlayer(event.getSource().getEntity());
+        double most = attacker != null && AsItComes.fight(attacker, target)
+                ? OmoriStatsConfig.DEFAULT_BASIC_LEAST * AsItComes.swings(attacker, target) * AsItComes.heartTimes(target) : OmoriStatsConfig.basicLeast();
+        float least = (float) (most / scale / Math.max(0.01, taken));
         if (event.getNewDamage() < least) {
             event.setNewDamage(least);
         }
@@ -278,9 +299,11 @@ public final class OmoriCombat {
             return;
         }
         float damage = event.getNewDamage();
-        // JUICE is whole points: the share is rounded up, and whatever JUICE can't cover stays HP damage.
-        int juicePaid = (int) Math.min(juice.current(), Math.ceil(damage * share));
-        event.setNewDamage(DamageSanity.check((float) Math.max(0, damage - Math.min(damage * share, juicePaid)), damage,
+        // JUICE is whole points: the share is rounded up, and whatever JUICE can't cover stays HP damage. (A point of it
+        // for a point of HEART; of an OMORI's with other tables, for as much of its HEART as a point was: AsItComes.)
+        double each = AsItComes.heartPerJuice(entity);
+        int juicePaid = (int) Math.min(juice.current(), Math.ceil(damage * share / each));
+        event.setNewDamage(DamageSanity.check((float) Math.max(0, damage - Math.min(damage * share, juicePaid * each)), damage,
                 "juice share", entity, event.getSource()));
         JuiceUtil.setAndSync(entity, juice.withCurrent(juice.current() - juicePaid));
     }
@@ -343,6 +366,18 @@ public final class OmoriCombat {
         // A skill shakes the screen of the (non-omori) player it hurts, as OMORI's skills shake the battle.
         if (event.getSource().is(OmoriDamageTypes.IS_SKILL) && target instanceof ServerPlayer hurt && omoriPlayer(hurt) == null) {
             PacketDistributor.sendToPlayer(hurt, ShakePayload.INSTANCE);
+        }
+    }
+
+    /**
+     * What gives an OMORI so many points of its HEART back in a fight with one of the mod's own (a potion of Minecraft's...):
+     * the same share of it as with the tables as they come (AsItComes). Not what the mod gives it, a share already.
+     */
+    @SubscribeEvent(priority = EventPriority.HIGHEST)
+    public static void onHealed(LivingHealEvent event) {
+        ServerPlayer omori = omoriPlayer(event.getEntity());
+        if (omori != null && !AsItComes.healing() && com.omori.omorimod.battle.OmoriBattle.own(omori)) {
+            event.setAmount(event.getAmount() * AsItComes.heartTimes(omori));
         }
     }
 

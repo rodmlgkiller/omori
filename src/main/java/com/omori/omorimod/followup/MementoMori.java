@@ -18,6 +18,7 @@ import com.omori.omorimod.skill.SkillEffects;
 import com.omori.omorimod.stranger.StrangerFight;
 
 import com.omori.omorimod.sound.ModSounds;
+import com.omori.omorimod.stats.AsItComes;
 import com.omori.omorimod.stats.OmoriCombat;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.BlockParticleOption;
@@ -32,7 +33,6 @@ import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
-import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
@@ -596,10 +596,6 @@ public final class MementoMori {
         return true;
     }
 
-    private static float knifeHit(ServerPlayer caster) {
-        return (float) caster.getAttributeValue(Attributes.ATTACK_DAMAGE);
-    }
-
     /**
      * What it ends in, on whom its knife just hit: neither of them moving or doing anything meanwhile (a mob's mind off; a
      * player's client holds it, lying there), nothing hurting OMORI. All it deals is reckoned now: {@link #HARD} critical
@@ -614,7 +610,7 @@ public final class MementoMori {
         going.target = target;
         going.letGo = false;
         going.carry = 0;
-        going.total = SkillEffects.afterArmorOf(player, target, HARD * (knifeHit(player) * OmoriCombat.CRIT_MULTIPLIER + OmoriCombat.CRIT_BONUS));
+        going.total = SkillEffects.afterArmorOf(player, target, HARD * (AsItComes.hit(player, target) * OmoriCombat.CRIT_MULTIPLIER + OmoriCombat.critBonus(player, target)));
         // (STRANGER may cover itself before its stabs: stranger/StrangerCocoon.)
         StrangerFight.threatened(player, target, SkillEffects.expected(player, target, going.total, OmoriDamageTypes.SKILL_MEMENTO), EXEC_LAST);
         float[] last = LAST.get(player.getUUID());

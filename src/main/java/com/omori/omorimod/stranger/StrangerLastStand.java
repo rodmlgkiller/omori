@@ -818,8 +818,9 @@ public final class StrangerLastStand {
             }
             float share = LastScene.HURTS[index] == LastScene.TOUCH ? LastScene.HURT_TOUCH
                     : Mth.lerp(player.getRandom().nextFloat(), LastScene.HURT_LEAST, LastScene.HURT_MOST);
-            float amount = Math.max(2, Math.round(player.getMaxHealth() * share));
-            player.setHealth(Math.max(LastScene.LEFT, player.getHealth() - amount));
+            // (Whole points of the HEART it has as it comes: with other tables than OMORI's own, the same share of it.)
+            float times = com.omori.omorimod.stats.AsItComes.heartTimes(player), amount = Math.max(2, Math.round(player.getMaxHealth() / times * share)) * times;
+            player.setHealth(Math.max(LastScene.LEFT * com.omori.omorimod.stats.AsItComes.last(player), player.getHealth() - amount));
             level.broadcastDamageEvent(player, player.damageSources().magic());
             Popups.showAround(player, Popup.HP_DAMAGE, Popup.displayAmount(amount));
             hurtsForTests++;

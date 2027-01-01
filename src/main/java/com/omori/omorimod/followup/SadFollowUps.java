@@ -14,6 +14,7 @@ import com.omori.omorimod.network.SadStepPayload;
 import com.omori.omorimod.skill.OmoriDamageTypes;
 import com.omori.omorimod.skill.SkillEffects;
 import com.omori.omorimod.sound.ModSounds;
+import com.omori.omorimod.stats.AsItComes;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
@@ -225,10 +226,6 @@ public final class SadFollowUps {
         sound(at, TheAbyss.sound(name), volume, pitch);
     }
 
-    private static float knifeHit(ServerPlayer caster) {
-        return (float) caster.getAttributeValue(Attributes.ATTACK_DAMAGE);
-    }
-
     /** How much JUICE getting HEART back once takes from that one: {@link #HEAL_COST} of all it can hold, a whole point at the least. */
     public static int healCost(LivingEntity player) {
         return Math.max(1, Math.round(JuiceUtil.get(player).max() * HEAL_COST));
@@ -396,7 +393,7 @@ public final class SadFollowUps {
         }
         float back = player.getMaxHealth() * HEAL_SHARE;
         JuiceUtil.setAndSync(player, juice.withCurrent(juice.current() - cost));
-        player.heal(back);
+        AsItComes.heal(player, back);
         going.heals++;
         float[] last = LAST_RECOVERY.get(player.getUUID());
         if (last != null) {
@@ -508,13 +505,13 @@ public final class SadFollowUps {
         }
         sound(player, SoundEvents.PLAYER_ATTACK_SWEEP, 0.8F, 1.6F);
         act(player, attacker, SadActPayload.CUT, 0, 0);
-        boolean landed = attacker.hurt(OmoriDamageTypes.source(player, OmoriDamageTypes.SKILL_CERTAIN), knifeHit(player) * PARRY_HARD);
+        boolean landed = attacker.hurt(OmoriDamageTypes.source(player, OmoriDamageTypes.SKILL_CERTAIN), AsItComes.hit(player, attacker) * PARRY_HARD);
         if (!landed) {
             return;
         }
         float[] last = LAST_RECOVERY.get(player.getUUID());
         if (last != null) {
-            last[3] = knifeHit(player) * PARRY_HARD;
+            last[3] = AsItComes.hit(player, attacker) * PARRY_HARD;
         }
         ModSounds.playAt(attacker, ModSounds.KNIFE_HIT);
         sound(attacker, "sad.cut", 0.8F, 1.1F);

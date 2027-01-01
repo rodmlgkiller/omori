@@ -1,6 +1,8 @@
 package com.omori.omorimod;
 
 import com.omori.omorimod.client.ConfigScreens;
+import com.omori.omorimod.stats.StatWords;
+import net.minecraft.client.Minecraft;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.fml.ModContainer;
 import net.neoforged.fml.common.Mod;
@@ -16,5 +18,7 @@ public final class OmoriModClient {
 
     public OmoriModClient(ModContainer container) {
         container.registerExtensionPoint(IConfigScreenFactory.class, ConfigScreens::create);
+        // (Who reads how many points a SNACK or a CHARM gives: stats/StatWords.)
+        StatWords.reader = () -> Minecraft.getInstance().player;
     }
 }

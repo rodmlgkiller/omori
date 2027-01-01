@@ -204,7 +204,7 @@ public final class OmoriDefeat {
         if (active(player) || !(player.level() instanceof ServerLevel level)) {
             return;
         }
-        player.setHealth(Math.max(1, player.getHealth()));
+        player.setHealth(Math.max(com.omori.omorimod.stats.AsItComes.last(player), player.getHealth()));
         player.stopRiding();
         player.closeContainer();
         player.stopUsingItem();
@@ -800,7 +800,9 @@ public final class OmoriDefeat {
      */
     private static void recover(ServerPlayer player, int percent) {
         double share = percent / 100.0;
-        player.setHealth(Math.max(player.getHealth(), Math.max(1, Math.round(player.getMaxHealth() * share))));
+        // (Whole points of what it has as it comes: with other tables, the same share of it.)
+        float times = com.omori.omorimod.stats.AsItComes.heartTimes(player);
+        player.setHealth(Math.max(player.getHealth(), Math.max(1, Math.round(player.getMaxHealth() / times * share)) * times));
         Juice juice = JuiceUtil.get(player);
         JuiceUtil.setAndSync(player, juice.withCurrent(Math.min(juice.max(), juice.current() + (int) Math.round(juice.max() * share))));
     }

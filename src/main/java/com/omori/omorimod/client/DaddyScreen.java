@@ -164,7 +164,7 @@ public class DaddyScreen extends Screen {
             if (e.kind() == DaddyLongLegs.CHARM) {
                 Charm charm = Charms.get(e.charm());
                 if (charm != null) {
-                    text(graphics, glitchy(charm.effect(), now, 4), 34, 392, GREY);
+                    text(graphics, glitchy(com.omori.omorimod.stats.StatWords.gives(charm.effect(), net.minecraft.client.Minecraft.getInstance().player), now, 4), 34, 392, GREY);
                 }
             } else {
                 Component many = Component.literal("◀ " + how + " / " + e.count() + " ▶");

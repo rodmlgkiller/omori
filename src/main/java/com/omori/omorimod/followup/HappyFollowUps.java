@@ -18,6 +18,7 @@ import com.omori.omorimod.stranger.StrangerFight;
 
 import com.omori.omorimod.skill.SkillUtil;
 import com.omori.omorimod.sound.ModSounds;
+import com.omori.omorimod.stats.AsItComes;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.BlockParticleOption;
 import net.minecraft.core.particles.ParticleOptions;
@@ -265,10 +266,6 @@ public final class HappyFollowUps {
         }
     }
 
-    private static float knifeHit(ServerPlayer caster) {
-        return (float) caster.getAttributeValue(Attributes.ATTACK_DAMAGE);
-    }
-
     /** Its knife reaching that many times as far (1: as ever). */
     private static void reach(ServerPlayer player, double times) {
         AttributeInstance reach = player.getAttribute(Attributes.ENTITY_INTERACTION_RANGE);
@@ -385,8 +382,8 @@ public final class HappyFollowUps {
         // (STRANGER may cover itself before its knife and its kick, by what they would take: its kick the harder the further
         // it has to run; stranger/StrangerCocoon.)
         float kick = kickHits(power(target.position().subtract(player.position()).horizontalDistance() + KNIFE_SHOVES * 4.6));
-        StrangerFight.threatened(player, target, SkillEffects.expected(player, target, knifeHit(player) * KNIFE_HARD, OmoriDamageTypes.SKILL_CERTAIN)
-                + SkillEffects.expected(player, target, knifeHit(player) * kick, OmoriDamageTypes.SKILL_CERTAIN), THROW_AT + flies);
+        StrangerFight.threatened(player, target, SkillEffects.expected(player, target, AsItComes.hit(player, target) * KNIFE_HARD, OmoriDamageTypes.SKILL_CERTAIN)
+                + SkillEffects.expected(player, target, AsItComes.hit(player, target) * kick, OmoriDamageTypes.SKILL_CERTAIN), THROW_AT + flies);
         SkillEffects.later(THROW_AT, () -> {
             if (GOING.get(player.getUUID()) != going) {
                 return;
@@ -590,7 +587,7 @@ public final class HappyFollowUps {
             // (Its slash over whom it cuts, as any swing of its knife; its knife heard as it lands: a skill's hit.)
             PacketDistributor.sendToPlayersTrackingEntityAndSelf(target,
                     new SlashPayload(target.getId(), com.omori.omorimod.item.KnifeRules.kind(player).ordinal()));
-            if (target.hurt(OmoriDamageTypes.source(player, OmoriDamageTypes.SKILL), knifeHit(player) * DASH_HARD)) {
+            if (target.hurt(OmoriDamageTypes.source(player, OmoriDamageTypes.SKILL), AsItComes.hit(player, target) * DASH_HARD)) {
                 ModSounds.playAt(target, ModSounds.KNIFE_HIT);
             }
         });
@@ -612,7 +609,7 @@ public final class HappyFollowUps {
         sound(target, SoundEvents.TRIDENT_HIT, 1, 1.2F);
         // (Its knife and its kick after it: one hit to VULNERABLE, over with its kick.)
         com.omori.omorimod.effect.Vulnerable.oneUse(player, (int) Math.max(1, going.until - now));
-        target.hurt(OmoriDamageTypes.source(player, OmoriDamageTypes.SKILL_CERTAIN), knifeHit(player) * KNIFE_HARD);
+        target.hurt(OmoriDamageTypes.source(player, OmoriDamageTypes.SKILL_CERTAIN), AsItComes.hit(player, target) * KNIFE_HARD);
         if (!SkillEffects.stillThere(target)) {
             glitch(player, going);
             return;
@@ -694,7 +691,7 @@ public final class HappyFollowUps {
             return;
         }
         Vec3 away = target.position().subtract(going.from).multiply(1, 0, 1);
-        target.hurt(OmoriDamageTypes.source(player, OmoriDamageTypes.SKILL_CERTAIN), knifeHit(player) * kickHits(power));
+        target.hurt(OmoriDamageTypes.source(player, OmoriDamageTypes.SKILL_CERTAIN), AsItComes.hit(player, target) * kickHits(power));
         com.omori.omorimod.effect.Vulnerable.over(player);
         sound(target, SoundEvents.PLAYER_ATTACK_KNOCKBACK, 1, 0.9F - 0.3F * power);
         sound(target, SoundEvents.PLAYER_ATTACK_CRIT, 0.8F, 0.8F);
@@ -771,7 +768,8 @@ public final class HappyFollowUps {
                 int since = (int) (now - going.phaseAt);
                 if (since == FAIL_HURTS) {
                     going.ownHurt = true;
-                    player.hurt(player.damageSources().generic(), Math.max(2, player.getMaxHealth() * FAIL_HURT));
+                    // (2 at the least, of the HEART it has as it comes: with other tables, as much less or more of it.)
+                    player.hurt(player.damageSources().generic(), Math.max(2 * AsItComes.heartTimes(player), player.getMaxHealth() * FAIL_HURT));
                     going.ownHurt = false;
                 }
                 if (since >= SLIDES_FROM && since <= SLIDES_UNTIL && player.level() instanceof ServerLevel level) {
@@ -818,11 +816,11 @@ public final class HappyFollowUps {
         going.happier = 0;
         going.until = now + (long) Math.ceil(FrenzyChart.ends()) + FrenzyChart.waits(FrenzyChart.chord(), ping(player)) + 2;
         // (All its cuts together against its armor once, each its share of what is left: as FINAL STRIKE's.)
-        going.cut = SkillEffects.afterArmorOf(player, target, knifeHit(player) * CUTS_WORTH) / (FrenzyChart.count() - 1);
+        going.cut = SkillEffects.afterArmorOf(player, target, AsItComes.hit(player, target) * CUTS_WORTH) / (FrenzyChart.count() - 1);
         // (All of it and its finish: STRANGER may cover itself before its cuts. It stays covered while they come (coming,
         // below), and no longer: not the whole time they could have taken, its marks missed.)
         StrangerFight.threatened(player, target, SkillEffects.expected(player, target, going.cut * (FrenzyChart.count() - 1)
-                + SkillEffects.afterArmorOf(player, target, knifeHit(player) * FINISH_WORTH), OmoriDamageTypes.SKILL_FRENZY), 0);
+                + SkillEffects.afterArmorOf(player, target, AsItComes.hit(player, target) * FINISH_WORTH), OmoriDamageTypes.SKILL_FRENZY), 0);
         reach(player, 1);
         player.resetAttackStrengthTicker();
         // (In its vines: nothing of it driven on, OMORI stays before them.)
@@ -978,7 +976,7 @@ public final class HappyFollowUps {
             if (!SkillEffects.stillThere(target) || target.level() != player.level()) {
                 return;
             }
-            float worth = SkillEffects.afterArmorOf(player, target, knifeHit(player) * FINISH_WORTH);
+            float worth = SkillEffects.afterArmorOf(player, target, AsItComes.hit(player, target) * FINISH_WORTH);
             if (target.hurt(OmoriDamageTypes.source(player, OmoriDamageTypes.SKILL_FRENZY), worth)) {
                 ModSounds.playAt(target, ModSounds.KNIFE_HIT);
                 ModSounds.playAt(target, ModSounds.CRITICAL_HIT);

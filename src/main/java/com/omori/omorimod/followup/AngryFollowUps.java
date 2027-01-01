@@ -18,6 +18,7 @@ import com.omori.omorimod.skill.SkillEffects;
 import com.omori.omorimod.stranger.StrangerFight;
 
 import com.omori.omorimod.sound.ModSounds;
+import com.omori.omorimod.stats.AsItComes;
 import com.omori.omorimod.stats.OmoriCombat;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.server.level.ServerLevel;
@@ -29,7 +30,6 @@ import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
-import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
@@ -244,10 +244,6 @@ public final class AngryFollowUps {
         sound(at, TheAbyss.sound(name), volume, pitch);
     }
 
-    private static float knifeHit(ServerPlayer caster) {
-        return (float) caster.getAttributeValue(Attributes.ATTACK_DAMAGE);
-    }
-
     private static boolean both(ServerPlayer caster, LivingEntity target) {
         return SkillEffects.stillThere(target) && caster.isAlive() && !caster.isRemoved() && target.level() == caster.level();
     }
@@ -285,7 +281,7 @@ public final class AngryFollowUps {
             for (LivingEntity target : player.level().getEntitiesOfClass(LivingEntity.class, player.getBoundingBox().inflate(LACERATION_DEEP + 2),
                     e -> StrangerFight.fought(e) && lacerated(player, e))) {
                 StrangerFight.threatened(player, target,
-                        SkillEffects.expected(player, target, knifeHit(player) * LACERATION_HARD, OmoriDamageTypes.SKILL), LACERATION_CUTS);
+                        SkillEffects.expected(player, target, AsItComes.hit(player, target) * LACERATION_HARD, OmoriDamageTypes.SKILL), LACERATION_CUTS);
             }
             SkillEffects.later(LACERATION_CUTS, () -> lacerate(player, going));
         } else {
@@ -450,7 +446,7 @@ public final class AngryFollowUps {
         GOING.put(player.getUUID(), going);
         act(player, target, AngryActPayload.STAB, STAB_TICKS, 0);
         // (STRANGER may cover itself before its stab: stranger/StrangerCocoon.)
-        StrangerFight.threatened(player, target, SkillEffects.expected(player, target, knifeHit(player) * STAB_HARD, OmoriDamageTypes.SKILL), STAB_AT);
+        StrangerFight.threatened(player, target, SkillEffects.expected(player, target, AsItComes.hit(player, target) * STAB_HARD, OmoriDamageTypes.SKILL), STAB_AT);
         sound(player, SoundEvents.PLAYER_ATTACK_SWEEP, 0.8F, 1.7F);
         // (The knife hit that set it off and its stab: one hit to VULNERABLE, if its target was so already; over with its stab.)
         Vulnerable.oneUse(player, STAB_AT);
@@ -465,7 +461,7 @@ public final class AngryFollowUps {
                 return;
             }
             PacketDistributor.sendToPlayersTrackingEntityAndSelf(target, new SlashPayload(target.getId(), com.omori.omorimod.item.KnifeRules.kind(player).ordinal()));
-            boolean landed = target.hurt(OmoriDamageTypes.source(player, OmoriDamageTypes.SKILL), knifeHit(player) * STAB_HARD);
+            boolean landed = target.hurt(OmoriDamageTypes.source(player, OmoriDamageTypes.SKILL), AsItComes.hit(player, target) * STAB_HARD);
             // (What it found on it is used up by now; what this stab leaves it is new.)
             Vulnerable.over(player);
             if (landed) {
@@ -505,7 +501,7 @@ public final class AngryFollowUps {
         cut.sort(Comparator.comparingDouble(e -> e.distanceToSqr(player)));
         int landed = 0;
         for (LivingEntity target : com.omori.omorimod.crawler.KingCrawler.atOnce(cut)) {
-            if (target.hurt(OmoriDamageTypes.source(player, OmoriDamageTypes.SKILL), knifeHit(player) * LACERATION_HARD)) {
+            if (target.hurt(OmoriDamageTypes.source(player, OmoriDamageTypes.SKILL), AsItComes.hit(player, target) * LACERATION_HARD)) {
                 landed++;
                 ModSounds.playAt(target, ModSounds.KNIFE_HIT);
                 sound(target, "angry.wound", 0.7F, 0.95F);
@@ -608,7 +604,7 @@ public final class AngryFollowUps {
         going.target = target;
         going.letGo = false;
         going.carry = 0;
-        going.total = SkillEffects.afterArmorOf(player, target, knifeHit(player) * TERMINATE_HARD * going.wrath);
+        going.total = SkillEffects.afterArmorOf(player, target, AsItComes.hit(player, target) * TERMINATE_HARD * going.wrath);
         StrangerFight.threatened(player, target, SkillEffects.expected(player, target, going.total, OmoriDamageTypes.SKILL_FRENZY), EXEC_RIP);
         float[] last = LAST_END.get(player.getUUID());
         if (last != null) {

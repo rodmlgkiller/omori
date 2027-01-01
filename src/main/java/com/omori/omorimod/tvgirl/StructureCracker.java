@@ -9,6 +9,7 @@ import com.omori.omorimod.network.CrackPayload;
 import com.omori.omorimod.network.StructureListPayload;
 import com.omori.omorimod.skill.OmoriDamageTypes;
 import com.omori.omorimod.sound.ModSounds;
+import com.omori.omorimod.stats.AsItComes;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
 import net.minecraft.core.HolderSet;
@@ -238,8 +239,10 @@ public final class StructureCracker {
             return;
         }
         Juice juice = JuiceUtil.get(player);
-        if (juice.current() < JUICE) {
-            refuse(player, Component.translatable("message." + OmoriMod.MOD_ID + ".cracker.juice", JUICE));
+        // (What it costs and what it hurts, failing: the same share of what OMORI has whatever its tables, stats/AsItComes.)
+        int cost = Math.max(1, Math.round(JUICE * AsItComes.juiceTimes(player)));
+        if (juice.current() < cost) {
+            refuse(player, Component.translatable("message." + OmoriMod.MOD_ID + ".cracker.juice", cost));
             return;
         }
         String typed = query.strip().toLowerCase(Locale.ROOT);
@@ -248,7 +251,7 @@ public final class StructureCracker {
             refuse(player, Component.translatable("commands.locate.structure.invalid", typed));
             return;
         }
-        JuiceUtil.setAndSync(player, juice.withCurrent(juice.current() - JUICE));
+        JuiceUtil.setAndSync(player, juice.withCurrent(juice.current() - cost));
         Search search = locate(player, holders);
         Found found = search.found();
         double chance = found == null ? 0 : chance(found.distance());
@@ -322,8 +325,10 @@ public final class StructureCracker {
             PacketDistributor.sendToPlayer(player, new CrackPayload(CrackPayload.FAILED, 0, (float) crack.chance(), 0, crack.query()));
             sound(player, se("se_bs_shocking"), 1, 1);
             sound(player, ModSounds.MARI_GLITCH.get(), 1, 0.6F);
-            OmoriMessages.show(player, Component.translatable("message." + OmoriMod.MOD_ID + ".cracker." + (found == null ? "no_signal" : "failed"), (int) HURT));
-            player.hurt(OmoriDamageTypes.glitch(player.level()), HURT);
+            float hurt = HURT * AsItComes.heartTimes(player);
+            OmoriMessages.show(player, Component.translatable("message." + OmoriMod.MOD_ID + ".cracker." + (found == null ? "no_signal" : "failed"),
+                    com.omori.omorimod.popup.Popup.displayAmount(hurt)));
+            player.hurt(OmoriDamageTypes.glitch(player.level()), hurt);
         }
     }
 

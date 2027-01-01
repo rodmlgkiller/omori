@@ -1839,6 +1839,11 @@ final class TvGirlTests {
         serverCheck(5, "(in the Overworld on its ground; TV GIRL'S REMOTE EXECUTOR had, talked through, equipped; all its JUICE)", player -> {
             net.minecraft.server.level.ServerLevel overworld = player.server.overworld();
             overworld.getChunk(3000 >> 4, 3000 >> 4);
+            // (Its ground as the world was made, whatever was left there before: with a hole in it the deepest of the ores below would be under the world.)
+            for (BlockPos pos : BlockPos.betweenClosed(2984, -63, 2984, 3016, -52, 3016)) {
+                overworld.setBlock(pos, (pos.getY() < -61 ? net.minecraft.world.level.block.Blocks.DIRT : pos.getY() == -61 ? net.minecraft.world.level.block.Blocks.GRASS_BLOCK
+                        : net.minecraft.world.level.block.Blocks.AIR).defaultBlockState(), 2);
+            }
             int y = overworld.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING, 3000, 3000);
             player.teleportTo(overworld, 3000.5, y, 3000.5, 0, 30);
             if (PocketUtil.get(player).count(PocketItem.REMOTE_EXECUTOR) == 0) {

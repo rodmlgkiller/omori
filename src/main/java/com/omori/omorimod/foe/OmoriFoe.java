@@ -7,8 +7,7 @@ import com.omori.omorimod.exp.OmoriLevels;
 import com.omori.omorimod.headspace.MariEntity;
 import com.omori.omorimod.item.ShinyKnifeItem;
 import com.omori.omorimod.juice.JuiceUtil;
-import com.omori.omorimod.stats.OmoriArmor;
-import com.omori.omorimod.stats.OmoriCombat;
+import com.omori.omorimod.stats.AsItComes;
 import com.omori.omorimod.stats.OmoriStats;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.util.Mth;
@@ -36,7 +35,8 @@ import javax.annotation.Nullable;
 
 /**
  * One of OMORI's enemies loose in the world (the glitches, the SOMETHINGS): of an OMORI level, as tough and hitting as
- * hard as that OMORI's stats (the configurable table) say for its kind (FoeKind). Like OMORI's enemies it comes NEUTRAL,
+ * hard as that OMORI's stats say for its kind (FoeKind): its stats as they come, whatever the config makes of them
+ * (stats/AsItComes: it is as hard to an OMORI of each level whatever its tables). Like OMORI's enemies it comes NEUTRAL,
  * HAPPY, SAD or ANGRY. It goes after everyone and everything alive but "Mari?" and OMORI's other enemies; beaten by an
  * OMORI it also gives what its enemy gave (ClamsUtil).
  */
@@ -48,8 +48,6 @@ public abstract class OmoriFoe extends Monster {
     private int omoriLevel;
     /** One of its hits on an OMORI. */
     private float omoriDamage;
-    /** The table it took its stats from (OmoriStats#tableVersion): reloaded, it takes them again. */
-    private int tableVersion = -1;
     /** Its HEART over its Minecraft health: more than a mob can have (see {@link #setHeart}). */
     private float heartScale = 1;
     /**
@@ -130,9 +128,6 @@ public abstract class OmoriFoe extends Monster {
         if (!level().isClientSide && omoriLevel == 0) {
             // (Summoned as it was saved, with no level: one of its kind's.)
             setOmoriLevel(randomLevel());
-        } else if (!level().isClientSide && tableVersion != OmoriStats.tableVersion()) {
-            // The config reloaded: OMORI's table may say otherwise now.
-            applyLevel();
         }
     }
 
@@ -147,7 +142,7 @@ public abstract class OmoriFoe extends Monster {
         return omoriLevel;
     }
 
-    /** Of that OMORI level: its HEART and hits from that level's stats (OmoriStatsConfig's table, as it is now). */
+    /** Of that OMORI level: its HEART and hits from that level's stats (OmoriStatsConfig's tables as they come). */
     public void setOmoriLevel(int level) {
         omoriLevel = Mth.clamp(level, OmoriLevels.MIN_LEVEL, OmoriLevels.MAX_LEVEL);
         applyLevel();
@@ -159,35 +154,18 @@ public abstract class OmoriFoe extends Monster {
     }
 
     /**
-     * How much harder than the table as it comes (OmoriStatsConfig's defaults) the configured one makes an OMORI of that
-     * level hit, all told: its hit ({@link #omoriHit}: ATTACK), how often it lands (HIT), its criticals (LUCK: x1.5 +2,
-     * OmoriCombat) and how often it swings (SPEED, OmoriStatsApplier). 1 with the default table.
-     */
-    public static float offenseRatio(int level) {
-        return offense(OmoriStats.forLevel(level)) / Math.max(1e-6F, offense(OmoriStats.defaultsForLevel(level)));
-    }
-
-    /** What an OMORI with these stats takes away in a while of hitting (in no unit: only compared). */
-    private static float offense(OmoriStats stats) {
-        double hit = Mth.clamp(stats.hit(), 0, 100) / 100, luck = Mth.clamp(stats.luck(), 0, 100) / 100;
-        double perHit = omoriHit(stats) * (1 + (OmoriCombat.CRIT_MULTIPLIER - 1) * luck) + OmoriCombat.CRIT_BONUS * luck;
-        return (float) (hit * perHit * Math.max(0, 1 + stats.speed() / 200));
-    }
-
-    /**
-     * Its stats for its level: as much HEART as that OMORI's hits ({@link FoeKind#hits}) take away with the table as it
-     * comes, as much more or less as the configured table makes that OMORI hit harder or softer ({@link #offenseRatio}),
-     * so beating it takes as long whatever the table says; and hits that take that OMORI's {@link FoeKind#share} of HEART
-     * after its DEFENSE (both as configured). Again on each load and config reload: the table may have changed. Hurt, it
-     * stays as hurt.
+     * Its stats for its level: as much HEART as that OMORI's hits ({@link FoeKind#hits}) take away, and hits that take that
+     * OMORI's {@link FoeKind#share} of HEART after its DEFENSE; all of it with the tables as they come, whatever the config
+     * says: an OMORI with others is as strong against it as with those (stats/AsItComes). Again on each load. Hurt, it stays
+     * as hurt.
      */
     protected void applyLevel() {
         if (omoriLevel == 0) {
             return;
         }
-        tableVersion = OmoriStats.tableVersion();
-        setHeart(hits() * omoriHit(OmoriStats.defaultsForLevel(omoriLevel)) * offenseRatio(omoriLevel) * heartTimes);
-        omoriDamage = capped(share()) * (float) OmoriStats.forLevel(omoriLevel).heart();
+        OmoriStats stats = OmoriStats.defaultsForLevel(omoriLevel);
+        setHeart(hits() * omoriHit(stats) * heartTimes);
+        omoriDamage = capped(share()) * stats.heart();
     }
 
     /**
@@ -251,15 +229,15 @@ public abstract class OmoriFoe extends Monster {
     /**
      * Its hit on {@code omori}: {@code share} of HEART from a NEUTRAL OMORI of its level; on this OMORI, more or less as its
      * DEFENSE as it is now (its level's, its charm's, its emotion's) is under or over that one's: {@link #through}, never
-     * less than 1 ({@code throughDefense}: that share whatever its DEFENSE). That is what it takes: OMORI's armor
+     * less than 1 ({@code throughDefense}: that share whatever its DEFENSE). All of it with the tables as they come, and the
+     * same share then of the HEART this one has (stats/AsItComes). That is what it takes: OMORI's armor
      * curve leaves the foes' hits on OMORI alone (OmoriArmor#formulaHit), so emotional advantage and the variance
      * (OmoriCombat) scale what it takes, as in OMORI.
      */
     private float omoriHitOn(LivingEntity omori, float share, boolean throughDefense) {
-        OmoriStats stats = OmoriStats.forLevel(omoriLevel);
-        float meant = share * (float) stats.heart();
-        float defense = (float) OmoriArmor.uncappedArmor(omori);
-        return throughDefense ? meant : through(meant, (float) stats.defense(), defense);
+        OmoriStats stats = OmoriStats.defaultsForLevel(omoriLevel);
+        float meant = share * stats.heart();
+        return (throughDefense ? meant : through(meant, (float) stats.defense(), (float) AsItComes.defense(omori))) * AsItComes.heartTimes(omori);
     }
 
     /**

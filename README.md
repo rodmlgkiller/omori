@@ -32,6 +32,11 @@ y toda la gente cuyo trabajo lleva dentro, en [`docs/CREDITOS.md`](docs/CREDITOS
 En el juego, `/whitespace <jugador>` lleva a WHITE SPACE; `/class <jugador> omori` da la clase. El resto de órdenes
 están en `src/main/java/com/omori/omorimod/commands`.
 
+Un OMORI es, a propósito, mucho más fuerte que un jugador. Para ajustarlo a otra partida: Mods → OMORI → Config →
+«Fuerza de OMORI (armas y armaduras)» (o el menú de OMORI → OPTIONS, o `config/omori-balance.toml`, o `/omoribalance`): se elige el equipo de un jugador
+y el mod calcula las estadísticas con las que OMORI, a nivel máximo, queda igualado con él. Los jefes y los enemigos del
+mod cuestan lo mismo se elija lo que se elija. Las cuentas, en [`docs/BALANCE.md`](docs/BALANCE.md).
+
 ## Compilar y probar
 
 Hace falta un JDK 21.
@@ -53,7 +58,7 @@ guion correr (sin él, todas).
 | `src/main` | el mod |
 | `src/testmod` | el mod de pruebas (solo en desarrollo) |
 | `tools/` | los generadores: arte de OMORI recortado y montado, mapas 2D leídos a datos del mod y a modelos 3D (`tools/church`, `tools/headspace`), previsualizadores sin juego |
-| `docs/` | las decisiones (`REVISION.md`), los créditos (`CREDITOS.md`), hojas de capturas de cada ronda de revisión, tablas (daño de los follow-ups) |
+| `docs/` | las decisiones (`REVISION.md`), los créditos (`CREDITOS.md`), hojas de capturas de cada ronda de revisión, tablas (daño de los follow-ups, balance) |
 | `graphify-out/` | el grafo del código ([graphify](https://github.com/safishamsi/graphify)); `graph.json` va en el repositorio y el gancho `.githooks/pre-commit` lo mantiene al día |
 | `.github/workflows` | la compilación del jar en cada push |
 

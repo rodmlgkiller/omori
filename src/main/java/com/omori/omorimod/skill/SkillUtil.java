@@ -95,15 +95,17 @@ public final class SkillUtil {
             return false;
         }
         LivingEntity target = targets.get(0);
+        // (One of the mod's own, at once what it costs in a fight with it: OmoriBattle.)
+        int cost = OmoriBattle.skillCost(caster, skill, OmoriBattle.own(caster) || targets.stream().anyMatch(com.omori.omorimod.stats.AsItComes::own));
         String message = SkillTimers.busyTicks(caster) > 0 && !skill.ignoresBusy() ? "busy"
                 : SkillTimers.cooldownTicks(caster, skill) > 0 ? "cooldown"
-                : juice.current() < OmoriBattle.skillCost(caster, skill) ? "no_juice"
+                : juice.current() < cost ? "no_juice"
                 : null;
         if (message != null) {
             OmoriMessages.show(caster, Component.translatable("message." + OmoriMod.MOD_ID + ".skill." + message));
             return false;
         }
-        JuiceUtil.setAndSync(caster, juice.withCurrent(juice.current() - OmoriBattle.skillCost(caster, skill)));
+        JuiceUtil.setAndSync(caster, juice.withCurrent(juice.current() - cost));
         OmoriBattle.skillCast(caster);
         if (!skill.targetsSelf()) {
             OmoriBattle.goesOn(caster);
