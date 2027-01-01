@@ -22,7 +22,7 @@ public record BlackSpaceEffectPayload(Effect effect, Vec3 at) implements CustomP
         CLOSING_DOOR,
         /** Taken by the RED HANDS: the screen white, fading (CE 219). */
         WHITE_FLASH,
-        /** WHITE SPACE's LAPTOP used once the HANGMAN is done: the way into BLACK SPACE (map 87's event 3, page 6). */
+        /** WHITE SPACE's LAPTOP used once the HANGMAN is done: the way into BLACK SPACE (map 87's event 3, page 6); {@code at}: (1, 0, 0), seen before: it can be skipped. */
         ENTRY,
         /** Yes, to face STRANGER, asked at that LAPTOP: the screen glitches, and OMORI is on the RECITAL STAGE (client/FaceStrangerScreen). */
         FACE_STRANGER,

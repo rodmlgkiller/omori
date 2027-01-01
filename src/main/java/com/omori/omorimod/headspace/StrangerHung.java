@@ -89,6 +89,14 @@ public final class StrangerHung {
         return player instanceof ServerPlayer ? player.getData(ModAttachments.STRANGER_TOLD) : client;
     }
 
+    /**
+     * Whether it hangs there with something to say to that player still (either side's): a light bulb over the door that leads
+     * to it says so, in BLACK SPACE's room (client/DoorBulb).
+     */
+    public static boolean waits(Player player) {
+        return JuiceUtil.isOmori(player) && HandStairs.has(player).beaten() && !told(player);
+    }
+
     /** All it has to say again (its fight from nothing; /blackspace church). */
     public static void reset(ServerPlayer player) {
         player.setData(ModAttachments.STRANGER_TOLD, false);
@@ -151,14 +159,15 @@ public final class StrangerHung {
 
     @SubscribeEvent
     public static void onPlayerTick(PlayerTickEvent.Post event) {
-        if (!(event.getEntity() instanceof ServerPlayer player) || player.tickCount % 5 != 0 || !inChurch(player)) {
+        if (!(event.getEntity() instanceof ServerPlayer player) || player.tickCount % 5 != 0) {
             return;
         }
+        // (Wherever they are: BLACK SPACE's room shows it too.)
         boolean told = told(player);
         if (!Boolean.valueOf(told).equals(TOLD.put(player.getUUID(), told))) {
             ForestStory.fx(player, SAYS + (told ? ":1" : ":0"));
         }
-        if (player.tickCount % 20 == 0) {
+        if (player.tickCount % 20 == 0 && inChurch(player)) {
             keep(player);
         }
     }

@@ -804,7 +804,7 @@ public final class FollowUpClient {
     }
 
     /** The turns about x, y and z that a model's part takes (z, then y, then x) to be turned as {@code q}. */
-    private static Vector3f angles(Quaternionf q) {
+    static Vector3f angles(Quaternionf q) {
         Matrix3f m = new Matrix3f().set(q);
         // (Row 2 of z·y·x: -sin y, cos y sin x, cos y cos x; its first column: cos z cos y, sin z cos y, -sin y.)
         float y = (float) Math.asin(Mth.clamp(-m.m02, -1, 1));

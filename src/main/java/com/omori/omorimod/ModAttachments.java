@@ -177,6 +177,13 @@ public final class ModAttachments {
                     .copyOnDeath()
                     .build());
 
+    /** Whether WHITE SPACE's LAPTOP has shown that player the way into BLACK SPACE, all of it, once (blackspace/BlackSpace): it can be skipped. */
+    public static final Supplier<AttachmentType<Boolean>> LAPTOP_WAY_SEEN = ATTACHMENTS.register("laptop_way_seen",
+            () -> AttachmentType.builder(() -> false)
+                    .serialize(Codec.BOOL, seen -> seen)
+                    .copyOnDeath()
+                    .build());
+
     /** STRANGER's scene in the CHURCH OF SOMETHING (headspace/ChurchStranger): whether that player has been through it. */
     public static final Supplier<AttachmentType<Boolean>> CHURCH_STRANGER = ATTACHMENTS.register("church_stranger",
             () -> AttachmentType.builder(() -> false)

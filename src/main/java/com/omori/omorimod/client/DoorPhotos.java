@@ -24,7 +24,8 @@ import org.joml.Vector4f;
  * mismo tamaño sin importar la distancia").
  * <p>
  * One at a time, the door's nearest the middle of the view, coming and going softly. The polaroid is OMORI's own, of FARAWAY's album;
- * the photos were taken in the mod's own zones (tools/DoorPhotos). Over the world, under everything else of the screen.
+ * the photos were taken in the mod's own zones (tools/DoorPhotos). Over the world, under everything else of the screen. On the
+ * corner of SNOWY HILL's, its light bulb, while there is something new behind it (client/DoorBulb).
  */
 @EventBusSubscriber(modid = OmoriMod.MOD_ID, value = Dist.CLIENT)
 public final class DoorPhotos {
@@ -101,6 +102,11 @@ public final class DoorPhotos {
         y = top.w > 0.05F ? (1 - top.y / top.w) / 2 : -1;
     }
 
+    /** How much there is on the screen of that door's photo (0 to 1). */
+    static float over(int door) {
+        return door == DoorPhotos.door ? ease(there) : 0;
+    }
+
     private static Vector4f onScreen(RenderLevelStageEvent event, Vec3 fromEye) {
         Vector4f at = new Vector4f((float) fromEye.x, (float) fromEye.y, (float) fromEye.z, 1);
         event.getModelViewMatrix().transform(at);
@@ -152,6 +158,8 @@ public final class DoorPhotos {
         graphics.blit(POLAROID, 0, 0, 0, 0, W, H, W, H);
         graphics.setColor(1, 1, 1, ease(Mth.clamp((there - DEVELOPS_AT) / (1 - DEVELOPS_AT), 0, 1)));
         graphics.blit(photo(door), PHOTO_X, PHOTO_Y, 0, 0, PHOTO_W, PHOTO_H, PHOTO_W, PHOTO_H);
+        graphics.setColor(1, 1, 1, ease(there) * DoorBulb.there());
+        DoorBulb.onPhoto(graphics, door, W, (top - margin) / scale);
         graphics.setColor(1, 1, 1, 1);
         RenderSystem.disableBlend();
         graphics.pose().popPose();

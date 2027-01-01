@@ -5,6 +5,7 @@ import com.omori.omorimod.blackspace.BlackSpace;
 import com.omori.omorimod.blackspace.BlackSpaceProgress;
 import com.omori.omorimod.blackspace.BlackSpaceSequence;
 import com.omori.omorimod.client.BlackSpaceClient;
+import com.omori.omorimod.client.DoorBulb;
 import com.omori.omorimod.client.DoorPhotos;
 import com.omori.omorimod.client.HeadspaceAnchorRenderer;
 import com.omori.omorimod.client.HeadspaceClient;
@@ -12,6 +13,7 @@ import com.omori.omorimod.client.SceneScreen;
 import com.omori.omorimod.headspace.ChurchStranger;
 import com.omori.omorimod.headspace.Headspace;
 import com.omori.omorimod.headspace.HsWorld;
+import com.omori.omorimod.headspace.StrangerHung;
 import com.omori.omorimod.neighbors.NeighborsRoom;
 import com.omori.omorimod.neighbors.NeighborsStory;
 import com.omori.omorimod.network.SceneActionPayload;
@@ -37,8 +39,9 @@ import static com.omori.omoritest.OmoriTestMod.*;
 
 /**
  * The test mod's sections of three things the user asked for (2027-01-01): BLACK SPACE's doors once STRANGER is beaten, each with a
- * photo of the zone it leads to, as big from afar as from near; their skip button, WHITE SPACE's door's; that door seen from
- * NEIGHBOR'S ROOM: its keyhole one time in five, then locked at once.
+ * photo of the zone it leads to, as big from afar as from near; the light bulb over the one to STRANGER's church, until it has
+ * been talked to; their skip button, WHITE SPACE's door's; that door seen from NEIGHBOR'S ROOM: its keyhole one time in five,
+ * then locked at once.
  */
 final class BlackDoorTests {
 
@@ -57,6 +60,8 @@ final class BlackDoorTests {
         });
         section("bs_doors.look");
         look(mc);
+        section("bs_doors.bulb");
+        bulb(mc);
         section("bs_doors.skip");
         skip(mc);
         section("bs_doors.keyhole");
@@ -238,6 +243,103 @@ final class BlackDoorTests {
             return true;
         });
         step(12, () -> check("40 degrees: no longer its", DoorPhotos.drawnForTests() == -1));
+    }
+
+    // ---------------------------------------------------------------- the light bulb over the one to the church
+
+    /** On OMORI's spot, facing up the room as the LAPTOP leaves it, turned {@code off} degrees from there. */
+    private static void spot(String what, float off) {
+        serverCheck(1, what, player -> {
+            player.connection.teleport(0.5, 1, 0.5, 180 + off, 2);
+            return true;
+        });
+    }
+
+    /** The bulb on its door's photo: on its corner, all of it on the screen. */
+    private static boolean cornered(Minecraft mc) {
+        float[] photo = DoorPhotos.placeForTests(), bulb = DoorBulb.placeForTests();
+        float high = mc.getWindow().getHeight(), scale = photo[3] * high / 317, left = photo[0] * mc.getWindow().getWidth() + bulb[0] * scale, top = photo[1] * high + bulb[1] * scale;
+        float right = left + bulb[2] * scale, foot = top + bulb[3] * scale;
+        LOGGER.info("[OMORITEST] the bulb on the photo: {} to {} across, {} to {} down, of {} x {}", left, right, top, foot, mc.getWindow().getWidth(), high);
+        return left > photo[0] * mc.getWindow().getWidth() && top >= 0 && right <= mc.getWindow().getWidth() && foot < (photo[1] + photo[3] / 2) * high;
+    }
+
+    private static void bulb(Minecraft mc) {
+        int door = BlackSpace.SNOWY_HILL_DOOR;
+        serverCheck(1, "(in the room, every sequence done, STRANGER to beat still)", player -> {
+            state(player, false, false);
+            StrangerHung.reset(player);
+            BlackSpace.send(player);
+            return true;
+        });
+        step(20, () -> { });
+        spot("(on OMORI's spot, as the LAPTOP leaves it)", 0);
+        step(20, () -> {
+            check("STRANGER not beaten: no bulb over the door to its church", !DoorBulb.shown() && !DoorBulb.overDoorForTests());
+            screenshot("omoritest_door_bulb_00_before.png");
+        });
+        serverCheck(1, "(beaten, its KEY not had yet)", player -> {
+            state(player, true, false);
+            return StrangerHung.waits(player);
+        });
+        until(40, "beaten: TV GIRL's bulb over the door to its church", DoorBulb::overDoorForTests);
+        step(10, () -> {
+            check("...over the door, not on a photo (none looked towards)", !DoorBulb.onPhotoForTests() && DoorPhotos.drawnForTests() != door);
+            screenshot("omoritest_door_bulb_01_from_the_spot.png");
+        });
+        // Looked towards: its photo over it, the bulb on that one's corner.
+        for (double far : new double[]{1.6, 4, 9, 24}) {
+            serverCheck(1, "(that door from " + far + " blocks)", player -> {
+                before(player, door, far, 0);
+                return true;
+            });
+            until(40, "...its photo", () -> up(door));
+            step(8, () -> {
+                check("...the bulb on its corner, whole on the screen, no longer over the door", DoorBulb.onPhotoForTests() && !DoorBulb.overDoorForTests() && cornered(mc));
+                screenshot("omoritest_door_bulb_02_from_" + (int) far + ".png");
+            });
+            serverCheck(1, "(a little away from it)", player -> {
+                before(player, door, far, 20 + (float) Math.toDegrees(Math.atan(0.325 / far)));
+                return true;
+            });
+            until(40, "...over the door again, its photo gone", () -> DoorBulb.overDoorForTests() && !DoorBulb.onPhotoForTests());
+            step(6, () -> screenshot("omoritest_door_bulb_03_beside_" + (int) far + ".png"));
+        }
+        serverCheck(1, "(before door 6)", player -> {
+            before(player, 6, 4, 0);
+            return true;
+        });
+        until(40, "another door's photo", () -> up(6));
+        step(8, () -> {
+            check("...no bulb on it", !DoorBulb.onPhotoForTests());
+            screenshot("omoritest_door_bulb_04_another.png");
+        });
+        // Nobody else's business: only OMORI is talked to.
+        commands(1, "class @s none");
+        spot("(no longer OMORI)", 0);
+        until(40, "not OMORI: none", () -> !DoorBulb.shown() && !DoorBulb.overDoorForTests());
+        commands(1, "class @s omori");
+        until(40, "OMORI again: there", DoorBulb::overDoorForTests);
+        // Talked to: gone for good.
+        serverCheck(1, "(STRANGER has said all it had to say)", player -> {
+            player.setData(ModAttachments.STRANGER_TOLD, true);
+            return !StrangerHung.waits(player);
+        });
+        until(40, "talked to: no bulb any more", () -> !DoorBulb.shown() && !DoorBulb.overDoorForTests());
+        step(5, () -> screenshot("omoritest_door_bulb_05_told.png"));
+        serverCheck(1, "(before its door)", player -> {
+            before(player, door, 4, 0);
+            return true;
+        });
+        until(40, "...its photo", () -> up(door));
+        step(8, () -> {
+            check("...without it too", !DoorBulb.onPhotoForTests() && !DoorBulb.overDoorForTests());
+            screenshot("omoritest_door_bulb_06_told_photo.png");
+        });
+        serverCheck(1, "(as it was)", player -> {
+            StrangerHung.reset(player);
+            return true;
+        });
     }
 
     // ---------------------------------------------------------------- their skip button

@@ -196,6 +196,7 @@ public final class BlackSpace {
     /** Starts the player's way through BLACK SPACE over (/blackspace reset). */
     public static void reset(ServerPlayer player) {
         set(player, BlackSpaceProgress.NEW);
+        player.setData(ModAttachments.LAPTOP_WAY_SEEN, false);
         ENTERING.remove(player.getUUID());
         COUNTERS.remove(player.getUUID());
         SWITCHED.remove(player.getUUID());
@@ -486,8 +487,17 @@ public final class BlackSpace {
             return false;
         }
         COMING.add(player.getUUID());
-        PacketDistributor.sendToPlayer(player, new BlackSpaceEffectPayload(BlackSpaceEffectPayload.Effect.ENTRY, Vec3.ZERO));
+        PacketDistributor.sendToPlayer(player, new BlackSpaceEffectPayload(BlackSpaceEffectPayload.Effect.ENTRY, new Vec3(cameBefore(player) ? 1 : 0, 0, 0)));
         return true;
+    }
+
+    /**
+     * Whether that player has come in by the LAPTOP before: what it shows can be skipped from then on (the user, 2027-01-01:
+     * "añade tambien un boton para skipear la animacion de entrar al blackspace por el portatil despues de la primera vez").
+     * Nor did those who came in before this was kept see it for the first time: what they have done in BLACK SPACE says so.
+     */
+    private static boolean cameBefore(ServerPlayer player) {
+        return player.getData(ModAttachments.LAPTOP_WAY_SEEN) || !progress(player).equals(BlackSpaceProgress.NEW);
     }
 
     /** Whether to face STRANGER, answered at that LAPTOP: YES, its screen glitches first (client/FaceStrangerScreen); NO, as ever. */
@@ -514,6 +524,7 @@ public final class BlackSpace {
     /** The way in shown: into BLACK SPACE, facing up (as map 87's event leaves OMORI). */
     public static void comeIn(ServerPlayer player) {
         if (COMING.remove(player.getUUID()) && WhiteSpace.isIn(player.level())) {
+            player.setData(ModAttachments.LAPTOP_WAY_SEEN, true);
             send(player, 180);
         }
     }

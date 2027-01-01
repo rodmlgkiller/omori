@@ -81,26 +81,26 @@ final class StrangerTests {
         step(1, () -> check("no music while it plays", StrangerClient.silent()));
         int[] order = new int[8];
         int[] seen = {0};
-        for (int i = 0; i < 16; i++) {
-            int n = i;
-            step(i == 0 ? 1 : 9, () -> {
-                int row = StrangerClient.rowForTests();
-                if (seen[0] == 0 || order[seen[0] - 1] != row) {
-                    if (seen[0] < order.length) order[seen[0]++] = row;
-                }
-                screenshot("omoritest_stranger_scene_" + n + ".png");
-            });
-        }
         long[] first = {0};
-        until(200, "his line", () -> {
+        int[] turn = {0}, had = {0};
+        // (Looked at until its line begins, however long the pictures take: the line timed from its first letters on.)
+        until(400, "his line", () -> {
             first[0] = System.currentTimeMillis();
-            return sceneLineIs(LINE) && scene().typedForTests() >= 1;
+            had[0] = sceneLineIs(LINE) ? scene().typedForTests() : 0;
+            if (had[0] >= 1) return true;
+            int row = StrangerClient.rowForTests();
+            if (seen[0] == 0 || order[seen[0] - 1] != row) {
+                if (seen[0] < order.length) order[seen[0]++] = row;
+            }
+            if (turn[0]++ % 9 == 0) screenshot("omoritest_stranger_scene_" + turn[0] / 9 + ".png");
+            return false;
         });
         // "Why..." slower (6 frames a letter): letters for the time gone, OMORI's 60 frames a second.
         step(5, () -> {
             float frames = (System.currentTimeMillis() - first[0]) * 60 / 1000F;
             int typed = scene().typedForTests();
-            check("line 0 said slowly: " + typed + " letters in " + Math.round(frames) + " frames", typed <= 2 + frames / 6 && typed < 1 + frames);
+            check("line 0 said slowly: from " + had[0] + " to " + typed + " letters in " + Math.round(frames) + " frames",
+                    typed > had[0] && typed - had[0] <= 1 + frames / 6);
         });
         step(15, () -> {
             check("he turned from his back to his left to his front: " + java.util.Arrays.toString(java.util.Arrays.copyOf(order, seen[0])),

@@ -13,6 +13,7 @@ import com.omori.omorimod.client.HeadspaceAnchorRenderer;
 import com.omori.omorimod.client.OmoriMenuScreen;
 import com.omori.omorimod.client.SceneScreen;
 import com.omori.omorimod.client.KeyPickupScreen;
+import com.omori.omorimod.client.WhiteSpaceClient;
 import com.omori.omorimod.client.stranger.HungStranger;
 import com.omori.omorimod.client.stranger.HungTalk;
 import com.omori.omorimod.hangman.Hangman;
@@ -750,16 +751,67 @@ final class StrangerHungTests {
         step(20, () -> Minecraft.getInstance().setScreen(null));
     }
 
+    private static BlackSpaceEntryScreen entry() {
+        return (BlackSpaceEntryScreen) Minecraft.getInstance().screen;
+    }
+
+    /** A click where the skip button goes (client/SkipButton: 30 x 20, 8 from the corner). */
+    private static void clickSkip(Minecraft mc) {
+        mc.screen.mouseClicked(mc.screen.width - 8 - 15, mc.screen.height - 8 - 10, 0);
+    }
+
+    /**
+     * In WHITE SPACE again, its LAPTOP used: the way in with its skip button, clicked (as soon as it is there; or {@code late},
+     * the picture already shown): in BLACK SPACE at once, black till there.
+     */
+    private static void skipped(Minecraft mc, String when, boolean late, java.util.function.Consumer<ServerPlayer> before) {
+        long[] clicked = {0};
+        toWhiteSpace();
+        serverCheck(1, "(" + when + ")", player -> {
+            before.accept(player);
+            return true;
+        });
+        laptop("the LAPTOP " + when);
+        until(20, "...its way in, with a skip button", () -> mc.screen instanceof BlackSpaceEntryScreen && entry().skippable());
+        step(3, () -> {
+            clickSkip(mc);
+            check("...not before it is seen", mc.screen instanceof BlackSpaceEntryScreen);
+        });
+        step(late ? 110 : 40, () -> screenshot("omoritest_hung_64_laptop_skip_" + (late ? "late" : "soon") + ".png"));
+        step(1, () -> {
+            clicked[0] = net.minecraft.Util.getMillis();
+            clickSkip(mc);
+        });
+        step(2, () -> screenshot("omoritest_hung_65_laptop_skipped_" + (late ? "late" : "soon") + ".png"));
+        until(60, "...clicked: in BLACK SPACE at once", () -> BlackSpaceClient.inBlackSpace() && !(mc.screen instanceof BlackSpaceEntryScreen));
+        step(1, () -> {
+            long took = net.minecraft.Util.getMillis() - clicked[0];
+            LOGGER.info("[OMORITEST] the way in skipped: there {} ms after the click (all of it: 8900 ms and the way there)", took);
+            check("...not the nine seconds of it", took < 4000);
+        });
+        serverCheck(1, "...on OMORI's spot, facing up as ever", player -> BlackSpace.isIn(player.level())
+                && Math.abs(net.minecraft.util.Mth.wrapDegrees(player.getYRot() - 180)) < 1);
+        step(10, () -> screenshot("omoritest_hung_66_laptop_in.png"));
+    }
+
     private static void sectionLaptop(Minecraft mc) {
         commands(1, "keys @s give w", "keys @s give e", "keys @s give l", "keys @s give c", "keys @s give o", "keys @s give m",
                 "keys @s give t", "keys @s give b", "keys @s give a", "keys @s give k", "keys @s give s", "keys @s give p");
-        serverCheck(1, "(STRANGER's fight never entered)", player -> {
+        serverCheck(1, "(STRANGER's fight never entered, nor BLACK SPACE)", player -> {
+            BlackSpace.reset(player);
             state(player, false, false, false);
             return true;
         });
         toWhiteSpace();
         laptop("the LAPTOP used, STRANGER not met");
         until(20, "...not asked: straight on to BLACK SPACE", () -> mc.screen instanceof BlackSpaceEntryScreen);
+        step(1, () -> check("...the first time: no skip button", !entry().skippable()));
+        step(30, () -> {
+            screenshot("omoritest_hung_63_laptop_first.png");
+            clickSkip(mc);
+            entry().skip();
+        });
+        step(20, () -> check("...and none to be clicked: it goes on", mc.screen instanceof BlackSpaceEntryScreen && WhiteSpaceClient.inWhiteSpace()));
         step(1, () -> mc.setScreen(null));
         serverCheck(1, "(its fight entered, not finished)", player -> {
             state(player, true, false, false);
@@ -771,7 +823,26 @@ final class StrangerHungTests {
         step(5, () -> screenshot("omoritest_hung_60_asks.png"));
         step(1, () -> scene().choose(1));
         until(40, "NO: the way into BLACK SPACE as ever", () -> mc.screen instanceof BlackSpaceEntryScreen);
+        step(1, () -> check("...not seen to its end yet: no skip button", !entry().skippable()));
         serverUntil(400, "...in BLACK SPACE's room", player -> BlackSpace.isIn(player.level()));
+        // Seen once, to its end: from now on a button to skip it.
+        skipped(mc, "used again, STRANGER to beat or not", true, player -> state(player, false, false, false));
+        // One who was in BLACK SPACE before that was kept: no first time for them either. Started over: the first time again.
+        serverCheck(1, "(BLACK SPACE gone through before it was kept)", player -> {
+            player.setData(ModAttachments.LAPTOP_WAY_SEEN, false);
+            player.setData(ModAttachments.BLACK_SPACE_PROGRESS, new BlackSpaceProgress(true, true, 1, 1 << 3, 1, false));
+            return true;
+        });
+        skipped(mc, "in a world already played", false, player -> player.setData(ModAttachments.LAPTOP_WAY_SEEN, false));
+        commands(1, "blackspace @s reset");
+        toWhiteSpace();
+        laptop("(started over, used)");
+        until(40, "started over (/blackspace reset): the first time again", () -> mc.screen instanceof BlackSpaceEntryScreen && !entry().skippable());
+        step(1, () -> mc.setScreen(null));
+        serverCheck(1, "(its fight entered, not finished)", player -> {
+            state(player, true, false, false);
+            return ChurchStranger.unfinished(player);
+        });
         toWhiteSpace();
         laptop("(used again)");
         until(60, "(asked)", () -> scene() != null && sceneLineIs(LAPTOP_ASKS) && scene().choices().size() == 2);

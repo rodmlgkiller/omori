@@ -131,7 +131,7 @@ public final class BlackSpaceClient {
         switch (effect) {
             case CLOSING_DOOR -> DOORS.add(new ClosingDoor(at, Util.getMillis()));
             case WHITE_FLASH -> flashSince = Util.getMillis();
-            case ENTRY -> mc.setScreen(new BlackSpaceEntryScreen());
+            case ENTRY -> mc.setScreen(new BlackSpaceEntryScreen(at.x > 0));
             case FACE_STRANGER -> mc.setScreen(new FaceStrangerScreen());
             // (Changed once what it says is over: no screen open.)
             case SWITCHED -> SWITCHED_AT.put(key(at), PENDING);

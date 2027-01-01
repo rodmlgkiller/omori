@@ -4169,3 +4169,45 @@ fase 2".
   one. Now so do "I have you now", as its last stand has OMORI, and the eleven lines of what follows it: all it says once OMORI's STAB has
   broken its head. What it says before that (BASIL's house, the church's door, "I hate you" in the third clash) has the whole one still.
 - Tests: church_stranger_last (every line of STRANGER's in the lang file has the one it should). Sheet: `docs/stranger/church_35_last_portrait.png`.
+
+## The STAB's knife with its edge up; a light bulb over the CHURCH's door; the LAPTOP's way in skipped (2027-01-01)
+
+The user: "podrias revisar la animacion de stab a uno mismo, creo que las posiciones del cuchillo no son las correctas ya que me parece ver
+que el cuchillo se clavo con el filo hacia abajo en vez de hacia arriva, ademas podrias colocar en el blackspace despues de derrotar a
+stranger que apareza un indicador de bombilla como el que aparece en tv girl cuando tiene algo que decir encima de la puerta del blackspace
+que lleva a la church of something para indicar que hay algo nuevo que ver, una vez el jugador hable con stranger lo puedes quitar, añade
+tambien un boton para skipear la animacion de entrar al blackspace por el portatil despues de la primera vez". (And the keyhole's five
+minutes: "el tiempo de la cerradura esta bien".)
+
+- The STAB (`client/StabArms`, `client/StabKnife`, `client/DefeatClient`, `client/DefeatScreen`). They were right: its edge went in
+  looking down, as they had asked on 2026-10-11 ("filo hacia abajo no hacia el lado") and as it truly was from 2026-11-19 on (till then the
+  knife's own sides were taken one for the other, and it was its back that looked down). Now it is UP, towards OMORI's face, its back
+  towards the floor, from the grip to the floor, with all five knives.
+  - Only turned over, it would hardly have been seen: its arms, straight, came down over it to drive it in, and hid its blade just then.
+    So its elbows bend now, out to its sides: both fists side by side on the handle, the knife goes into its chest along its own length,
+    and its blade is seen under its arms all the way.
+  - It is held at 46 degrees down before its chest, its tip half a pixel short of it; its hands go up a little for the blow (54 degrees, a
+    pixel and a half short), and drive it two pixels and a half in. Three pixels lower in its chest than before, and a quarter bigger
+    (0.68 of what it is held at anyway, for 0.544), now that there is room for it.
+  - It stays in its chest from then on: as OMORI goes over, its hands slip off it (it went with them before).
+  - The film's camera goes further round to its right for it, and stays there as it falls: the knife is seen lengthways.
+  - Its picture's way in the hand, drawn and hanging by its leg, is as it was (its edge out from it).
+- The light bulb (`client/DoorBulb`, `client/QuestBalloon`): TV GIRL's own sign (OMORI's quest balloon), over the door to SNOWY HILL in
+  BLACK SPACE's room, from STRANGER's defeat till it has been talked to to its end in the CHURCH OF SOMETHING (`StrangerHung.waits`).
+  - Looked towards, that door has its polaroid over it, which would cover it: the bulb is on that photo's upper right corner then, and
+    back over the door as the photo goes.
+  - Seen from anywhere in the room as white as it is: none of its dark over it.
+  - `/blackspace church` brings it back (all it has to say, again).
+- The way in by WHITE SPACE's LAPTOP (`client/BlackSpaceEntryScreen`, `BlackSpace.wayIn`, attachment `laptop_way_seen`): from the second
+  time on, WHITE SPACE's own skip button in the corner; clicked, its sounds are cut and OMORI is in BLACK SPACE at once (a third of a second
+  in the tests, for nine seconds of it). None the first time; `/blackspace reset` makes it the first again.
+- Tests: stab_knife (film, front, side, under, diagonal and top; drawn, held, raised, driven in, on its knees: the edge up, read from the
+  picture as drawn), stab_self, stab_frames; bs_doors.bulb; hung.laptop. Sheets: `docs/stab/`, `docs/stranger/church_36_door_bulb.png`.
+  (And stranger's own check of how slowly "Why..." is said counted its letters from wherever they were when it got to look: with two
+  games at once its pictures took longer and the line was whole by then. It looks for its first letter now.)
+
+Decided alone, to be confirmed:
+
+- Its elbows bent, where the knife goes in, how big it is, and the camera (all so that the blade is seen).
+- The bulb on the photo's corner while the door is looked at; only for an OMORI (STRANGER has only "..." for the others).
+- In worlds where BLACK SPACE has been played already the LAPTOP can be skipped at once: what they have done there says they have seen it.

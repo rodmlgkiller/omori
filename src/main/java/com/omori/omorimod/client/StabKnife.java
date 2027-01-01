@@ -24,9 +24,9 @@ import java.util.function.Consumer;
 
 /**
  * OMORI's knife in its STAB (DefeatClient), put exactly where it must be rather than turned by eye: the middle of its
- * handle in its hand (drawn) or between both its hands (gripped), its blade from there straight at its chest, its edge
- * down (as a knife is held in a fist: its flat upright; drawn, hanging, its edge out from its leg). Each
- * frame, from where the model's parts are (its hands, its chest) and where the knife's own model puts its handle and
+ * handle in its hand (drawn: hanging, its edge out from its leg) or between both its hands (gripped), its blade from
+ * there straight at its chest, its edge up (client/StabArms); once in its chest it stays in it, whatever its hands do.
+ * Each frame, from where the model's parts are (its hands, its chest) and where the knife's own model puts its handle and
  * tip (its picture, shiny_knife_hand.png, through its third person transform), the one turn and move that takes them
  * there (ItemInHandLayerMixin).
  * <p>
@@ -72,18 +72,18 @@ public final class StabKnife {
      * @param predicted   from its tip as drawn to where this class meant it to be
      * @param gripped     how far gripped with both hands (0 drawn, in one hand, to 1)
      * @param downAngle   degrees between its blade and straight down
-     * @param edgeOff     degrees between the way its edge looks and the way it must (gripped: down, as far as its blade
+     * @param edgeOff     degrees between the way its edge looks and the way it must (gripped: up, as far as its blade
      *                    lets it; drawn: out from its leg)
-     * @param edgeDown    degrees between the way its edge looks and straight down
+     * @param edgeUp      degrees between the way its edge looks and straight up
      */
     public record Measure(float t, float handleOff, float handsGap, float aimError, float tipDepth, float incidence,
-                          float bladeLength, float predicted, float gripped, float downAngle, float edgeOff, float edgeDown) {
+                          float bladeLength, float predicted, float gripped, float downAngle, float edgeOff, float edgeUp) {
         @Override
         public String toString() {
             return String.format(java.util.Locale.ROOT, "t %.1f gripped %.2f: handle off %.3f px, hands %.2f px apart, aim error %.3f deg, "
                             + "tip depth %+.2f px, incidence %.1f deg, blade %.2f px, predicted off %.3f px, blade %.1f deg from straight down, "
-                            + "edge %.2f deg off, %.1f deg from straight down",
-                    t, gripped, handleOff, handsGap, aimError, tipDepth, incidence, bladeLength, predicted, downAngle, edgeOff, edgeDown);
+                            + "edge %.2f deg off, %.1f deg from straight up",
+                    t, gripped, handleOff, handsGap, aimError, tipDepth, incidence, bladeLength, predicted, downAngle, edgeOff, edgeUp);
         }
     }
 
@@ -125,22 +125,24 @@ public final class StabKnife {
 
         // Where it must be (the model's space): its hands, its chest.
         HumanoidArm arm = left ? HumanoidArm.LEFT : HumanoidArm.RIGHT;
-        Vector3f own = fist(model, arm), other = fist(model, arm.getOpposite());
-        Vector3f between = new Vector3f(own).lerp(other, 0.5F);
-        Vector3f chest = at(model.body, 0, 4, -2);
-        float outward = arm == HumanoidArm.RIGHT ? -1 : 1;
+        boolean slim = entity instanceof net.minecraft.client.player.AbstractClientPlayer player
+                && player.getSkin().model() == net.minecraft.client.resources.PlayerSkin.Model.SLIM;
+        Vector3f own = fist(model, arm, slim), other = fist(model, arm.getOpposite(), slim);
+        Vector3f chest = at(model.body, StabArms.chest());
+        int outward = arm == HumanoidArm.RIGHT ? -1 : 1;
         // Drawn: hanging in its hand, the blade down (a little out from its leg), its edge outward (its flat towards
         // what is in front of it).
         Vector3f drawnBlade = new Vector3f(outward * DRAWN_OUT, 1, 0).normalize();
         Vector3f drawnEdge = edgeTowards(new Vector3f(outward, 0, 0), drawnBlade);
-        // Gripped: between both hands, the blade straight at its chest, its edge down (as held in a fist, its flat
-        // upright).
-        Vector3f grippedBlade = new Vector3f(chest).sub(between).normalize();
-        Vector3f grippedEdge = edgeTowards(new Vector3f(0, 1, 0), grippedBlade);
-        Vector3f handle = new Vector3f(own).lerp(between, gripped);
-        Vector3f blade = new Vector3f(drawnBlade).lerp(grippedBlade, gripped).normalize();
-        Vector3f edge = new Vector3f(drawnEdge).lerp(grippedEdge, gripped);
-        float scale = DefeatClient.knifeScale();
+        // Gripped: between both hands, the blade straight at its chest, its edge up.
+        Vector3f handle = new Vector3f(own).add(towards(model.body, StabArms.inFist(outward, slim, t)).mul(gripped * PX));
+        Vector3f blade = new Vector3f(drawnBlade).lerp(towards(model.body, StabArms.blade(t)), gripped).normalize();
+        Vector3f edge = new Vector3f(drawnEdge).lerp(towards(model.body, StabArms.edge(t)), gripped);
+        if (DefeatClient.stabThrust(t) >= 1) {
+            // In its chest: there for good (its hands on it until it goes over, when they slip off).
+            handle = at(model.body, StabArms.handle(t));
+        }
+        float scale = DefeatClient.KNIFE_SCALE;
         if (shown < 1) {
             // Being drawn: from as it is held anyway.
             handle = handToModel.transformPosition(new Vector3f(handle0)).lerp(handle, shown);
@@ -187,16 +189,19 @@ public final class StabKnife {
         bladeDrawn.normalize();
         Vector3f edgeDrawn = cameraToModel.transformPosition(new Vector3f(drawn[2])).sub(handleDrawn);
         orthonormal(edgeDrawn, bladeDrawn);
-        // (Gripped, straight down as far as its blade lets it; drawn, out from its leg.)
-        Vector3f edgeMeant = gripped >= 1 ? edgeTowards(new Vector3f(0, 1, 0), bladeDrawn) : edgeTowards(new Vector3f(outward, 0, 0), bladeDrawn);
+        // (Gripped, straight up as far as its blade lets it; drawn, out from its leg.)
+        Vector3f up = new Vector3f(0, -1, 0);
+        Vector3f edgeMeant = gripped >= 1 ? edgeTowards(up, bladeDrawn) : edgeTowards(new Vector3f(outward, 0, 0), bladeDrawn);
         Vector3f tipMeant = new Vector3f(handle).add(new Vector3f(blade).mul(bladeLength));
         Vector3f toChest = new Vector3f(chest).sub(handleDrawn).normalize();
-        Vector3f into = at(model.body, 0, 0, 1).sub(at(model.body, 0, 0, 0)).normalize();
-        Vector3f down = new Vector3f(0, 1, 0);
-        last = new Measure(t, handleDrawn.distance(handle) / PX, own.distance(other) / PX,
+        Vector3f into = towards(model.body, new Vector3f(0, 0, 1));
+        // (Where its hands themselves say its handle is: in its one fist, or between both, under their middles.)
+        Vector3f between = new Vector3f(own).lerp(other, 0.5F);
+        Vector3f inHands = gripped >= 1 ? new Vector3f(between).add(towards(model.body, StabArms.inFist(outward, slim, t).setComponent(0, 0)).mul(PX)) : own;
+        last = new Measure(t, handleDrawn.distance(inHands) / PX, own.distance(other) / PX,
                 degrees(bladeDrawn, toChest), new Vector3f(tipDrawn).sub(chest).dot(bladeDrawn) / PX, degrees(bladeDrawn, into),
-                bladeLength / PX, tipDrawn.distance(tipMeant) / PX, gripped, degrees(bladeDrawn, down), degrees(edgeDrawn, edgeMeant),
-                degrees(edgeDrawn, down));
+                bladeLength / PX, tipDrawn.distance(tipMeant) / PX, gripped, 180 - degrees(bladeDrawn, up), degrees(edgeDrawn, edgeMeant),
+                degrees(edgeDrawn, up));
         if (laser) {
             drawLaser(buffers, modelToCamera, tipDrawn, bladeDrawn, chest, between, handleDrawn);
         }
@@ -207,18 +212,30 @@ public final class StabKnife {
     private static final float DRAWN_OUT = 0.12F;
 
     /** The middle of the fist on that arm (the model's space): 1 px in from the arm's end, in the middle of it. */
-    private static Vector3f fist(HumanoidModel<?> model, HumanoidArm arm) {
+    private static Vector3f fist(HumanoidModel<?> model, HumanoidArm arm, boolean slim) {
         PoseStack stack = new PoseStack();
-        // (As ItemInHandLayer: slim arms moved half a pixel, so the same point is a fist's middle either way.)
+        int side = arm == HumanoidArm.RIGHT ? -1 : 1;
+        if (slim && model instanceof net.minecraft.client.model.PlayerModel<?>) {
+            // (A slim arm's joint is moved half a pixel in by it, in the model's space: right for an arm hanging, not for
+            // one turned over, as both are on the knife. Taken off again: a slim arm's middle is half a pixel out of it.)
+            stack.translate(side * 0.5F * PX, 0, 0);
+        }
         model.translateToHand(arm, stack);
-        return stack.last().pose().transformPosition(new Vector3f((arm == HumanoidArm.RIGHT ? -1 : 1) * PX, 9 * PX, 0));
+        return stack.last().pose().transformPosition(new Vector3f(side * (slim ? 0.5F : 1) * PX, 9 * PX, 0));
     }
 
     /** A point of a part (its own pixels), in the model's space. */
-    private static Vector3f at(ModelPart part, float x, float y, float z) {
+    private static Vector3f at(ModelPart part, Vector3f point) {
         PoseStack stack = new PoseStack();
         part.translateAndRotate(stack);
-        return stack.last().pose().transformPosition(new Vector3f(x * PX, y * PX, z * PX));
+        return stack.last().pose().transformPosition(point.mul(PX));
+    }
+
+    /** A way in a part's own space (as long as it is), in the model's. */
+    private static Vector3f towards(ModelPart part, Vector3f way) {
+        PoseStack stack = new PoseStack();
+        part.translateAndRotate(stack);
+        return stack.last().pose().transformDirection(way);
     }
 
     /** The knife's transform in its hand as ItemRenderer applies it (its display transform, then its middle at 0). */

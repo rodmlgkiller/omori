@@ -602,13 +602,14 @@ public final class DefeatClient {
         if (s.stand()) {
             standPose(model, t, ageInTicks);
         } else {
-            stabPose(model, s, t, ageInTicks, elbows);
+            stabPose(model, s, t, ageInTicks, elbows, entity instanceof net.minecraft.client.player.AbstractClientPlayer player
+                    && player.getSkin().model() == net.minecraft.client.resources.PlayerSkin.Model.SLIM);
         }
         model.rightLeg.xRot = legs[0];
         model.leftLeg.xRot = legs[2];
         // Its limbs drawn bending instead (BentLimbs): its legs always; its arms but in WHITE SPACE, where it may be seen
-        // through its own eyes, and in its STAB, where its arms hold its knife as they are.
-        boolean arms = !s.stand() && !s.stab();
+        // through its own eyes.
+        boolean arms = !s.stand();
         model.rightLeg.visible = false;
         model.leftLeg.visible = false;
         if (arms) {
@@ -702,27 +703,10 @@ public final class DefeatClient {
     }
 
     /**
-     * Its arms gripping the knife (radians: raised forward, turned in): both fists touching before it, a little over
-     * its chest, the knife between them pointing down at it (StabKnife). Worked out from the model (scratchpad
-     * lp/StabSim3): the fists touching (4 px apart, 3 slim), their middle 3 px above where its chest is aimed at (the
-     * blade going down 40 degrees into it: seen under its fists from in front, under its arms from the side).
+     * The knife's size in its STAB (of what it is held at anyway): its blade from the middle of its handle to its tip less
+     * than from its hands to its chest, held out before it (client/StabArms: its tip just short of its chest, gripped).
      */
-    private static final float GRIP_RAISE = -1.870F, GRIP_IN = 0.452F;
-    /**
-     * Driving it in: its fists 2.75 px nearer its chest along the knife, together, its shoulders drawn back (and in)
-     * to reach (its arms can't bend): the tip 1.75 px into it.
-     */
-    private static final float THRUST_RAISE = -1.334F, THRUST_IN = 0.628F, THRUST_BACK = 2.0F, THRUST_SHOULDERS_IN = 0.3F;
-    /**
-     * The knife's size in its STAB (of what it is held at anyway): its blade from the middle of its handle as long as
-     * from between its fists to its chest less 1 px (its tip just short of its chest, gripped).
-     */
-    public static final float KNIFE_SCALE = 0.544F;
-
-    /** The knife's size in its STAB (KNIFE_SCALE; for tests, gripForTests' third). */
-    static float knifeScale() {
-        return gripForTests != null && gripForTests.length > 2 ? gripForTests[2] : KNIFE_SCALE;
-    }
+    public static final float KNIFE_SCALE = 0.68F;
 
     /** Drawn: its right arm raised a little forward, the knife hanging from it. */
     private static final float DRAWN_RAISE = -0.55F;
@@ -738,13 +722,9 @@ public final class DefeatClient {
     }
 
     /** Driving it in: 0 to 1. */
-    private static float stabThrust(float t) {
+    static float stabThrust(float t) {
         return OmoriDefeat.ease((t - (OmoriDefeat.STAB_HIT - 1)) / 2);
     }
-
-    /** For tests: its arms gripping the knife {raise, in} (and the knife's size), whatever the above. */
-    @Nullable
-    public static float[] gripForTests;
 
     /** For tests: every defeat's time held at this. */
     @Nullable
@@ -762,30 +742,27 @@ public final class DefeatClient {
 
     /**
      * OMORI's STAB (OmoriSource's DW_OMORI frames): it draws its knife and holds it low, hesitating, head down; grips it
-     * with both hands at its chest, the blade towards itself; drives it in (bent over it); sinks to its knees, slumps
-     * further over them and goes over onto its face, slowly (lying straight, its face just off the floor). RISE: from its
-     * face onto its knees (hands pushing), a breath, onto one knee (its left foot ahead, a hand on that knee), then up.
+     * with both hands before its chest, the blade towards itself, its edge up (client/StabArms); raises it back a little
+     * and drives it in (bent over it); sinks to its knees, slumps further over them and goes over onto its face, slowly,
+     * its hands slipping off the knife (lying straight, its face just off the floor). RISE: from its face onto its knees
+     * (hands pushing), a breath, onto one knee (its left foot ahead, a hand on that knee), then up. ({@code slim}: its
+     * arms, as its skin has them.)
      */
-    private static void stabPose(HumanoidModel<?> model, Sequence s, float t, float ageInTicks, float[] elbows) {
+    private static void stabPose(HumanoidModel<?> model, Sequence s, float t, float ageInTicks, float[] elbows, boolean slim) {
         float k = stabKneel(s, t), l = lying(s, t), oneKnee = s.rise() ? riseOneKnee(t) : 0;
         float breath = Mth.sin(ageInTicks * 0.3F) * 0.03F;
         float rx, lx, ry, ly, hunch, head;
-        float back = 0, shouldersIn = 0;
         if (s.stab()) {
             float draw = knifeDrawn(t), grip = knifeGripped(t), thrust = stabThrust(t);
-            float gripRaise = gripForTests != null ? gripForTests[0] : GRIP_RAISE, gripIn = gripForTests != null ? gripForTests[1] : GRIP_IN;
-            rx = Mth.lerp(thrust, Mth.lerp(grip, draw * DRAWN_RAISE + breath, gripRaise), THRUST_RAISE);
-            lx = Mth.lerp(thrust, Mth.lerp(grip, 0, gripRaise), THRUST_RAISE);
-            ry = -Mth.lerp(thrust, grip * gripIn, THRUST_IN);
-            ly = -ry;
-            back = thrust * THRUST_BACK;
-            shouldersIn = thrust * THRUST_SHOULDERS_IN;
+            // (Its right arm a little forward, the knife hanging from it; lying, its arms in under it. Both on the knife
+            // between those: below.)
+            rx = Mth.lerp(l, draw * DRAWN_RAISE + breath, -0.3F);
+            lx = -0.3F * l;
+            ry = 0;
+            ly = 0;
             float slump = stabSlump(t);
             hunch = Mth.lerp(thrust, draw * 0.06F + breath, 0.45F) + SLUMP_HUNCH * slump;
             head = Mth.lerp(thrust, Mth.lerp(grip, draw * 0.45F, 0.5F), 0.7F) + SLUMP_HEAD * slump;
-            // Lying: its arms in under it.
-            rx = Mth.lerp(l, rx, -0.3F);
-            lx = Mth.lerp(l, lx, -0.3F);
         } else {
             // On its hands and knees pushing itself up (bent far over them, its arms straight down to the floor); onto
             // one knee, its left hand on that knee, its right arm hanging a little bent; then up, its back and head
@@ -810,15 +787,10 @@ public final class DefeatClient {
         model.rightArm.zRot = 0.05F;
         model.leftArm.zRot = -0.05F;
         bend(model, hunch);
-        // Driving the knife in: its shoulders drawn back into it, and in (as its body leans: back is along it).
-        back *= 1 - l;
-        shouldersIn *= 1 - l;
-        model.rightArm.x = -5 + shouldersIn;
-        model.leftArm.x = 5 - shouldersIn;
-        model.rightArm.y -= back * Mth.sin(hunch);
-        model.leftArm.y -= back * Mth.sin(hunch);
-        model.rightArm.z += back * Mth.cos(hunch);
-        model.leftArm.z += back * Mth.cos(hunch);
+        if (s.stab()) {
+            // Both its hands on the knife, until it goes over.
+            StabArms.hold(model, hunch, t, slim, knifeGripped(t) * (1 - OmoriDefeat.ease(l * 1.5F)), elbows);
+        }
         model.head.xRot = head;
         model.head.yRot = 0;
         model.head.zRot = 0;

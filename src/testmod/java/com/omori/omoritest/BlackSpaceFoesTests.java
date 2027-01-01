@@ -8228,6 +8228,7 @@ final class BlackSpaceFoesTests {
             return com.omori.omorimod.battle.OmoriDefeat.active(player);
         });
         net.minecraft.world.entity.Entity[] knifeCamera = {null};
+        until(60, "(its film on, seen by its own camera)", () -> mc.screen instanceof com.omori.omorimod.client.DefeatScreen && mc.getCameraEntity() != mc.player);
         step(1, () -> {
             knifeCamera[0] = mc.getCameraEntity();
             // Where the knife really is, read back from what was drawn (StabKnife), and its laser out of its tip.
@@ -8243,17 +8244,11 @@ final class BlackSpaceFoesTests {
         // down); gripped (between both hands, aimed at its chest, its tip just short of it); driven in; on its knees.
         // (The film: what its player sees, its own camera.)
         String[] cameras = {"film", "front", "side", "under", "diagonal", "top"};
-        // {time, grip variant (-1: as it is)}; a variant: {raise, in, knife's size} (DefeatClient.gripForTests).
-        float[][] gripVariants = {};
-        Object[][] moments = {{"drawn", 60F, -1}, {"grip", 94F, -1}, {"in", 100F, -1}, {"knees", 118F, -1}};
+        Object[][] moments = {{"drawn", 60F}, {"grip", 90F}, {"back", 96F}, {"in", 100F}, {"knees", 118F}};
         for (Object[] moment : moments) {
             String name = (String) moment[0];
             float time = (Float) moment[1];
-            int variant = (Integer) moment[2];
-            step(1, () -> {
-                com.omori.omorimod.client.DefeatClient.timeForTests = time;
-                com.omori.omorimod.client.DefeatClient.gripForTests = variant < 0 ? null : gripVariants[variant];
-            });
+            step(1, () -> com.omori.omorimod.client.DefeatClient.timeForTests = time);
             for (String camera : cameras) {
                 step(0, () -> com.omori.omorimod.client.CameraFix.cameraOn(switch (camera) {
                     case "film" -> knifeCamera[0];
@@ -8264,11 +8259,15 @@ final class BlackSpaceFoesTests {
                     default -> topCamera();
                 }));
                 step(0, () -> heldBefore[0] = com.omori.omorimod.client.KnifeSparkles.heldDrawn);
-                step(2, () -> {
+                // (Drawn so, from there, whatever this PC has to do meanwhile.)
+                until(60, "(knife " + name + ", " + camera + ": drawn)", () -> com.omori.omorimod.client.KnifeSparkles.heldDrawn > heldBefore[0] + 1
+                        && com.omori.omorimod.client.StabKnife.last != null && Math.abs(com.omori.omorimod.client.StabKnife.last.t() - time) < 0.01F);
+                step(1, () -> {
                     screenshot("omoritest_knife_" + name + "_" + camera + ".png");
-                    // Its true cutting edge (see above), not StabKnife's own word for it: gripped, it must look down; drawn,
-                    // hanging, out from its leg (away from its own middle). Its back there instead is what the user saw
-                    // ("filo hacia abajo no hacia el lado") and what a wrong side in StabKnife's constants gives.
+                    // Its true cutting edge (see above), not StabKnife's own word for it: gripped, it must look up (the
+                    // user's, 2027-01-01: "el cuchillo se clavo con el filo hacia abajo en vez de hacia arriva"); drawn,
+                    // hanging, out from its leg (away from its own middle). Its back there instead is what a wrong side in
+                    // StabKnife's constants gives.
                     var trueEdge = new org.joml.Vector3f(com.omori.omorimod.client.KnifeSparkles.heldEdge);
                     var heldHandle = com.omori.omorimod.client.KnifeSparkles.heldHandle;
                     Vec3 knifeEye = mc.gameRenderer.getMainCamera().getPosition();
@@ -8285,8 +8284,9 @@ final class BlackSpaceFoesTests {
                         check("knife drawn (" + camera + "): its true cutting edge (its heel's and bevel's side) out from its leg (" + outFromLeg + " of it that way)",
                                 outFromLeg > 0.5);
                     } else {
-                        check("knife " + name + " (" + camera + "): its true cutting edge (its heel's and bevel's side) down (" + trueEdge.y + " of it up)",
-                                trueEdge.y < -0.7F);
+                        // (Its blade aslant before its chest, its edge is as far up as that lets it: most so driven in, bent over it.)
+                        check("knife " + name + " (" + camera + "): its true cutting edge (its heel's and bevel's side) up (" + trueEdge.y + " of it)",
+                                trueEdge.y > (name.equals("grip") ? 0.65F : name.equals("back") ? 0.55F : 0.9F));
                     }
                     var measured = com.omori.omorimod.client.StabKnife.last;
                     LOGGER.info("[OMORITEST] knife {} {}: {}", name, camera, measured);
@@ -8299,25 +8299,26 @@ final class BlackSpaceFoesTests {
                     check("knife " + name + " (" + camera + "): drawn as meant (tip " + measured.predicted() + " px off)", measured.predicted() < 0.2F);
                     check("knife " + name + " (" + camera + "): handle's middle " + measured.handleOff() + " px from "
                             + (name.equals("drawn") ? "its fist's" : "between its fists"), measured.handleOff() < 0.2F);
-                    // Its edge as a knife's held: gripped, down (as far as its blade lets it: its flat upright); drawn,
-                    // hanging, out from its leg.
-                    check("knife " + name + " (" + camera + "): its edge " + (name.equals("drawn") ? "out from its leg" : "down")
-                            + " (" + measured.edgeOff() + " deg off; " + measured.edgeDown() + " deg from straight down)", measured.edgeOff() < 1);
+                    // Its edge: gripped, up (as far as its blade lets it: its flat upright); drawn, hanging, out from its leg.
+                    check("knife " + name + " (" + camera + "): its edge " + (name.equals("drawn") ? "out from its leg" : "up")
+                            + " (" + measured.edgeOff() + " deg off; " + measured.edgeUp() + " deg from straight up)", measured.edgeOff() < 1);
                     switch (name) {
                         case "drawn" -> check("knife drawn (" + camera + "): in its one hand, hanging " + measured.downAngle() + " deg off straight down",
                                 measured.gripped() == 0 && Math.abs(measured.downAngle() - 6.84F) < 0.5F);
                         case "in", "knees" -> {
                             check("knife " + name + " (" + camera + "): aimed at its chest (" + measured.aimError() + " deg off)", measured.aimError() < 0.3F);
                             check("knife " + name + " (" + camera + "): in its chest " + measured.tipDepth() + " px", measured.tipDepth() > 1F && measured.tipDepth() < 3F);
-                            check("knife " + name + " (" + camera + "): its fists together (" + measured.handsGap() + " px)", measured.handsGap() < 1.6F);
+                            check("knife " + name + " (" + camera + "): its fists side by side on it (" + measured.handsGap() + " px apart)",
+                                    measured.handsGap() > 2.9F && measured.handsGap() < 4.1F);
                         }
                         default -> {
                             check("knife " + name + " (" + camera + "): gripped with both hands", measured.gripped() == 1);
                             check("knife " + name + " (" + camera + "): aimed at its chest (" + measured.aimError() + " deg off)", measured.aimError() < 0.3F);
                             check("knife " + name + " (" + camera + "): its tip just short of its chest (" + measured.tipDepth() + " px)",
-                                    measured.tipDepth() < -0.5F && measured.tipDepth() > -1.5F);
-                            check("knife " + name + " (" + camera + "): its fists touching (" + measured.handsGap() + " px apart)",
-                                    measured.handsGap() > 2.9F && measured.handsGap() < 4.3F);
+                                    name.equals("back") ? measured.tipDepth() < -1.2F && measured.tipDepth() > -2
+                                            : measured.tipDepth() < -0.3F && measured.tipDepth() > -1);
+                            check("knife " + name + " (" + camera + "): its fists side by side on it (" + measured.handsGap() + " px apart)",
+                                    measured.handsGap() > 2.9F && measured.handsGap() < 4.1F);
                         }
                     }
                 });
@@ -8326,7 +8327,6 @@ final class BlackSpaceFoesTests {
         }
         step(1, () -> {
             com.omori.omorimod.client.DefeatClient.timeForTests = null;
-            com.omori.omorimod.client.DefeatClient.gripForTests = null;
             com.omori.omorimod.client.StabKnife.measuring = false;
             com.omori.omorimod.client.StabKnife.laser = false;
             com.omori.omorimod.client.KnifeSparkles.watchHeld = false;
