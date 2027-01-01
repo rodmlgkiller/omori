@@ -8,9 +8,11 @@ public enum Scene {
     WHITE_DOOR, LAPTOP, SKETCHBOOK, LIGHTBULB,
     /**
      * NEIGHBOR'S ROOM (map 88): "Would you like to make toast?"; WHITE SPACE's door at the bottom (back to WHITE SPACE,
-     * or look into its keyhole); what is behind the keyhole (the first time), or the door locked (after).
+     * or, now and then, look into its keyhole); what is behind the keyhole.
      */
-    TOASTER, EXIT_DOOR, KEYHOLE, LOCKED,
+    TOASTER, EXIT_DOOR, KEYHOLE,
+    /** BLACK SPACE, all of its doors there: one of them opening, to be skipped (blackspace/BlackSpace.enter). */
+    BLACK_DOOR,
     /** The Vast Forest: FOREST PLAYGROUND's mirror (map 92, event 51 and CE 403). */
     MIRROR,
     /** "Mari?": a few words, then follow or not; following, stay or not; TOAST. */

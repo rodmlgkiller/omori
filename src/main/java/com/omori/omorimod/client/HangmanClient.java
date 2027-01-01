@@ -35,7 +35,8 @@ public final class HangmanClient {
     private static boolean sees(KeyEntity key) {
         LocalPlayer player = Minecraft.getInstance().player;
         return player != null && ClassUtil.hasClass(player, OmoriClassRules.OMORI)
-                && (!Hangman.get(player).has(key.letter()) || player.isCreative());
+                && (!Hangman.get(player).has(key.letter()) || player.isCreative())
+                && !com.omori.omorimod.headspace.StrangerHung.anothers(player, key);
     }
 
     /** Whether the local player already has this KEY (drawn at half opacity in creative). */

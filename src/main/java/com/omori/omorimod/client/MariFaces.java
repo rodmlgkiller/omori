@@ -65,6 +65,9 @@ public final class MariFaces {
         String[][] ladder = {{"story.heights.0", "gentle"}, {"story.sky.watch_out", "surprised"}, {"story.sky.wake.0", "worried"},
                 {"story.sky.wake.1", "worried"}, {"story.sky.wake.2", "gentle"}, {"story.sky.wake.3", "talk"}, {"story.rush.0", "worried"}};
         for (String[] l : ladder) line(l[0], l[1]);
+        // In the white after the RED HANDS' staircase (headspace/ByYourSide): the user's directions: worried; happy; happier still.
+        String[] bySide = {"surprised", "gentle", "gentle", "talk", "worried", "talk", "content", "laugh", "gentle", "talk"};
+        for (int i = 0; i < bySide.length; i++) line("story.by_your_side." + i, bySide[i]);
         // Talking to TV GIRL on her house's screen with OMORI.
         line("story.tv_girl.with_mari.0", "surprised");
         line("story.tv_girl.with_mari.2", "talk");
@@ -149,13 +152,13 @@ public final class MariFaces {
      * no que tambien en el modelo"): its face so (tools/stranger/BrokenArt), for its lines from then on.
      */
     private static final ResourceLocation STRANGER_BROKEN_FACE = OmoriSprites.rl("textures/blackspace/faces/stranger_broken.png");
-    private static final String STRANGER_BROKEN_LINES = STRANGER_LINES + "duel.broken.";
+    private static final String STRANGER_BROKEN_LINES = STRANGER_LINES + "duel.broken.", STRANGER_HUNG_LINES = STRANGER_LINES + "hung.";
 
     /** The face someone else (not "Mari?") says this line with, or null. */
     @Nullable
     public static ResourceLocation other(Component text) {
         if (text.getContents() instanceof TranslatableContents t && t.getKey().startsWith(STRANGER_LINES)) {
-            return t.getKey().startsWith(STRANGER_BROKEN_LINES) ? STRANGER_BROKEN_FACE : STRANGER_FACE;
+            return t.getKey().startsWith(STRANGER_BROKEN_LINES) || t.getKey().startsWith(STRANGER_HUNG_LINES) ? STRANGER_BROKEN_FACE : STRANGER_FACE;
         }
         return text.getContents() instanceof TranslatableContents t ? OTHERS.get(t.getKey()) : null;
     }

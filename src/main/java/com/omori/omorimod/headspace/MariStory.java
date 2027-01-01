@@ -1153,6 +1153,51 @@ public final class MariStory {
         }
     }
 
+    /**
+     * "Mari?" at her picnic, there for that OMORI, whatever had become of her (left anywhere, away, TOAST, deleted): well
+     * again and waiting for it there, as whenever it is where she does not go. Without a word or a glitch: it sees nothing
+     * but white meanwhile (headspace/ByYourSide). Null if she can't be made.
+     */
+    @Nullable
+    static MariEntity atPicnicFor(ServerPlayer player, ServerLevel forest) {
+        COMING_BACK.remove(player.getUUID());
+        MariEntity mari = loaded(player.server);
+        if (mari != null && mari.deleting() >= 0) {
+            mari.forget();
+            mari = null;
+        }
+        if (mari == null) {
+            // (One of her kept where nothing is loaded is not the world's any more from now on: onJoin, stray.)
+            mari = spawn(forest, picnic(), 0);
+            if (mari == null) {
+                return null;
+            }
+        }
+        MariPicnic.cancel(mari);
+        mari.letGo();
+        // (At her lemonade stand, left without one: MariShop.)
+        mari.setNoAi(false);
+        mari.setInvisible(false);
+        mari.setVanished(false);
+        if (mari.isToast()) {
+            mari.revive();
+        }
+        mari.setOwner(null);
+        mari.setWaitingFor(player.getUUID());
+        Data data = data(player.server);
+        boolean appeared = data.appeared;
+        data.appeared = true;
+        data.away = data.awayToast = data.toast = data.deleted = data.sorry = false;
+        // (Not to be found yet where nothing was loaded: known to be there all the same, comeToPicnic.)
+        data.lastLevel = forest.dimension();
+        data.lastPos = picnic();
+        data.setDirty();
+        if (!appeared) {
+            ForestStory.sync(player.server);
+        }
+        return mari;
+    }
+
     /** Her OMORI where she never goes, and she left behind (perhaps where nothing is loaded): a new one of her at the picnic. */
     private static void leftForThePicnic(ServerPlayer player, @Nullable MariEntity old) {
         ServerLevel forest = player.server.getLevel(Headspace.LEVEL);

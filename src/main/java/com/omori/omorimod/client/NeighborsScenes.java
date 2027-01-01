@@ -10,8 +10,8 @@ import java.util.List;
 
 /**
  * NEIGHBOR'S ROOM's scenes (OmoriSource map 88; SceneScreen plays them): its toaster ("Would you like to make
- * toast?"), WHITE SPACE's door at its bottom (back to WHITE SPACE, or a look into its keyhole), what is behind the
- * keyhole, and the door locked after.
+ * toast?"), WHITE SPACE's door at its bottom (back to WHITE SPACE, or, now and then, a look into its keyhole) and what
+ * is behind the keyhole.
  */
 final class NeighborsScenes extends SceneScreen {
 
@@ -32,7 +32,6 @@ final class NeighborsScenes extends SceneScreen {
             case TOASTER -> screen.toaster();
             case EXIT_DOOR -> screen.exitDoor();
             case KEYHOLE -> screen.keyhole();
-            case LOCKED -> screen.locked();
             default -> throw new IllegalArgumentException("not one of NEIGHBOR'S ROOM's: " + scene);
         }
         return screen;
@@ -49,22 +48,20 @@ final class NeighborsScenes extends SceneScreen {
 
     /**
      * WHITE SPACE's door at the bottom of the room (event 6): "Do you want to go back to WHITE SPACE?" (YES: white over
-     * 60 frames, then there), or "You feel the presence of SOMETHING behind the door. Look into the keyhole?".
+     * 60 frames, then there), or "You feel the presence of SOMETHING behind the door. Look into the keyhole?": a choice
+     * only the times the server offers it ({@code canOpen}: NeighborsStory.exitDoor).
      */
     private void exitDoor() {
-        List<Component> choices = List.of(Component.translatable(NEIGHBORS + "exit.back"), Component.translatable(NEIGHBORS + "exit.keyhole"),
-                line("white_door.nothing"));
-        then(message(line("laptop.ask"), choices, 2, choice -> {
-            if (!canOpen && choice < 2) {
-                // Looked through the keyhole less than 5 minutes ago: the door is locked (the server says so).
-                now(send(choice == 0 ? SceneActionPayload.Action.BACK_TO_WHITE_SPACE : SceneActionPayload.Action.KEYHOLE));
-            } else if (choice == 0) {
+        Component back = Component.translatable(NEIGHBORS + "exit.back"), nothing = line("white_door.nothing");
+        List<Component> choices = canOpen ? List.of(back, Component.translatable(NEIGHBORS + "exit.keyhole"), nothing) : List.of(back, nothing);
+        then(message(line("laptop.ask"), choices, choices.size() - 1, choice -> {
+            if (choice == 0) {
                 now(message(Component.translatable(NEIGHBORS + "back_to_white_space"), List.of(line("yes"), line("no")), 1, yes -> {
                     if (yes == 0) {
                         now(tint(1, 60), send(SceneActionPayload.Action.BACK_TO_WHITE_SPACE), wait(40));
                     }
                 }));
-            } else if (choice == 1) {
+            } else if (canOpen && choice == 1) {
                 // LOOK INTO THE KEYHOLE: straight to it, nothing more asked.
                 now(send(SceneActionPayload.Action.KEYHOLE));
             }
@@ -85,10 +82,5 @@ final class NeighborsScenes extends SceneScreen {
             video.once = true;
             pictures.put(2, video);
         }), wait(KEYHOLE_FRAMES * 2), fadeOut(), erase(2), wait(60), sound(ModSounds.NEIGHBORS_DOOR_UNLOCK, 1), wait(60), fadeIn());
-    }
-
-    /** Looking again: SE_locked_door, "The door is locked.". */
-    private void locked() {
-        then(wait(20), sound(ModSounds.NEIGHBORS_LOCKED_DOOR, 1), wait(80), message(Component.translatable(NEIGHBORS + "locked")));
     }
 }

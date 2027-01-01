@@ -191,6 +191,13 @@ public final class ModAttachments {
                     .copyOnDeath()
                     .build());
 
+    /** STRANGER hung in the church (headspace/StrangerHung): whether it has said all it had to say to that player, and let its KEY fall. */
+    public static final Supplier<AttachmentType<Boolean>> STRANGER_TOLD = ATTACHMENTS.register("stranger_told",
+            () -> AttachmentType.builder(() -> false)
+                    .serialize(Codec.BOOL, done -> done)
+                    .copyOnDeath()
+                    .build());
+
     /** The KEY at the far end of the RECITAL STAGE's hall, after STRANGER (stairs/HandStairs): whether that player has it. */
     public static final Supplier<AttachmentType<Boolean>> HALL_KEY = ATTACHMENTS.register("hall_key",
             () -> AttachmentType.builder(() -> false)
@@ -198,7 +205,7 @@ public final class ModAttachments {
                     .copyOnDeath()
                     .build());
 
-    /** The RED HANDS' staircase (stairs/HandStairs): whether that player has been up it, to NEIGHBOR'S ROOM. */
+    /** The RED HANDS' staircase (stairs/HandStairs): whether that player has been up it. */
     public static final Supplier<AttachmentType<Boolean>> STAIRS_CLIMBED = ATTACHMENTS.register("stairs_climbed",
             () -> AttachmentType.builder(() -> false)
                     .serialize(Codec.BOOL, done -> done)
@@ -241,6 +248,13 @@ public final class ModAttachments {
     public static final Supplier<AttachmentType<Boolean>> KEYHOLE_SEEN = ATTACHMENTS.register("keyhole_seen",
             () -> AttachmentType.builder(() -> false)
                     .serialize(Codec.BOOL, seen -> seen)
+                    .copyOnDeath()
+                    .build());
+
+    /** omori:keyhole_time, players only: when (the world's time) it last looked through that keyhole (NeighborsStory): locked for a while. */
+    public static final Supplier<AttachmentType<Long>> KEYHOLE_TIME = ATTACHMENTS.register("keyhole_time",
+            () -> AttachmentType.builder(() -> -1L)
+                    .serialize(Codec.LONG, time -> time >= 0)
                     .copyOnDeath()
                     .build());
 

@@ -3,6 +3,8 @@ package com.omori.omorimod.client.stranger;
 import org.joml.Matrix4f;
 import org.joml.Vector3f;
 
+import javax.annotation.Nullable;
+
 import static com.omori.omorimod.client.stranger.HungBody.HEAD;
 import static com.omori.omorimod.client.stranger.HungBody.LEFT_ARM;
 import static com.omori.omorimod.client.stranger.HungBody.LEFT_FOREARM;
@@ -17,20 +19,19 @@ import static com.omori.omorimod.client.stranger.HungBody.TORSO;
 
 /**
  * How STRANGER hangs at a moment ({@link HungBody}'s pieces, in the body's pixels about its neck: x to the right of whoever
- * faces it, y up, z towards them): limp, leaning out from the wall, its arms held out by the two RED HANDS that pull at them
- * in turn (the user, 2026-12-31: "con 2 manos rojas tirandole de los brazos"), now and then both at once. What they pull at
- * gives; its head and its legs come after, and swing. All of it told by the time alone (seconds): the same for whenever it is
- * asked, so that a drop falls from where it was let go.
+ * faces it, y up, z towards them): limp, leaning out from the wall, its arms drawn out straight by the two RED HANDS that
+ * pull at them (the user, 2026-12-31: "con 2 manos rojas tirandole de los brazos"). It does not struggle (the user,
+ * 2027-01-01: "que stranger no forcejee al estar colgado en la church of something"): they pull evenly, it sways a very
+ * little, slowly, its head and its legs coming after. Roused (it is being talked to, or about to be), its head turns to
+ * whoever it is and its eye is lit; no more than that. Told by the time and that alone: the same whenever it is asked, so
+ * that a drop falls from where it was let go.
  */
 final class HungPose {
 
-    /** The time from one tug to the next (s), and what they do, over and over: 1 its right arm, 2 its left, 3 both, 0 a rest. */
-    static final double TURN = 1.45;
-    private static final int[] TUGS = {1, 2, 1, 2, 3, 0, 2, 1};
-    /** A tug: how long it takes to be all of itself, until when it holds, when it is over (s). */
-    private static final double PULLED = 0.17, HOLDS = 0.78, GIVES = 1.32;
-    /** Which turn of them it lifts its head at, its eye lit a moment. */
-    private static final int STIRS = 5;
+    /** How hard the hands pull (of 1: as far as its arms go), and how much that comes and goes. */
+    private static final float PULL = 0.86F, GIVES = 0.05F;
+    /** How long its head and its legs come after the rest of it (s). */
+    private static final double AFTER = 1.1;
 
     /** Where each piece is, and its turn alone. */
     final Matrix4f[] at = new Matrix4f[PIECES], turned = new Matrix4f[PIECES];
@@ -39,41 +40,55 @@ final class HungPose {
     /** How lit its eye is (0 to 1). */
     final float eye;
 
+    /** Left alone. */
     HungPose(double t) {
-        right = tug(t, 1);
-        left = tug(t, 2);
-        float pull = left - right, both = Math.min(right, left), either = Math.max(right, left);
-        float sway = sin(t * 0.83) * 0.6F + sin(t * 0.49 + 1.3) * 0.4F, slow = sin(t * 0.61 + 2), swing = swing(t, 0, 0.95, 1.5), late = swing(t, 0.13, 0.95, 1.3);
-        double stir = t / TURN - 8 * Math.floor(t / TURN / 8) - STIRS;
-        float up = smooth((float) (stir / 0.45)) * (1 - smooth((float) ((stir - 1.0) / 0.5)));
-        eye = Math.max(0, up - (HungBody.hash((int) Math.floor(t * 17) & 0xFFFF, 5) < 0.3F ? 0.5F : 0));
+        this(t, 0, null);
+    }
 
-        // Its chest, held by what is round it: gives to whoever pulls, its top more than its hips.
-        Matrix4f chest = new Matrix4f().translate(3.1F * pull + 0.6F * sway - 0.7F * swing, 1.4F * both + 0.4F * either + 0.25F * slow, 0.5F * slow + 1.6F * both)
-                .translate(0, -5, 0);
-        Matrix4f chestTurn = turn(28 + 1.5F * slow - 11 * both, 12 * pull + 2.5F * sway, -9.5F * pull + 1.8F * sway - 3.6F * swing);
+    /** ...or as roused as {@code roused} (0 to 1), its face turned to {@code to} (in these pixels; null: nobody). */
+    HungPose(double t, float roused, @Nullable Vector3f to) {
+        right = PULL + GIVES * sin(t * 0.43 + 0.6);
+        left = PULL + GIVES * sin(t * 0.37 + 3.1);
+        float sway = sway(t), late = sway(t - AFTER), slow = sin(t * 0.55 + 2);
+        eye = Math.max(0, roused - (roused > 0 && HungBody.hash((int) Math.floor(t * 17) & 0xFFFF, 5) < 0.12F ? 0.35F : 0));
+
+        // Its chest, held by what is round it.
+        Matrix4f chest = new Matrix4f().translate(0.4F * sway, 0.2F * slow, 0.15F * slow).translate(0, -5, 0);
+        Matrix4f chestTurn = turn(30 + 0.8F * slow, 2.0F * sway, 1.5F * sway);
         chest.mul(chestTurn).translate(0, 5, 0);
         put(TORSO, chest, new Vector3f(0, 0, 0), chestTurn);
 
-        // Its head, hanging: comes after the rest, and tips over.
-        float nod = 27 + 6 * Math.abs(late) - 15 * both * (1 - 0.5F * up) - 21 * up, tip = 13 - 9 * up + 17 * late + 5 * pull + 3 * sway;
-        put(HEAD, chest, new Vector3f(0, -0.5F, 0.2F), turn(nod, 7 - 6 * up + 7 * late + 3 * slow, tip));
+        // Its head, hanging, tipped over; or turned to who is there.
+        Vector3f neck = new Vector3f(0, -0.5F, 0.2F);
+        float nod = 52 + 1.2F * slow, round = 9 + 2 * late, tip = 15 + 2.5F * late;
+        if (to != null && roused > 0) {
+            Vector3f way = new Vector3f(to).sub(chest.transformPosition(neck, new Vector3f()).add(0, 4, 0)).normalize();
+            float over = (float) Math.toDegrees(Math.asin(-way.y)), aside = (float) Math.toDegrees(Math.atan2(way.x, way.z));
+            nod += (Math.max(-8, Math.min(70, over)) - nod) * roused;
+            round += (Math.max(-55, Math.min(55, aside)) - round) * roused;
+            tip += (5 + 1.5F * late - tip) * roused;
+        }
+        put(HEAD, chest, neck, turn(nod, round, tip));
 
-        // Its arms: up and out; bent a little at the elbow until they are pulled straight.
-        arm(chest, -1, right, RIGHT_ARM, RIGHT_FOREARM, sway, swing);
-        arm(chest, 1, left, LEFT_ARM, LEFT_FOREARM, sway, swing);
+        // Its arms: up and out, drawn straight.
+        arm(chest, -1, right, RIGHT_ARM, RIGHT_FOREARM, sway);
+        arm(chest, 1, left, LEFT_ARM, LEFT_FOREARM, sway);
 
-        // Its legs, held apart by the ankles: heavy, swinging the last.
-        float kick = both * (1 - both) * 4;
-        put(RIGHT_THIGH, chest, new Vector3f(-2, -12, 0), turn(-13 - 9 * kick, 14, -21 + 2.5F * sway + 6 * swing + 4 * pull));
-        put(RIGHT_SHIN, at[RIGHT_THIGH], new Vector3f(0, -6, 0), turn(17 + 14 * kick + 2 * slow, 10, -11 + 2 * sway + 12 * late + 5 * pull));
-        put(LEFT_THIGH, chest, new Vector3f(2, -12, 0), turn(-8 - 5 * kick, -12, 24 + 2 * sway + 6 * swing + 4 * pull));
-        put(LEFT_SHIN, at[LEFT_THIGH], new Vector3f(0, -6, 0), turn(24 + 8 * kick - 2 * slow, -8, 15 + 2 * sway + 12 * late + 5 * pull));
+        // Its legs, held apart by the ankles: heavy.
+        put(RIGHT_THIGH, chest, new Vector3f(-2, -12, 0), turn(-13, 14, -21 + 1.2F * late));
+        put(RIGHT_SHIN, at[RIGHT_THIGH], new Vector3f(0, -6, 0), turn(18 + 1.2F * slow, 10, -11 + 2.4F * late));
+        put(LEFT_THIGH, chest, new Vector3f(2, -12, 0), turn(-8, -12, 24 + 1.2F * late));
+        put(LEFT_SHIN, at[LEFT_THIGH], new Vector3f(0, -6, 0), turn(24 - 1.2F * slow, -8, 15 + 2.4F * late));
     }
 
-    private void arm(Matrix4f chest, int side, float pulled, int upper, int lower, float sway, float swing) {
-        float out = 90 + (side < 0 ? 9 : 13) * (1 - pulled) + 21 * pulled + side * (0.8F * sway + 1.2F * swing);
-        float fore = 90 + (side < 0 ? 37 : 29) * (1 - pulled) + 23 * pulled + side * 0.8F * sway;
+    /** How it sways (-1 to 1, its left over 0): some ten seconds there and back, never quite the same. */
+    private static float sway(double t) {
+        return 0.65F * sin(t * 0.61) + 0.35F * sin(t * 0.37 + 1.3);
+    }
+
+    private void arm(Matrix4f chest, int side, float pulled, int upper, int lower, float sway) {
+        float out = 90 + (side < 0 ? 9 : 13) * (1 - pulled) + 21 * pulled + side * 0.5F * sway;
+        float fore = 90 + (side < 0 ? 37 : 29) * (1 - pulled) + 23 * pulled + side * 0.5F * sway;
         // (Pulled, it comes a little out of its shoulder.)
         Vector3f shoulder = new Vector3f(side * (5.15F + 0.45F * pulled), -2, 0);
         put(upper, chest, shoulder, turn(0, side * (7 - 5 * pulled), side * out));
@@ -106,66 +121,6 @@ final class HungPose {
     /** A way of that piece's, as it is turned now. */
     Vector3f way(int piece, float x, float y, float z) {
         return turned[piece].transformDirection(x, y, z, new Vector3f());
-    }
-
-    // ---------------------------------------------------------------- the tugs
-
-    private static int what(long turn) {
-        return TUGS[(int) Math.floorMod(turn, (long) TUGS.length)];
-    }
-
-    /** When that turn's tug begins (s): not quite to time. */
-    private static double begins(long turn) {
-        return (turn + 0.16 * HungBody.hash((int) turn, 1)) * TURN;
-    }
-
-    private static float hard(long turn) {
-        return what(turn) == 3 ? 1 : 0.72F + 0.2F * HungBody.hash((int) turn, 2);
-    }
-
-    /** How hard that hand (1: at its right arm, 2: its left) pulls: at once, held trembling, given way slowly. */
-    static float tug(double t, int hand) {
-        float most = 0;
-        for (long turn = (long) Math.floor(t / TURN) - 1; turn <= Math.floor(t / TURN); turn++) {
-            double since = t - begins(turn);
-            if ((what(turn) & hand) == 0 || since <= 0 || since >= GIVES) {
-                continue;
-            }
-            float now = since < PULLED ? sin(since / PULLED * Math.PI / 2) : since < HOLDS ? 1 - 0.07F * Math.abs(sin(since * 43))
-                    : 1 - smooth((float) ((since - HOLDS) / (GIVES - HOLDS)));
-            most = Math.max(most, now * hard(turn));
-        }
-        return most;
-    }
-
-    /** What the tugs leave it swinging, so many times a second, dying away: towards its left (over 0) or its right. */
-    private static float swing(double t, double after, double often, double dies) {
-        float sum = 0;
-        long now = (long) Math.floor(t / TURN);
-        for (long turn = now - 4; turn <= now; turn++) {
-            int what = what(turn);
-            float way = what == 1 ? -1 : what == 2 ? 1 : 0;
-            double since = t - after - begins(turn);
-            if (way != 0 && since > 0) {
-                sum += (float) (way * hard(turn) * Math.exp(-dies * since) * Math.sin(2 * Math.PI * often * since));
-                // (Let go again: back the other way.)
-                double let = since - HOLDS;
-                if (let > 0) {
-                    sum -= (float) (0.55 * way * hard(turn) * Math.exp(-dies * let) * Math.sin(2 * Math.PI * often * let));
-                }
-            }
-        }
-        return sum;
-    }
-
-    /** Whether a tug begins between those moments: how hard (0: none). For what is heard of them. */
-    static float begun(double from, double to) {
-        for (long turn = (long) Math.floor(from / TURN) - 1; turn <= Math.floor(to / TURN); turn++) {
-            if (what(turn) != 0 && begins(turn) > from && begins(turn) <= to) {
-                return hard(turn);
-            }
-        }
-        return 0;
     }
 
     static float sin(double a) {

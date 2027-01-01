@@ -13,7 +13,7 @@ import java.util.function.Consumer;
 
 /**
  * Server -> client: what this client's player has of what comes after STRANGER (stairs/HandStairs): it beaten, and the KEY
- * at the hall's far end; and whether they are {@code up} the staircase now (the white, and NEIGHBOR'S ROOM). The client
+ * at the hall's far end; and whether they are {@code up} the staircase now (the white, and "Mari?" in it). The client
  * registers itself in {@link #clientHandler}.
  */
 @EventBusSubscriber(modid = OmoriMod.MOD_ID)

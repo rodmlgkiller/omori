@@ -260,6 +260,6 @@ public final class ChurchStranger {
 
     /** The client says its beat is over (or closed). Whether it was this one's. */
     static boolean finished(ServerPlayer player, String beat) {
-        return beat.equals(BEAT);
+        return beat.equals(BEAT) || StrangerHung.finished(beat);
     }
 }

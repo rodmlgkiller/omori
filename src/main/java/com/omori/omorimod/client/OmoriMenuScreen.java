@@ -981,9 +981,13 @@ public class OmoriMenuScreen extends Screen {
             PocketItem item = items.get(pocketIndex);
             int wide = item == PocketItem.HALL_KEY ? 430 : 590;
             drawText(graphics, text(said(item, item.displayName(), 1)), 22, 357, WHITE, 1.25F);
-            drawFitted(graphics, text(said(item, item.description(), 0.3F)), 22, 387, wide, WHITE, false);
+            // (The KEY's: one sentence on the two lines, the user's.)
+            String whole = item.description().getString();
+            int cut = item == PocketItem.HALL_KEY ? whole.indexOf(", ") + 1 : 0;
+            drawFitted(graphics, text(said(item, cut > 0 ? Component.literal(whole.substring(0, cut)) : item.description(), 0.15F)), 22, 387, wide, WHITE, false);
             // (HECTOR's: what he does for OMORI, once he is used.)
-            drawFitted(graphics, text(hector ? Component.translatable(KEY + "hector.hint") : said(item, item.effect(), 0.3F)), 22, 410, wide, WHITE, false);
+            drawFitted(graphics, text(hector ? Component.translatable(KEY + "hector.hint") : said(item, cut > 0 ? Component.literal(whole.substring(cut + 1)) : item.effect(), 0.15F)),
+                    22, 410, wide, WHITE, false);
             // (TV GIRL's REMOTE EXECUTOR's: whether it is equipped, in the last hotbar slot.)
             if (item == PocketItem.REMOTE_EXECUTOR) {
                 drawFitted(graphics, text(Component.translatable(KEY + (RemoteExecutor.data(player()).equipped() ? "executor.equipped" : "executor.equip"))),

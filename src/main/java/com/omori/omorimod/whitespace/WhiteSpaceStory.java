@@ -125,7 +125,7 @@ public final class WhiteSpaceStory {
         PacketDistributor.sendToPlayer(player, new ScenePayload(scene, !withoutKnife(player), skippable(player, scene)));
     }
 
-    /** A scene with its own "can open" (NEIGHBOR'S ROOM's door: not while its keyhole is locked). */
+    /** A scene with its own "can open" (NEIGHBOR'S ROOM's door: whether its keyhole can be looked into this time). */
     public static void play(ServerPlayer player, Scene scene, boolean canOpen) {
         IN_SCENE.put(player.getUUID(), scene);
         PacketDistributor.sendToPlayer(player, new ScenePayload(scene, canOpen, skippable(player, scene)));
@@ -172,6 +172,12 @@ public final class WhiteSpaceStory {
             com.omori.omorimod.blackspace.BlackSpace.comeIn(player);
             return;
         }
+        if (action == SceneActionPayload.Action.BLACK_DOOR_SKIP) {
+            if (endScene(player, Scene.BLACK_DOOR)) {
+                com.omori.omorimod.blackspace.BlackSpace.skipDoor(player);
+            }
+            return;
+        }
         if (action == SceneActionPayload.Action.FACE_STRANGER) {
             com.omori.omorimod.blackspace.BlackSpace.faceStranger(player);
             return;
@@ -201,8 +207,20 @@ public final class WhiteSpaceStory {
             com.omori.omorimod.headspace.ChurchStranger.toStage(player);
             return;
         }
+        if (action == SceneActionPayload.Action.STRANGER_TALK) {
+            com.omori.omorimod.headspace.StrangerHung.talk(player);
+            return;
+        }
+        if (action == SceneActionPayload.Action.STRANGER_KEY) {
+            com.omori.omorimod.headspace.StrangerHung.fallen(player);
+            return;
+        }
         if (action == SceneActionPayload.Action.PICNIC_EAT) {
             com.omori.omorimod.headspace.Headspace.picnicEaten(player);
+            return;
+        }
+        if (action == SceneActionPayload.Action.BY_YOUR_SIDE_EAT) {
+            com.omori.omorimod.headspace.ByYourSide.eaten(player);
             return;
         }
         if (action == SceneActionPayload.Action.TOAST || action == SceneActionPayload.Action.BACK_TO_WHITE_SPACE
@@ -249,10 +267,11 @@ public final class WhiteSpaceStory {
 
     /**
      * The WHITE DOOR's scene can be skipped once this player has gone out by it (the user, 2026-12-26). A world from before
-     * that was noted: anything only met beyond the door says it has (its keyhole, a KEY, STRANGER).
+     * that was noted: anything only met beyond the door says it has (its keyhole, a KEY, STRANGER). BLACK SPACE's doors:
+     * whenever they play one (BlackSpace.enter).
      */
     private static boolean skippable(ServerPlayer player, Scene scene) {
-        return scene == Scene.WHITE_DOOR && (progress(player).leftByDoor() || player.getData(ModAttachments.KEYHOLE_SEEN)
+        return scene == Scene.BLACK_DOOR || scene == Scene.WHITE_DOOR && (progress(player).leftByDoor() || player.getData(ModAttachments.KEYHOLE_SEEN)
                 || !com.omori.omorimod.hangman.Hangman.get(player).letters().isEmpty()
                 || com.omori.omorimod.headspace.Stranger.state(player) != com.omori.omorimod.headspace.Stranger.UNMET);
     }
@@ -340,6 +359,7 @@ public final class WhiteSpaceStory {
     public static void reset(ServerPlayer player) {
         player.setData(ModAttachments.WHITE_SPACE_PROGRESS, WhiteSpaceProgress.NEW);
         player.setData(ModAttachments.KEYHOLE_SEEN, false);
+        NeighborsStory.unlock(player);
         AFTER_MEWO.remove(player.getUUID());
         IN_SCENE.remove(player.getUUID());
     }

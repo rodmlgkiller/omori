@@ -37,21 +37,32 @@ public class KeyRenderer extends EntityRenderer<KeyEntity> {
 
     @Override
     public void render(KeyEntity key, float yaw, float partialTick, PoseStack pose, MultiBufferSource buffers, int light) {
-        if (!KeyEntity.clientSees.test(key)) {
+        // (STRANGER's, in its church: drawn with what hangs there, clear of the church's dark.)
+        if (!KeyEntity.clientSees.test(key) || com.omori.omorimod.client.stranger.HungTalk.draws(key)) {
             return;
         }
-        int[] uv = KeySprites.mapFrame(key.letter(), KeySprites.steppingFrame(Util.getMillis()));
+        // A KEY already picked up (only seen in creative): half transparent.
+        boolean owned = HangmanClient.owned(key);
+        draw(key.letter(), owned ? 0x80FFFFFF : 0xFFFFFFFF, light, Minecraft.getInstance().gameRenderer.getMainCamera().getPosition().subtract(key.getPosition(partialTick)), 0,
+                pose, buffers.getBuffer(owned ? RenderType.entityTranslucent(KeySprites.MAP) : RenderType.entityCutoutNoCull(KeySprites.MAP)));
+    }
+
+    /** One with a light of its own (client/stranger/HungTalk), its foot at the pose: turned over by {@code turn} (radians) about its middle. */
+    public static void bright(char letter, boolean owned, Vec3 toCamera, float turn, PoseStack pose, MultiBufferSource buffers) {
+        draw(letter, owned ? 0x80FFFFFF : 0xFFFFFFFF, net.minecraft.client.renderer.LightTexture.FULL_BRIGHT, toCamera, turn, pose,
+                buffers.getBuffer(owned ? BrightTypes.fading(KeySprites.MAP) : BrightTypes.bright(KeySprites.MAP)));
+    }
+
+    private static void draw(char letter, int color, int light, Vec3 toCamera, float turn, PoseStack pose, VertexConsumer consumer) {
+        int[] uv = KeySprites.mapFrame(letter, KeySprites.steppingFrame(Util.getMillis()));
         float u0 = uv[0] / (float) KeySprites.MAP_W, u1 = (uv[0] + KeySprites.SIZE) / (float) KeySprites.MAP_W;
         float v0 = uv[1] / (float) KeySprites.MAP_H, v1 = (uv[1] + KeySprites.SIZE) / (float) KeySprites.MAP_H;
         pose.pushPose();
-        Vec3 toCamera = Minecraft.getInstance().gameRenderer.getMainCamera().getPosition().subtract(key.getPosition(partialTick));
         pose.mulPose(Axis.YP.rotation((float) Mth.atan2(toCamera.x, toCamera.z)));
+        if (turn != 0) {
+            pose.rotateAround(Axis.ZP.rotation(turn), 0, SIZE / 2, 0);
+        }
         Matrix4f matrix = pose.last().pose();
-        // A KEY already picked up (only seen in creative): half transparent.
-        boolean owned = HangmanClient.owned(key);
-        int color = owned ? 0x80FFFFFF : 0xFFFFFFFF;
-        VertexConsumer consumer = buffers.getBuffer(owned ? RenderType.entityTranslucent(KeySprites.MAP)
-                : RenderType.entityCutoutNoCull(KeySprites.MAP));
         float half = SIZE / 2, front = DEPTH / 2, back = -DEPTH / 2;
         // Its picture in front and behind, a pixel apart.
         vertex(consumer, pose, matrix, -half, SIZE, front, u0, v0, light, color);

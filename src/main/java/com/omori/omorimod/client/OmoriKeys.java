@@ -75,7 +75,9 @@ public final class OmoriKeys {
     @SubscribeEvent
     public static void onRenderLayer(RenderGuiLayerEvent.Pre event) {
         if (hidesHud() && !keptPortrait(event.getName()) && !event.getName().equals(BlackSpaceClient.FLASH_LAYER)
-                && !event.getName().equals(HeadspaceClient.FEAR_LAYER) && !event.getName().equals(WorldFearClient.LAYER)) {
+                && !event.getName().equals(HeadspaceClient.FEAR_LAYER) && !event.getName().equals(WorldFearClient.LAYER)
+                // (A door's photo goes of itself as the door is used.)
+                && !event.getName().equals(DoorPhotos.LAYER)) {
             event.setCanceled(true);
         }
     }

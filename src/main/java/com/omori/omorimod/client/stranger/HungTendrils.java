@@ -22,7 +22,9 @@ import static com.omori.omorimod.client.stranger.HungBody.TORSO;
  * estara como estaba en la pelea, y enrolla sus tentaculos en los pilares como en el juego original"): the rest of it is
  * round its hips as in the fight ({@link BasilSomethingRound#body}); of its tendrils, those to its sides go out to the two
  * great columns and wind round them, as OMORI draws them ending on both; the others hold STRANGER: right through its belly,
- * round its arms and its legs. Square sticks of its own colours, tapering and forking as in the fight.
+ * round its arms and its legs. Square sticks of its own colours, tapering and forking as in the fight; each comes out of
+ * one of its lumps or knots, well inside it (the user, 2027-01-01: "hay un tentaculo que no esta conectado del todo al
+ * modelo de something": those under it, at its shoulders and its legs began short of it, open).
  * <p>
  * In STRANGER's pixels about its neck where it hangs at rest ({@link HungPose}), its own roots in its drawing's.
  */
@@ -37,32 +39,39 @@ final class HungTendrils {
 
     /** What is lit of the top of one of them. */
     private static final int SHEEN = 0x24242D;
-    /** How much of it is left at its tip, as in the fight; how thick those to the columns are beside the fight's (they go on much farther). */
-    private static final float TIP = 0.22F, FAR = 0.72F * BasilSomethingRound.SCALE;
+    /** How much of it is left at its tip, and how thick those to the columns are: as in the fight. */
+    private static final float TIP = 0.22F, FAR = BasilSomethingRound.SCALE;
 
     /**
      * Those to the columns: which (-1 its right, the viewer's left; 1 its left), the root and the way it leaves by (its
      * drawing's pixels, as BasilSomethingRound.WAYS), how high over its hips it comes to the column (blocks), how many
      * times round, how much it climbs each time (blocks; under 0: down), before it first (1) or behind (-1), how thick
-     * (its drawing's), how it hangs on its way (STRANGER's pixels).
+     * (its drawing's), how it hangs on its way (sixteenths of a block).
      */
     private static final float[][] COLUMNS = {
-            {-1, -14, 20, -30, -20, 32, -6, 6.35F, 1.8F, 0.46F, 1, 12, 3.5F},
-            {-1, -46, 10, -12, -24, 28, -12, 4.45F, 2.3F, 0.40F, -1, 13, -4},
+            {-1, -14, 19, -30, -20, 32, -6, 6.35F, 1.8F, 0.46F, 1, 12, 3.5F},
+            {-1, -43, 11, -12, -26, 28, -12, 4.45F, 2.3F, 0.40F, -1, 13, -4},
             {-1, -50, 4, -4, -34, 18, -4, 2.45F, 1.8F, 0.42F, 1, 14, 4},
-            {-1, -52, 0, 4, -36, 2, 12, 0.35F, 2.4F, -0.38F, 1, 15, -5},
-            {-1, -50, -4, -8, -30, -18, -10, -1.85F, 1.7F, -0.44F, -1, 13, -3},
-            {-1, -46, -8, 2, -24, -26, 10, -4.35F, 2.2F, -0.46F, 1, 12, -7},
-            {1, 14, 22, -30, 18, 32, -8, 5.75F, 2.2F, 0.44F, -1, 12, 3},
-            {1, 42, 10, -12, 22, 28, -14, 3.85F, 1.8F, 0.42F, 1, 13, -4},
+            {-1, -50, 1, 0, -38, 1, 14, 0.35F, 2.4F, -0.38F, 1, 15, -5},
+            {-1, -50, -2, -6, -30, -20, -12, -1.85F, 1.7F, -0.44F, -1, 13, -3},
+            {-1, -48, -2, 0, -24, -30, 12, -4.35F, 2.2F, -0.46F, 1, 12, -7},
+            {1, 13, 19, -30, 18, 32, -8, 5.75F, 2.2F, 0.44F, -1, 12, 3},
+            {1, 49, 11, -13, 20, 28, -14, 3.85F, 1.8F, 0.42F, 1, 13, -4},
             {1, 46, 4, -4, 34, 16, -6, 1.75F, 2.4F, 0.36F, 1, 14, 5},
-            {1, 48, -2, 4, 36, -4, 12, -0.35F, 1.7F, -0.42F, -1, 15, -4},
-            {1, 46, -6, -8, 28, -16, -10, -2.55F, 2.3F, -0.40F, 1, 13, -5},
-            {1, 42, -10, 2, 20, -26, 12, -5.05F, 1.9F, -0.48F, 1, 12, -7}};
+            {1, 46, -1, 0, 38, -3, 14, -0.35F, 1.7F, -0.42F, -1, 15, -4},
+            {1, 45, -4, -7, 28, -18, -12, -2.55F, 2.3F, -0.40F, 1, 13, -5},
+            {1, 44, -4, 0, 20, -30, 14, -5.05F, 1.9F, -0.48F, 1, 12, -7}};
     /** Those that fork off one of those: which, how far along it is free, and where they come to the column, as those. */
     private static final float[][] FORKS = {
             {1, 0.52F, 5.45F, 1.2F, 0.42F, 1, 7, 2}, {3, 0.42F, -0.75F, 1.3F, -0.4F, -1, 8, -3}, {5, 0.55F, -5.35F, 1.1F, -0.44F, -1, 7, -3},
             {7, 0.45F, 4.85F, 1.3F, 0.42F, -1, 7, 2}, {8, 0.5F, 0.85F, 1.1F, -0.4F, 1, 7, -2}, {10, 0.48F, -3.6F, 1.3F, -0.42F, -1, 8, -3}};
+
+    /**
+     * The roots of those that hold STRANGER (its drawing's pixels): the one through its belly, those of its arms and its
+     * legs (its left ones; the others across from them), the one by its head, the one that hangs under it.
+     */
+    private static final Vector3f THROUGH = new Vector3f(-4, 4, -28), ARMS = new Vector3f(33, 9, -24), LEGS = new Vector3f(25, -17, -21),
+            CROWN = new Vector3f(6, 19, -30), UNDER = new Vector3f(0, -22, -17);
 
     /** How high in its body its hips are (client/StrangerWounds, the same): SOMETHING's middle. */
     static final float HIPS = -11.4F;
@@ -123,11 +132,10 @@ final class HungTendrils {
         for (int i = 0; i < COLUMNS.length; i++) {
             float[] c = COLUMNS[i];
             int side = (int) c[0];
+            float hangs = c[12] / 16 * 1.4F / place.unit;
             Vector3f root = own.transformPosition(c[1], c[2], c[3], new Vector3f());
             Vector3f leaves = own.transformPosition(c[1] + c[4], c[2] + c[5], c[3] + c[6], new Vector3f());
-            // (Slack on the side STRANGER is pulled to, taut on the other.)
-            float slack = 1 + 0.55F * side * (pose.left - pose.right);
-            all[i] = toColumn(place, side, root, leaves, c[7], c[8], c[9], (int) c[10], c[11] * FAR, c[12] * slack, t, i);
+            all[i] = toColumn(place, side, root, leaves, c[7], c[8], c[9], (int) c[10], c[11] * FAR, hangs, t, i);
             stick(out, to, all[i], c[11] * FAR, t, i);
         }
         for (int i = 0; i < FORKS.length; i++) {
@@ -139,7 +147,7 @@ final class HungTendrils {
             Vector3f way = new Vector3f(next).sub(root).normalize(9);
             way.y += f[2] > COLUMNS[(int) f[0]][7] ? 5 : -5;
             Vector3f leaves = new Vector3f(root).add(way);
-            Tendril fork = toColumn(place, (int) COLUMNS[(int) f[0]][0], root, leaves, f[2], f[3], f[4], (int) f[5], f[6] * FAR, f[7], t, 30 + i);
+            Tendril fork = toColumn(place, (int) COLUMNS[(int) f[0]][0], root, leaves, f[2], f[3], f[4], (int) f[5], f[6] * FAR, f[7] / 16 * 1.4F / place.unit, t, 30 + i);
             stick(out, to, fork, f[6] * FAR, t, 30 + i);
         }
         onStranger(out, to, own, pose, t);
@@ -188,14 +196,14 @@ final class HungTendrils {
     /** What holds STRANGER itself. */
     private static void onStranger(VertexConsumer out, Matrix4f to, Matrix4f own, HungPose pose, double t) {
         // Right through its belly, from behind, and round its side.
-        Tendril through = new Tendril().through(4, bend(own.transformPosition(-4, 6, -30, new Vector3f()), 0), on(pose, TORSO, -1.3F, -7.0F, -4.4F, 0.2F), on(pose, TORSO, -0.9F, -6.9F, 0, 0),
+        Tendril through = new Tendril().through(4, bend(own.transformPosition(THROUGH, new Vector3f()), 0), on(pose, TORSO, -1.3F, -7.0F, -4.4F, 0.2F), on(pose, TORSO, -0.9F, -6.9F, 0, 0),
                 on(pose, TORSO, -0.7F, -6.7F, 3.4F, 0), on(pose, TORSO, 0.4F, -6.5F, 5.6F, 0.2F), on(pose, TORSO, 2.4F, -7.6F, 5.2F, 0.3F), on(pose, TORSO, 4.6F, -8.6F, 3.4F, 0),
                 on(pose, TORSO, 5.4F, -8.9F, 0.2F, 0), on(pose, TORSO, 5.0F, -8.6F, -2.8F, 0));
         stick(out, to, through, 2.6F, t, 61);
         // Round its arms, by its shoulders.
         for (int side = -1; side <= 1; side += 2) {
             int arm = side < 0 ? RIGHT_ARM : LEFT_ARM;
-            Tendril hold = new Tendril().through(4, bend(own.transformPosition(side * 34, 18, -20, new Vector3f()), 0), on(pose, TORSO, side * 8.2F, -6.5F, -4.6F, 0.5F),
+            Tendril hold = new Tendril().through(4, bend(own.transformPosition(side * ARMS.x, ARMS.y, ARMS.z, new Vector3f()), 0), on(pose, TORSO, side * 8.2F, -6.5F, -4.6F, 0.5F),
                     onLimb(pose, arm, 0.6F, side * 200, 0.5F));
             limb(hold, pose, arm, 0.6F, -3.2F, side * 200, side * -1.35F, 1.5F, 2);
             Vector3f end = hold.end();
@@ -205,7 +213,7 @@ final class HungTendrils {
         // Round its legs, from its mouth down.
         for (int side = -1; side <= 1; side += 2) {
             int thigh = side < 0 ? RIGHT_THIGH : LEFT_THIGH, shin = side < 0 ? RIGHT_SHIN : LEFT_SHIN;
-            Tendril hold = new Tendril().through(4, bend(own.transformPosition(side * 30, -20, -14, new Vector3f()), 0), onLimb(pose, thigh, -4.4F, side * 100, 1.6F), onLimb(pose, shin, -0.6F, side * 60, 0.6F));
+            Tendril hold = new Tendril().through(4, bend(own.transformPosition(side * LEGS.x, LEGS.y, LEGS.z, new Vector3f()), 0), onLimb(pose, thigh, -4.4F, side * 100, 1.6F), onLimb(pose, shin, -0.6F, side * 60, 0.6F));
             limb(hold, pose, shin, -0.6F, -4.6F, side * 60, side * -1.8F, 2, 2);
             Vector3f end = hold.end();
             hold.through(4, bend(end, 0), new float[]{end.x + side * 2.6F, end.y - 2.4F, end.z + 1.0F, 0.8F}, new float[]{end.x + side * 2.2F, end.y - 6.4F, end.z + 1.6F, 1.8F},
@@ -214,14 +222,32 @@ final class HungTendrils {
         }
         // One by its head, one under it: loose.
         Vector3f crown = pose.point(HEAD, 3.6F, 7.4F, -5.4F);
-        Tendril by = new Tendril().through(5, bend(own.transformPosition(6, 24, -34, new Vector3f()), 0), on(pose, TORSO, 4.4F, 3.0F, -7.0F, 0.6F), new float[]{crown.x + 1.6F, crown.y + 0.4F, crown.z, 0.8F},
+        Tendril by = new Tendril().through(5, bend(own.transformPosition(CROWN, new Vector3f()), 0), on(pose, TORSO, 4.4F, 3.0F, -7.0F, 0.6F), new float[]{crown.x + 1.6F, crown.y + 0.4F, crown.z, 0.8F},
                 new float[]{crown.x + 3.4F + 1.2F * HungPose.sin(t * 0.8), crown.y + 5.2F, crown.z + 2.4F, 1.2F},
                 new float[]{crown.x - 1.0F + 2.0F * HungPose.sin(t * 0.8 + 0.7), crown.y + 7.6F + HungPose.sin(t * 0.55), crown.z + 5.6F, 1.8F});
         stick(out, to, by, 2.4F, t, 70);
-        Vector3f under = own.transformPosition(4, -26, 6, new Vector3f());
+        Vector3f under = own.transformPosition(UNDER, new Vector3f());
         Tendril loose = new Tendril().through(5, bend(under, 0), new float[]{under.x - 1.5F, under.y - 6, under.z + 1.5F, 1.2F}, new float[]{under.x + 1.6F, under.y - 12, under.z + 0.6F, 2.2F},
                 new float[]{under.x - 0.6F + 1.5F * HungPose.sin(t * 0.7), under.y - 17, under.z + 2.2F, 3});
         stick(out, to, loose, 2.1F, t, 71);
+    }
+
+    /** For tests: how deep in SOMETHING's body the root of each of its tendrils is (its drawing's pixels; under 0: out of it). */
+    static float[] rootsForTests() {
+        List<Vector3f> roots = new ArrayList<>();
+        for (float[] c : COLUMNS) {
+            roots.add(new Vector3f(c[1], c[2], c[3]));
+        }
+        for (int side = -1; side <= 1; side += 2) {
+            roots.add(new Vector3f(side * ARMS.x, ARMS.y, ARMS.z));
+            roots.add(new Vector3f(side * LEGS.x, LEGS.y, LEGS.z));
+        }
+        roots.addAll(List.of(THROUGH, CROWN, UNDER));
+        float[] deep = new float[roots.size()];
+        for (int i = 0; i < deep.length; i++) {
+            deep[i] = BasilSomethingRound.within(roots.get(i).x, roots.get(i).y, roots.get(i).z);
+        }
+        return deep;
     }
 
     private static float[] on(HungPose pose, int piece, float x, float y, float z, float loose) {
@@ -299,6 +325,10 @@ final class HungTendrils {
             }
             if (i == n - 1) {
                 quad(out, to, sheen(BasilSomethingRound.LIMB_TIP, way), now[0], now[1], now[2], now[3]);
+            }
+            if (ring == null) {
+                // (Shut at its root too: never seen into.)
+                quad(out, to, sheen(BasilSomethingRound.LIMB_DARK, new Vector3f(way).negate()), now[3], now[2], now[1], now[0]);
             }
             ring = now;
         }

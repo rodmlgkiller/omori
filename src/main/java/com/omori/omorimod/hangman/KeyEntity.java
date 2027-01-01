@@ -115,9 +115,9 @@ public class KeyEntity extends Entity {
         return InteractionResult.sidedSuccess(level().isClientSide());
     }
 
-    /** Whether that player could pick this KEY up (an OMORI that hasn't got it). */
+    /** Whether that player could pick this KEY up (an OMORI that hasn't got it; STRANGER's: whom it let it fall for). */
     public boolean takeableBy(Player player) {
-        return JuiceUtil.isOmori(player) && !Hangman.get(player).has(letter());
+        return JuiceUtil.isOmori(player) && !Hangman.get(player).has(letter()) && !com.omori.omorimod.headspace.StrangerHung.anothers(player, this);
     }
 
     /**

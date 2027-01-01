@@ -2,7 +2,6 @@ package com.omori.omorimod.client;
 
 import com.omori.omorimod.OmoriMod;
 import com.omori.omorimod.network.SceneActionPayload;
-import com.omori.omorimod.sound.ModSounds;
 import com.omori.omorimod.whitespace.Scene;
 import net.minecraft.client.Minecraft;
 import net.minecraft.network.chat.Component;
@@ -148,10 +147,7 @@ public final class MariScenes extends SceneScreen {
         List<Component> choices = List.of(Component.translatable(KEY + "yes"), Component.translatable(KEY + "no"));
         then(message(Component.translatable("headspace." + OmoriMod.MOD_ID + ".picnic"), choices, 1, choice -> {
             if (choice == 0) {
-                now(tint(1, 30), sound(ModSounds.ITEM_MUNCH, 1), wait(20), sound(ModSounds.ITEM_MUNCH, 1), wait(20),
-                        sound(ModSounds.ITEM_MUNCH, 1), wait(60), sound(ModSounds.PICNIC, 1), wait(100),
-                        sound(ModSounds.HEAL_HEART, 1), wait(20), sound(ModSounds.HEAL_JUICE, 1),
-                        send(SceneActionPayload.Action.PICNIC_EAT), tint(0, 30));
+                now(join(join(new Step[]{tint(1, 30)}, eating()), send(SceneActionPayload.Action.PICNIC_EAT), tint(0, 30)));
             }
         }));
     }

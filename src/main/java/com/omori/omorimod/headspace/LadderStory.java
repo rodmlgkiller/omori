@@ -417,6 +417,20 @@ public final class LadderStory {
         placeTv(level);
     }
 
+    /** "Mari?" sat there by that OMORI, sat at its own place ({@link #omoriSeat}), each turned to the other, till {@link #upFrom} (headspace/ByYourSide). */
+    static void sitWith(ServerPlayer player, MariEntity mari) {
+        Vec3 at = MariStory.picnic();
+        sitMari(player.serverLevel(), mari, at, yawTo(at, omoriSeat()));
+        seatedBy = player.getUUID();
+    }
+
+    /** That OMORI sits by her there no more: she gets up (if it was by it she sat). */
+    static void upFrom(ServerPlayer player) {
+        if (player.getUUID().equals(seatedBy)) {
+            standMari(player.server);
+        }
+    }
+
     /** "Mari?" sat at the picnic (on a seat of her own there, as at her picnics), turned to OMORI. */
     private static void sitMari(ServerLevel level, MariEntity mari, Vec3 at, float yaw) {
         standMari(level.getServer());

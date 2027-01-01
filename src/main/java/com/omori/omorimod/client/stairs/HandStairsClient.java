@@ -8,6 +8,7 @@ import com.omori.omorimod.client.BrightTypes;
 import com.omori.omorimod.client.FollowUpMotion;
 import com.omori.omorimod.client.glitch.GlitchedKey;
 import com.omori.omorimod.headspace.Headspace;
+import com.omori.omorimod.mixin.client.CameraAccessor;
 import com.omori.omorimod.network.HandStairsPayload;
 import com.omori.omorimod.sound.ModSounds;
 import com.omori.omorimod.stairs.HandStairs;
@@ -33,15 +34,20 @@ import net.neoforged.neoforge.client.event.ClientTickEvent;
 import net.neoforged.neoforge.client.event.RegisterGuiLayersEvent;
 import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
 import net.neoforged.neoforge.client.event.SelectMusicEvent;
+import net.neoforged.neoforge.client.event.ViewportEvent;
 import org.joml.Matrix4f;
 
 import javax.annotation.Nullable;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.List;
 
 /**
  * What comes after STRANGER (stairs/HandStairs) as this client sees and hears it: the KEY at the hall's far end, broken by
  * glitches (client/glitch/GlitchedKey) till it is had; then a light over the hall's end, as over the stairs OMORI goes up
  * out of the CHURCH OF SOMETHING, and the RED HANDS making a staircase up to it (client/stairs/StairHands); past it one of
- * BLACK SPACE's layers after another (client/stairs/StairLayer), white between them; and at its top white, and NEIGHBOR'S ROOM.
+ * BLACK SPACE's layers after another (client/stairs/StairLayer), white between them; and at its top white, and "Mari?" in
+ * that white (client/ByYourSideScenes).
  */
 @EventBusSubscriber(modid = OmoriMod.MOD_ID, value = Dist.CLIENT)
 public final class HandStairsClient {
@@ -56,15 +62,18 @@ public final class HandStairsClient {
 
     /** The white between two layers (ms): OMORI's 45 frames coming, 30 held, 60 going; out of the hall's dark, 120 going. */
     private static final int WHITE_IN = 750, WHITE_HELD = 500, WHITE_OUT = 1000, FIRST_OUT = 2000;
-    /** At its top: 100 frames coming; NEIGHBOR'S ROOM there, 80 held and 120 going. Never longer than so, wherever that room is. */
+    /**
+     * At its top: 100 frames coming; come to where it leads, 80 held (under "Mari?"'s own white by then: client/ByYourSideScenes)
+     * and 120 going. Never longer than so, wherever that is.
+     */
     private static final int TOP_IN = 1667, TOP_HELD = 1333, TOP_OUT = 2000, TOP_GIVES_UP = 15000;
     /** Back down into the layer below: only once this many steps under this one's first. */
     private static final int BACK = 3;
     /** The light over the first stretch: whiter and whiter over its last so many steps, till there is nothing else. */
     private static final int DAZZLES = 11;
 
-    /** The KEY had: it goes to pieces (ms); then, whatever is said of it over, a moment, and the hands begin: so many at first, so many a second. */
-    private static final int BURST = 950, THEN = 700, WAVE = 15;
+    /** The KEY had: it goes to pieces (ms); then, whatever is said of it over, a moment, and the hands begin: so many at first (whole treads), so many a second. */
+    private static final int BURST = 950, THEN = 700, WAVE = 16;
     private static final float WAVE_PACE = 6.5F;
     /** The hands begin for whoever comes back with the KEY this near (blocks). */
     private static final double COMES_NEAR = 34;
@@ -81,13 +90,19 @@ public final class HandStairsClient {
     private static long shownSince;
     private static long whiteSince = -1;
     private static int whiteIn, whiteOut;
-    /** Up it: since when (-1: not), and since when NEIGHBOR'S ROOM is there. */
-    private static long upSince = -1, roomSince = -1;
+    /** Up it: since when (-1: not), and since when they are where it leads. */
+    private static long upSince = -1, thereSince = -1;
     /** Where this client's player is on it: the step (-1: not on it), and exactly how far along. */
     private static int step = -1;
     private static double along;
     private static long lastFrame;
     private static int lastMood = -1;
+    /**
+     * From one tread onto the next one goes up its whole block in a tick: their eyes follow over this many, as one's do on
+     * stairs, and not as in a lift that jerks. Since which of their ticks, and how high each.
+     */
+    private static final float EYES_RISE = 4;
+    private static final List<double[]> RISES = new ArrayList<>();
 
     static {
         HandStairsPayload.clientHandler = payload -> {
@@ -103,7 +118,7 @@ public final class HandStairsClient {
             known = true;
             if (payload.up()) {
                 upSince = Util.getMillis();
-                roomSince = -1;
+                thereSince = -1;
             }
         };
     }
@@ -150,16 +165,20 @@ public final class HandStairsClient {
             light = Math.min(1, light + seconds / 2.5F);
         }
         int[] steps = others(mc, partial);
-        StairHands.move(seconds, i -> beganAt >= 0 && step < WAVE && i < wave || near(step, i) || java.util.Arrays.stream(steps).anyMatch(s -> near(s, i)),
-                i -> i == step && me.onGround() || java.util.Arrays.stream(steps).anyMatch(s -> s == i));
+        StairHands.move(seconds, i -> beganAt >= 0 && step < WAVE && i < wave || near(step, i) || Arrays.stream(steps).anyMatch(s -> near(s, i)),
+                i -> step >= 0 && me.onGround() && sameTread(step, i) || Arrays.stream(steps).anyMatch(s -> sameTread(s, i)));
         if (was < 0 && step >= 0) {
             beganAt = beganAt < 0 ? now : beganAt;
         }
     }
 
-    /** Whether the hand of step {@code i} is there for someone on step {@code at}: those of a pair together. */
+    private static boolean sameTread(int a, int b) {
+        return a / HandStairs.TREAD == b / HandStairs.TREAD;
+    }
+
+    /** Whether the hand of step {@code i} is there for someone on step {@code at}: those of a tread together. */
     private static boolean near(int at, int i) {
-        return at >= 0 && i >= at - StairHands.BEHIND && i <= (at + StairHands.AHEAD | 1);
+        return at >= 0 && i / HandStairs.TREAD >= (at - StairHands.BEHIND) / HandStairs.TREAD && i / HandStairs.TREAD <= (at + StairHands.AHEAD) / HandStairs.TREAD;
     }
 
     /** The steps the others are on, whom this client sees. */
@@ -202,6 +221,7 @@ public final class HandStairsClient {
         whiteSince = hadAt = beganAt = -1;
         wave = light = 0;
         lastMood = -1;
+        RISES.clear();
     }
 
     /** Whether this client's player is up in one of BLACK SPACE's layers: nothing of the hall is there to be seen. */
@@ -209,12 +229,12 @@ public final class HandStairsClient {
         return shown >= 1;
     }
 
-    /** Whether they are being taken to NEIGHBOR'S ROOM: the place loads in white. */
+    /** Whether they are being taken to where it leads: the place loads in white. */
     public static boolean arriving() {
-        return upSince >= 0 && Util.getMillis() - upSince < TOP_GIVES_UP && roomSince < 0;
+        return upSince >= 0 && Util.getMillis() - upSince < TOP_GIVES_UP && thereSince < 0;
     }
 
-    /** Whether they are not up there any more: in NEIGHBOR'S ROOM, or wherever else they have been taken meanwhile. */
+    /** Whether they are not up there any more: where it leads, or wherever else they have been taken meanwhile. */
     private static boolean elsewhere(LocalPlayer me) {
         int map = BlackSpace.inSequences(me.level()) ? Headspace.mapAt(me.getX(), me.getY(), me.getZ()) : -2;
         return map != -1 && map != HandStairs.MAP;
@@ -228,21 +248,32 @@ public final class HandStairsClient {
 
     // ---------------------------------------------------------------- the white
 
+    /**
+     * Up it: since when they are where it leads, and its white gone. (Seen to in the game's ticks too: while "Mari?" speaks
+     * in hers, nothing of the HUD is drawn, and this one would but begin to go as hers is over.)
+     */
+    private static void taken(long now) {
+        if (upSince < 0) {
+            return;
+        }
+        Minecraft mc = Minecraft.getInstance();
+        if (thereSince < 0 && mc.player != null && mc.level != null && !(mc.screen instanceof ReceivingLevelScreen) && elsewhere(mc.player)) {
+            thereSince = now;
+        }
+        if (now - (thereSince >= 0 ? thereSince + TOP_HELD : upSince + TOP_GIVES_UP) >= TOP_OUT) {
+            upSince = thereSince = -1;
+        }
+    }
+
     /** How white the screen is now (0 to 1). */
     private static float white() {
         long now = Util.getMillis();
         float white = 0;
+        taken(now);
         if (upSince >= 0) {
-            Minecraft mc = Minecraft.getInstance();
-            if (roomSince < 0 && mc.player != null && mc.level != null && !(mc.screen instanceof ReceivingLevelScreen) && elsewhere(mc.player)) {
-                roomSince = now;
-            }
             long t = now - upSince;
-            white = roomSince >= 0 ? 1 - Mth.clamp((now - roomSince - TOP_HELD) / (float) TOP_OUT, 0, 1)
+            white = thereSince >= 0 ? 1 - Mth.clamp((now - thereSince - TOP_HELD) / (float) TOP_OUT, 0, 1)
                     : t > TOP_GIVES_UP ? 1 - Mth.clamp((t - TOP_GIVES_UP) / (float) TOP_OUT, 0, 1) : Math.min(1, t / (float) TOP_IN);
-            if (white <= 0 && t > TOP_IN) {
-                upSince = roomSince = -1;
-            }
         }
         if (whiteSince >= 0) {
             long t = now - whiteSince;
@@ -356,6 +387,36 @@ public final class HandStairsClient {
         return Math.round(255 * Mth.clamp(seen, 0, 1)) << 24 | 0xFFFFFF;
     }
 
+    // ---------------------------------------------------------------- up it, tread by tread
+
+    /** A tick of its player's on it (or coming to its foot): whether they went up a tread in it. */
+    private static void climbed(LocalPlayer me) {
+        RISES.removeIf(rise -> me.tickCount - rise[0] > EYES_RISE || me.tickCount < rise[0]);
+        double up = me.getY() - me.yo;
+        if (shown >= 0 && HandStairs.climbing(me.position()) && me.onGround() && up > HandStairs.RISE * 0.45 && up < HandStairs.RISE * 1.2) {
+            RISES.add(new double[]{me.tickCount, up});
+        }
+    }
+
+    /** How far under where they are its player's eyes still are, going up (blocks). */
+    private static double behind(LocalPlayer me, float partial) {
+        double under = 0;
+        for (double[] rise : RISES) {
+            float ticks = (float) (me.tickCount - rise[0]) + partial;
+            under += rise[1] * (Math.min(1, ticks) - FollowUpMotion.ease(ticks / EYES_RISE));
+        }
+        return under;
+    }
+
+    @SubscribeEvent
+    public static void onAngles(ViewportEvent.ComputeCameraAngles event) {
+        LocalPlayer me = Minecraft.getInstance().player;
+        if (RISES.isEmpty() || me == null || event.getCamera().getEntity() != me) {
+            return;
+        }
+        ((CameraAccessor) event.getCamera()).omori$setPosition(event.getCamera().getPosition().subtract(0, behind(me, (float) event.getPartialTick()), 0));
+    }
+
     // ---------------------------------------------------------------- heard
 
     @SubscribeEvent
@@ -368,6 +429,8 @@ public final class HandStairsClient {
         if (mc.isPaused()) {
             return;
         }
+        taken(Util.getMillis());
+        climbed(mc.player);
         StairLayer layer = StairLayer.of(shown);
         // (Its song goes as its layer turns white; in the white the next one's begins.)
         boolean going = upSince >= 0 || whiteSince >= 0 && Util.getMillis() - whiteSince < whiteIn;
@@ -397,10 +460,10 @@ public final class HandStairsClient {
                 0.55F + 1.1F * mc.level.random.nextFloat(), SoundInstance.createUnseededRandom(), false, 0, SoundInstance.Attenuation.NONE, 0, 0, 0, true));
     }
 
-    /** (The last word on it: a layer's song is StairMusic's, and there is none on the way to NEIGHBOR'S ROOM.) */
+    /** (The last word on it: a layer's song is StairMusic's, and there is none on the way to where it leads.) */
     @SubscribeEvent(priority = EventPriority.LOWEST)
     public static void onSelectMusic(SelectMusicEvent event) {
-        if (shown >= 1 || upSince >= 0 && (roomSince < 0 || Util.getMillis() - roomSince < TOP_HELD)) {
+        if (shown >= 1 || upSince >= 0 && (thereSince < 0 || Util.getMillis() - thereSince < TOP_HELD)) {
             event.setMusic(null);
         }
     }
@@ -410,7 +473,7 @@ public final class HandStairsClient {
         gone();
         HandStairs.client = HandStairs.State.NOTHING;
         known = false;
-        upSince = roomSince = -1;
+        upSince = thereSince = -1;
         StairMusic.end();
     }
 
@@ -433,6 +496,11 @@ public final class HandStairsClient {
         return StairHands.hereForTests(step);
     }
 
+    /** For tests: how far under what is stood on the hands reach, and how far over it (blocks). */
+    public static float[] handBodyForTests() {
+        return StairHands.bodyForTests();
+    }
+
     @Nullable
     public static String songForTests() {
         StairLayer layer = StairMusic.soundingForTests();
@@ -445,6 +513,12 @@ public final class HandStairsClient {
 
     public static float lightForTests() {
         return light;
+    }
+
+    /** For tests: how far under where they are its player's eyes are now (blocks). */
+    public static double behindForTests(float partial) {
+        LocalPlayer me = Minecraft.getInstance().player;
+        return me == null ? 0 : behind(me, partial);
     }
 
     @EventBusSubscriber(modid = OmoriMod.MOD_ID, value = Dist.CLIENT, bus = EventBusSubscriber.Bus.MOD)

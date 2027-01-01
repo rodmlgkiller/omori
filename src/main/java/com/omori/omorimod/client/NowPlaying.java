@@ -242,18 +242,25 @@ public final class NowPlaying {
         return widest;
     }
 
-    /** Over the rest of the HUD (but over the pause menu while it is open, not under its blur). */
+    /** A scene that is white from end to end, its song with it ("Mari?" after the RED HANDS' staircase): the HUD is under it. */
+    private static boolean underScene() {
+        return Minecraft.getInstance().screen instanceof ByYourSideScenes;
+    }
+
+    /** Over the rest of the HUD (but over the pause menu while it is open, not under its blur; nor under a white scene). */
     private static void renderHud(GuiGraphics g, DeltaTracker delta) {
-        if (!Minecraft.getInstance().options.hideGui && !inPauseMenu()) {
+        if (!Minecraft.getInstance().options.hideGui && !inPauseMenu() && !underScene()) {
             render(g, false);
         }
     }
 
-    /** Over the pause menu, coming up out of its switch. */
+    /** Over the pause menu, coming up out of its switch; over that scene, as it ever is. */
     @SubscribeEvent
     public static void onScreenRender(ScreenEvent.Render.Post event) {
         if (event.getScreen() instanceof PauseScreen pause && pause.showsPauseMenu()) {
             render(event.getGuiGraphics(), true);
+        } else if (underScene()) {
+            render(event.getGuiGraphics(), false);
         }
     }
 

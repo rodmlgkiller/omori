@@ -8,14 +8,20 @@ import com.omori.omorimod.client.BasilSomethingWall;
 import com.omori.omorimod.client.BlackSpaceClient;
 import com.omori.omorimod.client.BlackSpaceEntryScreen;
 import com.omori.omorimod.client.FaceStrangerScreen;
+import com.omori.omorimod.client.ForestStoryClient;
 import com.omori.omorimod.client.HeadspaceAnchorRenderer;
 import com.omori.omorimod.client.OmoriMenuScreen;
 import com.omori.omorimod.client.SceneScreen;
+import com.omori.omorimod.client.KeyPickupScreen;
 import com.omori.omorimod.client.stranger.HungStranger;
+import com.omori.omorimod.client.stranger.HungTalk;
+import com.omori.omorimod.hangman.Hangman;
+import com.omori.omorimod.hangman.KeyEntity;
 import com.omori.omorimod.headspace.ChurchStranger;
 import com.omori.omorimod.headspace.Headspace;
 import com.omori.omorimod.headspace.HeadspaceBlocks;
 import com.omori.omorimod.headspace.HsWorld;
+import com.omori.omorimod.headspace.StrangerHung;
 import com.omori.omorimod.item.ModItems;
 import com.omori.omorimod.pocket.PocketItem;
 import com.omori.omorimod.pocket.PocketUtil;
@@ -25,6 +31,8 @@ import com.omori.omorimod.stranger.StrangerFight;
 import com.omori.omorimod.whitespace.WhiteSpace;
 import com.omori.omorimod.whitespace.WhiteSpaceObject;
 import com.omori.omorimod.whitespace.WhiteSpaceStory;
+import com.omori.omorimod.testplayer.TestPlayers;
+import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -39,7 +47,8 @@ import static com.omori.omoritest.OmoriTestMod.*;
 /**
  * The test mod's section of what the user asked for after STRANGER's stairs (2026-12-31 and 2027-01-01): what is left of it
  * hung in the CHURCH OF SOMETHING; the KEY of the hall one of the POCKET's IMPORTANT things, an error still; BLACK SPACE's
- * room with every door there and one more to the stage; WHITE SPACE's LAPTOP asking whether to face STRANGER.
+ * room with every door there and one more to the stage; WHITE SPACE's LAPTOP asking whether to face STRANGER. And (2027-01-01)
+ * it still, as big as a player, and talked to: all it has to say, the KEY it lets fall, "..." from then on.
  */
 final class StrangerHungTests {
 
@@ -94,6 +103,12 @@ final class StrangerHungTests {
 
         section("hung.church");
         sectionChurch(mc);
+        section("hung.talk");
+        sectionTalk(mc);
+        section("hung.cut");
+        sectionCut(mc);
+        section("hung.film");
+        sectionFilm(mc);
         section("hung.key");
         sectionKey(mc);
         section("hung.doors");
@@ -163,17 +178,37 @@ final class StrangerHungTests {
         look("16_column_right", church(22.4, 24.4, 33.2), church(25.5, 23.2, 29.2));
         look("17_floor", church(21, 13, 32.6), church(21, 10, 29.4));
         look("18_floor_near", church(20.2, 11.4, 31.2), church(21, 10, 29.4));
-        for (int i = 0; i < 6; i++) {
-            double t = 1.35 + 0.22 * i;
+        // As big as a player; still: nothing of it moves a twentieth of its pixels in a tick, its arms pulled evenly.
+        for (int i = 0; i < 4; i++) {
+            double t = 3 + 4 * i;
             int n = i;
             step(1, () -> {
                 HungStranger.holdForTests(t);
-                cameraAt(church(21, 22.4, 34.6), church(21, 22.7, 29));
+                cameraAt(church(21, 22.4, 33.2), church(21, 22.7, 29));
             });
-            step(3, () -> screenshot("omoritest_hung_20_tug_" + n + ".png"));
+            step(3, () -> screenshot("omoritest_hung_20_still_" + n + ".png"));
         }
         step(1, () -> {
             HungStranger.holdForTests(null);
+            float most = 0, least = 1, hardest = 0;
+            float[] was = HungStranger.poseForTests(0, 0);
+            for (int i = 1; i < 20 * 120; i++) {
+                float[] now = HungStranger.poseForTests(i * 0.05, 0);
+                most = Math.max(most, (float) Math.sqrt(Math.pow(now[6] - was[6], 2) + Math.pow(now[7] - was[7], 2) + Math.pow(now[8] - was[8], 2)));
+                least = Math.min(least, Math.min(now[0], now[1]));
+                hardest = Math.max(hardest, Math.max(now[0], now[1]));
+                was = now;
+            }
+            LOGGER.info("[OMORITEST] STRANGER hung, two minutes of it: its hips {} px a tick at most, its arms pulled {} to {}; {} times a player", most, least, hardest, HungStranger.sizeForTests());
+            check("it does not struggle", most < 0.05 && hardest - least < 0.12);
+            check("as big as a player", HungStranger.sizeForTests() == 1);
+            float[] roots = HungStranger.rootsForTests();
+            float out = Float.MAX_VALUE;
+            for (float root : roots) out = Math.min(out, root);
+            LOGGER.info("[OMORITEST] {} tendrils, the least deep of them {} px inside its SOMETHING", roots.length, out);
+            check("every tendril comes out of its SOMETHING", roots.length >= 10 && out >= 4);
+            check("roused, its eye is lit and its face up to whoever talks", HungStranger.poseForTests(5, 1)[2] > 0.5 && HungStranger.poseForTests(5, 0)[2] == 0
+                    && HungStranger.poseForTests(5, 1)[5] > HungStranger.poseForTests(5, 0)[5]);
             cameraAt(null, null);
             mc.options.hideGui = false;
         });
@@ -204,6 +239,10 @@ final class StrangerHungTests {
             mc.options.hideGui = false;
             SceneScreen.speed = 10;
         });
+        serverCheck(1, "(it has said all it had to say)", player -> {
+            player.setData(ModAttachments.STRANGER_TOLD, true);
+            return StrangerHung.told(player);
+        });
         serverCheck(1, "used from there", player -> {
             var inside = Headspace.map(ChurchStranger.MAP);
             BlockPos pos = BlockPos.containing(church(20.5, inside.wallBase(8) + 0.5, inside.wallZ() + 0.5));
@@ -214,6 +253,7 @@ final class StrangerHungTests {
         until(40, "...STRANGER's, not BASIL's: \"...\"", () -> sceneLineIs("headspace.omori.story.stranger.duel.broken.hung"));
         step(8, () -> screenshot("omoritest_hung_32_says.png"));
         advance("headspace.omori.story.stranger.duel.broken.hung");
+        until(60, "(over)", () -> scene() == null);
         step(1, () -> {
             mc.options.keyUp.setDown(false);
             mc.options.keyShift.setDown(false);
@@ -235,6 +275,234 @@ final class StrangerHungTests {
             before[1] = BasilSomethingWall.drawnForTests();
         });
         step(10, () -> check("...the wall's own SOMETHING", HungStranger.drawnForTests() == before[0] && BasilSomethingWall.drawnForTests() > before[1]));
+    }
+
+    // ---------------------------------------------------------------- talked to
+
+    private static final String HUNG = "headspace.omori.story.stranger.hung.", DOTS = "headspace.omori.story.stranger.duel.broken.hung";
+
+    /** So many pictures, one each so many ticks. */
+    private static void film(String name, int pictures, int each) {
+        for (int i = 0; i < pictures; i++) {
+            int n = i;
+            step(each, () -> screenshot("omoritest_talk_" + name + String.format("_%02d.png", n)));
+        }
+    }
+
+    private static void sectionTalk(Minecraft mc) {
+        double[] was = {0, 0, 0};
+        commands(1, "keys @s reset", "blackspace church");
+        serverCheck(40, "/blackspace church: it has all to say", player -> {
+            StrangerHung.keysForTests(player.serverLevel()).forEach(net.minecraft.world.entity.Entity::discard);
+            return map(player) == ChurchStranger.MAP && !StrangerHung.told(player);
+        });
+        until(100, "(it hangs there)", HungStranger::there);
+        until(400, "(the church there)", () -> HeadspaceAnchorRenderer.built(ChurchStranger.MAP, HungStranger.at(), 10));
+        // From the nave it cannot be talked to; from the platform, looked at, it can.
+        inChurch("(in the nave, looking at it)", 21, 0, 70, 180, -28);
+        step(20, () -> check("from the nave: too far", !HungTalk.aimed() && !HungTalk.signForTests()));
+        inChurch("(on the landing, looking at it)", 21, 10, 41, 180, -44);
+        step(20, () -> {
+            check("from the landing: it can be talked to, and the sign says so", HungTalk.aimed() && HungTalk.signForTests());
+            screenshot("omoritest_talk_00_sign.png");
+        });
+        inChurch("(looking elsewhere)", 21, 10, 41, 90, 0);
+        step(20, () -> check("not looked at: no sign", !HungTalk.aimed() && !HungTalk.signForTests()));
+        step(1, () -> KeyMapping.click(mc.options.keyUse.getKey()));
+        step(20, () -> check("...a right click is as ever", mc.screen == null && mc.player.getInventory().selected == 0));
+        inChurch("(looking at it from a side)", 23.5, 10, 39, 173, -49);
+        step(20, () -> {
+            check("from a side too", HungTalk.aimed());
+            was[0] = mc.player.getYRot();
+            was[1] = mc.player.getXRot();
+            KeyMapping.click(mc.options.keyUse.getKey());
+        });
+        until(30, "right click: it is talked to", () -> scene() != null);
+        film("01_in", 8, 5);
+        until(80, "\"Are you here to laugh at me?\"", () -> sceneLineIs(HUNG + 0));
+        step(30, () -> {
+            Vec3 eye = mc.gameRenderer.getMainCamera().getPosition(), face = HungTalk.face();
+            LOGGER.info("[OMORITEST] the camera {} blocks from its face, at {} of it; roused {}", eye.distanceTo(face), eye.subtract(face), HungTalk.rousedForTests());
+            check("the camera on it, its head up", ForestStoryClient.cinematicForTests() && eye.distanceTo(face) < 5 && HungTalk.rousedForTests() > 0.95);
+            screenshot("omoritest_talk_02_first.png");
+        });
+        for (int i = 0; i < 15; i++) {
+            int n = i;
+            until(160, "its line " + i, () -> sceneLineIs(HUNG + n));
+            if (i == 4 || i == 8 || i == 9 || i == 13) {
+                step(i == 8 ? 25 : 45, () -> screenshot("omoritest_talk_03_line_" + n + ".png"));
+            }
+            serverCheck(1, "(no KEY yet)", player -> StrangerHung.keysForTests(player.serverLevel()).isEmpty() && !StrangerHung.told(player));
+            advance(HUNG + i);
+        }
+        until(60, "the KEY comes out of its chest", () -> HungTalk.keyForTests() != null);
+        film("04_falls", 26, 3);
+        step(1, () -> {
+            Vec3 at = HungTalk.keyForTests();
+            check("...and lies before OMORI", HungTalk.still() && at != null && at.distanceTo(StrangerHung.key().add(0, 0.5, 0)) < 0.01);
+        });
+        serverUntil(20, "KEY Y there, that nothing else gives; it has nothing more to say", player -> StrangerHung.told(player)
+                && StrangerHung.keysForTests(player.serverLevel()).size() == 1 && StrangerHung.keysForTests(player.serverLevel()).getFirst().letter() == 'Y');
+        until(200, "\"Now take it and leave me alone\"", () -> sceneLineIs(HUNG + 15));
+        step(45, () -> screenshot("omoritest_talk_05_last.png"));
+        advance(HUNG + 15);
+        film("06_back", 9, 5);
+        until(100, "over: OMORI's own eyes", () -> scene() == null && !ForestStoryClient.cinematicForTests());
+        step(2, () -> {
+            check("told to the client: no sign any more", StrangerHung.client);
+            screenshot("omoritest_talk_07_after.png");
+        });
+        step(40, () -> check("...its head hangs again", HungTalk.rousedForTests() == 0 && !HungTalk.signForTests()));
+        // Someone else sees none of it there, nor can take it.
+        serverCheck(1, "the KEY is this player's: another sees none, and cannot take it", player -> {
+            var other = TestPlayers.put(player.serverLevel(), church(17, 10, 40), 180);
+            KeyEntity key = StrangerHung.keysForTests(player.serverLevel()).getFirst();
+            boolean so = other != null && StrangerHung.anothers(other, key) && !StrangerHung.anothers(player, key) && !key.takeableBy(other) && key.takeableBy(player);
+            if (other != null) other.discard();
+            return so;
+        });
+        // "..." and no more.
+        inChurch("(on the landing, looking at it)", 21, 10, 41, 180, -44);
+        step(20, () -> {
+            check("it can be talked to still, with no sign", HungTalk.aimed() && !HungTalk.signForTests());
+            KeyMapping.click(mc.options.keyUse.getKey());
+        });
+        until(100, "from now on: \"...\"", () -> sceneLineIs(DOTS));
+        step(60, () -> {
+            check("...its head hanging", HungTalk.rousedForTests() == 0);
+            screenshot("omoritest_talk_08_dots.png");
+        });
+        advance(DOTS);
+        until(120, "...and that is all", () -> scene() == null);
+        // The KEY, from near; picked up.
+        step(1, () -> mc.options.hideGui = true);
+        step(1, () -> cameraAt(church(22.2, 11.4, 35.6), church(21, 10.6, 33)));
+        step(3, () -> screenshot("omoritest_talk_09_key.png"));
+        step(1, () -> cameraAt(church(21.4, 11.2, 30.6), church(21, 10.6, 33)));
+        step(3, () -> screenshot("omoritest_talk_09_key_behind.png"));
+        step(1, () -> {
+            cameraAt(null, null);
+            mc.options.hideGui = false;
+        });
+        inChurch("(before the KEY)", 21, 10, 35, 180, 22);
+        step(15, () -> {
+            screenshot("omoritest_talk_10_before.png");
+            check("the KEY in reach", mc.hitResult instanceof net.minecraft.world.phys.EntityHitResult hit && hit.getEntity() instanceof KeyEntity);
+            KeyMapping.click(mc.options.keyUse.getKey());
+        });
+        serverUntil(30, "picked up: KEY Y had", player -> Hangman.get(player).has('Y'));
+        until(20, "...as every KEY is", () -> mc.screen instanceof KeyPickupScreen);
+        step(1, () -> mc.setScreen(null));
+        serverCheck(45, "...and no other laid there for that player", player -> !StrangerHung.keysForTests(player.serverLevel()).isEmpty()
+                ? !StrangerHung.keysForTests(player.serverLevel()).getFirst().takeableBy(player) : Hangman.get(player).letters().size() == 1);
+        inChurch("(on the landing, looking at it)", 21, 10, 41, 180, -44);
+        step(20, () -> {
+            SceneScreen.speed = 10;
+            KeyMapping.click(mc.options.keyUse.getKey());
+        });
+        until(60, "...\"...\" still", () -> sceneLineIs(DOTS));
+        advance(DOTS);
+        until(60, "(over)", () -> scene() == null);
+        step(1, () -> SceneScreen.speed = 1);
+        serverCheck(20, "(out of there)", player -> {
+            StrangerHung.keysForTests(player.serverLevel()).forEach(net.minecraft.world.entity.Entity::discard);
+            BlackSpace.leave(player);
+            return true;
+        });
+        step(40, () -> check("(out)", mc.screen == null));
+    }
+
+    /** No checks: its talk filmed at half its speed, a picture each tenth of a second of it (the sheets in docs/stranger). */
+    private static void sectionFilm(Minecraft mc) {
+        commands(1, "class @s omori", "keys @s reset", "blackspace church");
+        until(400, "(the church there)", () -> HungStranger.there() && HeadspaceAnchorRenderer.built(ChurchStranger.MAP, HungStranger.at(), 10));
+        inChurch("(on the landing, looking at it)", 22.2, 10, 37.4, 176, -52);
+        step(25, () -> {
+            SceneScreen.speed = 0.5F;
+            KeyMapping.click(mc.options.keyUse.getKey());
+        });
+        until(60, "(talked to)", () -> scene() != null);
+        film("film_a", 38, 4);
+        for (int i = 0; i < 13; i++) {
+            int n = i;
+            until(400, "(" + i + ")", () -> sceneLineIs(HUNG + n));
+            if (i == 8) film("film_b", 16, 4);
+            advance(HUNG + i);
+        }
+        until(400, "(13)", () -> sceneLineIs(HUNG + 13));
+        advance(HUNG + 13);
+        until(400, "(14)", () -> sceneLineIs(HUNG + 14));
+        film("film_c", 20, 4);
+        advance(HUNG + 14);
+        film("film_d", 46, 4);
+        until(400, "(15)", () -> sceneLineIs(HUNG + 15));
+        film("film_e", 20, 4);
+        advance(HUNG + 15);
+        film("film_f", 26, 4);
+        until(400, "(over)", () -> scene() == null);
+        step(1, () -> SceneScreen.speed = 1);
+        serverCheck(20, "(out of there)", player -> {
+            StrangerHung.keysForTests(player.serverLevel()).forEach(net.minecraft.world.entity.Entity::discard);
+            BlackSpace.leave(player);
+            return true;
+        });
+    }
+
+    /** What is so, to be read when it cannot be talked to. */
+    private static void why(Minecraft mc, String when) {
+        LOGGER.info("[OMORITEST] {}: aimed {}, screen {}, hit {}, turned {} {}, at {} of the church, camera on {}, there {}, near {}", when, HungTalk.aimed(), mc.screen,
+                mc.hitResult == null ? null : mc.hitResult.getType(), mc.player.getYRot(), mc.player.getXRot(), mc.player.getEyePosition().subtract(church(0, 0, 0)),
+                mc.getCameraEntity(), HungStranger.there(), StrangerHung.near(mc.player));
+    }
+
+    /** By command all of it again, the KEY had already: it falls, and can be had again. Left at its first line, all of it is to be said still. */
+    private static void sectionCut(Minecraft mc) {
+        commands(1, "class @s omori", "keys @s reset", "keys @s give y", "blackspace church");
+        step(1, () -> SceneScreen.speed = 10);
+        serverCheck(40, "/blackspace church again: all to say, KEY Y had", player -> !StrangerHung.told(player) && Hangman.get(player).has('Y'));
+        until(400, "(the church there)", () -> HungStranger.there() && HeadspaceAnchorRenderer.built(ChurchStranger.MAP, HungStranger.at(), 10));
+        inChurch("(on the landing, looking at it)", 21, 10, 41, 180, -44);
+        step(25, () -> {
+            why(mc, "before the first click");
+            KeyMapping.click(mc.options.keyUse.getKey());
+        });
+        until(60, "said again", () -> sceneLineIs(HUNG + 0));
+        step(1, () -> mc.setScreen(null));
+        serverCheck(10, "left at its first line: not told, no KEY", player -> !StrangerHung.told(player) && !com.omori.omorimod.headspace.ForestStory.busy(player));
+        step(5, () -> {
+            why(mc, "before the second click");
+            KeyMapping.click(mc.options.keyUse.getKey());
+        });
+        step(2, () -> why(mc, "after it"));
+        until(60, "from its first line", () -> sceneLineIs(HUNG + 0));
+        for (int i = 0; i < 15; i++) {
+            int n = i;
+            until(60, "(" + i + ")", () -> sceneLineIs(HUNG + n));
+            advance(HUNG + i);
+        }
+        until(100, "(its last)", () -> sceneLineIs(HUNG + 15));
+        serverCheck(1, "KEY Y and no other, there to be had again", player -> StrangerHung.told(player) && !Hangman.get(player).has('Y')
+                && StrangerHung.keysForTests(player.serverLevel()).size() == 1
+                && StrangerHung.keysForTests(player.serverLevel()).stream().allMatch(key -> key.letter() == 'Y' && key.takeableBy(player)));
+        advance(HUNG + 15);
+        until(60, "(over)", () -> scene() == null);
+        // Not OMORI: nothing to say to them.
+        commands(1, "class @s none");
+        step(25, () -> {
+            why(mc, "not OMORI");
+            KeyMapping.click(mc.options.keyUse.getKey());
+        });
+        until(60, "one who is not OMORI: \"...\"", () -> sceneLineIs(DOTS));
+        advance(DOTS);
+        until(60, "(over)", () -> scene() == null);
+        commands(1, "class @s omori", "keys @s reset", "gamemode survival");
+        step(1, () -> SceneScreen.speed = 1);
+        serverCheck(20, "(out of there)", player -> {
+            StrangerHung.keysForTests(player.serverLevel()).forEach(net.minecraft.world.entity.Entity::discard);
+            BlackSpace.leave(player);
+            return true;
+        });
+        step(40, () -> check("(out)", mc.screen == null));
     }
 
     // ---------------------------------------------------------------- the KEY
@@ -280,7 +548,12 @@ final class StrangerHungTests {
             int n = i;
             step(9, () -> screenshot("omoritest_hung_41_menu_" + n + ".png"));
         }
-        step(1, () -> check("(the menu)", mc.screen instanceof OmoriMenuScreen));
+        step(1, () -> {
+            check("(the menu)", mc.screen instanceof OmoriMenuScreen);
+            String said = PocketItem.HALL_KEY.description().getString();
+            check("the KEY's description, the user's: " + said, said.equals(net.minecraft.client.resources.language.I18n.get("pocket.omori.hall_key.description"))
+                    && (said.startsWith("A materialized vulnerability, has the power to open anything") || said.startsWith("Una vulnerabilidad materializada, tiene el poder de abrir cualquier cosa")));
+        });
         step(1, () -> press(GLFW.GLFW_KEY_Z));
         step(3, () -> check("chosen there: nothing to use it on", mc.screen instanceof OmoriMenuScreen && PocketUtil.get(mc.player).count(PocketItem.HALL_KEY) == 1));
         step(1, () -> mc.setScreen(null));

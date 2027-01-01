@@ -17,14 +17,21 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundSource;
+import net.minecraft.util.RandomSource;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
+
+import javax.annotation.Nullable;
+import java.util.HashSet;
+import java.util.Set;
+import java.util.UUID;
 
 /**
  * Using NEIGHBOR'S ROOM's things (map 88's events, texts in 02_map_neighborsroom): most just say what they are; the
  * toaster makes TOAST (event 13: "Would you like to make toast?"); SNAKE gives OMORI its allowance once a day
  * (event 35: 50 CLAMS, "Going out, OMORI?"); the door up the stairs goes out to the Vast Forest's stump; WHITE SPACE's
- * door at the bottom of the room goes back there, or lets OMORI look into its keyhole (event 6).
+ * door at the bottom of the room goes back there, or, one time in five, lets OMORI look into its keyhole (event 6):
+ * locked then for a while.
  */
 public final class NeighborsStory {
 
@@ -59,8 +66,7 @@ public final class NeighborsStory {
             case NR_TENTACLE -> com.omori.omorimod.abyss.AbbiPools.use(player, pos);
             // (No door's sound; walked into, it takes one through too: NeighborsRoom.)
             case NR_TOP_DOOR -> Headspace.enterFromNeighbors(player);
-            // (Looked through its keyhole less than 5 minutes ago: locked, both ways.)
-            case NR_EXIT_DOOR -> WhiteSpaceStory.play(player, Scene.EXIT_DOOR, !keyholeLocked(player));
+            case NR_EXIT_DOOR -> exitDoor(player);
             default -> {
             }
         }
@@ -85,10 +91,7 @@ public final class NeighborsStory {
                 .append("\n").append(Component.translatable(KEY + "got_clams", ALLOWANCE)));
     }
 
-    /**
-     * YES to making toast, to going back to WHITE SPACE, or to looking into the keyhole: SOMETHING the first time
-     * (event 6, page 5), then the door is locked.
-     */
+    /** YES to making toast, to going back to WHITE SPACE, or looking into the keyhole: SOMETHING (event 6, page 5). */
     public static void act(ServerPlayer player, SceneActionPayload.Action action) {
         if (!NeighborsRoom.isIn(player.level())) {
             return;
@@ -96,37 +99,67 @@ public final class NeighborsStory {
         if (action == SceneActionPayload.Action.TOAST && WhiteSpaceStory.endScene(player, Scene.TOASTER)) {
             toast(player);
         } else if (action == SceneActionPayload.Action.BACK_TO_WHITE_SPACE && WhiteSpaceStory.endScene(player, Scene.EXIT_DOOR)) {
-            if (keyholeLocked(player)) {
-                WhiteSpaceStory.play(player, Scene.LOCKED);
-            } else {
-                NeighborsRoom.backToWhiteSpace(player);
-            }
-        } else if (action == SceneActionPayload.Action.KEYHOLE && WhiteSpaceStory.endScene(player, Scene.EXIT_DOOR)) {
-            if (keyholeLocked(player)) {
-                WhiteSpaceStory.play(player, Scene.LOCKED);
-            } else {
-                player.getPersistentData().putLong(KEYHOLE_TIME, player.serverLevel().getGameTime());
-                WhiteSpaceStory.play(player, Scene.KEYHOLE);
-            }
+            NeighborsRoom.backToWhiteSpace(player);
+        } else if (action == SceneActionPayload.Action.KEYHOLE && KEYHOLE_OFFERED.contains(player.getUUID())
+                && WhiteSpaceStory.endScene(player, Scene.EXIT_DOOR)) {
+            KEYHOLE_OFFERED.remove(player.getUUID());
+            player.setData(ModAttachments.KEYHOLE_TIME, player.serverLevel().getGameTime());
+            WhiteSpaceStory.play(player, Scene.KEYHOLE);
         }
     }
 
-    /** When the player last looked through the keyhole (the game's time, persistent data). */
-    private static final String KEYHOLE_TIME = "omori_keyhole_time";
-    /** For 5 minutes after: the keyhole and the way back to WHITE SPACE locked. */
-    private static final long KEYHOLE_LOCK = 5 * 60 * 20;
+    // ---------------------------------------------------------------- WHITE SPACE's door, and its keyhole
+
+    /**
+     * How often using the door offers a look into its keyhole (the user, 2027-01-01: "la opcion de mirar a traves de la ranura de la
+     * puerta aparecera solo el 20% de las veces que se interactue con ella"); the other times, only the way back.
+     */
+    public static final float KEYHOLE_CHANCE = 0.2F;
+    /**
+     * For this long after looking: locked, both ways (the user, 2026-10-10: "desabilitar la opcion de volver a hacerlo por 5
+     * minutos y no deberia dejar entrar al white space por ese tiempo").
+     */
+    public static final long KEYHOLE_LOCK = 5 * 60 * 20;
+
+    /** Who was offered the keyhole by their last use of the door. */
+    private static final Set<UUID> KEYHOLE_OFFERED = new HashSet<>();
+    /** For tests: whether the next uses offer it; null: now and then, as ever. */
+    @Nullable
+    public static Boolean keyholeForTests;
+
+    /**
+     * WHITE SPACE's door used: what to do, its keyhole one of the choices now and then. Looked through not long ago, nothing is asked: it
+     * sounds locked, and says so (the user, 2027-01-01: "una vez presionada hara que cualquier interaccion con la puerta directamente haga el
+     * sonido de que esta cerrada acompañado de su mensaje").
+     */
+    private static void exitDoor(ServerPlayer player) {
+        if (keyholeLocked(player)) {
+            player.playNotifySound(ModSounds.NEIGHBORS_LOCKED_DOOR.value(), SoundSource.BLOCKS, 0.9F, 1);
+            say(player, "locked");
+            return;
+        }
+        boolean keyhole = keyholeShows(player.getRandom());
+        if (keyhole) {
+            KEYHOLE_OFFERED.add(player.getUUID());
+        } else {
+            KEYHOLE_OFFERED.remove(player.getUUID());
+        }
+        WhiteSpaceStory.play(player, Scene.EXIT_DOOR, keyhole);
+    }
+
+    /** Whether the keyhole is one of the choices this time. */
+    public static boolean keyholeShows(RandomSource random) {
+        return keyholeForTests != null ? keyholeForTests : random.nextFloat() < KEYHOLE_CHANCE;
+    }
 
     public static boolean keyholeLocked(ServerPlayer player) {
-        if (!player.getPersistentData().contains(KEYHOLE_TIME)) {
-            return false;
-        }
-        long since = player.serverLevel().getGameTime() - player.getPersistentData().getLong(KEYHOLE_TIME);
-        return since >= 0 && since < KEYHOLE_LOCK;
+        long looked = player.getData(ModAttachments.KEYHOLE_TIME), since = player.serverLevel().getGameTime() - looked;
+        return looked >= 0 && since >= 0 && since < KEYHOLE_LOCK;
     }
 
-    /** For tests: the keyhole open again. */
-    public static void unlockKeyhole(ServerPlayer player) {
-        player.getPersistentData().remove(KEYHOLE_TIME);
+    /** The door open again (its story started over: WhiteSpaceStory.reset). */
+    public static void unlock(ServerPlayer player) {
+        player.removeData(ModAttachments.KEYHOLE_TIME);
     }
 
     /** The toaster pops (SE_Toaster, everyone near sees its drawings) and keeps its TOAST. */

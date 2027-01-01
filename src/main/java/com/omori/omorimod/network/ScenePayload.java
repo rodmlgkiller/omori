@@ -15,8 +15,9 @@ import java.util.function.Consumer;
 
 /**
  * Server -> client: play one of OMORI's scenes (see Scene; client/SceneScreen). {@code canOpen}: the WHITE
- * DOOR can be opened (OMORI only offers OPEN THE DOOR with its knife). {@code skippable}: its scene has a skip button (the
- * WHITE DOOR, once this player has gone out by it).
+ * DOOR can be opened (OMORI only offers OPEN THE DOOR with its knife); its other side, in NEIGHBOR'S ROOM, can be looked
+ * through the keyhole of. {@code skippable}: its scene has a skip button (the WHITE DOOR, once this player has gone out by
+ * it; BLACK SPACE's, with all of them there).
  */
 @EventBusSubscriber(modid = OmoriMod.MOD_ID)
 public record ScenePayload(Scene scene, boolean canOpen, boolean skippable) implements CustomPacketPayload {

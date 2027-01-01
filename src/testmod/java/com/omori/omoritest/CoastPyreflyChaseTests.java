@@ -1020,8 +1020,10 @@ final class CoastPyreflyChaseTests {
         StationTests.sectionsBridgeFog(mc);
         ConfigScreenTests.sectionsConfigScreen(mc);
         ForestEntryTests.sectionsForestEntry(mc);
+        ByYourSideTests.sectionsByYourSide(mc);
         HandStairsTests.sectionsHandStairs(mc);
         StrangerHungTests.sectionsHung(mc);
+        BlackDoorTests.sections(mc);
         StationTests.sectionsStation(mc);
         SeaRiftTests.sectionsFirewall(mc);
         SeaRiftTests.sectionsSeaRift(mc);

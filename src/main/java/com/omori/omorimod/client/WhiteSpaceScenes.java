@@ -4,7 +4,6 @@ import com.omori.omorimod.network.SceneActionPayload;
 import com.omori.omorimod.sound.ModSounds;
 import com.omori.omorimod.whitespace.Scene;
 import net.minecraft.network.chat.Component;
-import net.neoforged.neoforge.network.PacketDistributor;
 
 import java.util.List;
 
@@ -40,12 +39,9 @@ final class WhiteSpaceScenes extends SceneScreen {
     }
 
     /** The WHITE DOOR's scene skipped (gone out by it before): through at once, the door opened and closed behind. */
+    @Override
     void skippable() {
-        skipWith(() -> {
-            PacketDistributor.sendToServer(new SceneActionPayload(SceneActionPayload.Action.OPEN_DOOR));
-            PacketDistributor.sendToServer(new SceneActionPayload(SceneActionPayload.Action.WALK_IN));
-            onClose();
-        });
+        skipTo(SceneActionPayload.Action.OPEN_DOOR, SceneActionPayload.Action.WALK_IN);
     }
 
     /** Event 2. */

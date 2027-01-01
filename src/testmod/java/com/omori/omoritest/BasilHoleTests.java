@@ -234,7 +234,10 @@ final class BasilHoleTests {
         commands(1, "gamemode creative", "gamerule sendCommandFeedback true");
 
         section("white_door_skip");
-        commands(1, "gamerule sendCommandFeedback false", "class @s omori", "gamemode creative");
+        // (Come in as one does, so that the way home is known; its scenes quick: whatever sections ran before.)
+        commands(1, "gamerule sendCommandFeedback false", "class @s omori", "gamemode creative",
+                "execute in minecraft:overworld run tp @s 1000.5 -60 1000.5 0 0", "whitespace @s");
+        step(20, () -> com.omori.omorimod.client.SceneScreen.speed = 10);
         commands(20, "execute in omori:white_space run tp @s -3.5 1 -3.5 180 15");
         WhiteSpaceProgress[] was = {null};
         serverCheck(1, "with the knife, never out by the door (nothing from beyond it)", player -> {
@@ -269,6 +272,7 @@ final class BasilHoleTests {
             player.setData(ModAttachments.WHITE_SPACE_PROGRESS, was[0]);
             return true;
         });
+        step(1, () -> com.omori.omorimod.client.SceneScreen.speed = 1);
         commands(1, "gamerule sendCommandFeedback true");
     }
 }

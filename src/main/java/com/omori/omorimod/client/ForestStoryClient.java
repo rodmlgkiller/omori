@@ -115,6 +115,9 @@ public final class ForestStoryClient {
                 } else if (payload.beat().startsWith("fx:stranger:")) {
                     // STRANGER in BASIL's house, met or not (headspace/Stranger).
                     StrangerClient.told(Integer.parseInt(payload.beat().substring("fx:stranger:".length())));
+                } else if (payload.beat().startsWith("fx:" + com.omori.omorimod.headspace.StrangerHung.SAYS)) {
+                    // Whether STRANGER has said all it had to say to this player, its KEY let fall (headspace/StrangerHung).
+                    com.omori.omorimod.headspace.StrangerHung.client = payload.beat().endsWith(":1");
                 } else if (payload.beat().startsWith("fx:tv_vulnerability:")) {
                     // TV GIRL's word after STRANGER still to be heard or not (headspace/Stranger): her sign.
                     TvGirlQuest.vulnerability(payload.beat().endsWith("1"));
@@ -247,10 +250,29 @@ public final class ForestStoryClient {
         camTo = to;
         camLook = lookFrom;
         camLookTo = lookTo;
+        camWatches = null;
         camStart = Freeze.now();
         camMs = Math.max(1, (long) (ms / SceneScreen.speed));
         placeCamera();
         CameraFix.cameraOn(cinematic);
+    }
+
+    /** What moves and the cinematic's eyes are kept on (null: nothing), since when they turn to it, for how long; what they are on now. */
+    @Nullable
+    private static java.util.function.Supplier<Vec3> camWatches;
+    private static long camWatchStart, camWatchMs;
+    private static Vec3 camLooks = Vec3.ZERO;
+
+    /** The cinematic's eyes turned over {@code frames} to something that moves, and kept on it until its next way. */
+    public static void watch(java.util.function.Supplier<Vec3> what, int frames) {
+        camWatches = what;
+        camWatchStart = Freeze.now();
+        camWatchMs = Math.max(1, (long) (frames * 1000 / 60F / SceneScreen.speed));
+    }
+
+    /** What the cinematic's eyes are on now. */
+    public static Vec3 looksNow() {
+        return camLooks;
     }
 
     /** Where the cinematic's camera is now, or null (none). */
@@ -277,7 +299,12 @@ public final class ForestStoryClient {
         float t = Mth.clamp((Freeze.now() - camStart) / (float) camMs, 0, 1), ease = t * t * (3 - 2 * t);
         // (Curving: a quadratic Bezier through from and to, pulled towards via.)
         Vec3 at = camVia == null ? camFrom.lerp(camTo, ease) : camFrom.lerp(camVia, ease).lerp(camVia.lerp(camTo, ease), ease);
-        Vec3 to = camLook.lerp(camLookTo, ease).subtract(at);
+        camLooks = camLook.lerp(camLookTo, ease);
+        if (camWatches != null) {
+            float w = Mth.clamp((Freeze.now() - camWatchStart) / (float) camWatchMs, 0, 1);
+            camLooks = camLooks.lerp(camWatches.get(), w * w * (3 - 2 * w));
+        }
+        Vec3 to = camLooks.subtract(at);
         float yaw = (float) Math.toDegrees(Math.atan2(-to.x, to.z)), pitch = (float) -Math.toDegrees(Math.atan2(to.y, Math.hypot(to.x, to.z)));
         cinematic.moveTo(at.x, at.y, at.z, yaw, pitch);
         cinematic.setOldPosAndRot();

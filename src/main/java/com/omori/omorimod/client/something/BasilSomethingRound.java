@@ -344,6 +344,17 @@ public final class BasilSomethingRound {
         return out;
     }
 
+    /** How far inside one of its lumps or knots that point of the drawing is (pixels, from its nearest face): under 0, in none. */
+    public static float within(float x, float y, float z) {
+        float deepest = Float.NEGATIVE_INFINITY;
+        for (float[][] boxes : new float[][][]{LUMPS, KNOTS}) {
+            for (float[] b : boxes) {
+                deepest = Math.max(deepest, Math.min(Math.min(Math.min(x - b[0], b[3] - x), Math.min(y - b[1], b[4] - y)), Math.min(z - b[2], b[5] - z)));
+            }
+        }
+        return deepest;
+    }
+
     private void mass() {
         for (int i = 0; i < LUMPS.length; i++) {
             box(LUMPS[i], i >= 2 && i < 4 ? MASS_DARK : MASS);

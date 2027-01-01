@@ -54,7 +54,7 @@ public final class LoadingScreen {
         event.setCanceled(true);
         GuiGraphics graphics = event.getGuiGraphics();
         if (white) {
-            // (Up the RED HANDS' staircase: one white from its top to NEIGHBOR'S ROOM.)
+            // (Up the RED HANDS' staircase: one white from its top to "Mari?"'s words in it.)
             graphics.pose().pushPose();
             graphics.pose().translate(0, 0, 500);
             graphics.fill(0, 0, screen.width, screen.height, 0xFFFFFFFF);

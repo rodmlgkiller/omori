@@ -1834,8 +1834,12 @@ final class CoreTests {
                         && Math.abs(Mth.wrapDegrees(player.getYRot() + 90)) < 1);
         commands(1, "tp @s 30.5 1 -70.5 -135 0");
         step(5, () -> mc.options.keyUp.setDown(true));
-        step(40, () -> mc.options.keyUp.setDown(false));
-        serverCheck(2, "walking out north-east: back in from the south-west, heading for the room", player ->
+        until(120, "walking out north-east", () -> {
+            mc.options.keyUp.setDown(true);
+            return mc.player.getX() < 0;
+        });
+        step(1, () -> mc.options.keyUp.setDown(false));
+        serverCheck(2, "...back in from the south-west, heading for the room", player ->
                 player.getX() < 0 && player.getZ() > 0 && Math.hypot(player.getX(), player.getZ()) < 80);
         // No weather.
         commands(1, "weather thunder");
@@ -1870,18 +1874,21 @@ final class CoreTests {
         // OPEN THE DOOR: through it into NEIGHBOR'S ROOM (the way home kept).
         commands(1, "clear @s minecraft:stone", "clear @s minecraft:zombie_spawn_egg", "clear @s minecraft:water_bucket",
                 "tp @s -3.5 1 -3.5 180 15");
+        step(1, () -> SceneScreen.speed = 1);
         useInWhiteSpace(WhiteSpaceObject.WHITE_DOOR);
-        step(15, () -> check("the door asks again", scene() != null && scene().choices().size() == 2));
+        until(200, "the door asks again", () -> scene() != null && scene().choices().size() == 2);
         // At OMORI's speed: the picture goes (2.5 s), the door opens in the world (6 drawings, 8 frames each, here
         // as its swing), 2 s later white over 2 s, 1.7 s more and the player is through.
-        step(1, () -> {
-            SceneScreen.speed = 1;
-            scene().choose(0);
+        until(200, "OPEN THE DOOR: the door opens", () -> {
+            if (scene() != null && scene().choices().size() == 2) {
+                // (Heard once all of its question is there.)
+                scene().choose(0);
+            }
+            return mc.level.getBlockEntity(WhiteSpace.ROOM.get(WhiteSpaceObject.WHITE_DOOR).pos())
+                    instanceof WhiteSpaceObjectBlockEntity door && door.doorEvent() == WhiteSpaceObjectBlockEntity.OPEN;
         });
-        step(56, () -> check("OPEN THE DOOR: the door opens", mc.level.getBlockEntity(WhiteSpace.ROOM.get(WhiteSpaceObject.WHITE_DOOR).pos())
-                instanceof WhiteSpaceObjectBlockEntity door && door.doorEvent() == WhiteSpaceObjectBlockEntity.OPEN));
         step(20, () -> screenshot("omoritest_whitespace_door_open.png"));
-        serverCheck(110, "OPEN THE DOOR: in NEIGHBOR'S ROOM, at the bottom of the room facing up, the way home kept", player ->
+        serverUntil(200, "OPEN THE DOOR: in NEIGHBOR'S ROOM, at the bottom of the room facing up, the way home kept", player ->
                 NeighborsRoom.isIn(player.level()) && player.position().distanceTo(NeighborsRoom.ARRIVAL) < 0.1
                         && player.getData(ModAttachments.WHITE_SPACE_RETURN).known());
         step(5, () -> SceneScreen.speed = 10);
@@ -1966,40 +1973,46 @@ final class CoreTests {
         // WHITE SPACE's door at the bottom: the keyhole (SOMETHING, then locked), and back to WHITE SPACE.
         commands(1, "tp @s 1.0 1 11.0 0 0");
         step(3, () -> screenshot("omoritest_neighbors_exit_door.png"));
-        useNeighbors(WhiteSpaceObject.NR_EXIT_DOOR);
-        step(6, () -> check("WHITE SPACE's door: back, the keyhole, nothing", scene() != null && scene().choices().size() == 3));
-        serverCheck(1, "(the keyhole open)", player -> {
-            com.omori.omorimod.neighbors.NeighborsStory.unlockKeyhole(player);
+        serverCheck(1, "(its keyhole one of the choices this time: all of it, bs_doors.keyhole)", player -> {
+            com.omori.omorimod.neighbors.NeighborsStory.unlock(player);
+            com.omori.omorimod.neighbors.NeighborsStory.keyholeForTests = true;
             return true;
         });
+        useNeighbors(WhiteSpaceObject.NR_EXIT_DOOR);
+        until(100, "WHITE SPACE's door: back, the keyhole, nothing", () -> scene() != null && scene().choices().size() == 3);
         // At OMORI's speed: wait 20, the video (68 frames), black, 60, the door unlocks, 60, the room (~4.3 s).
-        step(1, () -> {
+        until(200, "LOOK INTO THE KEYHOLE: straight to SOMETHING behind the door", () -> {
             SceneScreen.speed = 1;
-            scene().choose(1);
+            if (scene() != null && scene().choices().size() == 3) {
+                // (Heard once all of its question is there.)
+                scene().choose(1);
+            }
+            return scene() != null && scene().scene() == Scene.KEYHOLE && scene().showsPicture();
         });
-        step(15, () -> check("LOOK INTO THE KEYHOLE: straight to SOMETHING behind the door", scene() != null && scene().scene() == Scene.KEYHOLE && scene().showsPicture()));
         step(1, () -> screenshot("omoritest_neighbors_keyhole.png"));
-        step(80, () -> check("...then the room again", mc.screen == null));
+        until(200, "...then the room again", () -> mc.screen == null);
         step(1, () -> SceneScreen.speed = 10);
         useNeighbors(WhiteSpaceObject.NR_EXIT_DOOR);
-        step(6, () -> scene().choose(1));
-        step(20, () -> check("again within 5 minutes: \"The door is locked.\"", sceneLineIs("neighbors.omori.locked")));
-        step(1, () -> scene().confirm());
-        step(5, () -> check("...and over", mc.screen == null));
-        useNeighbors(WhiteSpaceObject.NR_EXIT_DOOR);
-        step(6, () -> scene().choose(0));
-        step(20, () -> check("...back to WHITE SPACE too: locked", sceneLineIs("neighbors.omori.locked")));
-        step(1, () -> scene().confirm());
-        step(5, () -> { });
+        until(40, "again within 5 minutes: \"The door is locked.\", nothing asked", () -> mc.screen == null && lineIs("neighbors.omori.locked"));
         serverCheck(1, "(5 minutes later)", player -> {
-            com.omori.omorimod.neighbors.NeighborsStory.unlockKeyhole(player);
+            com.omori.omorimod.neighbors.NeighborsStory.unlock(player);
+            com.omori.omorimod.neighbors.NeighborsStory.keyholeForTests = null;
             return !WhiteSpace.isIn(player.level());
         });
         useNeighbors(WhiteSpaceObject.NR_EXIT_DOOR);
-        step(6, () -> scene().choose(0));
-        step(4, () -> check("\"Do you want to go back to WHITE SPACE?\"", sceneLineIs("neighbors.omori.back_to_white_space")));
-        step(1, () -> scene().choose(0));
-        serverCheck(20, "YES: in WHITE SPACE, in front of the door", player -> WhiteSpace.isIn(player.level())
+        until(100, "\"Do you want to go back to WHITE SPACE?\"", () -> {
+            if (scene() != null && scene().choices().size() == 2 && !sceneLineIs("neighbors.omori.back_to_white_space")) {
+                scene().choose(0);
+            }
+            return sceneLineIs("neighbors.omori.back_to_white_space");
+        });
+        until(100, "(YES)", () -> {
+            if (scene() != null) {
+                scene().choose(0);
+            }
+            return scene() == null;
+        });
+        serverUntil(100, "YES: in WHITE SPACE, in front of the door", player -> WhiteSpace.isIn(player.level())
                 && player.position().distanceTo(Vec3.atBottomCenterOf(WhiteSpace.ROOM.get(WhiteSpaceObject.WHITE_DOOR).pos()).add(0, 0, 2)) < 0.1);
         step(10, () -> check("...without the arrival", !(mc.screen instanceof WhiteSpaceIntroScreen)));
         commands(1, "whitespace @s leave");

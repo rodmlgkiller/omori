@@ -162,6 +162,12 @@ final class TvGirlTests {
         serverCheck(1, "(its story to come; OBSERVE not known)", player -> {
             com.omori.omorimod.headspace.LadderStory.reset(player.server);
             com.omori.omorimod.skill.SkillUtil.revoke(player, com.omori.omorimod.skill.Skill.OBSERVE);
+            // (No REMOTE EXECUTOR of TV GIRL's yet, whatever the world has: with it she says something else in the end.)
+            int had = PocketUtil.get(player).count(PocketItem.REMOTE_EXECUTOR);
+            if (had > 0) {
+                PocketUtil.add(player, PocketItem.REMOTE_EXECUTOR, -had);
+            }
+            com.omori.omorimod.tvgirl.RemoteExecutor.set(player, com.omori.omorimod.tvgirl.ExecutorData.EMPTY);
             return !com.omori.omorimod.headspace.LadderStory.fellForTests(player);
         });
         // (Alone: "Mari?" not following it, at her picnic, whatever the world had her doing.)
@@ -304,8 +310,9 @@ final class TvGirlTests {
         step(10, () -> mc.options.setCameraType(CameraType.THIRD_PERSON_FRONT));
         step(10, () -> screenshot("omoritest_ladder_sat.png"));
         step(1, () -> mc.options.setCameraType(CameraType.FIRST_PERSON));
+        // (Getting up takes it six ticks, still meanwhile: client/SitClient.)
         step(1, () -> mc.options.keyLeft.setDown(true));
-        step(6, () -> mc.options.keyLeft.setDown(false));
+        step(14, () -> mc.options.keyLeft.setDown(false));
         until(60, "up: \"Wait, OMORI, there's no rush. Take it easy!\"", () -> sceneLineIs("headspace.omori.story.rush.0"));
         step(5, () -> screenshot("omoritest_ladder_rush.png"));
         advance("headspace.omori.story.rush.0");

@@ -47,6 +47,8 @@ public record SceneActionPayload(Action action) implements CustomPacketPayload {
         MARI_TALK_END,
         /** The Vast Forest: a picnic eaten (the screen white, its sounds over). */
         PICNIC_EAT,
+        /** ...what "Mari?" gave OMORI there in the white after the RED HANDS' staircase, eaten (headspace/ByYourSide). */
+        BY_YOUR_SIDE_EAT,
         /** BASIL's house: STRANGER says OMORI can't start again: OMORI is FURIOUS (headspace/Stranger). */
         STRANGER_FURIOUS,
         /** BASIL's house: jumped down its hole and fallen all the way (headspace/BasilHole): BLACK SPACE. */
@@ -55,6 +57,8 @@ public record SceneActionPayload(Action action) implements CustomPacketPayload {
         INTRO_DONE,
         /** WHITE SPACE's LAPTOP showed the way to BLACK SPACE (client/BlackSpaceEntryScreen): in. */
         BLACK_SPACE_ENTER,
+        /** BLACK SPACE: one of its doors opening, skipped (client/BlackDoorScene): through it at once. */
+        BLACK_DOOR_SKIP,
         /** The lemonade stand (headspace/MariShop): her glitch there, she is behind its counter. */
         MARI_LEMONADE_SHOW,
         /** The lemonade stand: in the dark a moment, she is back with OMORI. */
@@ -94,7 +98,11 @@ public record SceneActionPayload(Action action) implements CustomPacketPayload {
         /** ...BASIL fallen, the screen glitched: OMORI on the RECITAL STAGE, face to face with STRANGER. */
         CHURCH_STAGE,
         /** WHITE SPACE's LAPTOP, asked to face STRANGER (client/FaceStrangerScreen): all black now, onto the RECITAL STAGE. */
-        FACE_STRANGER
+        FACE_STRANGER,
+        /** The CHURCH OF SOMETHING: STRANGER, hung there, is talked to (headspace/StrangerHung). */
+        STRANGER_TALK,
+        /** ...the KEY it lets fall is on the floor. */
+        STRANGER_KEY
     }
 
     public static final Type<SceneActionPayload> TYPE =

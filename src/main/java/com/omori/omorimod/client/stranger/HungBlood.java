@@ -29,10 +29,10 @@ final class HungBlood {
             new Drip(HungBody.RIGHT_SHIN, 0.9F, -6, 1.6F, 2.4, 0.4, 3.0F, 3), new Drip(HungBody.LEFT_SHIN, -0.8F, -6, 1.5F, 2.9, 1.1, 3.2F, 4),
             new Drip(OWN, -4, -31, -3, 2.1, 0.2, 3.6F, 5), new Drip(OWN, 4, -31, -2, 4.1, 0.9, 2.4F, 5)};
     /** Each puddle, as those: how wide (blocks, from its middle), what shapes it. */
-    private static final float[][] PUDDLES = {{0.36F, 1}, {0.41F, 2}, {0.43F, 3}, {0.28F, 4}, {0.29F, 5}, {0.30F, 6}};
+    private static final float[][] PUDDLES = {{0.26F, 1}, {0.29F, 2}, {0.30F, 3}, {0.19F, 4}, {0.20F, 5}, {0.21F, 6}};
 
-    /** How fast it falls faster (pixels a second, each second: some twenty blocks), and how much of its time it hangs. */
-    private static final double FALLS = 230, HANGS = 0.55;
+    /** How fast it falls faster (blocks a second, each second), and how much of its time it hangs. */
+    private static final double FALLS = 20, HANGS = 0.55;
     /** How long a drop's splash and its puddle's ripple last (s). */
     private static final double SPLASH = 0.38, RIPPLE = 0.9;
     private static final int BLACK = HungBody.BLACK, WET = HungBody.WET, DEEP = 0x050408, RIM = 0x15121C, SHINE = 0x474157, RING = 0x3C3649;
@@ -43,6 +43,8 @@ final class HungBlood {
 
     /** How big one of STRANGER's pixels is (blocks), how far under its neck the floor is (those pixels). */
     private final float unit, floor;
+    /** {@link #FALLS} in those pixels. */
+    private final double falls;
     private final List<Pixel> pixels = new ArrayList<>();
     /** The middle of each puddle: under where that part hangs, taken over a while (blocks from the neck at rest). */
     private final float[][] middles = new float[PUDDLES.length][2];
@@ -53,6 +55,7 @@ final class HungBlood {
     HungBlood(float unit, float floor) {
         this.unit = unit;
         this.floor = floor;
+        this.falls = FALLS / unit;
         int[] many = new int[PUDDLES.length];
         for (int i = 0; i < 40; i++) {
             HungPose pose = new HungPose(i * 0.73);
@@ -92,7 +95,7 @@ final class HungBlood {
     }
 
     private double falls(Vector3f from) {
-        return Math.sqrt(2 * Math.max(0.01, from.y - floor) / FALLS);
+        return Math.sqrt(2 * Math.max(0.01, from.y - floor) / falls);
     }
 
     /** Where (blocks from the neck at rest) a drop lands between those moments, or null: for what is heard of it. */
@@ -135,7 +138,7 @@ final class HungBlood {
                 Vector3f let = letGo(d, m);
                 double all = falls(let);
                 if (fell < all) {
-                    float y = (float) (let.y - FALLS * fell * fell / 2), long1 = 1.1F + (float) Math.min(1.6, fell * 2.2);
+                    float y = (float) (let.y - falls * fell * fell / 2), long1 = 1.1F + (float) Math.min(1.6, fell * 2.2);
                     box(out, to, let.x, y + long1 / 2, let.z, 0.42F, long1, BLACK);
                     shine(out, to, let.x, y - long1 * 0.1F, let.z, 0.42F);
                 } else if (fell < all + SPLASH) {
@@ -148,8 +151,8 @@ final class HungBlood {
     /** Bits of a drop that has landed, thrown up. */
     private void splash(VertexConsumer out, Matrix4f to, Vector3f let, double since, int seed) {
         for (int i = 0; i < 6; i++) {
-            double way = Math.PI * 2 * (i + HungBody.hash(seed, i)) / 6, fast = 9 + 9 * HungBody.hash(seed, i + 9), up = 26 + 20 * HungBody.hash(seed, i + 19);
-            double y = up * since - FALLS * since * since / 2;
+            double way = Math.PI * 2 * (i + HungBody.hash(seed, i)) / 6, fast = 12 + 12 * HungBody.hash(seed, i + 9), up = 38 + 30 * HungBody.hash(seed, i + 19);
+            double y = up * since - falls * since * since / 2;
             if (y >= 0) {
                 float half = 0.17F + 0.12F * HungBody.hash(seed, i + 29);
                 box(out, to, (float) (let.x + Math.cos(way) * fast * since), (float) (floor + y + half * 2), (float) (let.z + Math.sin(way) * fast * since), half, half * 2, i % 3 == 0 ? RING : BLACK);
@@ -252,7 +255,7 @@ final class HungBlood {
     }
 
     /** An upright bit of it, its top's middle there, half as wide as {@code half} says twice of. */
-    private static void box(VertexConsumer out, Matrix4f to, float x, float top, float z, float half, float tall, int rgb) {
+    static void box(VertexConsumer out, Matrix4f to, float x, float top, float z, float half, float tall, int rgb) {
         float x0 = x - half, x1 = x + half, y0 = top - tall, z0 = z - half, z1 = z + half;
         float[][] sides = {{x0, y0, z1, x1, y0, z1, x1, top, z1, x0, top, z1, 0, 0, 1}, {x1, y0, z0, x0, y0, z0, x0, top, z0, x1, top, z0, 0, 0, -1},
                 {x0, y0, z0, x0, y0, z1, x0, top, z1, x0, top, z0, -1, 0, 0}, {x1, y0, z1, x1, y0, z0, x1, top, z0, x1, top, z1, 1, 0, 0},

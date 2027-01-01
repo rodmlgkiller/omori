@@ -218,6 +218,11 @@ public final class BlackSpace {
         return pos.equals(SNOWY_HILL) ? SNOWY_HILL_DOOR : pos.equals(STAGE) ? STAGE_DOOR : DOORS.indexOf(pos);
     }
 
+    /** Where that door is (the other way round: {@link #doorIndex}). */
+    public static BlockPos doorAt(int door) {
+        return door == SNOWY_HILL_DOOR ? SNOWY_HILL : door == STAGE_DOOR ? STAGE : DOORS.get(door);
+    }
+
     /**
      * Whether all of the room's doors are there for that player, each to its own sequence (the first to the first...), and
      * the RECITAL STAGE's with them: STRANGER beaten (or the KEY of its hall had some other way).
@@ -431,7 +436,7 @@ public final class BlackSpace {
     }
 
     /**
-     * Out of it into OMORI's other places (up the RED HANDS' staircase to NEIGHBOR'S ROOM): from there the way home is WHITE
+     * Out of it into OMORI's other places (up the RED HANDS' staircase, to the playground): from there the way home is WHITE
      * SPACE's, so where the player was before is kept as that one's, if it has none of its own.
      */
     public static void wayBackByWhiteSpace(ServerPlayer player) {
@@ -564,12 +569,12 @@ public final class BlackSpace {
         }
         long now = player.level().getGameTime();
         if (door == STAGE_DOOR) {
-            ENTERING.put(player.getUUID(), new Entering(pos, door, -1, now - OPENS_AFTER + 1, true));
+            enter(player, new Entering(pos, door, -1, now - OPENS_AFTER + 1, true));
             return;
         }
         BlackSpaceProgress progress = progress(player);
         boolean every = HandStairs.has(player).key();
-        int sequence = door == SNOWY_HILL_DOOR ? LAST : everyDoor(player) ? door : behindDoor(progress);
+        int sequence = everyDoor(player) ? ownSequence(door) : door == SNOWY_HILL_DOOR ? LAST : behindDoor(progress);
         if (!every && !progress.hasKey() || !Headspace.known(BlackSpaceSequence.ALL.get(sequence).map())) {
             heard(player, ModSounds.BLACK_SPACE_LOCKED);
             OmoriMessages.show(player, Component.translatable("blackspace." + OmoriMod.MOD_ID + ".locked"));
@@ -577,14 +582,44 @@ public final class BlackSpace {
         }
         heard(player, ModSounds.BLACK_SPACE_UNLOCK);
         if (every) {
-            ENTERING.put(player.getUUID(), new Entering(pos, door, sequence, now, true));
+            enter(player, new Entering(pos, door, sequence, now, true));
             return;
         }
         // The key used up; the door is gone for it once gone through (kept, to give it back should it die there).
         player.getPersistentData().putInt(DOOR_TAG, door);
         player.getPersistentData().putInt(DOOR_SEQUENCE_TAG, sequence);
         set(player, new BlackSpaceProgress(progress.roomKeyTaken(), false, Math.max(progress.next(), sequence + 1), progress.usedDoors(), progress.keysFound(), progress.mewoCut()));
-        ENTERING.put(player.getUUID(), new Entering(pos, door, sequence, now, false));
+        enter(player, new Entering(pos, door, sequence, now, false));
+    }
+
+    /** The sequence a door leads to with all of them there (the stage's: none). */
+    private static int ownSequence(int door) {
+        return door == SNOWY_HILL_DOOR ? LAST : door;
+    }
+
+    /** With all of the doors there, the map of the zone that one leads to (its photo: client/DoorPhotos). */
+    public static int mapBehind(int door) {
+        return door == STAGE_DOOR ? Headspace.RECITAL_STAGE : BlackSpaceSequence.ALL.get(ownSequence(door)).map();
+    }
+
+    /** The door opening before that player; with all of them there, its skip button over it meanwhile (client/BlackDoorScene). */
+    private static void enter(ServerPlayer player, Entering entering) {
+        ENTERING.put(player.getUUID(), entering);
+        if (everyDoor(player)) {
+            WhiteSpaceStory.play(player, Scene.BLACK_DOOR);
+        }
+    }
+
+    /** That skipped: through it at once, the door opened and closed behind (as the WHITE DOOR's). */
+    public static void skipDoor(ServerPlayer player) {
+        Entering entering = ENTERING.get(player.getUUID());
+        if (entering == null || !isIn(player.level())) {
+            return;
+        }
+        if (player.level().getGameTime() - entering.since < OPENS_AFTER) {
+            doorEvent(player.serverLevel(), entering.door, WhiteSpaceObjectBlockEntity.OPEN);
+        }
+        through(player, entering);
     }
 
     /** The door opening, then OMORI through it into its sequence (the door closing behind, in the room). */
@@ -614,24 +649,29 @@ public final class BlackSpace {
         if (since == OPENS_AFTER) {
             doorEvent(player.serverLevel(), entering.door, WhiteSpaceObjectBlockEntity.OPEN);
         } else if (since >= THROUGH_AFTER) {
-            ENTERING.remove(player.getUUID());
-            ServerLevel room = player.serverLevel();
-            if (entering.doorIndex != SNOWY_HILL_DOOR && !entering.kept) {
-                BlackSpaceProgress progress = progress(player);
-                set(player, new BlackSpaceProgress(progress.roomKeyTaken(), progress.hasKey(), progress.next(),
-                        progress.usedDoors() | 1 << entering.doorIndex, progress.keysFound(), progress.mewoCut()));
-            }
-            if (entering.sequence < 0) {
-                com.omori.omorimod.headspace.ChurchStranger.byDoor(player);
-            } else {
-                if (entering.kept && entering.sequence != LAST) {
-                    // (Been there before: what is said and used there, as the first time. SNOWY HILL's church stays open.)
-                    forgetSequence(player, entering.sequence);
-                }
-                goTo(player, BlackSpaceSequence.ALL.get(entering.sequence));
-            }
-            doorEvent(room, entering.door, WhiteSpaceObjectBlockEntity.CLOSE);
+            through(player, entering);
         }
+    }
+
+    /** Through the door into where it leads; it closes behind. */
+    private static void through(ServerPlayer player, Entering entering) {
+        ENTERING.remove(player.getUUID());
+        ServerLevel room = player.serverLevel();
+        if (entering.doorIndex != SNOWY_HILL_DOOR && !entering.kept) {
+            BlackSpaceProgress progress = progress(player);
+            set(player, new BlackSpaceProgress(progress.roomKeyTaken(), progress.hasKey(), progress.next(),
+                    progress.usedDoors() | 1 << entering.doorIndex, progress.keysFound(), progress.mewoCut()));
+        }
+        if (entering.sequence < 0) {
+            com.omori.omorimod.headspace.ChurchStranger.byDoor(player);
+        } else {
+            if (entering.kept && entering.sequence != LAST) {
+                // (Been there before: what is said and used there, as the first time. SNOWY HILL's church stays open.)
+                forgetSequence(player, entering.sequence);
+            }
+            goTo(player, BlackSpaceSequence.ALL.get(entering.sequence));
+        }
+        doorEvent(room, entering.door, WhiteSpaceObjectBlockEntity.CLOSE);
     }
 
     private static void doorEvent(ServerLevel level, BlockPos pos, int event) {
@@ -963,7 +1003,7 @@ public final class BlackSpace {
         }
         if (sequence.map() == com.omori.omorimod.headspace.ChurchStranger.MAP && event.name().equals("Something") && HandStairs.has(player).beaten()) {
             // (Not BASIL in it any more: STRANGER, client/stranger/HungStranger.)
-            say(player, List.<String[]>of(STRANGER_HUNG));
+            com.omori.omorimod.headspace.StrangerHung.talk(player);
             return;
         }
         if (event.needs() != null && !along(player, event.needs())) {
@@ -1468,8 +1508,6 @@ public final class BlackSpace {
 
     /** "You got a KEY." */
     private static final String[] KEY_LINE = {"", "blackspace.omori.dw_map_of_truth.message_53"};
-    /** What is left of STRANGER, in the CHURCH OF SOMETHING. */
-    private static final String[] STRANGER_HUNG = {"blackspace.omori.speaker.stranger", "headspace.omori.story.stranger.duel.broken.hung"};
 
     /** One of what the BLACK KEY is in there (WATERMELON's melons: the last broken) that player has not broken yet, or null. */
     @Nullable

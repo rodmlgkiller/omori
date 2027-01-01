@@ -4012,3 +4012,150 @@ Decided alone, to be confirmed:
 - A segment gone back to is as the first time (what is said and used there), but without its boss: its BLACK KEY is had already. Dying there undoes nothing.
 - The new door looks as the others do.
 - Closing the LAPTOP's question without choosing is NO. It asks even if the HANGMAN is not done (`/blackspace stranger`); NO then shows the HANGMAN.
+
+
+## STRANGER hung there still, as big as a player, and talked to: the KEY it was hiding (2027-01-01)
+
+The user (2027-01-01): "la descripcion de lallave debe ser "A materialized vulneravility, has the power to open anything", que
+stranger no forcejee al estar colgado en la church of something y tenga un tamaño normal de jugador, es pequeño pero tambien hay un
+tentaculo que no esta conectado del todo al modelo de something, ahora al acercarte a la zona de stranger atrapado podras hablar con
+el, la camara se te enfocara a el al iniciar el dialogo, stranger dira [its lines] (despues de ese dialogo caera la key y o una de tu
+eleccion si esa esta ya de las que todavia no se pueden obterner en el mod de manera natural) "Now take it and leave me alone" (termina
+el dialogo y ahora stranger solo dira "..." al intentar hablar con el)".
+
+- It hangs limp (`client/stranger/HungPose`): the two RED HANDS pull at its arms evenly, it sways a very little, ten seconds there and
+  back, its head and legs after it. No tug, no wet sound of one, no lifting of its head by itself. As big as a player (it was one and a
+  half times one), a little lower and nearer the wall, leaning out 30 degrees: seen whole from the landing.
+- Its tendrils (`HungTendrils`): each comes out of well inside SOMETHING's body (four of its pixels at the least, measured by
+  `BasilSomethingRound.within`) and is shut at that end. The loose ones were those to its arms and its legs, the ones under it and three
+  of those to the columns: they began on the face of its boxes, or just out of it, open. As thick as in the fight.
+- Its blood falls as things do (it was half as fast), its six puddles smaller, each on its own still.
+- Talked to (`headspace/StrangerHung`, `client/stranger/HungTalk`, `client/ChurchScenes`): a right click looking at it from anywhere on
+  the platform under it (23 blocks; the mod's mouse beside the crosshair until it has said all it had to), or from its ladder. The camera
+  leaves OMORI's eyes and goes in to its face, its head comes up, its eye is lit; on towards it, slowly, as it speaks. At its "..." the
+  head sinks, and comes up again for "Actually I have something for you...". Then the KEY comes out of the hole in its chest, drops of its
+  blood with it, falls the thirteen blocks (the camera down with it to OMORI's own eyes), rings on the floor, bounces twice towards OMORI
+  and stands there. The camera goes to it once more, "Now take it and leave me alone", and its head hangs again.
+- The KEY is always Y, and no other (the user, later that day: "siempre debe dar la key y stranger ninguna otra"): nothing else gives it.
+  Whoever had it already, by command, sees it fall all the same and picks it up again. Its clue is OMORI's own, "In a field of white
+  snow": SNOWY HILL, where that church is. It lies there until it is picked up, for whom it was let fall only: others neither see it nor
+  can take it. Left before the KEY falls, all of it is to be said again.
+- From then on "...", its head hanging. Its portrait beside all of these lines is the broken one.
+- The KEY of the hall: "A materialized vulnerability, has the power to open anything", on the POCKET's two lines (in place of "The key to
+  the truth." and "Opens every door of BLACK SPACE."), and on its item. Its letters there break up half as much as they did: it is to be read.
+- `/blackspace [targets] church` makes it say all of it again; the KEY that falls can then be picked up again.
+- Tests: hung (church, talk, cut, key; film: the sheets' pictures, no checks). Sheets: `docs/stranger/church_33_hung_still.png`, `church_34_hung_talk.png`, `church_34_hung_talk.gif`.
+
+Decided alone, to be confirmed:
+
+- Words put right in the user's lines: "only means i didn't" (I), "i have something", "And i wouldn't" (I), "hidding" (hiding), "Afterall"
+  (After all), "what you did them" (did to them), "its not like" (it's), "vulneravility" (vulnerability); a question mark after "What
+  else could you possibly want from me".
+- Someone who is not OMORI gets "..." and no KEY (only OMORI has a HANGMAN).
+- The sign by the crosshair; the distance it can be talked to from.
+- Its eye lit and its head up while it speaks: all it moves.
+
+## BLACK SPACE's doors: a photo of where each leads, and a skip button; the keyhole of WHITE SPACE's door one time in five (2027-01-01)
+
+The user (2027-01-01): "ademas de esto añade que las puertas del blackspace despues de derrotar a stranger tengan una foto polaroid de
+la zona a la que llevan al mira a su direccion y que esta sea del mismo tamaño sin importar la distancia, ademas habra un boton para
+skipear su animacion como en la puerta del white space", and: "porcierto en la puerta del withe space desde el lado de neighbors room la
+opcion de mirar a traves de la ranura de la puerta aparecera solo el 20% de las veces que se interactue con ella y una vez presionada
+hara que cualquier interaccion con la puerta directamente haga el sonido de que esta cerrada acompañado de su mensaje."
+
+- A door's photo (`client/DoorPhotos`), in BLACK SPACE's room with all of its doors there (`BlackSpace.everyDoor`: STRANGER beaten): the
+  door looked towards has a polaroid over it of the zone it leads to, a third of the screen high from one block away as from sixty. One
+  at a time: the door nearest the middle of the view, within 13 degrees of it (two in line: the nearer one). It comes in a quarter of a
+  second, the polaroid first and the picture on it after, and goes in half that; none with a screen open or a door opening. Always over
+  its door and whole on the screen; under all the rest of the HUD.
+  - The polaroid is OMORI's own, of FARAWAY's album (OmoriSource `img/atlases/Faraway_AlbumPictureBack_key.png`, its paper alone), three
+    quarters of its size.
+  - The twenty photos (`textures/blackspace/photos/<map>.png`, 245x232 in 256 colours, under 600 KB in all) are the mod's own zones, taken
+    by its test client without HUD, then `tools/DoorPhotos.java`. To change one: its line in `BlackDoorTests.photos`, the test section
+    `door_photos` (only run when asked for by its name), that tool.
+- The skip button (`client/BlackDoorScene`, `BlackSpace.skipDoor`): with all of the doors there, a door opening has the WHITE DOOR's button
+  at the bottom right; clicked, OMORI is through the door at once. Its code is the WHITE DOOR's (`SceneScreen.skippable` and `skipTo`, now
+  both doors'). Not clicked, the door takes as long as ever. Before STRANGER is beaten nothing changes.
+- WHITE SPACE's door in NEIGHBOR'S ROOM (`NeighborsStory.exitDoor`): LOOK INTO THE KEYHOLE is one of its choices one time in five; the
+  other four, GO BACK TO WHITE SPACE or DO NOTHING. Once looked into, the door is locked: each use sounds SE_locked_door and says "The
+  door is locked." at once, nothing asked. Kept with the player (`omori:keyhole_time`), through death too.
+- Tests: bs_doors (look, skip, keyhole: the old `keyhole` section went into it). Brought up to date: whitespace (NEIGHBOR'S ROOM's door;
+  each choice made once its question is all there, however slow the PC); white_door_skip now stands on its own (it only passed after
+  `basil_hole`, by what that one left behind).
+  Sheets: `docs/blackspace_doors/puertas_1_fotos.png`, `puertas_2_en_el_juego.png`.
+
+Decided alone, to be confirmed:
+
+- The door is locked for the five minutes the user fixed on 2026-10-10 ("deberia desabilitar la opcion de volver a hacerlo por 5 minutos y
+  no deberia dejar entrar al white space por ese tiempo"), then it is as before: for good, it would shut the player out of WHITE SPACE by
+  that door. `NeighborsStory.KEYHOLE_LOCK` is the one number. `/whitespace <player> reset` opens it.
+- The skip button is there from the first door opened with all of them there (the WHITE DOOR's, only once gone out by it): each was seen
+  opening before. Meanwhile OMORI stands still, the mouse free and the HUD away, as at the WHITE DOOR.
+- The photo is a third of the screen high, over its door; no name under it.
+
+## The staircase of RED HANDS straight and in steps; at its top, in the white, "Mari?" at the playground's picnic (2027-01-01)
+
+The user: "las manos rojas que sirven como escalera para salir de la zona despues de pelear contra stranger deben estar rectas y
+colocarse en forma de peldaños ya que actualmente son una rampa, y al salir despues de la ultima transicion en blanco el jugador
+seguira con la pantalla en blanco pero estara sentado en el picnic del playground con mari ambos sentados que le hablara con la
+musica de "by your side" esta musica transicionara subiendo su sonido lentamente", and what she says, line by line, with its
+directions: "(secuencia de comer del picnic normal que aparece al interactuar pero esta vez sin decision)", "(cara de worried)",
+"(cara feliz, la musica se ralentiza a un 75% su velocidad normal )", "(la cara de mari esta aun mas feliz, la musica se empieza a
+ralentizar lentamente y cuando mari dice el primer ever esta se ralentiza hasta parase y se deja de escuchar nada", "(se queda este
+dialogo bloqueado por 4 segundos)", "(la musica vuelve a su velocidad normal)", "la pantalla deja de estar en blanco y el jugador ya
+puede ver y continuar". And on seeing the first ones: "que las manos que ahora hacen de escalera sean la mitad de gruesas".
+
+- The staircase (`stairs/HandStairs`, `client/stairs/StairHands`, `client/stairs/HandShape`): the hands level and straight across
+  the way; the two that come from one side lie side by side and are one tread, two blocks deep; the next two, from the other side,
+  a whole block over them. What is walked on is that: whole blocks, a tread at a time.
+  - Level and thin they had been nothing but red bars from under them (why they leaned, 2026-12-31). They have a body now, made of
+    OMORI's own drawing: over it and under it the arm as drawn, round it a slice of an arm, red, white, red: white with a red line
+    from any side, and the dark between a tread and the next tells them apart. At first as thick as an arm (half a block); by the
+    user's word above half of that, a quarter of a block (2.5 of the drawing's pixels, 1.5 at the fingers' tips), taken off their
+    underside: what is stood on is where it was. The slice's red lines are half as thick with it, or there would be more red in it than white.
+  - 1.6 times as big as BLACK SPACE's others (a hand as deep as its block), as bright, no glow.
+  - They come as before (two from one side, two from the other, gliding in), thirteen steps ahead of whoever climbs in place of
+    nine, so that there are always three or four treads lying there before them; the two of a tread give together under the foot.
+  - Whoever climbs it steps up a whole block without jumping (STEP_HEIGHT +0.5, only on it and on the floor right before it, only
+    with the KEY); their eyes go up over four ticks, not in a jerk.
+  - As many hands as before (338 to its top) and as high (169 blocks); the same layers, songs and whites, at the same places.
+- The picnic (`headspace/ByYourSide`, `client/ByYourSideScenes`, `client/ByYourSideMusic`; beat `by_your_side`): at the top the
+  white stays; OMORI is sat at the playground's picnic and "Mari?" by it, each turned to the other, whatever had become of her
+  (following somebody, TOAST, deleted, never met: there she is, well).
+  - "By Your Side." (already in the mod: track 5, `music.theme_basil`) comes up from nothing in ten seconds; she speaks two and a
+    half seconds in. Its name in the corner, over the white.
+  - Her own portraits: surprised, gentle, gentle; talk; worried ("It's because of our friends?"); talk; content (happy, her eyes
+    closed); laugh (happier still, her mouth wide open); gentle; talk.
+  - The eating is the picnic's own (the same steps of it, `SceneScreen.eating`), nothing asked; HEART and JUICE full, hers too.
+  - The song as a record under a hand, slower and so lower: to three quarters as she is happy (0.75 s); in the next line from there
+    to half while she says what comes before her first "ever", and through that word's own letters (slower said: 22 frames each) to
+    a stop; the rest of it in silence. Minecraft never plays a sound slower than half: `SoundEngineMixin` lets this one, and its
+    source is given its speed every frame.
+  - That line can't be hurried nor gone on from till four seconds after its last letter. With the next one the song is on again, up
+    to its speed in 0.7 s.
+  - Then the white goes (two seconds), her song with it, the playground's own after it; OMORI sits on by her till it moves; she gets
+    up with it and waits at her picnic.
+  - Nothing hurts OMORI from the white at the staircase's top to this one's end. Cut short by anything (leaving the game, a death,
+    a defeat, another place, `/blackspace`) it is over, nobody is held by it, and it is not played again.
+  - `/blackspace [targets] picnic`: straight to it.
+- From there one goes home as from anywhere in OMORI's places: by WHITE SPACE, to where one was before BLACK SPACE.
+- Tests: by_your_side (setup, scene, broken, her, end), hand_stairs (each tread two deep, a block up, flat, a quarter of a block
+  thick; gone up tread by tread, none missed). Old checks of ladder_story brought up to date (five of them failed before any of
+  this, the same five on the code as it was): a key held for the six ticks that getting up from sitting takes moves nobody, and the
+  test world, a copy of the user's, has TV GIRL's REMOTE EXECUTOR already, so that she had something else to say in the end.
+  Sheets: `docs/stranger/stairs_steps.png` (before and now), `docs/stranger/by_your_side.png`.
+
+Her words as the user wrote them, but for: "OMORI You don't" (OMORI, you don't), "are you feeling well?" (Are), "Here eat this"
+(Here, eat this.), "Its because", "Its not like" (It's), "when you big sister" (your), "isn't that right OMORI?" (right, OMORI?),
+"again! you" (You), "because i will" (I), "Sorry, im" (I'm), and the full stops that were missing. In Spanish as she would say it.
+
+Decided alone, to be confirmed:
+
+- The steps' size: two blocks deep, one high (as steep as it was).
+- The normal picnic's own line ("You feel like new!") is not said: hers comes instead.
+- She waits at the picnic, she does not follow: she is called from there as ever.
+- The line the song stops in can't be hurried while it is being said either: the song stops with its letters.
+- In a world whose playground is shut (`ForestSegments`) the staircase still leads to NEIGHBOR'S ROOM.
+
+Seen and left as it was: whoever taps a movement key while sat for less than it takes to get up (six ticks) is up for itself, but
+still sat for the server and for the others until it does move (`client/SitClient`).

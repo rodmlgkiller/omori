@@ -144,6 +144,11 @@ public class SceneScreen extends Screen {
         float pace = 1;
         /** Said slower and slower from this share of its letters on (-1: never), each letter at last {@code slowTo} frames. */
         float slowFrom = -1, slowTo = 1;
+        /** The frames each of its letters takes, one by one (null: by its pace). */
+        @Nullable
+        float[] paces;
+        /** Not to be hurried while it is typed, nor gone on from till so many frames after its last letter (-1: as any other). */
+        float locked = -1;
         /** A choice that can't be chosen (-1: none): it glitches into {@code instead} (since glitchStart, -1: not yet). */
         int forbidden = -1, instead;
         float glitchStart = -1;
@@ -163,7 +168,7 @@ public class SceneScreen extends Screen {
         int typed() {
             return switch (phase) {
                 case OPENING -> -1;
-                case TYPING -> slowFrom < 0 ? (int) (spent() / pace) : slowing(spent());
+                case TYPING -> slowFrom < 0 && paces == null ? (int) (spent() / pace) : slowing(spent());
                 default -> Integer.MAX_VALUE;
             };
         }
@@ -176,6 +181,9 @@ public class SceneScreen extends Screen {
 
         /** Frames letter {@code i} takes (at its pace, or slowing towards the end). */
         float paceAt(int i) {
+            if (paces != null) {
+                return paces[Mth.clamp(i, 0, paces.length - 1)];
+            }
             if (slowFrom < 0) {
                 return pace;
             }
@@ -240,8 +248,8 @@ public class SceneScreen extends Screen {
     /** One of OMORI's scenes (the server's word: ScenePayload), played by its place's own. */
     public static SceneScreen of(Scene scene, boolean canOpen, boolean skippable) {
         SceneScreen screen = of(scene, canOpen);
-        if (skippable && canOpen && screen instanceof WhiteSpaceScenes white) {
-            white.skippable();
+        if (skippable && canOpen) {
+            screen.skippable();
         }
         return screen;
     }
@@ -250,7 +258,8 @@ public class SceneScreen extends Screen {
     public static SceneScreen of(Scene scene, boolean canOpen) {
         return switch (scene) {
             case WHITE_DOOR, LAPTOP, SKETCHBOOK, LIGHTBULB -> WhiteSpaceScenes.forScene(scene, canOpen);
-            case TOASTER, EXIT_DOOR, KEYHOLE, LOCKED -> NeighborsScenes.forScene(scene, canOpen);
+            case TOASTER, EXIT_DOOR, KEYHOLE -> NeighborsScenes.forScene(scene, canOpen);
+            case BLACK_DOOR -> new BlackDoorScene();
             case MIRROR -> ForestScenes.forScene(scene, canOpen);
             case MARI_TALK, MARI_TALK_FOLLOWING, MARI_TALK_PICNIC, MARI_SORRY, MARI_BUSY, MARI_TOAST, PICNIC -> MariScenes.forScene(scene, canOpen);
             // (Lines said: the other constructor's. A beat of the story: story's.)
@@ -318,6 +327,9 @@ public class SceneScreen extends Screen {
         }
         if (screen == null) {
             screen = ChurchScenes.forBeat(beat);
+        }
+        if (screen == null) {
+            screen = ByYourSideScenes.forBeat(beat);
         }
         if (screen == null) {
             // (Nobody's: nothing to play, over at once; the server is told so all the same.)
@@ -470,7 +482,7 @@ public class SceneScreen extends Screen {
         return false;
     }
 
-    private float frame() {
+    float frame() {
         return (Freeze.now() - start) * 60 / 1000F * speed;
     }
 
@@ -550,6 +562,13 @@ public class SceneScreen extends Screen {
 
     Step fadeIn() {
         return fade(0);
+    }
+
+    /** A picnic's food eaten, the screen white (map 96's event 13): SE_MUNCH three times 20 frames apart, SE_Picnic, then the heals' sounds. */
+    Step[] eating() {
+        return new Step[]{sound(ModSounds.ITEM_MUNCH, 1), wait(20), sound(ModSounds.ITEM_MUNCH, 1), wait(20),
+                sound(ModSounds.ITEM_MUNCH, 1), wait(60), sound(ModSounds.PICNIC, 1), wait(100),
+                sound(ModSounds.HEAL_HEART, 1), wait(20), sound(ModSounds.HEAL_JUICE, 1)};
     }
 
     Step show(int id, Art art) {
@@ -633,6 +652,22 @@ public class SceneScreen extends Screen {
                 message.pace = pace;
             }
             return step.update(f);
+        };
+    }
+
+    /**
+     * A line said letter by letter, each {@code paces} frames (one for each of its letters), that is heard out: it can't be
+     * hurried, nor gone on from till {@code locked} frames after its last letter.
+     */
+    Step heardOut(@Nullable Component speaker, Component text, float[] paces, float locked) {
+        Step step = message(speaker, text);
+        return f -> {
+            boolean done = step.update(f);
+            if (message != null && message.text == text) {
+                message.paces = paces;
+                message.locked = locked;
+            }
+            return done;
         };
     }
 
@@ -774,6 +809,20 @@ public class SceneScreen extends Screen {
         return true;
     }
 
+    /** The skip button the server says its scene has (ScenePayload): what it does is its place's own (skipTo); none here. */
+    void skippable() {
+    }
+
+    /** A skip button from now on (a door's): that to the server, and the scene over at once. */
+    final void skipTo(SceneActionPayload.Action... actions) {
+        skipWith(() -> {
+            for (SceneActionPayload.Action action : actions) {
+                PacketDistributor.sendToServer(new SceneActionPayload(action));
+            }
+            onClose();
+        });
+    }
+
     /** A skip button from now on, doing that; null: no more. */
     void skipWith(@Nullable Runnable action) {
         skipped = action;
@@ -809,8 +858,13 @@ public class SceneScreen extends Screen {
             return;
         }
         if (m.phase == Phase.TYPING) {
-            m.phase(Phase.WAITING);
+            if (m.locked < 0) {
+                m.phase(Phase.WAITING);
+            }
         } else if (m.phase == Phase.WAITING) {
+            if (frame() - m.phaseStart < m.locked) {
+                return;
+            }
             if (m.selected == m.forbidden) {
                 startGlitch(m);
                 return;

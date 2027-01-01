@@ -1,7 +1,9 @@
 package com.omori.omorimod.client;
 
 import com.omori.omorimod.OmoriMod;
+import com.omori.omorimod.client.stranger.HungTalk;
 import com.omori.omorimod.headspace.ChurchStranger;
+import com.omori.omorimod.headspace.StrangerHung;
 import com.omori.omorimod.headspace.StrangerPlayer;
 import com.omori.omorimod.network.SceneActionPayload;
 import com.omori.omorimod.sound.ModSounds;
@@ -43,6 +45,17 @@ public final class ChurchScenes extends SceneScreen {
 
     @Nullable
     static SceneScreen forBeat(String beat) {
+        if (beat.equals(StrangerHung.SAYS) || beat.equals(StrangerHung.SILENT)) {
+            ChurchScenes screen = new ChurchScenes();
+            screen.beat = beat;
+            screen.boxLow = true;
+            if (beat.equals(StrangerHung.SILENT)) {
+                screen.silent();
+            } else {
+                screen.hung();
+            }
+            return screen;
+        }
         if (!ChurchStranger.BEAT.equals(beat)) {
             return null;
         }
@@ -166,6 +179,48 @@ public final class ChurchScenes extends SceneScreen {
                 fade(0, 45), wait(20));
     }
 
+    // ---------------------------------------------------------------- hung there, after its fight (headspace/StrangerHung)
+
+    /** How many lines it says before its KEY falls (the one after them as it has), which one is "...": each dot of it a third of a second, as its others. */
+    private static final int HUNG_LINES = 15, HUNG_DOTS = 8;
+    private static final float HUNG_DOTS_PACE = 20;
+    /** Frames: the camera to it, and back; on towards it as it speaks. */
+    private static final int HUNG_IN = 110, HUNG_BACK = 70, HUNG_ON = 2400;
+    private static final Component HUNG_SILENT = storyLine("stranger.duel.broken.hung");
+
+    /**
+     * STRANGER hung in the church, talked to the first time (the user, 2027-01-01: "la camara se te enfocara a el al iniciar
+     * el dialogo"): the camera to it, its head lifted, its eye lit; what it has to say, its head sinking at its "...";
+     * the KEY it was hiding out of its chest, the camera down with it to OMORI's own eyes; once more to it, "Now take it
+     * and leave me alone", and its head hangs again.
+     */
+    private void hung() {
+        Component name = Component.translatable("blackspace." + OmoriMod.MOD_ID + ".speaker.stranger");
+        then(call(() -> HungTalk.closer(HUNG_IN)), wait(HUNG_IN / 2), call(() -> HungTalk.rouse(1, 80)), wait(HUNG_IN / 2 + 30), call(() -> HungTalk.nearer(HUNG_ON)));
+        for (int i = 0; i < HUNG_LINES; i++) {
+            Component said = storyLine("stranger.hung." + i);
+            if (i == HUNG_DOTS) {
+                then(wait(10), call(() -> HungTalk.rouse(0.2F, 70)), wait(50), slowly(name, said, HUNG_DOTS_PACE), wait(25), call(() -> HungTalk.rouse(1, 60)), wait(50));
+            } else {
+                then(message(name, said));
+            }
+        }
+        then(wait(20), call(HungTalk::drop), f -> HungTalk.falling(), call(() -> HungTalk.down(75)), f -> HungTalk.landed(),
+                send(SceneActionPayload.Action.STRANGER_KEY), f -> HungTalk.still(), wait(60), call(() -> HungTalk.closer(HUNG_BACK)), wait(HUNG_BACK + 15),
+                message(name, storyLine("stranger.hung." + HUNG_LINES)), wait(15), call(() -> HungTalk.rouse(0, 90)), wait(75));
+        backToOmori();
+    }
+
+    /** ...and from then on: "..." ("ahora stranger solo dira "..." al intentar hablar con el"): its head does not rise any more. */
+    private void silent() {
+        then(call(() -> HungTalk.closer(HUNG_BACK)), wait(HUNG_BACK + 10), slowly(Component.translatable("blackspace." + OmoriMod.MOD_ID + ".speaker.stranger"), HUNG_SILENT, HUNG_DOTS_PACE), wait(10));
+        backToOmori();
+    }
+
+    private void backToOmori() {
+        then(call(() -> HungTalk.back(HUNG_BACK)), wait(HUNG_BACK), call(ForestStoryClient::endCinematic), wait(5));
+    }
+
     private Step arrived() {
         return f -> ChurchStrangerClient.arrived();
     }
@@ -200,5 +255,6 @@ public final class ChurchScenes extends SceneScreen {
     @Override
     void putBack() {
         ChurchStrangerClient.clear();
+        HungTalk.over();
     }
 }

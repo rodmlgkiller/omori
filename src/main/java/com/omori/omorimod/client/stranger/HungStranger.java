@@ -10,7 +10,7 @@ import com.omori.omorimod.client.HeadspaceAnchorRenderer;
 import com.omori.omorimod.client.something.BasilSomethingRound;
 import com.omori.omorimod.headspace.ChurchStranger;
 import com.omori.omorimod.headspace.Headspace;
-import com.omori.omorimod.headspace.HsWorld;
+import com.omori.omorimod.headspace.StrangerHung;
 import com.omori.omorimod.stairs.HandStairs;
 import net.minecraft.Util;
 import net.minecraft.client.Minecraft;
@@ -41,27 +41,28 @@ import java.util.function.IntBinaryOperator;
  * basil con su avatar de jugador con muchos agujeros cortes y daño goteando sangre y debajo de cada una de sus partes un
  * charco negro (la sangre de stranger es negra) con 2 manos rojas tirandole de los brazos"; and on 2027-01-01: "su something
  * estara como estaba en la pelea, y enrolla sus tentaculos en los pilares como en el juego original"): its body
- * ({@link HungBody}) as it hangs and is pulled about ({@link HungPose}), the SOMETHING of the fight round its hips, its
- * tendrils wound round the two great columns ({@link HungTendrils}), the RED HANDS ({@link HungHands}), its blood and the
- * puddles under it ({@link HungBlood}). In place of the wall's own flat SOMETHING.
+ * ({@link HungBody}) as it hangs, as big as a player and not struggling (the user, 2027-01-01; {@link HungPose}), the
+ * SOMETHING of the fight round its hips, its tendrils wound round the two great columns ({@link HungTendrils}), the RED
+ * HANDS ({@link HungHands}), its blood and the puddles under it ({@link HungBlood}). In place of the wall's own flat
+ * SOMETHING. It can be talked to: {@link HungTalk}.
  * <p>
  * Drawn as the RED HANDS are, once the church's darkness is over all the rest: with its own light, to be seen from its doors.
  */
 @EventBusSubscriber(modid = OmoriMod.MOD_ID, value = Dist.CLIENT)
 public final class HungStranger {
 
-    /** How big it is (as many times a player), and one of its pixels (blocks). */
-    private static final float SIZE = 1.5F, UNIT = 0.9375F / 16 * SIZE;
-    /** Where its neck is at rest: blocks from the church's north-west corner, over its lowest floor. */
-    private static final double X = 21, Y = 23.6, Z = 29.3;
-    /** The church's own there (its model's: tools/church/Inside): the floor under it, its far wall, its two columns' shafts. */
-    private static final double FLOOR = 10, WALL = 28, LEFT = 16.469, RIGHT = 25.469, COLUMN_Z = 29.157, COLUMN_HALF = 0.531;
+    /** One of its pixels (blocks): it is as big as a player. */
+    private static final float UNIT = 0.9375F / 16;
+    /** Where its neck is at rest, and the floor under it. */
+    private static final double X = StrangerHung.X, Y = StrangerHung.Y, Z = StrangerHung.Z, FLOOR = StrangerHung.FLOOR;
+    /** The church's own there (its model's: tools/church/Inside): its far wall, its two columns' shafts. */
+    private static final double WALL = 28, LEFT = 16.469, RIGHT = 25.469, COLUMN_Z = 29.157, COLUMN_HALF = 0.531;
     /** Seen from as far as the church is long (blocks); heard from this near; a drop heard at most every so long (s). */
     private static final double SEEN = 96, HEARD = 40, DRIPS = 0.55;
     /** How far about it (blocks) the church has to be there to be seen before it is: never it alone, on black. */
     private static final double ABOUT = 10;
-    /** All there is of it, from one column to the other and down to its puddles, about its neck. */
-    private static final AABB ALL = new AABB(LEFT - 1.4, FLOOR - 0.1, WALL - 0.1, RIGHT + 1.4, 31.6, 33.6).move(-X, -Y, -Z);
+    /** All there is of it, from one column to the other, down to its puddles and the KEY it lets fall, about its neck. */
+    private static final AABB ALL = new AABB(LEFT - 1.4, FLOOR - 0.1, WALL - 0.1, RIGHT + 1.4, 31.6, 34.2).move(-X, -Y, -Z);
 
     private static final ResourceLocation SKIN = ResourceLocation.fromNamespaceAndPath(OmoriMod.MOD_ID, "textures/entity/stranger_skin_broken.png"),
             HANDS = ResourceLocation.fromNamespaceAndPath(OmoriMod.MOD_ID, "textures/whitespace/dw_objects_wsnb.png");
@@ -99,12 +100,18 @@ public final class HungStranger {
 
     /** Where its neck is at rest (the world). */
     public static Vec3 at() {
-        HsWorld.Placement place = HsWorld.placement(ChurchStranger.MAP);
-        return new Vec3(place.blockX(0) + X, place.y() + 1 + Y, place.blockZ(0) + Z);
+        return StrangerHung.neck();
     }
 
     private static double now() {
         return held != null ? held : (Util.getMillis() - BEGAN) / 1000.0;
+    }
+
+    /** The hole in its chest the KEY it hides comes out by, now ({@code out}: 0 in it, 1 as far out as it is let go of; the world). */
+    static Vector3f chest(float out) {
+        Vec3 at = at();
+        Vector3f there = new HungPose(now()).point(HungBody.TORSO, 0.6F, -3.6F, 0.5F + 6.5F * out).mul(UNIT);
+        return there.add((float) at.x, (float) at.y, (float) at.z);
     }
 
     /** All of it ({@code view}: the camera's turn on it; {@code seen}: what is before the camera). */
@@ -116,7 +123,7 @@ public final class HungStranger {
         long began = System.nanoTime();
         make();
         double t = now();
-        HungPose pose = new HungPose(t);
+        HungPose pose = new HungPose(t, HungTalk.roused(), new Vector3f((float) (from.x / UNIT), (float) (from.y / UNIT), (float) (from.z / UNIT)));
         Matrix4f blocks = new Matrix4f(view.last().pose()).translate((float) -from.x, (float) -from.y, (float) -from.z), to = new Matrix4f(blocks).scale(UNIT);
         RenderType solid = BrightTypes.solid();
         VertexConsumer out = buffers.getBuffer(solid);
@@ -134,6 +141,7 @@ public final class HungStranger {
         PoseStack own = new PoseStack();
         own.mulPose(new Matrix4f(to).mul(pose.something()));
         BasilSomethingRound.body(buffers, own, (float) (t * 20), solid, BrightTypes::bright);
+        HungTalk.draw(buffers, blocks, camera);
         buffers.endBatch();
         drawn++;
         took = took * 0.9 + (System.nanoTime() - began) / 1.0E6 * 0.1;
@@ -170,7 +178,7 @@ public final class HungStranger {
         };
     }
 
-    /** What is heard of it: its blood falling into its puddles; what holds it, wet, as the hands pull. */
+    /** What is heard of it: its blood falling into its puddles. */
     @SubscribeEvent
     public static void onClientTick(ClientTickEvent.Post event) {
         double t = now(), since = heard;
@@ -189,12 +197,6 @@ public final class HungStranger {
             mc.level.playLocalSound(at.x + drop.x, at.y + drop.y, at.z + drop.z, SoundEvents.POINTED_DRIPSTONE_DRIP_WATER, SoundSource.AMBIENT,
                     1.1F, 0.5F + 0.2F * mc.level.random.nextFloat(), false);
         }
-        float tug = HungPose.begun(since, t);
-        if (tug > 0) {
-            // (The hardest ones most, the others low.)
-            mc.level.playLocalSound(at.x, at.y, at.z, SoundEvents.HONEY_BLOCK_SLIDE, SoundSource.AMBIENT, 0.4F + 3.6F * Math.max(0, tug - 0.7F),
-                    0.45F + 0.12F * mc.level.random.nextFloat(), false);
-        }
     }
 
     // ---------------------------------------------------------------- for tests
@@ -206,6 +208,26 @@ public final class HungStranger {
 
     public static int drawnForTests() {
         return drawn;
+    }
+
+    /** How deep in its SOMETHING's body the root of each of its tendrils is (its drawing's pixels; under 0: out of it). */
+    public static float[] rootsForTests() {
+        return HungTendrils.rootsForTests();
+    }
+
+    /**
+     * At that moment and so roused by someone where its talk's camera is: how hard its two arms are pulled, its eye's light,
+     * its face's way (x, y, z), where its hips are (x, y, z: its pixels).
+     */
+    public static float[] poseForTests(double seconds, float roused) {
+        HungPose pose = new HungPose(seconds, roused, new Vector3f(0, -27, 42));
+        Vector3f face = pose.way(HungBody.HEAD, 0, 0, 1), hips = pose.point(HungBody.TORSO, 0, HungTendrils.HIPS, 0);
+        return new float[]{pose.right, pose.left, pose.eye, face.x, face.y, face.z, hips.x, hips.y, hips.z};
+    }
+
+    /** How big one of its pixels is beside one of a player's. */
+    public static float sizeForTests() {
+        return UNIT / (0.9375F / 16);
     }
 
     /** How long drawing it takes (ms, over the last ten or so). */
