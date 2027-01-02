@@ -19,20 +19,19 @@ import java.util.HashMap;
 import java.util.Map;
 
 /**
- * The RED HANDS that are the staircase (stairs/HandStairs), as OMORI's come on NEIGHBORS PATH: two from one side, side by
- * side and level, a tread; the next two from the other side, a whole block over them; not there until someone is a few
- * steps from them, then fading in as they glide across from the side they come from (the nearer one tile, the further two,
- * both in 64 frames), turning level, till they lie straight across the way; from then on their fingers go on moving, one
- * beat behind another; the two of a tread give a little under whoever stands on it. Turned to no one (the user, 2026-12-31:
- * "pero estas no miraran hacia le jugado en su lugar se empezaran a a aparecer y colocar para formar una escalera").
- * OMORI's own drawing (as BLACK SPACE's others: DW_OBJECTS_WSNB), with a body (client/stairs/HandShape), a light of its own
- * and nothing round it.
+ * The RED HANDS that are the staircase (stairs/HandStairs), as OMORI's come on NEIGHBORS PATH: not there until someone is a
+ * few steps from them, then fading in as they glide across from the side they come from (some one of OMORI's tiles, some
+ * two, all in 64 frames), turning level, till they lie straight across the way; from then on their fingers go on moving, one
+ * beat behind another; each gives a little under whoever stands on it. Turned to no one (the user, 2026-12-31: "pero estas no
+ * miraran hacia le jugado en su lugar se empezaran a a aparecer y colocar para formar una escalera"). OMORI's own drawing (as
+ * BLACK SPACE's others: DW_OBJECTS_WSNB), with a body (client/stairs/HandShape), a light of its own and nothing round it.
  *
  * <p>Straight, and steps (the user, 2027-01-01: "deben estar rectas y colocarse en forma de peldaños ya que actualmente son
- * una rampa"): leaning down to whoever came up, each half a block over the last, their edges made one line, a ramp. Level and
- * thin, they were but red bars from under them: so they have a body, white all round with a red line at each side (half as
- * thick as an arm: the user, the same day: "que las manos que ahora hacen de escalera sean la mitad de gruesas"), and there
- * is as much dark between a tread and the next as makes them two.
+ * una rampa"): leaning down to whoever came up, their edges made one line, a ramp. Level and thin, they were but red bars from
+ * under them: so they have a body, white all round with a red line at each side (half as thick as an arm: the user, the same
+ * day: "que las manos que ahora hacen de escalera sean la mitad de gruesas"). Each a step of its own (the day after: "me
+ * gustaria que cada mano sea un peldaño"), as much dark between it and the next as it is thick; and one from one side, the
+ * next from the other, where OMORI's come two and two, so that no two of them look one.
  */
 final class StairHands {
 
@@ -45,11 +44,11 @@ final class StairHands {
 
     /** How long one takes to come (OMORI's 64 frames), and to be seen whole (36). */
     private static final float COMES = 64 / 60F, SEEN = 36 / 60F;
-    /** How far it comes from (blocks): the first of two one of OMORI's tiles, the second two. */
+    /** How far it comes from (blocks): one of OMORI's tiles, the next of its side two. */
     private static final float NEAR = 2, FAR = 4;
-    /** Its pictures (0, 1, 2, 1), so long each (ms): coming (the first, the second), and lying there. */
+    /** Its pictures (0, 1, 2, 1), so long each (ms): coming (from near, from further), and lying there. */
     private static final int[] PICTURES = {0, 1, 2, 1};
-    private static final int FIRST_MS = 350, SECOND_MS = 300, THERE_MS = 250;
+    private static final int NEAR_MS = 350, FURTHER_MS = 300, THERE_MS = 250;
 
     /** They come this many steps ahead of whoever climbs, and let go of the way this many behind; seen this many before a layer's first. */
     static final int AHEAD = 13, BEHIND = 48, KEPT = 14;
@@ -78,9 +77,9 @@ final class StairHands {
         }
     }
 
-    /** Which of the two sides that step's hand comes from: both of a tread's the same, the next tread's the other. */
+    /** Which of the two sides that step's hand comes from: one from one, the next from the other. */
     private static boolean fromLeft(int step) {
-        return step / HandStairs.TREAD % 2 == 0;
+        return step % 2 == 0;
     }
 
     /** A frame of theirs: each wanted there comes or stays, each no longer wanted goes; those stood on give. */
@@ -113,7 +112,7 @@ final class StairHands {
                 }
                 float seen = Math.min(1, HERE[i] * COMES / SEEN);
                 if (first > 0) {
-                    seen *= Mth.clamp(((i - first) / HandStairs.TREAD + 1) * HandStairs.TREAD / (float) KEPT_FADES, 0, 1);
+                    seen *= Mth.clamp((i - first + 1) / (float) KEPT_FADES, 0, 1);
                 }
                 if (seen >= 1 == solid) {
                     draw(view, consumer, camera, i, seen, now);
@@ -124,14 +123,14 @@ final class StairHands {
     }
 
     private static void draw(PoseStack view, VertexConsumer consumer, Vec3 camera, int i, float seen, long now) {
-        boolean left = fromLeft(i), second = i % HandStairs.TREAD == 1;
+        boolean left = fromLeft(i), further = i / 2 % 2 == 1;
         // (The climber's left, going south: east.)
         float side = left ? 1 : -1, pixel = SCALE / 16;
         float here = HERE[i], away = 1 - here;
         // Across at one pace, as OMORI's; easing only as it settles.
-        float across = (second ? FAR : NEAR) * (away < 0.2F ? away * away * 2.5F + away * 0.5F : away);
+        float across = (further ? FAR : NEAR) * (away < 0.2F ? away * away * 2.5F + away * 0.5F : away);
         float turn = away * away;
-        int beat = here < 1 ? second ? SECOND_MS : FIRST_MS : THERE_MS;
+        int beat = here < 1 ? further ? FURTHER_MS : NEAR_MS : THERE_MS;
         int picture = PICTURES[(int) ((now + BEAT[i]) / beat % PICTURES.length)];
         Vec3 on = HandStairs.on(i);
         view.pushPose();

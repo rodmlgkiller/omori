@@ -72,7 +72,7 @@ public final class HandStairsClient {
     /** The light over the first stretch: whiter and whiter over its last so many steps, till there is nothing else. */
     private static final int DAZZLES = 11;
 
-    /** The KEY had: it goes to pieces (ms); then, whatever is said of it over, a moment, and the hands begin: so many at first (whole treads), so many a second. */
+    /** The KEY had: it goes to pieces (ms); then, whatever is said of it over, a moment, and the hands begin: so many at first, so many a second. */
     private static final int BURST = 950, THEN = 700, WAVE = 16;
     private static final float WAVE_PACE = 6.5F;
     /** The hands begin for whoever comes back with the KEY this near (blocks). */
@@ -98,7 +98,7 @@ public final class HandStairsClient {
     private static long lastFrame;
     private static int lastMood = -1;
     /**
-     * From one tread onto the next one goes up its whole block in a tick: their eyes follow over this many, as one's do on
+     * From one step onto the next one goes up half a block in a tick: their eyes follow over this many, as one's do on
      * stairs, and not as in a lift that jerks. Since which of their ticks, and how high each.
      */
     private static final float EYES_RISE = 4;
@@ -166,19 +166,15 @@ public final class HandStairsClient {
         }
         int[] steps = others(mc, partial);
         StairHands.move(seconds, i -> beganAt >= 0 && step < WAVE && i < wave || near(step, i) || Arrays.stream(steps).anyMatch(s -> near(s, i)),
-                i -> step >= 0 && me.onGround() && sameTread(step, i) || Arrays.stream(steps).anyMatch(s -> sameTread(s, i)));
+                i -> step == i && me.onGround() || Arrays.stream(steps).anyMatch(s -> s == i));
         if (was < 0 && step >= 0) {
             beganAt = beganAt < 0 ? now : beganAt;
         }
     }
 
-    private static boolean sameTread(int a, int b) {
-        return a / HandStairs.TREAD == b / HandStairs.TREAD;
-    }
-
-    /** Whether the hand of step {@code i} is there for someone on step {@code at}: those of a tread together. */
+    /** Whether the hand of step {@code i} is there for someone on step {@code at}. */
     private static boolean near(int at, int i) {
-        return at >= 0 && i / HandStairs.TREAD >= (at - StairHands.BEHIND) / HandStairs.TREAD && i / HandStairs.TREAD <= (at + StairHands.AHEAD) / HandStairs.TREAD;
+        return at >= 0 && i >= at - StairHands.BEHIND && i <= at + StairHands.AHEAD;
     }
 
     /** The steps the others are on, whom this client sees. */
@@ -387,9 +383,9 @@ public final class HandStairsClient {
         return Math.round(255 * Mth.clamp(seen, 0, 1)) << 24 | 0xFFFFFF;
     }
 
-    // ---------------------------------------------------------------- up it, tread by tread
+    // ---------------------------------------------------------------- up it, step by step
 
-    /** A tick of its player's on it (or coming to its foot): whether they went up a tread in it. */
+    /** A tick of its player's on it (or coming to its foot): whether they went up a step in it. */
     private static void climbed(LocalPlayer me) {
         RISES.removeIf(rise -> me.tickCount - rise[0] > EYES_RISE || me.tickCount < rise[0]);
         double up = me.getY() - me.yo;

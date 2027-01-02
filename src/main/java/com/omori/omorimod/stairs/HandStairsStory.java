@@ -11,12 +11,8 @@ import com.omori.omorimod.neighbors.NeighborsRoom;
 import com.omori.omorimod.network.HandStairsPayload;
 import com.omori.omorimod.pocket.PocketItem;
 import com.omori.omorimod.pocket.PocketUtil;
-import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.world.entity.ai.attributes.AttributeInstance;
-import net.minecraft.world.entity.ai.attributes.AttributeModifier;
-import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
@@ -34,8 +30,7 @@ import java.util.UUID;
  * What the server does of what comes after STRANGER (stairs/HandStairs): tells each what they have (the way down to the
  * hall open once they have beaten it, the way up once they have its KEY; and by both, BLACK SPACE's doors), gives them the
  * KEY as they come to it (in their POCKET's IMPORTANT things from then on: the user, 2026-12-31), lays the staircase's
- * steps as someone comes to them, has them step up a whole tread of it at a time, and takes whoever is up it to the
- * playground's picnic, by "Mari?" (headspace/ByYourSide).
+ * steps as someone comes to them, and takes whoever is up it to the playground's picnic, by "Mari?" (headspace/ByYourSide).
  */
 @EventBusSubscriber(modid = OmoriMod.MOD_ID)
 public final class HandStairsStory {
@@ -45,7 +40,6 @@ public final class HandStairsStory {
     /** The steps are laid so many at a time (a chunk of them), as someone comes this near them (steps). */
     private static final int PIECE = 16, AHEAD = 40;
 
-    private static final ResourceLocation STEPS = ResourceLocation.fromNamespaceAndPath(OmoriMod.MOD_ID, "hand_stairs");
     private static final Map<UUID, HandStairs.State> TOLD = new HashMap<>();
     /** Who is up it, and the game's time they are taken at. */
     private static final Map<UUID, Long> ARRIVING = new HashMap<>();
@@ -149,25 +143,11 @@ public final class HandStairsStory {
         }
     }
 
-    /** Up a tread of it is a whole block: whoever climbs it steps up one (from right before its foot on), no one anywhere else. */
-    private static void steps(ServerPlayer player, boolean climbing) {
-        AttributeInstance step = player.getAttribute(Attributes.STEP_HEIGHT);
-        if (step == null || climbing == (step.getModifier(STEPS) != null)) {
-            return;
-        }
-        if (climbing) {
-            step.addOrUpdateTransientModifier(new AttributeModifier(STEPS, HandStairs.STEPS_HIGHER, AttributeModifier.Operation.ADD_VALUE));
-        } else {
-            step.removeModifier(STEPS);
-        }
-    }
-
     @SubscribeEvent
     public static void onPlayerTick(PlayerTickEvent.Post event) {
         if (!(event.getEntity() instanceof ServerPlayer player)) {
             return;
         }
-        steps(player, BlackSpace.inSequences(player.level()) && HandStairs.climbing(player.position()) && has(player).key());
         if (!BlackSpace.anywhere(player.level())) {
             return;
         }

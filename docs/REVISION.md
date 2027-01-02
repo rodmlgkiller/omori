@@ -4387,3 +4387,22 @@ Decided alone, to be confirmed:
 - What was written by hand goes when another weapon, or another armor, is chosen: it was of the one before.
 - "COPY MY GEAR" counts what other mods give a player (rings, more hearts), not what was drunk.
 - Speed, knockback and the like do not count, nor what a mod does by its own code: told, and written by hand if it is to.
+
+## Each RED HAND of the staircase a step; three of STRANGER's lines (2027-01-02)
+
+The user, on what awaited their word: "si ahora el groso de los peldaños deberia ser correcto pero error mio por no especificar me
+gustaria que cada mano sea un peldaño", "el picnic con mari esta bien", "la postura del stab esta correcta tambien", "la bombilla
+sobre la puerta de church of something tambien esta correcta". And: "revise la parte de stranger despues de derrotarlo en la church y
+me gustaria cambiar la frase numero 2 a "what else could you possibly want?"", "en la frase de "you will realize, there isn't.."etc
+podrias cambiar el realize por "you will see...(resto de la frase), para que no se repita realize", "y en la frase de "but it was
+foolish to think..."etc cambiala por "But it was foolish to think anything like that could still exist in the first place"".
+
+- The staircase (`stairs/HandStairs`, `HandStepBlock`, `client/stairs/StairHands`): each hand is a step, a block deep and half a
+  block over the one before it, a quarter of a block thick as it was: as much dark between two of them as they are thick. What is
+  walked on is that, a step at a time; nobody steps up any higher on it than anywhere else. As many hands as before (338), as high
+  (169 blocks), the layers, songs and whites at the same places; a world where it was laid already has its steps put right as
+  someone comes to them.
+- One hand comes from one side and the next from the other; OMORI's come two and two (NEIGHBORS PATH). Two from the same side lie
+  one over the other and are taken for one: what the user had put right. Decided alone, to be confirmed.
+- STRANGER's second, eighth and twelfth lines as the user has them now (and the Spanish with them).
+- Tests: hand_stairs (each hand a step, half a block up, flat; all 338 gone up one by one). Sheet: `docs/stranger/stairs_hands.png`.

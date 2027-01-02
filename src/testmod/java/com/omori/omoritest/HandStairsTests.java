@@ -23,9 +23,9 @@ import static com.omori.omoritest.OmoriTestMod.*;
 
 /**
  * The test mod's section of what comes after STRANGER (the user, 2026-12-31): down off the stage once it is beaten and not
- * before, the KEY at the hall's far end broken by glitches, the RED HANDS making a staircase (2027-01-01: straight, two of
- * them a tread, a whole block up each: "rectas y [...] en forma de peldaños"), up through BLACK SPACE's layers with their
- * songs, to the playground's picnic in the same white (what comes there: ByYourSideTests).
+ * before, the KEY at the hall's far end broken by glitches, the RED HANDS making a staircase (2027-01-01: straight, "en forma
+ * de peldaños"; 2027-01-02: each hand a step, half a block up), up through BLACK SPACE's layers with their songs, to the
+ * playground's picnic in the same white (what comes there: ByYourSideTests).
  */
 final class HandStairsTests {
 
@@ -35,8 +35,8 @@ final class HandStairsTests {
     private static final Map<Integer, String> NAMED = new TreeMap<>();
     private static float leastUnder, leastNext, whitest;
     private static int slowest;
-    /** ...how many treads went by on its feet, those not as high as they are seen, the highest gone up in a tick, and how far under them their eyes were at most. */
-    private static int treads, wrong, lastTread;
+    /** ...how many steps went by on its feet, those not as high as they are seen, the highest gone up in a tick, and how far under them their eyes were at most. */
+    private static int steps, wrong, lastStep;
     private static double jump;
     private static double eyes;
 
@@ -178,21 +178,21 @@ final class HandStairsTests {
             String name = "omoritest_stairs_wave_" + i + ".png";
             step(9, () -> screenshot(name));
         }
-        until(40, "sixteen of them there, two a tread", () -> HandStairsClient.handsForTests()[0] == 16 && HandStairsClient.lightForTests() == 1);
+        until(40, "sixteen of them there", () -> HandStairsClient.handsForTests()[0] == 16 && HandStairsClient.lightForTests() == 1);
         step(1, () -> {
             // (The user, 2027-01-01: "que las manos que ahora hacen de escalera sean la mitad de gruesas": half a block till then.)
             float[] body = HandStairsClient.handBodyForTests();
             check("...a quarter of a block thick, all of it under what is stood on", Math.abs(body[0] - 0.25F) < 1e-4F && body[1] == 0);
             screenshot("omoritest_stairs_wave_foot.png");
         });
-        serverCheck(1, "each tread two deep, a whole block up from the last, flat", player -> {
+        serverCheck(1, "each hand a step, half a block up from the last, flat", player -> {
             boolean ok = true;
             for (int i = 0; i < 16; i++) {
-                ok &= HandStairs.top(i) == HandStairs.floor() + i / 2 + 1;
+                ok &= HandStairs.top(i) == HandStairs.floor() + (i + 1) * 0.5;
                 // (Walked on where it is seen: something to stand on right under its top, nothing over it.)
-                var at = net.minecraft.core.BlockPos.containing(HandStairs.middle(), HandStairs.top(i) - 0.5, HandStairs.foot() + i + 0.5);
+                var at = net.minecraft.core.BlockPos.containing(HandStairs.middle(), HandStairs.top(i) - 0.25, HandStairs.foot() + i + 0.5);
                 var shape = player.level().getBlockState(at).getCollisionShape(player.level(), at, net.minecraft.world.phys.shapes.CollisionContext.of(player));
-                ok &= !shape.isEmpty() && shape.max(net.minecraft.core.Direction.Axis.Y) == 1
+                ok &= !shape.isEmpty() && at.getY() + shape.max(net.minecraft.core.Direction.Axis.Y) == HandStairs.top(i)
                         && player.level().getBlockState(at.above()).getCollisionShape(player.level(), at.above(), net.minecraft.world.phys.shapes.CollisionContext.of(player)).isEmpty();
             }
             return ok;
@@ -213,9 +213,7 @@ final class HandStairsTests {
         step(1, () -> cameraAt(null, null));
         go("(right before its foot)", 14.5, 77.2, 0, 0, 12);
         step(5, () -> screenshot("omoritest_stairs_wave_eyes.png"));
-        serverCheck(1, "right before it one steps up a whole block", player -> Math.abs(player.getAttributeValue(Attributes.STEP_HEIGHT) - 1.1) < 1e-6);
-        go("(back a little)", 14.5, 72, 0, 0, 0);
-        serverCheck(3, "...further back, no more than anyone", player -> Math.abs(player.getAttributeValue(Attributes.STEP_HEIGHT) - 0.6) < 1e-6);
+        serverCheck(1, "right before it one steps up no more than anywhere", player -> Math.abs(player.getAttributeValue(Attributes.STEP_HEIGHT) - 0.6) < 1e-6);
         go("(before it)", 14.5, 75.4, 0, 0, 0);
         step(3, () -> {
         });
@@ -230,8 +228,8 @@ final class HandStairsTests {
             leastUnder = leastNext = 1;
             whitest = 0;
             slowest = 0;
-            treads = wrong = 0;
-            lastTread = -1;
+            steps = wrong = 0;
+            lastStep = -1;
             jump = eyes = 0;
             mc.options.keyUp.setDown(true);
             mc.options.keySprint.setDown(true);
@@ -242,9 +240,9 @@ final class HandStairsTests {
                     leastNext = Math.min(leastNext, HandStairsClient.handForTests(at + 2));
                     jump = Math.max(jump, mc.player.getY() - mc.player.yo);
                     eyes = Math.max(eyes, HandStairsClient.behindForTests(1));
-                    if (at / HandStairs.TREAD != lastTread && mc.player.onGround()) {
-                        lastTread = at / HandStairs.TREAD;
-                        treads++;
+                    if (at != lastStep && mc.player.onGround()) {
+                        lastStep = at;
+                        steps++;
                         // (Its foot still on the last one's edge as its middle is past it: on that one, or on this.)
                         double over = mc.player.getY() - HandStairs.top(at);
                         if (Math.abs(over) > 0.01 && Math.abs(over - HandStairs.RISE) > 0.01) {
@@ -286,15 +284,14 @@ final class HandStairsTests {
             mc.options.keySprint.setDown(false);
             alongside = null;
             LOGGER.info("[OMORITEST] climbed: least of the hand under {}, of the next {}; least fps {}; songs {}; named {}", leastUnder, leastNext, slowest, HEARD, NAMED);
-            LOGGER.info("[OMORITEST] {} treads gone up, {} not as they are seen; at most {} up in a tick, the eyes at most {} under", treads, wrong, jump, eyes);
+            LOGGER.info("[OMORITEST] {} steps gone up, {} not as they are seen; at most {} up in a tick, the eyes at most {} under", steps, wrong, jump, eyes);
             check("every hand was there before it was stood on", leastUnder >= 1 && leastNext >= 0.9F);
-            check("up it tread by tread, a whole block each, none missed", treads >= HandStairs.TOP / HandStairs.TREAD - 1 && wrong == 0 && Math.abs(jump - HandStairs.RISE) < 0.01);
-            check("...the eyes coming after, little by little", eyes > 0.5 && eyes <= 1.3);
+            check("up it hand by hand, half a block each, none missed", steps >= HandStairs.TOP - 2 && wrong == 0 && Math.abs(jump - HandStairs.RISE) < 0.01);
+            check("...the eyes coming after, little by little", eyes > 0.25 && eyes <= 0.65);
             check("seven songs, one a layer", HEARD.size() >= 7 && java.util.stream.IntStream.rangeClosed(1, 7).allMatch(l -> SONGS[l].equals(HEARD.get(l))));
             check("...each named in the corner", NAMED.size() == 7);
         });
-        serverCheck(1, "...the staircase climbed, they are by her, stepping up no more than anyone", player -> HandStairsStory.climbed(player) && ByYourSide.with(player)
-                && ByYourSide.there(player) && Math.abs(player.getAttributeValue(Attributes.STEP_HEIGHT) - 0.6) < 1e-6);
+        serverCheck(1, "...the staircase climbed, they are by her", player -> HandStairsStory.climbed(player) && ByYourSide.with(player) && ByYourSide.there(player));
         until(120, "the staircase's own white goes, under hers", () -> HandStairsClient.whiteForTests() <= 0);
         serverCheck(1, "the way home is WHITE SPACE's now", player -> !player.getData(ModAttachments.BLACK_SPACE_RETURN).known()
                 && player.getData(ModAttachments.WHITE_SPACE_RETURN).known());

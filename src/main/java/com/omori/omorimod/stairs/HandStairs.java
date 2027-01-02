@@ -22,11 +22,10 @@ import java.util.Map;
  * again and again, white between one and the next, and behind it another of BLACK SPACE's pictures with another of its
  * songs), but in one flight, never put back at its foot; and at its top white, and "Mari?" in it (headspace/ByYourSide).
  *
- * <p>Here is where it all is, the same for the server (stairs/HandStairsStory) as for the clients (client/stairs): a hand a
- * block deep, two of them a tread ({@link #TREAD}), level, and a whole block up from one tread to the next (the user,
- * 2027-01-01: "deben estar rectas y colocarse en forma de peldaños ya que actualmente son una rampa"), as wide as one of
- * OMORI's tiles, on from the carpet's end (south, z). The hall's own floor, chairs and steps are its map's
- * (tools/church/Recital.java).
+ * <p>Here is where it all is, the same for the server (stairs/HandStairsStory) as for the clients (client/stairs): each hand
+ * a step ("me gustaria que cada mano sea un peldaño": the user, 2027-01-02; two of them had been one since the day before),
+ * a block deep, level, and half a block over the one before it ({@link #RISE}), as wide as one of OMORI's tiles, on from the
+ * carpet's end (south, z). The hall's own floor, chairs and steps are its map's (tools/church/Recital.java).
  */
 public final class HandStairs {
 
@@ -47,10 +46,10 @@ public final class HandStairs {
     public static final int FIRST = 34, EACH = 44;
     /** From this step on it is up. And how many steps there are: on into the white that comes. */
     public static final int TOP = FIRST + (LAYERS - 1) * EACH - 4, STEPS = TOP + 26;
-    /** A tread is so many hands, side by side and level; and so high over the one before it (blocks). */
-    public static final int TREAD = 2, RISE = 1;
-    /** How much higher than anyone else one steps on it, and on the floor this near its foot (blocks): a whole rise. */
-    public static final double STEPS_HIGHER = 0.5, FOOT_NEAR = 6;
+    /** How much higher each step is than the one before it (blocks): as high as anyone steps, and twice as thick as a hand. */
+    public static final double RISE = 0.5;
+    /** It is climbed from this near its foot on (blocks). */
+    private static final double FOOT_NEAR = 6;
     /** Its walls, over each step. */
     private static final int WALLS = 5;
 
@@ -95,9 +94,9 @@ public final class HandStairs {
         return new Vec3(at().blockX(0) + 2 * KEY_X, floor() + KEY_HEIGHT, at().blockZ(0) + 2 * KEY_Y);
     }
 
-    /** A step's top (y): that of its tread. */
+    /** A step's top (y). */
     public static double top(int step) {
-        return floor() + RISE * (step / TREAD + 1);
+        return floor() + RISE * (step + 1);
     }
 
     /** The middle of a step's top. */
@@ -166,12 +165,14 @@ public final class HandStairs {
         };
     }
 
-    /** Its steps from one to another laid out where they are not: each a hand's (unseen), level with its tread's other, walls along both sides, one at its end. */
+    /** Its steps from one to another laid out where they are not: each a hand's (unseen), walls along both sides, one at its end. */
     static void lay(ServerLevel level, int from, int to) {
-        BlockState wall = HeadspaceBlocks.WALL.get().defaultBlockState(), hand = HeadspaceBlocks.HAND_STEP.get().defaultBlockState(), air = Blocks.AIR.defaultBlockState();
-        int x0 = at().blockX(FOOT_X), y0 = Mth.floor(floor()), z0 = foot();
+        BlockState wall = HeadspaceBlocks.WALL.get().defaultBlockState(), air = Blocks.AIR.defaultBlockState();
+        int x0 = at().blockX(FOOT_X), z0 = foot();
         for (int step = Math.max(0, from); step < Math.min(STEPS + 1, to); step++) {
-            int y = y0 + RISE * (step / TREAD), z = z0 + step;
+            // (Its top in the middle of a block, or at the top of one.)
+            int y = Mth.ceil(top(step)) - 1, z = z0 + step;
+            BlockState hand = HeadspaceBlocks.HAND_STEP.get().defaultBlockState().setValue(HandStepBlock.HALF, top(step) < y + 1);
             boolean end = step == STEPS;
             for (int x = x0 - 1; x <= x0 + 2; x++) {
                 boolean side = x == x0 - 1 || x == x0 + 2;
