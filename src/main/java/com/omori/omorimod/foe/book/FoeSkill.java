@@ -54,6 +54,8 @@ public final class FoeSkill {
     private float share, heals, chance = 1, reaches = 1;
     private int blows = 1, many, least, most, warning, lasts, busy;
     private boolean running, last;
+    /** Whose HEART it gives back (its sheet's id), or "": whoever of them needs it most. */
+    private String mends = "";
 
     private FoeSkill(String id, boolean always) {
         this.id = id;
@@ -84,6 +86,7 @@ public final class FoeSkill {
         other.busy = busy;
         other.running = running;
         other.last = last;
+        other.mends = mends;
         change.accept(other);
         return other;
     }
@@ -106,6 +109,14 @@ public final class FoeSkill {
     /** It gives back that part of its HEART. */
     public FoeSkill heals(float part) {
         return but(one -> one.heals = part);
+    }
+
+    /** ...of that one's, and nobody else's (its sheet's id): one it is fought together with. */
+    public FoeSkill heals(float part, String whose) {
+        return but(one -> {
+            one.heals = part;
+            one.mends = whose;
+        });
     }
 
     /** It brings so many with it (others of OMORI's enemies; whatever it lets go of). */
@@ -185,6 +196,11 @@ public final class FoeSkill {
 
     public float heals() {
         return heals;
+    }
+
+    /** Whose ("": whoever of those fought together needs it most). */
+    public String mends() {
+        return mends;
     }
 
     /** (0: it brings none.) */

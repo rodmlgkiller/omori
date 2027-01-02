@@ -10,7 +10,9 @@ import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.EnumSet;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
 /**
@@ -37,6 +39,8 @@ public final class FoeSheet {
     private final List<FoeSkill> skills = new ArrayList<>();
     private final Set<FoeStat> stats = EnumSet.allOf(FoeStat.class);
     private final List<String> with = new ArrayList<>();
+    /** Those of them it brings with it, and what it does that says how many there are (null: one). */
+    private final Map<String, FoeSkill> brought = new HashMap<>();
     private Others others = Others.ATTACKS, creatures;
     /** What it gives as a fight of its own gives it (-1: its kind's). */
     private int exp = -1, clams = -1;
@@ -134,6 +138,16 @@ public final class FoeSheet {
     }
 
     /**
+     * It brings that one with it (its sheet's id), as many as {@code as} of what it does says (null: one): fought by its side,
+     * and gone as it falls.
+     */
+    public FoeSheet brings(String other, @Nullable FoeSkill as) {
+        with.add(other);
+        brought.put(other, as);
+        return this;
+    }
+
+    /**
      * The part of a fight with it that one who knows what they are about has it within reach of a knife, and open to it: less of
      * one that keeps off, flies or shuts itself up. What the fights with it are reckoned by (balance/FoeDuel).
      */
@@ -185,6 +199,17 @@ public final class FoeSheet {
 
     public List<String> with() {
         return with;
+    }
+
+    /** How many of that one of them there are in a fight with it, as set. */
+    public int with(String other, FoeRules rules) {
+        FoeSkill as = brought.get(other);
+        return as == null ? 1 : rules.may(as) ? rules.many(as) : 0;
+    }
+
+    /** Whether those it is fought with are there for it, and gone with it. */
+    public boolean leads() {
+        return !brought.isEmpty();
     }
 
     public float within() {

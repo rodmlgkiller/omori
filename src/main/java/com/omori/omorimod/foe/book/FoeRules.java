@@ -165,6 +165,17 @@ public final class FoeRules {
         return elsewhere.clone();
     }
 
+    /** That of one another of OMORI's enemies brings with it there: {@code bringer}'s, within its own only where those are set. */
+    public int levelWith(FoePlace place, int bringer) {
+        int[] two = levels(place);
+        for (FoeSheet.Home home : sheet.homes()) {
+            if (home.place() == place && home.fewest() == two[0] && home.most() == two[1]) {
+                return bringer;
+            }
+        }
+        return Mth.clamp(bringer, two[0], two[1]);
+    }
+
     /** One of them, whichever. */
     public int level(FoePlace place, RandomSource random) {
         int[] two = levels(place);
@@ -236,6 +247,14 @@ public final class FoeRules {
     /** That long a wait between whatever it does and whatever comes next. */
     public int wait(int ticks) {
         return ticks(ticks, times(FoeStat.WAITS));
+    }
+
+    /**
+     * How many times as often as it comes it does that, of what it picks by chance and does not wait for: half as often, its
+     * wait twice as long (0: never).
+     */
+    public float often(FoeSkill skill) {
+        return may(skill) ? (float) (1 / knob(skill, FoeSkill.Knob.WAIT)) : 0;
     }
 
     /** How long it is seen coming (ticks). */

@@ -10,6 +10,11 @@ import com.omori.omorimod.emotion.EmotionUtil;
 import com.omori.omorimod.exp.OmoriExp;
 import com.omori.omorimod.foe.FoeKind;
 import com.omori.omorimod.foe.OmoriFoe;
+import com.omori.omorimod.foe.book.AbyssSheets;
+import com.omori.omorimod.foe.book.FoePlace;
+import com.omori.omorimod.foe.book.FoeRules;
+import com.omori.omorimod.foe.book.FoeSkill;
+import com.omori.omorimod.foe.book.FoeStat;
 import com.omori.omorimod.headspace.ForestStory;
 import com.omori.omorimod.juice.JuiceUtil;
 import com.omori.omorimod.message.OmoriMessages;
@@ -100,12 +105,24 @@ public class AbbiEntity extends OmoriFoe implements SkillSight {
         NONE, ATTACK, REVIVE, ORDER, SEIZE, ERUPT, LUNGE
     }
 
-    /** One of her LUNGE's TENTACLES: where it comes out of the floor, where it shoots at, when its spot lit up (the world's time). */
-    public record Lunge(Vec3 from, Vec3 at, int lit) {
+    /**
+     * One of her LUNGE's TENTACLES: where it comes out of the floor, where it shoots at, when its spot lit up (the world's
+     * time), how long after that whoever is in its way is hit (ticks).
+     */
+    public record Lunge(Vec3 from, Vec3 at, int lit, int warns) {
         /** Where its tip gets to: past where it was aimed. */
         public Vec3 end() {
             return at.add(at.subtract(from).normalize().scale(LUNGE_PAST));
         }
+
+        /** How long its spot is alight before it comes out (ticks). */
+        public int tell() {
+            return Math.max(0, warns - LUNGE_OUT);
+        }
+    }
+
+    /** A row of her ERUPT: where (its x, the floor, its gap's z), and when her TENTACLES are up all along it (the world's time). */
+    public record Row(Vec3 at, int bursts) {
     }
 
     private static final EntityDataAccessor<Integer> STATE = SynchedEntityData.defineId(AbbiEntity.class, EntityDataSerializers.INT);
@@ -113,8 +130,10 @@ public class AbbiEntity extends OmoriFoe implements SkillSight {
     private static final EntityDataAccessor<Integer> ACT = SynchedEntityData.defineId(AbbiEntity.class, EntityDataSerializers.INT);
     private static final EntityDataAccessor<Integer> ACT_AT = SynchedEntityData.defineId(AbbiEntity.class, EntityDataSerializers.INT);
     private static final EntityDataAccessor<Vector3f> AIM = SynchedEntityData.defineId(AbbiEntity.class, EntityDataSerializers.VECTOR3);
-    /** Her ERUPT's second row (x; nothing; its gap's z), x = 0: none. */
-    private static final EntityDataAccessor<Vector3f> AIM_2 = SynchedEntityData.defineId(AbbiEntity.class, EntityDataSerializers.VECTOR3);
+    /** How long she shudders before the ATTACK she is at (ticks: {@link #TELL}, or as set). */
+    private static final EntityDataAccessor<Integer> SHUDDERS = SynchedEntityData.defineId(AbbiEntity.class, EntityDataSerializers.INT);
+    /** Her ERUPT's rows now ("R": each its three numbers and when it bursts), for whoever sees them. */
+    private static final EntityDataAccessor<CompoundTag> ROWS = SynchedEntityData.defineId(AbbiEntity.class, EntityDataSerializers.COMPOUND_TAG);
     private static final EntityDataAccessor<Boolean> ANGRY = SynchedEntityData.defineId(AbbiEntity.class, EntityDataSerializers.BOOLEAN);
     /** Her wall of TENTACLES: the world's time it rose (over 0), minus the time it began to sink (under 0), or 0: never up. */
     private static final EntityDataAccessor<Integer> CAGE = SynchedEntityData.defineId(AbbiEntity.class, EntityDataSerializers.INT);
@@ -153,7 +172,7 @@ public class AbbiEntity extends OmoriFoe implements SkillSight {
      */
     public static final int ERUPT_TELL = 24, ERUPT_AGAIN = 18, ERUPT_UP = 22;
     public static final double ERUPT_HALF = 1.2, ERUPT_GAP = 3.6;
-    static final float ERUPT_SHARE = 0.2F;
+    public static final float ERUPT_SHARE = 0.2F;
     /**
      * Her LUNGE (the user's): each of its spots alight this long (ticks: the time to step away from where one stood as it
      * lit), then its TENTACLE out along its slant in LUNGE_OUT ticks (whoever is in its way then is hit), there
@@ -164,7 +183,7 @@ public class AbbiEntity extends OmoriFoe implements SkillSight {
      */
     public static final int LUNGE_TELL = 14, LUNGE_OUT = 3, LUNGE_STAYS = 4, LUNGE_BACK = 4;
     public static final double LUNGE_NEAR = 2.6, LUNGE_FAR = 4.6, LUNGE_HIT = 0.85, LUNGE_PAST = 1.2, LUNGE_SPOT = 0.95;
-    static final float LUNGE_SHARE = 0.1F;
+    public static final float LUNGE_SHARE = 0.1F;
     static final int[] LUNGE_SLOW = {3, 4, 18}, LUNGE_BURST = {5, 6, 6};
     static final int LUNGE_MORE = 2;
 
@@ -175,14 +194,20 @@ public class AbbiEntity extends OmoriFoe implements SkillSight {
      * eleventh frame (ticks from its start); gone this far from where it was (blocks) by either, it missed. Its share of a level 43 OMORI's HEART (OMORI's would be a third: fairer
      * here, where she never waits her turn), ANGRY more.
      */
-    public static final int TELL = 16, ATTACK_STRIKE = Math.round(11 * 4 / 3F), ATTACK_LASTS = 26;
+    public static final int TELL = 16, ATTACK_STRIKE = (int) (11 * 4 / 3F + 0.5F), ATTACK_LASTS = 26;
     public static final double DODGE = 2.5;
-    static final float ATTACK_SHARE = 0.15F, ANGRY_HIT = 1.2F;
+    public static final float ATTACK_SHARE = 0.15F, ANGRY_HIT = 1.2F;
     /** How high her eye is over her feet (on her picture: client/AbbiRenderer). */
     public static final double EYE = 4.5;
-    /** Where her TENTACLES rise (x, z), in front of her. */
-    public static final double[][] SLOTS = {{AbyssLayout.ABBI_X - 13, AbyssLayout.ABBI_Z - 4}, {AbyssLayout.ABBI_X - 13, AbyssLayout.ABBI_Z + 4},
-            {AbyssLayout.ABBI_X - 7, AbyssLayout.ABBI_Z - 5}, {AbyssLayout.ABBI_X - 7, AbyssLayout.ABBI_Z + 5}};
+    /** How many TENTACLES fight beside her, and where they rise (x, z), in front of her: OMORI's four, then where more of them would (as set). */
+    public static final int TENTACLES = 4;
+    private static final double[][] SLOTS = {{AbyssLayout.ABBI_X - 13, AbyssLayout.ABBI_Z - 4}, {AbyssLayout.ABBI_X - 13, AbyssLayout.ABBI_Z + 4},
+            {AbyssLayout.ABBI_X - 7, AbyssLayout.ABBI_Z - 5}, {AbyssLayout.ABBI_X - 7, AbyssLayout.ABBI_Z + 5},
+            {AbyssLayout.ABBI_X - 10, AbyssLayout.ABBI_Z}, {AbyssLayout.ABBI_X - 16, AbyssLayout.ABBI_Z}, {AbyssLayout.ABBI_X - 17, AbyssLayout.ABBI_Z - 5},
+            {AbyssLayout.ABBI_X - 17, AbyssLayout.ABBI_Z + 5}, {AbyssLayout.ABBI_X - 4, AbyssLayout.ABBI_Z - 2}, {AbyssLayout.ABBI_X - 4, AbyssLayout.ABBI_Z + 2},
+            {AbyssLayout.ABBI_X - 10, AbyssLayout.ABBI_Z - 3}, {AbyssLayout.ABBI_X - 10, AbyssLayout.ABBI_Z + 3}};
+    /** Minecraft's experience, to whoever fought her and is no OMORI. */
+    private static final int XP = 1395;
     /** Nobody fighting her this long (ticks): she settles again, whole. */
     private static final int RESET_AFTER = 20 * 10;
     private static final String SPEAKER = "abyss." + OmoriMod.MOD_ID + ".abbi.name";
@@ -198,9 +223,10 @@ public class AbbiEntity extends OmoriFoe implements SkillSight {
     /** Each part of her body: what it has taken since it was last guarded; till when it is not guarded again. */
     private final float[] pain = new float[PARTS];
     private final int[] noGuardUntil = new int[PARTS];
-    /** Whom her ERUPT is after (its second row goes where that one is by then). */
+    /** Whom her ERUPT is after (its second row goes where that one is by then); its rows, those up with them. */
     @Nullable
     private UUID erupted;
+    private final List<Row> rows = new ArrayList<>();
     /** Her LUNGE: whom it is after, how many of its spots are still to light and how long apart, when the next does (her act's ticks). */
     @Nullable
     private UUID lunged;
@@ -250,7 +276,8 @@ public class AbbiEntity extends OmoriFoe implements SkillSight {
         builder.define(ACT, 0);
         builder.define(ACT_AT, 0);
         builder.define(AIM, new Vector3f());
-        builder.define(AIM_2, new Vector3f());
+        builder.define(SHUDDERS, TELL);
+        builder.define(ROWS, new CompoundTag());
         builder.define(ANGRY, false);
         builder.define(CAGE, 0);
         builder.define(LUNGES, new CompoundTag());
@@ -317,11 +344,54 @@ public class AbbiEntity extends OmoriFoe implements SkillSight {
         return new Vec3(v.x(), v.y(), v.z());
     }
 
-    /** Her ERUPT's second row (x, nothing, its gap's z), or null. */
+    /** Whether she shudders now, her ATTACK about to come ({@link #TELL}, or as long as set). */
+    public boolean shudders() {
+        return act() == Act.ATTACK && actTicks() < entityData.get(SHUDDERS);
+    }
+
+    /** Her ERUPT's rows now, the first one first. */
+    public List<Row> rows() {
+        if (!level().isClientSide) {
+            return rows;
+        }
+        CompoundTag tag = entityData.get(ROWS);
+        if (tag != rowsRead) {
+            rowsRead = tag;
+            rowsSeen = new ArrayList<>();
+            net.minecraft.nbt.ListTag list = tag.getList("R", net.minecraft.nbt.Tag.TAG_COMPOUND);
+            for (int i = 0; i < list.size(); i++) {
+                CompoundTag r = list.getCompound(i);
+                rowsSeen.add(new Row(new Vec3(r.getDouble("x"), r.getDouble("y"), r.getDouble("z")), r.getInt("t")));
+            }
+        }
+        return rowsSeen;
+    }
+
+    /** (A client's: what it was last told of her ERUPT, read once.) */
+    @Nullable
+    private CompoundTag rowsRead;
+    private List<Row> rowsSeen = List.of();
+
+    /** Her ERUPT's second row (x, the floor, its gap's z), or null. */
     @Nullable
     public Vec3 secondRow() {
-        Vector3f v = entityData.get(AIM_2);
-        return v.x() == 0 ? null : new Vec3(v.x(), v.y(), v.z());
+        return rows().size() < 2 ? null : rows().get(1).at();
+    }
+
+    /** Whoever sees her told of her ERUPT's rows as they are now. */
+    private void tellRows() {
+        net.minecraft.nbt.ListTag list = new net.minecraft.nbt.ListTag();
+        for (Row r : rows) {
+            CompoundTag tag = new CompoundTag();
+            tag.putDouble("x", r.at().x);
+            tag.putDouble("y", r.at().y);
+            tag.putDouble("z", r.at().z);
+            tag.putInt("t", r.bursts());
+            list.add(tag);
+        }
+        CompoundTag all = new CompoundTag();
+        all.put("R", list);
+        entityData.set(ROWS, all);
     }
 
     public boolean angry() {
@@ -359,7 +429,7 @@ public class AbbiEntity extends OmoriFoe implements SkillSight {
             for (int i = 0; i < list.size(); i++) {
                 CompoundTag l = list.getCompound(i);
                 lungesSeen.add(new Lunge(new Vec3(l.getDouble("x"), l.getDouble("y"), l.getDouble("z")),
-                        new Vec3(l.getDouble("ax"), l.getDouble("ay"), l.getDouble("az")), l.getInt("t")));
+                        new Vec3(l.getDouble("ax"), l.getDouble("ay"), l.getDouble("az")), l.getInt("t"), l.getInt("w")));
             }
         }
         return lungesSeen;
@@ -382,6 +452,7 @@ public class AbbiEntity extends OmoriFoe implements SkillSight {
             tag.putDouble("ay", l.at().y);
             tag.putDouble("az", l.at().z);
             tag.putInt("t", l.lit());
+            tag.putInt("w", l.warns());
             list.add(tag);
         }
         CompoundTag all = new CompoundTag();
@@ -459,13 +530,24 @@ public class AbbiEntity extends OmoriFoe implements SkillSight {
         return out;
     }
 
+    /** Those of them she goes after (one who is no OMORI: as set). */
+    private List<ServerPlayer> foes() {
+        return near().stream().filter(this::after).toList();
+    }
+
     /** Whom one of hers goes for (the nearest of those fighting her to {@code from}), or null. */
     @Nullable
     ServerPlayer targetFor(Vec3 from) {
+        return targetFor(from, p -> true);
+    }
+
+    /** ...of those it is for. */
+    @Nullable
+    ServerPlayer targetFor(Vec3 from, java.util.function.Predicate<ServerPlayer> whom) {
         ServerPlayer best = null;
         double far = Double.MAX_VALUE;
-        for (ServerPlayer p : near()) {
-            if (OmoriDefeat.active(p)) {
+        for (ServerPlayer p : foes()) {
+            if (OmoriDefeat.active(p) || !whom.test(p)) {
                 continue;
             }
             double d = p.position().distanceToSqr(from);
@@ -493,6 +575,24 @@ public class AbbiEntity extends OmoriFoe implements SkillSight {
     /** Those that fight beside her (OMORI's four). */
     List<AbbiTentacle> fighters() {
         return tentacles().stream().filter(t -> t.role() == AbbiTentacle.Role.FIGHTER).toList();
+    }
+
+    /** How many of them there are to be (OMORI's four, or as many as set). */
+    private int most() {
+        return can(AbyssSheets.ABBI_TENTACLES) ? rules().many(AbyssSheets.ABBI_TENTACLES) : 0;
+    }
+
+    /** Whether she does that at all, as set (of what there is to be none of: no). */
+    private boolean can(FoeSkill skill) {
+        return rules().may(skill) && (skill.brings() == 0 || rules().many(skill) > 0);
+    }
+
+    /** Where the one in that place rises (x, z); more of them than there are places: beside those. */
+    private static double[] place(int slot) {
+        double[] at = SLOTS[slot % SLOTS.length];
+        int again = slot / SLOTS.length;
+        return again == 0 ? at : new double[]{at[0] + (again % 2 == 0 ? 1.5 : -1.5),
+                net.minecraft.util.Mth.clamp(at[1] + (again < 3 ? 1.5 : -1.5), AbyssLayout.LAIR_Z0 + 0.8, AbyssLayout.LAIR_Z1 + 0.2)};
     }
 
     /** Her guards, the oldest first. */
@@ -548,10 +648,13 @@ public class AbbiEntity extends OmoriFoe implements SkillSight {
             discard();
             return;
         }
-        // (Her kind's level, whatever she was made of before: an ABBI of an older version of the mod.)
-        if (omoriLevel() != AbyssFoeKind.ABBI.fewestLevel()) {
-            setOmoriLevel(AbyssFoeKind.ABBI.fewestLevel());
-            setHealth(getMaxHealth());
+        // (One of hers, whatever she was made of before: an ABBI of an older version of the mod, or other levels set.)
+        int its = rules().level(FoePlace.THE_ABYSS, omoriLevel());
+        if (omoriLevel() != its) {
+            setOmoriLevel(its);
+            if (!fighting()) {
+                setHealth(getMaxHealth());
+            }
         }
         // /abyss abbi revive since she last heard of one: as before she was ever fought, however she was left (fighting,
         // beaten with nothing said yet, forgiven, fading away).
@@ -572,6 +675,8 @@ public class AbbiEntity extends OmoriFoe implements SkillSight {
             struck.clear();
             tellLunges();
             act(Act.NONE, position());
+            rows.clear();
+            tellRows();
             setHealth(getMaxHealth());
             setState(State.SPARED);
         }
@@ -581,20 +686,21 @@ public class AbbiEntity extends OmoriFoe implements SkillSight {
         }
         switch (state()) {
             case ASLEEP -> {
-                if (tickCount % 10 == 0 && near().stream().anyMatch(p -> p.getX() >= AbyssLayout.ABBI_WAKES_AT)) {
+                if (tickCount % 10 == 0 && foes().stream().anyMatch(p -> p.getX() >= AbyssLayout.ABBI_WAKES_AT)) {
                     wake();
                 }
             }
             case WAKING -> {
-                if (stateTicks() >= WAKE / 2 && fighters().size() < SLOTS.length) {
+                int most = most();
+                if (stateTicks() >= WAKE / 2 && fighters().size() < most) {
                     // Her TENTACLES up. (Each slot once: raise skips one already up.)
-                    for (int i = 0; i < SLOTS.length; i++) {
+                    for (int i = 0; i < most; i++) {
                         raise(i);
                     }
                 }
                 if (stateTicks() >= WAKE) {
                     setState(State.FIGHT);
-                    nextTurn = tickCount + 30;
+                    nextTurn = tickCount + rules().wait(30);
                 }
             }
             case FIGHT -> fight(level);
@@ -623,7 +729,7 @@ public class AbbiEntity extends OmoriFoe implements SkillSight {
             }
         }
         // (Her fight over, however: her wall of TENTACLES back down.)
-        if (!fighting()) {
+        if (!fighting() || !can(AbyssSheets.ABBI_CAGE)) {
             cage(false);
         }
         boolean shown = fighting();
@@ -648,12 +754,19 @@ public class AbbiEntity extends OmoriFoe implements SkillSight {
         fighters.clear();
         goodbye.clear();
         halfSaid = false;
-        for (ServerPlayer p : near()) {
+        List<ServerPlayer> foes = foes();
+        for (ServerPlayer p : foes) {
             fighters.add(p.getUUID());
+        }
+        int level = rules().level(FoePlace.THE_ABYSS, FoeRules.strongest(foes));
+        if (level != omoriLevel()) {
+            setOmoriLevel(level);
         }
         // (OMORI's: se_evil9, as she opens her eye; here, as the dark goes.)
         level().playSound(null, getX(), getY() + 3, getZ(), TheAbyss.sound("abyss.se_evil9"), SoundSource.HOSTILE, 3F, 1F);
-        cage(true);
+        if (can(AbyssSheets.ABBI_CAGE)) {
+            cage(true);
+        }
     }
 
     /**
@@ -685,7 +798,8 @@ public class AbbiEntity extends OmoriFoe implements SkillSight {
                 return;
             }
         }
-        up(AbbiTentacle.Role.FIGHTER, slot, new Vec3(SLOTS[slot][0], AbyssLayout.Floor.FINAL.y + 1, SLOTS[slot][1]), null, "tentacle_" + slot);
+        double[] at = place(slot);
+        up(AbbiTentacle.Role.FIGHTER, slot, new Vec3(at[0], AbyssLayout.Floor.FINAL.y + 1, at[1]), null, "tentacle_" + slot);
     }
 
     /** A TENTACLE of that kind up out of the floor there (ink, its sound), hers. */
@@ -696,15 +810,20 @@ public class AbbiEntity extends OmoriFoe implements SkillSight {
             return null;
         }
         t.moveTo(at.x, at.y, at.z, 90, 0);
-        t.setOmoriLevel(omoriLevel());
+        t.setOmoriLevel(t.rules().levelWith(FoePlace.THE_ABYSS, omoriLevel()));
         if (role == AbbiTentacle.Role.FIGHTER) {
             t.setSlot(slot, getUUID());
         } else {
             t.setRole(role, slot, getUUID(), after);
         }
+        if (role == AbbiTentacle.Role.GRABBER) {
+            t.comesIn(rules().warning(AbyssSheets.ABBI_SEIZE));
+        }
         t.addTag(AbyssSpawns.tag(key));
         if (angry()) {
             t.setAngry(true);
+        } else if (t.rules().emotion() != null) {
+            t.setAngry(false);
         }
         level().addFreshEntity(t);
         ((ServerLevel) level()).sendParticles(ParticleTypes.SQUID_INK, at.x, at.y + 0.2, at.z, 30, 0.6, 0.1, 0.6, 0.05);
@@ -761,7 +880,7 @@ public class AbbiEntity extends OmoriFoe implements SkillSight {
     /** That part of her has taken that much: enough since it was last guarded (and not open), she guards it. */
     private void pained(int part, float took) {
         pain[part] += took;
-        if (pain[part] >= getMaxHealth() * GUARD_AFTER && guardOf(part) == null && tickCount >= noGuardUntil[part]) {
+        if (pain[part] >= getMaxHealth() * GUARD_AFTER && can(AbyssSheets.ABBI_GUARD) && guardOf(part) == null && tickCount >= noGuardUntil[part]) {
             guard(part);
         }
     }
@@ -770,7 +889,7 @@ public class AbbiEntity extends OmoriFoe implements SkillSight {
     private void guard(int part) {
         pain[part] = 0;
         List<AbbiTentacle> up = guards();
-        if (up.size() >= MOST_GUARDS) {
+        if (up.size() >= rules().many(AbyssSheets.ABBI_GUARD)) {
             up.get(0).withdraw();
         }
         double[] across = partAcross(part);
@@ -786,7 +905,7 @@ public class AbbiEntity extends OmoriFoe implements SkillSight {
         if (state() != State.FIGHT || part < 0 || part >= PARTS) {
             return;
         }
-        noGuardUntil[part] = tickCount + NO_GUARD;
+        noGuardUntil[part] = tickCount + rules().wait(AbyssSheets.ABBI_GUARD, NO_GUARD);
         pain[part] = 0;
         double[] across = partAcross(part);
         ((ServerLevel) level()).sendParticles(ParticleTypes.SQUID_INK, FACE_X - 1, getY() + 3, (across[0] + across[1]) / 2, 60, 0.3, 2, 1.8, 0.08);
@@ -794,7 +913,7 @@ public class AbbiEntity extends OmoriFoe implements SkillSight {
     }
 
     private void fight(ServerLevel level) {
-        List<ServerPlayer> there = near();
+        List<ServerPlayer> there = foes();
         for (ServerPlayer p : there) {
             fighters.add(p.getUUID());
         }
@@ -822,33 +941,36 @@ public class AbbiEntity extends OmoriFoe implements SkillSight {
                 say(p, "ngh");
             }
         }
-        if (angry() && tickCount - lastOrder > ORDER) {
+        if (angry() && tickCount - lastOrder > rules().lasts(AbyssSheets.ABBI_ORDER, ORDER)) {
             calm();
         }
         // What she does, as she does it.
         int t = actTicks();
         switch (act()) {
             case ATTACK -> {
-                if (t == TELL) {
+                int tell = entityData.get(SHUDDERS);
+                if (t == tell) {
                     showAttack(level);
-                } else if (t == TELL + ATTACK_STRIKE) {
+                }
+                if (t == Math.max(tell, warns)) {
                     strike(level);
                 }
-                if (t > TELL + ATTACK_LASTS) {
+                if (t > tell + ATTACK_LASTS) {
                     act(Act.NONE, aim());
                 }
             }
             case REVIVE -> {
-                if (t == REVIVE_AT) {
-                    for (int i = 0; i < SLOTS.length; i++) {
+                if (t == warns) {
+                    int most = most();
+                    for (int i = 0, more = rules().many(AbyssSheets.ABBI_REVIVE); i < most && more > 0; i++) {
                         int slot = i;
                         if (fighters().stream().noneMatch(x -> x.slot() == slot)) {
                             raise(slot);
-                            break;
+                            more--;
                         }
                     }
                 }
-                if (t > REVIVE_AT + 10) {
+                if (t > warns + 10) {
                     act(Act.NONE, aim());
                 }
             }
@@ -863,9 +985,19 @@ public class AbbiEntity extends OmoriFoe implements SkillSight {
         }
         lunging(level, t);
         if (tickCount >= nextTurn && act() == Act.NONE) {
-            nextTurn = tickCount + TURN + random.nextInt(TURN_SPREAD);
-            turn(there);
+            int pause = TURN + random.nextInt(TURN_SPREAD);
+            nextTurn = tickCount + rules().wait(pause);
+            turn(there, pause);
         }
+    }
+
+    /** How long what she is at is seen coming (ticks, from its beginning to what comes of it), as it was set as she began. */
+    private int warns;
+
+    /** That act of hers begun there, seen coming as long as set (one that is seen coming: its blow a tick after it begins, at the soonest). */
+    private void act(Act act, FoeSkill skill, Vec3 aim) {
+        act(act, aim);
+        warns = Math.max(1, rules().warning(skill));
     }
 
     // ---------------------------------------------------------------- SEIZE, ERUPT
@@ -890,8 +1022,10 @@ public class AbbiEntity extends OmoriFoe implements SkillSight {
     /** Her ERUPT begun: a row across her lair where that one stands, all but a gap in it (AIM: its x, its gap's z). */
     private void erupt(ServerPlayer target) {
         erupted = target.getUUID();
-        act(Act.ERUPT, row(target));
-        entityData.set(AIM_2, new Vector3f());
+        act(Act.ERUPT, AbyssSheets.ABBI_ERUPT, row(target));
+        rows.clear();
+        rows.add(new Row(aim(), now() + warns));
+        tellRows();
         level().playSound(null, getX(), getY() + 3, getZ(), TheAbyss.sound("something.se.se_bs_creature"), SoundSource.HOSTILE, 1.3F, 0.5F);
         level().playSound(null, target.getX(), target.getY(), target.getZ(), TheAbyss.sound("something.se.ba_something_engulf"), SoundSource.HOSTILE, 1.2F, 0.5F);
     }
@@ -908,32 +1042,30 @@ public class AbbiEntity extends OmoriFoe implements SkillSight {
         return new Vec3(x, AbyssLayout.Floor.FINAL.y + 1, gap);
     }
 
-    /** Her ERUPT going on: the floor dark along its row (all but its gap), then her TENTACLES up along it; maybe a second row. */
+    /**
+     * Her ERUPT going on: the floor dark along its row (all but its gap), then her TENTACLES up along it; maybe a second row
+     * (as many as set: each dark as the one before it bursts up).
+     */
     private void erupting(ServerLevel level, int t) {
-        Vec3 first = aim(), second = secondRow();
         boolean twice = angry() || getHealth() <= getMaxHealth() / 2;
-        if (t < ERUPT_TELL && t % 2 == 0) {
-            ink(level, first);
-        }
-        if (t == ERUPT_TELL) {
-            burst(level, first);
-            if (twice) {
+        int now = now();
+        for (Row row : List.copyOf(rows)) {
+            if (now < row.bursts() && t % 2 == 0) {
+                ink(level, row.at());
+            }
+            if (now == row.bursts()) {
+                burst(level, row.at());
                 ServerPlayer target = erupted == null ? null : level.getServer().getPlayerList().getPlayer(erupted);
-                if (target != null && target.level() == level && TheAbyss.there(target)) {
-                    Vec3 row = row(target);
-                    entityData.set(AIM_2, new Vector3f((float) row.x, (float) row.y, (float) row.z));
+                if (rows.size() < rules().many(AbyssSheets.ABBI_ERUPT, twice ? 2 : 1) && target != null && target.level() == level && TheAbyss.there(target)) {
+                    rows.add(new Row(row(target), now + Math.max(1, rules().warning(AbyssSheets.ABBI_ERUPT, ERUPT_AGAIN))));
+                    tellRows();
                 }
             }
         }
-        if (second != null && t > ERUPT_TELL && t < ERUPT_TELL + ERUPT_AGAIN && t % 2 == 0) {
-            ink(level, second);
-        }
-        if (second != null && t == ERUPT_TELL + ERUPT_AGAIN) {
-            burst(level, second);
-        }
-        if (t > ERUPT_TELL + ERUPT_UP + (second != null ? ERUPT_AGAIN : 0)) {
+        if (rows.isEmpty() || now - rows.getLast().bursts() > ERUPT_UP) {
             act(Act.NONE, position());
-            entityData.set(AIM_2, new Vector3f());
+            rows.clear();
+            tellRows();
         }
     }
 
@@ -961,8 +1093,8 @@ public class AbbiEntity extends OmoriFoe implements SkillSight {
         level.playSound(null, row.x, row.y, getZ(), TheAbyss.sound("something.se.ba_basic_attack_solid"), SoundSource.HOSTILE, 1.4F, 0.7F);
         level.playSound(null, row.x, row.y, getZ(), TheAbyss.sound("something.se.ba_something_engulf"), SoundSource.HOSTILE, 1.2F, 1.3F);
         for (ServerPlayer p : near()) {
-            if (onRow(row, p.getX(), p.getZ()) && p.getY() < row.y + 3 && !OmoriDefeat.active(p)
-                    && p.hurt(damageSources().mobAttack(this), damageTo(p, ERUPT_SHARE * (angry() ? ANGRY_HIT : 1)))) {
+            if (onRow(row, p.getX(), p.getZ()) && p.getY() < row.y + 3 && !OmoriDefeat.active(p) && !ignores(p)
+                    && p.hurt(damageSources().mobAttack(this), damageTo(p, rules().share(AbyssSheets.ABBI_ERUPT) * (angry() ? ANGRY_HIT : 1)))) {
                 hit(p);
                 shake(p);
                 p.setDeltaMovement(p.getDeltaMovement().x * 0.3, 0.75, p.getDeltaMovement().z * 0.3);
@@ -979,7 +1111,8 @@ public class AbbiEntity extends OmoriFoe implements SkillSight {
      */
     private void lunge(ServerPlayer target, boolean burst) {
         int[] kind = burst ? LUNGE_BURST : LUNGE_SLOW;
-        lunge(target, kind[0] + random.nextInt(kind[1] - kind[0] + 1) + (angry() || getHealth() <= getMaxHealth() / 2 ? LUNGE_MORE : 0), kind[2]);
+        int spots = kind[0] + random.nextInt(kind[1] - kind[0] + 1) + (angry() || getHealth() <= getMaxHealth() / 2 ? LUNGE_MORE : 0);
+        lunge(target, rules().many(AbyssSheets.ABBI_LUNGE, spots), kind[2]);
     }
 
     private void lunge(ServerPlayer target, int spots, int apart) {
@@ -999,7 +1132,7 @@ public class AbbiEntity extends OmoriFoe implements SkillSight {
         boolean on = act() == Act.LUNGE;
         if (on && lungesLeft > 0 && t >= nextLunge) {
             ServerPlayer target = lunged == null ? null : level.getServer().getPlayerList().getPlayer(lunged);
-            if (target != null && target.level() == level && canFight(target) && !OmoriDefeat.active(target)) {
+            if (target != null && target.level() == level && canFight(target) && !OmoriDefeat.active(target) && !ignores(target)) {
                 light(level, target);
                 lungesLeft--;
                 nextLunge = t + lungeEvery;
@@ -1017,15 +1150,15 @@ public class AbbiEntity extends OmoriFoe implements SkillSight {
         int now = now();
         for (Lunge l : lunges) {
             int since = now - l.lit();
-            if (since == LUNGE_TELL) {
+            if (since == l.tell()) {
                 level.playSound(null, l.from().x, l.from().y, l.from().z, TheAbyss.sound("blackspace.se.gen_swish"), SoundSource.HOSTILE, 1.1F, 1.3F);
                 level.sendParticles(ParticleTypes.SQUID_INK, l.from().x, l.from().y + 0.2, l.from().z, 10, 0.3, 0.1, 0.3, 0.06);
             }
-            if (since >= LUNGE_TELL + LUNGE_OUT && struck.add(l)) {
+            if (since >= l.warns() && struck.add(l)) {
                 pierce(level, l);
             }
         }
-        if (lunges.removeIf(l -> now - l.lit() > LUNGE_TELL + LUNGE_OUT + LUNGE_STAYS + LUNGE_BACK)) {
+        if (lunges.removeIf(l -> now - l.lit() > l.tell() + LUNGE_OUT + LUNGE_STAYS + LUNGE_BACK)) {
             struck.retainAll(lunges);
             tellLunges();
         }
@@ -1050,7 +1183,7 @@ public class AbbiEntity extends OmoriFoe implements SkillSight {
             double dx = (CAGE_X + BARRIER_X) / 2.0 - target.getX(), dz = AbyssLayout.ABBI_Z - target.getZ(), far = Math.max(0.01, Math.sqrt(dx * dx + dz * dz));
             from = new Vec3(target.getX() + dx / far * LUNGE_NEAR, y, target.getZ() + dz / far * LUNGE_NEAR);
         }
-        lunges.add(new Lunge(from, new Vec3(target.getX(), Math.max(y, target.getY()) + 0.9, target.getZ()), now()));
+        lunges.add(new Lunge(from, new Vec3(target.getX(), Math.max(y, target.getY()) + 0.9, target.getZ()), now(), rules().warning(AbyssSheets.ABBI_LUNGE)));
         lungesLit++;
         tellLunges();
         level.playSound(null, from.x, from.y, from.z, TheAbyss.sound("something.se.ba_something_engulf"), SoundSource.HOSTILE, 0.9F, 1.7F);
@@ -1068,10 +1201,10 @@ public class AbbiEntity extends OmoriFoe implements SkillSight {
         Vec3 way = l.at().subtract(l.from()).normalize();
         boolean any = false;
         for (ServerPlayer p : near()) {
-            if (OmoriDefeat.active(p) || offLine(l, p.position().add(0, 0.9, 0)) > LUNGE_HIT) {
+            if (OmoriDefeat.active(p) || ignores(p) || offLine(l, p.position().add(0, 0.9, 0)) > LUNGE_HIT) {
                 continue;
             }
-            if (p.hurt(damageSources().mobAttack(this), damageTo(p, LUNGE_SHARE * (angry() ? ANGRY_HIT : 1)))) {
+            if (p.hurt(damageSources().mobAttack(this), damageTo(p, rules().share(AbyssSheets.ABBI_LUNGE) * (angry() ? ANGRY_HIT : 1)))) {
                 any = true;
                 hit(p);
                 shake(p);
@@ -1089,16 +1222,18 @@ public class AbbiEntity extends OmoriFoe implements SkillSight {
     /**
      * Her turn, as OMORI's AI tries them: REVIVE TENTACLES (not all up), ATTACK ORDER (not alone), ATTACK; and, before
      * that last one, the user's: SEIZE (no TENTACLE of hers grabbing already: a quarter of the time), ERUPT (a fifth),
-     * LUNGE (a quarter and a bit: one by one or in a burst, as likely).
+     * LUNGE (a quarter and a bit: one by one or in a burst, as likely). Each as often as set; what is left, her ATTACK's.
+     * The next one comes {@code pause} ticks after this (as set).
      */
-    private void turn(List<ServerPlayer> there) {
+    private void turn(List<ServerPlayer> there, int pause) {
+        FoeRules rules = rules();
         List<AbbiTentacle> mine = fighters();
-        if (mine.size() < SLOTS.length && random.nextFloat() < 0.7F) {
-            act(Act.REVIVE, position());
+        if (mine.size() < most() && can(AbyssSheets.ABBI_REVIVE) && random.nextFloat() < 0.7F * rules.often(AbyssSheets.ABBI_REVIVE)) {
+            act(Act.REVIVE, AbyssSheets.ABBI_REVIVE, position());
             level().playSound(null, getX(), getY() + 3, getZ(), TheAbyss.sound("something.se.ba_repair"), SoundSource.HOSTILE, 1, 0.6F);
             return;
         }
-        if (!mine.isEmpty() && !angry() && random.nextFloat() < 0.35F) {
+        if (!mine.isEmpty() && !angry() && can(AbyssSheets.ABBI_ORDER) && random.nextFloat() < 0.35F * rules.often(AbyssSheets.ABBI_ORDER)) {
             order(tentacles());
             return;
         }
@@ -1112,22 +1247,36 @@ public class AbbiEntity extends OmoriFoe implements SkillSight {
             nextTurn = tickCount + 20;
             return;
         }
-        float chance = random.nextFloat();
-        if (chance < 0.25F && grabber() == null) {
+        boolean erupts = can(AbyssSheets.ABBI_ERUPT), lunges = can(AbyssSheets.ABBI_LUNGE);
+        float seize = 0.25F * rules.often(AbyssSheets.ABBI_SEIZE), erupt = seize + (erupts ? (0.45F - 0.25F) * rules.often(AbyssSheets.ABBI_ERUPT) : 0),
+                lunge = erupt + (lunges ? (0.72F - 0.45F) * rules.often(AbyssSheets.ABBI_LUNGE) : 0);
+        // (Set to come so often that there is no room for all of them: each its part.)
+        float chance = random.nextFloat() * Math.max(1, lunge);
+        if (chance < seize && grabber() == null) {
             seize(target);
             return;
         }
-        if (chance < 0.45F) {
+        if (chance < erupt && erupts) {
             erupt(target);
             return;
         }
-        if (chance < 0.72F) {
+        if (chance < lunge && lunges) {
             lunge(target, random.nextBoolean());
             return;
         }
-        act(Act.ATTACK, target.position());
-        attacked = target.getUUID();
+        nextTurn = tickCount + rules.waitBasic(pause);
+        attack(target.position(), target);
         level().playSound(null, getX(), getY() + 3, getZ(), TheAbyss.sound("something.se.se_bs_creature"), SoundSource.HOSTILE, 1.2F, 0.6F);
+    }
+
+    /** Her ATTACK begun there, on that one. */
+    private void attack(Vec3 at, @Nullable ServerPlayer target) {
+        act(Act.ATTACK, AbyssSheets.ABBI_ATTACK, at);
+        // (OMORI's animation strikes on its eleventh frame: seen coming for longer, or for less, it is her shudder that is.)
+        entityData.set(SHUDDERS, Math.max(1, warns - ATTACK_STRIKE));
+        if (target != null) {
+            attacked = target.getUUID();
+        }
     }
 
     /** Whom her ATTACK is on, if still where it was (else it missed), or null. */
@@ -1174,7 +1323,7 @@ public class AbbiEntity extends OmoriFoe implements SkillSight {
             return;
         }
         level.playSound(null, target.getX(), target.getY(), target.getZ(), TheAbyss.sound("something.se.se_bs_airbeam"), SoundSource.HOSTILE, 1.2F, 1);
-        if (target.hurt(damageSources().mobAttack(this), damageTo(target, ATTACK_SHARE * (angry() ? ANGRY_HIT : 1)))) {
+        if (target.hurt(damageSources().mobAttack(this), damageTo(target, rules().share(AbyssSheets.ABBI_ATTACK) * (angry() ? ANGRY_HIT : 1)))) {
             hit(target);
             shake(target);
         }
@@ -1197,7 +1346,8 @@ public class AbbiEntity extends OmoriFoe implements SkillSight {
         setHealth(getMaxHealth());
         setState(State.ASLEEP);
         act(Act.NONE, position());
-        entityData.set(AIM_2, new Vector3f());
+        rows.clear();
+        tellRows();
         cage(false);
         lunges.clear();
         struck.clear();
@@ -1232,6 +1382,10 @@ public class AbbiEntity extends OmoriFoe implements SkillSight {
      */
     @Override
     public boolean hurt(DamageSource source, float amount) {
+        if (state() == State.ASLEEP && source.getEntity() instanceof ServerPlayer player && canFight(player) && !ignores(player)) {
+            // (One she would leave alone: hit in her sleep, no more.)
+            provoked(player);
+        }
         if (state() != State.FIGHT || source.is(net.minecraft.tags.DamageTypeTags.IS_FALL)) {
             return false;
         }
@@ -1266,7 +1420,8 @@ public class AbbiEntity extends OmoriFoe implements SkillSight {
         ServerLevel level = (ServerLevel) level();
         setState(State.BEATEN);
         act(Act.NONE, position());
-        entityData.set(AIM_2, new Vector3f());
+        rows.clear();
+        tellRows();
         calm();
         cage(false);
         lunges.clear();
@@ -1286,10 +1441,10 @@ public class AbbiEntity extends OmoriFoe implements SkillSight {
                 }
                 if (JuiceUtil.isOmori(p)) {
                     int[] gives = foeKind().gives(EmotionUtil.get(this), omoriLevel());
-                    OmoriExp.addAndSync(p, gives[0]);
-                    ClamsUtil.add(p, gives[1]);
+                    OmoriExp.addAndSync(p, rules().exp(gives[0]));
+                    ClamsUtil.add(p, rules().clams(gives[1]));
                 } else {
-                    p.giveExperiencePoints(1395);
+                    p.giveExperiencePoints(Math.round(XP * rules().times(FoeStat.OTHERS_XP)));
                 }
             }
         }
@@ -1441,10 +1596,13 @@ public class AbbiEntity extends OmoriFoe implements SkillSight {
             }
             return;
         }
-        if (act == Act.ATTACK && target != null) {
-            attacked = target.getUUID();
+        if (act == Act.ATTACK) {
+            attack(at, target);
+        } else if (act == Act.REVIVE) {
+            act(act, AbyssSheets.ABBI_REVIVE, at);
+        } else {
+            act(act, at);
         }
-        act(act, at);
     }
 
     /** How many spots her LUNGES have lit since she was made (the tests count them). */
@@ -1465,8 +1623,11 @@ public class AbbiEntity extends OmoriFoe implements SkillSight {
 
     /** For tests: her ERUPT's row now, with its gap at that z (instead of wherever it fell). */
     public void eruptGapForTests(double gapZ) {
-        Vec3 row = aim();
-        entityData.set(AIM, new Vector3f((float) row.x, (float) row.y, (float) gapZ));
+        Row first = rows.getFirst();
+        Vec3 row = new Vec3(first.at().x, first.at().y, gapZ);
+        entityData.set(AIM, new Vector3f((float) row.x, (float) row.y, (float) row.z));
+        rows.set(0, new Row(row, first.bursts()));
+        tellRows();
     }
 
     /** For tests: her turns held off (or let go again). */
