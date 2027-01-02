@@ -2,6 +2,8 @@ package com.omori.omorimod.something;
 
 import com.omori.omorimod.OmoriMod;
 import com.omori.omorimod.battle.OmoriDefeat;
+import com.omori.omorimod.foe.book.FoePlace;
+import com.omori.omorimod.foe.book.FoeRules;
 import com.omori.omorimod.headspace.Headspace;
 import com.omori.omorimod.headspace.HsMap;
 import com.omori.omorimod.headspace.HsWorld;
@@ -101,7 +103,7 @@ public final class SequenceSomethings {
                 List<SomethingMob> already = new java.util.ArrayList<>(about(level, player.position()));
                 while (already.size() < most - SHORT) {
                     Vec3 at = place(level, player, map, already);
-                    SomethingMob one = at == null ? null : come(level, KINDS[level.random.nextInt(KINDS.length)], at);
+                    SomethingMob one = at == null ? null : comeAny(level, at);
                     if (one == null) {
                         break;
                     }
@@ -114,10 +116,12 @@ public final class SequenceSomethings {
             }
             NEXT.put(player.getUUID(), now + OFTEN + level.random.nextInt(OFTEN));
             List<SomethingMob> about = about(level, player.position());
-            if (about.size() < most) {
+            // (Any of them made to come out more often, or never: so many more now and then, or fewer.)
+            for (int n = Math.min(most - about.size(), FoeRules.coming(KINDS, level.random)); n > 0; n--) {
                 Vec3 at = place(level, player, map, about);
-                if (at != null) {
-                    come(level, KINDS[level.random.nextInt(KINDS.length)], at);
+                SomethingMob one = at == null ? null : comeAny(level, at);
+                if (one != null) {
+                    about.add(one);
                 }
             }
         }
@@ -159,6 +163,13 @@ public final class SequenceSomethings {
         return null;
     }
 
+    /** One of them there, whichever, each as often as it is set to come out (null: none of them ever does, or it is not there). */
+    @Nullable
+    private static SomethingMob comeAny(ServerLevel level, Vec3 at) {
+        SomethingKind kind = FoeRules.which(KINDS, level.random);
+        return kind == null ? null : come(level, kind, at);
+    }
+
     /** One of them there. */
     @Nullable
     public static SomethingMob come(ServerLevel level, SomethingKind kind, Vec3 at) {
@@ -169,7 +180,7 @@ public final class SequenceSomethings {
         something.moveTo(at.x, at.y, at.z, level.random.nextFloat() * 360, 0);
         something.setHeartTimes(HEART_TIMES);
         something.setShareMost(SHARE_MOST);
-        something.setOmoriLevel(LEVEL);
+        something.setOmoriLevel(FoeRules.of(kind).level(FoePlace.BLACK_SPACE, level.random));
         something.finalizeSpawn(level, level.getCurrentDifficultyAt(BlockPos.containing(at)), MobSpawnType.NATURAL, null);
         something.setHealth(something.getMaxHealth());
         something.markSummoned();

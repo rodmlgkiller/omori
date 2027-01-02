@@ -89,18 +89,19 @@ public final class FoeDuel {
             FoeSheet.Home home = sheet.homes().stream().filter(one -> one.place() == place).findFirst().orElse(null);
             most = sheet.heart(level) * (home == null ? 1 : home.times()) * rules.times(FoeStat.HEART);
             boolean other = rival.gear != null;
-            guard = (1 - rules.times(FoeStat.DEFENSE)) * (other ? rules.times(FoeStat.OTHERS_HITS) : 1);
+            guard = sheet.falls() ? (1 - rules.times(FoeStat.DEFENSE)) * (other ? rules.times(FoeStat.OTHERS_HITS) : 1) : 0;
             double damage = rules.times(FoeStat.DAMAGE) * (other ? rules.times(FoeStat.OTHERS_DAMAGE) : 1);
             minecraft = sheet.kind.minecraftDamage() / Math.max(0.01, sheet.kind.share());
             for (FoeSkill skill : sheet.skills()) {
                 double share = Math.min(rules.share(skill), home == null || home.shareMost() <= 0 ? Double.MAX_VALUE : home.shareMost()) * damage;
                 double brought = skill.brings() > 0 ? rules.many(skill) / (double) skill.brings() : 1;
                 int blows = (int) Math.ceil(skill.blows() * brought - 1e-6);
-                if (!rules.may(skill) || (share <= 0 || blows <= 0) && skill.heals() <= 0) {
+                FoeSkill waited = skill.waitedFor();
+                if (!rules.may(skill) || !rules.may(waited) || (share <= 0 || blows <= 0) && skill.heals() <= 0) {
                     continue;
                 }
                 int warning = rules.warning(skill);
-                acts.add(new Act(skill, share, blows, rules.heals(skill), skill.chance(), rules.wait(skill, skill.least()), rules.wait(skill, skill.most()), warning,
+                acts.add(new Act(skill, share, blows, rules.heals(skill), skill.chance(), rules.wait(waited, waited.least()), rules.wait(waited, waited.most()), warning,
                         skill.busy() - skill.warning() + warning, skill.reaches() * (1 - rival.dodges / 100.0 * seen(warning))));
             }
             ready = new int[acts.size()];

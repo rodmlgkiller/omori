@@ -45,10 +45,18 @@ public final class StatDowns {
 
     /** Same, with or without the sound (several stats lowered at once play it once). */
     public static boolean lower(LivingEntity target, Holder<MobEffect> effect, int tiers, @Nullable Entity source, boolean sound) {
+        return lower(target, effect, tiers, source, sound, TICKS);
+    }
+
+    /** Same, for so long (an enemy's, as its settings say: foe/book/FoeRules#lasts; 0: nothing of it). */
+    public static boolean lower(LivingEntity target, Holder<MobEffect> effect, int tiers, @Nullable Entity source, boolean sound, int ticks) {
+        if (ticks <= 0) {
+            return false;
+        }
         int current = tier(target, effect);
         int next = Math.min(MAX_TIER, current + tiers);
         // Refreshed even at the lowest tier, so it lasts its full time again.
-        target.addEffect(new MobEffectInstance(effect, TICKS, next - 1), source);
+        target.addEffect(new MobEffectInstance(effect, ticks, next - 1), source);
         if (sound) {
             ModSounds.playAt(target, ModSounds.STAT_DOWN);
         }
@@ -60,8 +68,16 @@ public final class StatDowns {
      * OMORI's stat up sound.
      */
     public static void raise(LivingEntity target, Holder<MobEffect> effect, int tiers) {
+        raise(target, effect, tiers, TICKS);
+    }
+
+    /** Same, for so long (0: nothing of it). */
+    public static void raise(LivingEntity target, Holder<MobEffect> effect, int tiers, int ticks) {
+        if (ticks <= 0) {
+            return;
+        }
         int next = Math.min(MAX_TIER, tier(target, effect) + tiers);
-        target.addEffect(new MobEffectInstance(effect, TICKS, next - 1), target);
+        target.addEffect(new MobEffectInstance(effect, ticks, next - 1), target);
         ModSounds.playAt(target, ModSounds.STAT_UP);
     }
 }

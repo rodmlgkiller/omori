@@ -59,7 +59,8 @@ public final class DeepWellSpawner {
             if (level.getEntitiesOfClass(GlitchMob.class, player.getBoundingBox().inflate(40)).size() >= GlitchConfig.mostAround()) {
                 continue;
             }
-            if (random.nextInt(ABYSS_ONE_IN) == 0 && abyssNear(level, player, random) != null) {
+            if (random.nextFloat() * ABYSS_ONE_IN < (often(com.omori.omorimod.something.SomethingKind.LILLI) + often(com.omori.omorimod.something.SomethingKind.MERCI)) / 2
+                    && abyssNear(level, player, random) != null) {
                 continue;
             }
             for (int n = FoeRules.coming(KINDS, random); n > 0; n--) {
@@ -77,6 +78,12 @@ public final class DeepWellSpawner {
     private static final double ABYSS_ALONE = 80;
     public static final int ABYSS_FEWEST = 33, ABYSS_MOST = 38;
     public static final float ABYSS_HEART_TIMES = 2;
+    private static final com.omori.omorimod.something.SomethingKind[] ABYSS_KINDS = {com.omori.omorimod.something.SomethingKind.LILLI,
+            com.omori.omorimod.something.SomethingKind.MERCI};
+
+    private static float often(com.omori.omorimod.something.SomethingKind kind) {
+        return FoeRules.of(kind).times(FoeStat.OFTEN);
+    }
 
     /** One of THE ABYSS's SOMETHINGS a little way off a player (none if one is about already, or nowhere fit): null if none. */
     @Nullable
@@ -90,9 +97,8 @@ public final class DeepWellSpawner {
             if (x * x + z * z < SAFE * SAFE) {
                 continue;
             }
-            com.omori.omorimod.something.SomethingMob something = abyss(level,
-                    random.nextBoolean() ? com.omori.omorimod.something.SomethingKind.LILLI : com.omori.omorimod.something.SomethingKind.MERCI,
-                    x, z, random);
+            com.omori.omorimod.something.SomethingKind kind = FoeRules.which(ABYSS_KINDS, random);
+            com.omori.omorimod.something.SomethingMob something = kind == null ? null : abyss(level, kind, x, z, random);
             if (something != null) {
                 return something;
             }
@@ -133,7 +139,7 @@ public final class DeepWellSpawner {
             return null;
         }
         something.setHeartTimes(ABYSS_HEART_TIMES);
-        something.setOmoriLevel(ABYSS_FEWEST + random.nextInt(ABYSS_MOST - ABYSS_FEWEST + 1));
+        something.setOmoriLevel(FoeRules.of(kind).level(FoePlace.DEEP_WELL, random));
         something.finalizeSpawn(level, level.getCurrentDifficultyAt(something.blockPosition()), MobSpawnType.NATURAL, null);
         something.markSummoned();
         level.addFreshEntity(something);
