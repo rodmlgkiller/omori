@@ -17,8 +17,13 @@ a medias sigue ahí la próxima vez, mientras el juego esté abierto.
 **Todos.** Arriba, **DIFICULTAD**: HISTORIA, FÁCIL, TAL COMO VIENE, DIFÍCIL o PESADILLA, para todos a la vez; debajo, lo que vale para **todos los jefes** y para
 **todos los demás**; y luego cada uno con su dibujo y sus niveles, ordenados por el sitio donde aparecen. Se escribe para buscar. En amarillo, los que tienen algo cambiado.
 
+![Todos: la dificultad general, y al lado lo difícil que es cada jefe como viene y como queda](foes/1_todos.png)
+
 **Uno.** Sus cifras, sus niveles en cada sitio, cómo es con quien no es OMORI, lo que da, y cada cosa que hace con su fuerza, su cantidad, su espera, su aviso y su
 duración. Izquierda y derecha cambian; un número se puede escribir; SUPR lo deja como viene. Al lado, siempre, **como viene** junto a **ajustado**.
+
+![Uno: sus cifras y sus dos peleas](foes/2_uno.png)
+![Una de las cosas que hace](foes/3_lo_que_hace.png)
 
 | Lo que se cambia | Qué es |
 |---|---|
@@ -35,6 +40,8 @@ Lo de uno se multiplica por lo de todos: DIFÍCIL (daño x1,3) y el DAÑO de KEL
 
 Cada cifra es la del sitio elegido. Algunos hacen cosas que solo pueden hacer en su propia sala (un MIEDO, sus caídas, sus luces o su agua): fuera de ella pone **AQUÍ NO**.
 Y los «???» del PYREFLY FOREST nunca quitan allí más de una parte fija con cada golpe, por mucha FUERZA que se les dé (**MÁX.**); el DAÑO sí cuenta encima.
+
+![Los cuarenta y tres, con su dibujo](foes/4_retratos.png)
 
 ## Cómo iría una pelea
 

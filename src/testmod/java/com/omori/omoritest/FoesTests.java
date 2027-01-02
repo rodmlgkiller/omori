@@ -361,11 +361,11 @@ final class FoesTests {
             double told = FoeWords.blow(rules, SomethingSheets.WALLS_SPIDERS, FoePlace.FEARS, 44), toldOthers = FoeWords.blowOnOthers(rules, SomethingSheets.WALLS_SPIDERS, FoePlace.FEARS, 44);
             if (!close(told, baby.kind.share() * 1.5 * 3)) wrong.add("a bite told " + told);
             if (!close(toldOthers, baby.kind.minecraftDamage() * 1.5 * 3 * 2)) wrong.add("a bite on others told " + toldOthers);
-            TestPlayers.leave(with[0]);
-            TestPlayers.leave(with[1]);
-            with[0] = Fighter.omori(player.server.overworld(), new Vec3(1000.5, -60, 1000.5), 0, 44, KnifeKind.SHINY);
-            with[1] = Fighter.player(player.server.overworld(), new Vec3(1002.5, -60, 1000.5), 0, com.omori.omorimod.balance.Loadout.NOTHING);
-            float bites = spider.damageTo(with[0]) / with[0].getMaxHealth(), onOthers = spider.damageTo(with[1]);
+            Fighter omori = Fighter.omori(player.server.overworld(), new Vec3(1000.5, -60, 1000.5), 0, 44, KnifeKind.SHINY),
+                    other = Fighter.player(player.server.overworld(), new Vec3(1002.5, -60, 1000.5), 0, com.omori.omorimod.balance.Loadout.NOTHING);
+            float bites = spider.damageTo(omori) / omori.getMaxHealth(), onOthers = spider.damageTo(other);
+            TestPlayers.leave(omori);
+            TestPlayers.leave(other);
             LOGGER.info("[OMORITEST] BITES;{} of HEART told, {} so;{} told, {} so", told, bites, toldOthers, onOthers);
             if (Math.abs(bites / told - 1) > 0.06) wrong.add("a bite takes " + bites + ", told " + told);
             if (!close(onOthers, toldOthers)) wrong.add("a bite does " + onOthers + ", told " + toldOthers);
