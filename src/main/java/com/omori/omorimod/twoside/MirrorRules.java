@@ -67,6 +67,21 @@ public final class MirrorRules {
         return (1 - rules().times(FoeStat.DEFENSE)) * (other(by) ? rules().times(FoeStat.OTHERS_HITS) : 1);
     }
 
+    /**
+     * How many times what it takes as it comes a blow of its, or one on it, takes as it is set (1: as it comes, or none of the
+     * two is one of it). The least of an OMORI's basic hit is as many times as much (OmoriCombat#onBasicHit).
+     */
+    public static float times(DamageSource source, LivingEntity target) {
+        float times = 1;
+        if (source.getEntity() instanceof MirrorOmori by && target != by) {
+            times = harder(by, target, source);
+        }
+        if (target instanceof MirrorOmori mirror && !source.is(DamageTypeTags.BYPASSES_INVULNERABILITY)) {
+            times *= felt(source.getEntity()) / mirror.heartScale();
+        }
+        return times;
+    }
+
     @SubscribeEvent(priority = EventPriority.HIGHEST)
     public static void onComing(LivingIncomingDamageEvent event) {
         if (event.getSource().getEntity() instanceof MirrorOmori by && event.getEntity() != by && harder(by, event.getEntity(), event.getSource()) <= 0) {
@@ -77,14 +92,7 @@ public final class MirrorRules {
     /** (Past armor and DEFENSE, and before PLOT ARMOR: OmoriCombat.) */
     @SubscribeEvent(priority = EventPriority.HIGH)
     public static void onDamage(LivingDamageEvent.Pre event) {
-        DamageSource source = event.getSource();
-        float times = 1;
-        if (source.getEntity() instanceof MirrorOmori by && event.getEntity() != by) {
-            times = harder(by, event.getEntity(), source);
-        }
-        if (event.getEntity() instanceof MirrorOmori mirror && !source.is(DamageTypeTags.BYPASSES_INVULNERABILITY)) {
-            times *= felt(source.getEntity()) / mirror.heartScale();
-        }
+        float times = times(event.getSource(), event.getEntity());
         if (times != 1) {
             event.setNewDamage(event.getNewDamage() * times);
         }

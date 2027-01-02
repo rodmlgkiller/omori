@@ -278,7 +278,9 @@ public final class OmoriCombat {
             return;
         }
         double taken = event.getSource().is(DamageTypeTags.BYPASSES_ARMOR) ? 1 : EmotionEffects.damageTaken(EmotionUtil.get(target));
-        float scale = target instanceof com.omori.omorimod.foe.OmoriFoe foe ? foe.heartScale() / Math.max(0.001F, foe.felt(event.getSource().getEntity())) : 1;
+        // (And OMORI?, whichever of the two it is: omori-foes.toml.)
+        float scale = target instanceof com.omori.omorimod.foe.OmoriFoe foe ? foe.heartScale() / Math.max(0.001F, foe.felt(event.getSource().getEntity()))
+                : 1 / Math.max(0.001F, com.omori.omorimod.twoside.MirrorRules.times(event.getSource(), target));
         ServerPlayer attacker = omoriPlayer(event.getSource().getEntity());
         double most = attacker != null && AsItComes.fight(attacker, target)
                 ? OmoriStatsConfig.DEFAULT_BASIC_LEAST * AsItComes.swings(attacker, target) * AsItComes.heartTimes(target) : OmoriStatsConfig.basicLeast();

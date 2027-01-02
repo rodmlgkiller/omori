@@ -277,15 +277,12 @@ public final class FoeSheet {
         return toldAt > 0;
     }
 
-    /** How many times what its blows are said to take of the HEART of an OMORI of its level they take at that one (1, but for an OMORI as any). */
+    /**
+     * How many times what its blows are said to take of the HEART of an OMORI of its level they take at that one (1, but for an
+     * OMORI as any: past the DEFENSE of another of its level, next to all its blows take the same few points whatever it is).
+     */
     public float grown(int level) {
-        return toldAt <= 0 || toldAt == level ? 1 : hit(level) / hit(toldAt);
-    }
-
-    /** What part of its own HEART an OMORI's hit is. */
-    private static float hit(int level) {
-        OmoriStats stats = OmoriStats.defaultsForLevel(level);
-        return OmoriFoe.omoriHit(stats) / stats.heart();
+        return toldAt <= 0 ? 1 : OmoriStats.defaultsForLevel(toldAt).heart() / (float) OmoriStats.defaultsForLevel(level).heart();
     }
 
     /** Whether that number of its can be set. */

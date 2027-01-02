@@ -32,6 +32,7 @@ import net.minecraft.world.phys.Vec3;
 import net.neoforged.bus.api.EventPriority;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.entity.living.LivingDamageEvent;
+import net.neoforged.neoforge.event.entity.living.LivingHealEvent;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
 import org.lwjgl.glfw.GLFW;
 
@@ -76,6 +77,9 @@ final class FoesStrangerTests {
     private static float least, leastDry;
     private static int ticks;
     private static boolean listening;
+    /** Whether whoever each OMORI? is on strikes back at it (its ENERGY, its toys and its snacks come of that); what part of its HEART each thing it ate gave it. */
+    private static boolean strikeBack;
+    private static final List<Double> ATE = new ArrayList<>();
 
     private static void listen() {
         if (listening) {
@@ -89,11 +93,26 @@ final class FoesStrangerTests {
                 HITS.add(new Hit(by, ticks, event.getNewDamage() / event.getEntity().getMaxHealth()));
             }
         });
+        NeoForge.EVENT_BUS.addListener(EventPriority.LOWEST, false, LivingHealEvent.class, event -> {
+            if (event.getEntity() instanceof MirrorOmori its && MIRRORS.contains(its) && event.getAmount() > its.getMaxHealth() * 0.05F) {
+                ATE.add(event.getAmount() / (double) its.getMaxHealth());
+            }
+        });
         NeoForge.EVENT_BUS.addListener(EventPriority.LOWEST, false, ServerTickEvent.Post.class, event -> {
             ticks++;
             for (LivingEntity one : ON) {
                 one.setHealth(one.getMaxHealth());
                 if (one instanceof ServerPlayer player) PlotArmor.restore(player);
+            }
+            for (int i = 0; strikeBack && i < MIRRORS.size(); i++) {
+                MirrorOmori its = MIRRORS.get(i);
+                if (WITH.get(i).getAttackStrengthScale(0.5F) >= 1 && WITH.get(i).distanceToSqr(its) < 12) {
+                    WITH.get(i).attack(its);
+                }
+                if (its.getHealth() < its.getMaxHealth() * 0.1F) {
+                    its.setHealth(its.getMaxHealth());
+                    PlotArmor.restore(its);
+                }
             }
             int[] now = StrangerFight.callsForTests();
             for (int i = 0; i < calls.length && i < CALLS.size(); i++) {
@@ -126,6 +145,7 @@ final class FoesStrangerTests {
         for (int i = 0; i < CALLED.length; i++) CALLS.add(new ArrayList<>());
         calls = StrangerFight.callsForTests();
         WENT.clear();
+        ATE.clear();
         least = leastDry = 1;
         ticks = 0;
     }
@@ -143,6 +163,11 @@ final class FoesStrangerTests {
         double all = HITS.stream().filter(hit -> !hit.by.contains("bleed")).mapToDouble(Hit::took).sum() * 20 / ticks / of;
         LOGGER.info(String.format(Locale.ROOT, "[OMORITEST] BLOWS;%s;all;%.5f a second", how, all));
         return all;
+    }
+
+    /** ...by blows of that kind alone. */
+    private static double tookBy(String by) {
+        return HITS.stream().filter(hit -> hit.by.equals(by)).mapToDouble(Hit::took).sum() * 20 / ticks;
     }
 
     /** What each of its blows of that kind takes (NaN: none came). */
@@ -308,8 +333,10 @@ final class FoesStrangerTests {
         });
         left(6000);
         serverCheck(1, "its second phase: each of them too, down on its hands and knees and up again", player -> {
-            in[1] = took("second phase", 1);
-            return calledAll() && WENT.contains("dry DRAINED") && WENT.contains("dry HERBAL");
+            // (But what the common SOMETHINGS it calls do: theirs, by their own settings. And up again with its remedy or without, as
+            // its LITTLE ONES gave it its JUICE back or not.)
+            in[1] = took("second phase", 1) - tookBy("mob_attack");
+            return calledAll() && WENT.contains("dry DRAINED") && WENT.contains("dry RISE");
         });
         serverCheck(1, "what one told of its fight takes standing there, a second, beside what it took in the game", player -> {
             double told = FoeDuel.takes(FoeSettings.AS_IT_COMES, StrangerSheets.STRANGER, FoePlace.CHURCH, 45, 1, new FoeDuel.Rival(45, null, 0), 120), was = (in[0] + in[1]) / 2;
@@ -748,9 +775,8 @@ final class FoesStrangerTests {
     private static final List<Fighter> WITH = new ArrayList<>();
     private static final FoeSkill[] ITS = {StrangerSheets.MIRROR_KNIFE, StrangerSheets.MIRROR_SKILLS, StrangerSheets.MIRROR_FOLLOW_UPS, StrangerSheets.MIRROR_TOYS};
 
-    /** So many of it, each as an OMORI of that level, before that OMORI (or one who is none), who stands there. */
-    private static void mirrored(ServerPlayer player, int many, int level, boolean omori) {
-        noMirrors();
+    /** So many of it, each as an OMORI of that level, before that OMORI (or one who is none), who stands there. (Those before gone by then: {@link #none}.) */
+    private static boolean mirrored(ServerPlayer player, int many, int level, boolean omori) {
         for (int i = 0; i < many; i++) {
             Vec3 at = FoeWatch.place(i);
             Fighter on = Fighter.omori(player.server.overworld(), at, 0, level, com.omori.omorimod.item.KnifeKind.SHINY);
@@ -763,14 +789,24 @@ final class FoesStrangerTests {
             WITH.add(on);
         }
         watches(WITH.toArray(LivingEntity[]::new));
+        return MIRRORS.size() == many && !MIRRORS.contains(null);
     }
 
     private static void noMirrors() {
+        strikeBack = false;
         ON.clear();
-        MIRRORS.forEach(MirrorOmori::shatters);
+        MIRRORS.stream().filter(java.util.Objects::nonNull).forEach(MirrorOmori::shatters);
         WITH.forEach(com.omori.omorimod.testplayer.TestPlayers::leave);
         MIRRORS.clear();
         WITH.clear();
+    }
+
+    /** Those there gone, a tick before others come: never more than six of them at once (LooseMirrors). */
+    private static void none() {
+        serverCheck(1, "(none of it about)", player -> {
+            noMirrors();
+            return true;
+        });
     }
 
     private static int did(com.omori.omorimod.twoside.MirrorBrain.Did what) {
@@ -785,39 +821,29 @@ final class FoesStrangerTests {
     private static void mirrorTold() {
         section("foes.mirror_told");
         mirrorsReady();
-        serverCheck(20, "(four of OMORI?, as they come, each before an OMORI of level 30 who stands there)", player -> {
-            FoesTests.asTheyCome();
-            mirrored(player, 4, 30, true);
-            return MIRRORS.size() == 4 && MIRRORS.stream().allMatch(mirror -> mirror.getMaxHealth() == WITH.getFirst().getMaxHealth() && mirror.heartScale() == 1
-                    && OmoriExp.getLevel(mirror) == 30);
-        });
-        left(4000);
-        serverCheck(1, "what one told of its fight takes standing there, a second, beside what it took in the game", player -> {
-            double was = took("OMORI?", 4);
-            for (com.omori.omorimod.twoside.MirrorBrain.Did what : com.omori.omorimod.twoside.MirrorBrain.Did.values()) {
-                LOGGER.info(String.format(Locale.ROOT, "[OMORITEST] DID;%s;%d;one each %.0f ticks", what, did(what), 4.0 * ticks / Math.max(1, did(what))));
-            }
-            double told = FoeDuel.takes(FoeSettings.AS_IT_COMES, StrangerSheets.MIRROR, FoePlace.MIRRORS, 30, 1, new FoeDuel.Rival(30, null, 0), 120);
-            LOGGER.info(String.format(Locale.ROOT, "[OMORITEST] TOLD;mirror_omori;30;%.5f of the HEART a second;%.5f in the game;x%.2f", told, was, told / was));
-            noMirrors();
-            return told / was > 0.6 && told / was < 1.7;
-        });
-        // At other levels: an OMORI's blow takes more of a young one's HEART than of an old one's.
-        for (int level : new int[]{15, 50}) {
-            serverCheck(1, "(of level " + level + ")", player -> {
-                mirrored(player, 4, level, true);
-                return MIRRORS.size() == 4;
+        // (A minute and a half of it, about what a fight of one with the other lasts. At each level: an OMORI's blow takes more of a
+        // young one's HEART than of an old one's.)
+        for (int level : new int[]{30, 15, 50}) {
+            none();
+            serverCheck(20, "(four of OMORI?, as they come, each before an OMORI of level " + level + " who stands there, striking back)", player -> {
+                FoesTests.asTheyCome();
+                boolean all = mirrored(player, 4, level, true);
+                strikeBack = true;
+                return all && MIRRORS.stream().allMatch(mirror -> mirror.getMaxHealth() == WITH.getFirst().getMaxHealth() && mirror.heartScale() == 1 && OmoriExp.getLevel(mirror) == level);
             });
-            left(2000);
-            serverCheck(1, "...told of as well", player -> {
+            left(1800);
+            serverCheck(1, "what one told of its fight takes standing there, a second, beside what it took in the game", player -> {
                 double was = took("OMORI? " + level, 4);
-                double told = FoeDuel.takes(FoeSettings.AS_IT_COMES, StrangerSheets.MIRROR, FoePlace.MIRRORS, level, 1, new FoeDuel.Rival(level, null, 0), 120);
+                for (com.omori.omorimod.twoside.MirrorBrain.Did what : com.omori.omorimod.twoside.MirrorBrain.Did.values()) {
+                    LOGGER.info(String.format(Locale.ROOT, "[OMORITEST] DID;OMORI? %d;%s;%d;one each %.0f ticks", level, what, did(what), 4.0 * ticks / Math.max(1, did(what))));
+                }
+                LOGGER.info("[OMORITEST] ATE;OMORI? {};{}", level, ATE);
+                double told = FoeDuel.takes(FoeSettings.AS_IT_COMES, StrangerSheets.MIRROR, FoePlace.MIRRORS, level, 1, new FoeDuel.Rival(level, null, 0), 90);
                 LOGGER.info(String.format(Locale.ROOT, "[OMORITEST] TOLD;mirror_omori;%d;%.5f of the HEART a second;%.5f in the game;x%.2f", level, told, was, told / was));
-                noMirrors();
                 return told / was > 0.6 && told / was < 1.7;
             });
         }
-        serverCheck(1, "(as it was)", player -> MIRRORS.isEmpty());
+        none();
     }
 
     private static FoeSettings mirrors(FoeSettings of, FoeStat stat, double value) {
@@ -831,11 +857,11 @@ final class FoesStrangerTests {
         int[][] done = new int[2][2];
         for (int i = 0; i < 2; i++) {
             int n = i;
+            none();
             serverCheck(20, i == 0 ? "(as they come)" : "(half as hard, but its skills; twice as long from a cut to the next, three times from a skill to the next)", player -> {
                 FoesTests.set(all -> n == 0 ? all : mirrors(all, FoeStat.DAMAGE, 0.5).with(StrangerSheets.MIRROR, StrangerSheets.MIRROR_SKILLS, FoeSkill.Knob.POWER, 2)
                         .with(StrangerSheets.MIRROR, StrangerSheets.MIRROR_KNIFE, FoeSkill.Knob.WAIT, 2).with(StrangerSheets.MIRROR, StrangerSheets.MIRROR_SKILLS, FoeSkill.Knob.WAIT, 3));
-                mirrored(player, 4, 30, true);
-                return MIRRORS.size() == 4;
+                return mirrored(player, 4, 30, true);
             });
             left(2400);
             serverCheck(1, "(...told)", player -> {
@@ -859,10 +885,12 @@ final class FoesStrangerTests {
             if (skill.always()) {
                 continue;
             }
-            serverCheck(1, "(without " + skill + "; low in HEART half the time)", player -> {
+            none();
+            serverCheck(3, "(without " + skill + "; low in HEART half the time)", player -> {
                 FoesTests.set(all -> all.with(FoeSettings.does(StrangerSheets.MIRROR, skill), false));
-                mirrored(player, 4, 30, true);
-                return MIRRORS.size() == 4;
+                boolean all = mirrored(player, 4, 30, true);
+                strikeBack = true;
+                return all;
             });
             step(1, () -> command("tick rate 300"));
             serverUntil(12000, "(...left)", player -> {
@@ -875,19 +903,39 @@ final class FoesStrangerTests {
                 return did(which.get(skill)) == 0 && Arrays.stream(does.getEnumConstants()).mapToInt(FoesStrangerTests::did).filter(many -> many > 0).count() >= 3;
             });
         }
-        serverCheck(1, "its level where it is met; what it carries", player -> {
+        none();
+        serverCheck(3, "its level where it is met; what it carries", player -> {
             FoesTests.set(all -> all.with(FoeSettings.levels(StrangerSheets.MIRROR, FoePlace.EGG), List.of(5, 20)).with(StrangerSheets.MIRROR, StrangerSheets.MIRROR_SNACKS, FoeSkill.Knob.MANY, 2)
                     .with(StrangerSheets.MIRROR, StrangerSheets.MIRROR_TOYS, FoeSkill.Knob.MANY, 0));
-            mirrored(player, 1, 30, true);
+            if (!mirrored(player, 1, 30, true)) return false;
             MirrorOmori one = MIRRORS.getFirst();
             int things = Arrays.stream(com.omori.omorimod.pocket.PocketItem.values()).mapToInt(item -> com.omori.omorimod.pocket.PocketUtil.get(one).count(item)).sum();
             LOGGER.info("[OMORITEST] of an OMORI of 30: level {}, HEART {}, {} things in its POCKET", OmoriExp.getLevel(one), one.getMaxHealth(), things);
             return OmoriExp.getLevel(one) == 20 && one.getMaxHealth() == OmoriStats.defaultsForLevel(20).heart() && things == 10;
         });
-        serverCheck(1, "(four times its HEART, at level 50: over a player's)", player -> {
+        none();
+        serverCheck(3, "(four times its HEART, at level 50: over a player's)", player -> {
             FoesTests.set(all -> mirrors(mirrors(all, FoeStat.HEART, 4), FoeStat.SPEED, 1.5));
-            mirrored(player, 1, 50, true);
-            return MIRRORS.getFirst().heartScale() > 1 && near(MIRRORS.getFirst().getMaxHealth() * MIRRORS.getFirst().heartScale(), 4 * WITH.getFirst().getMaxHealth(), 0.002);
+            return mirrored(player, 1, 50, true) && MIRRORS.getFirst().heartScale() > 1
+                    && near(MIRRORS.getFirst().getMaxHealth() * MIRRORS.getFirst().heartScale(), 4 * WITH.getFirst().getMaxHealth(), 0.002);
+        });
+        serverCheck(40, "...the least a basic hit takes of it as much as ever, and half with half of it not felt", player -> {
+            MirrorOmori one = MIRRORS.getFirst();
+            double[] took = new double[3];
+            for (int i = 0; i < 3; i++) {
+                int n = i;
+                FoesTests.set(all -> n == 0 ? mirrors(all, FoeStat.HEART, 4) : n == 1 ? all : mirrors(all, FoeStat.DEFENSE, 0.5));
+                for (int k = 0; k < 20; k++) {
+                    one.setHealth(one.getMaxHealth());
+                    one.invulnerableTime = 0;
+                    WITH.getFirst().ready();
+                    one.hurt(player.damageSources().playerAttack(WITH.getFirst()), 6);
+                    took[i] += (one.getMaxHealth() - one.getHealth()) * one.heartScale() / 20;
+                }
+            }
+            FoesTests.set(all -> mirrors(mirrors(all, FoeStat.HEART, 4), FoeStat.SPEED, 1.5));
+            LOGGER.info("[OMORITEST] a light basic hit on it, with four times its HEART, as it comes, feeling half of it: {}", Arrays.toString(took));
+            return took[1] > 0 && near(took[0], took[1], 0.15) && near(took[2], took[1] / 2, 0.15);
         });
         serverCheck(40, "...each blow on it takes as much as ever, and what it eats gives as much more of it back", player -> {
             MirrorOmori one = MIRRORS.getFirst();
@@ -906,10 +954,10 @@ final class FoesStrangerTests {
             LOGGER.info("[OMORITEST] a blow takes {} of four times its HEART, {} of it as it comes; healed by 20: {}, {}", took[0], took[1], ate[0], ate[1]);
             return took[1] > 0 && near(took[0], took[1], 0.02) && near(ate[0], ate[1] * 4, 0.02) && one.heartScale() == 1;
         });
-        serverCheck(1, "(before those who are no OMORI: nothing to do with them)", player -> {
+        none();
+        serverCheck(3, "(before those who are no OMORI: nothing to do with them)", player -> {
             FoesTests.set(all -> all.with(FoeSettings.others(StrangerSheets.MIRROR), "IGNORES"));
-            mirrored(player, 3, 30, false);
-            return MIRRORS.size() == 3;
+            return mirrored(player, 3, 30, false);
         });
         left(400);
         serverCheck(1, "...not a hit; then only once struck at", player -> {
@@ -943,10 +991,10 @@ final class FoesStrangerTests {
             took("on no OMORI x0.25", 3);
             hard[1] = each(StrangerSheets.MIRROR_KNIFE.toString());
             LOGGER.info("[OMORITEST] its cuts on no OMORI {}, {}", hard[0], hard[1]);
-            noMirrors();
             FoesTests.asTheyCome();
             return near(hard[1], hard[0] / 4, 0.3);
         });
+        none();
     }
 
     /** Behind the last of BLACK SPACE's mirrors: of the level set there, with the HEART set, giving what is set. */
