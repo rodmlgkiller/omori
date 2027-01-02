@@ -40,6 +40,8 @@ final class FoeWatch {
     final OmoriFoe foe;
     final Fighter on;
     final List<Hit> hits = new ArrayList<>();
+    /** Every second, how far off them it was (-: after nobody; !: after somebody else). */
+    final StringBuilder trail = new StringBuilder();
     int ticks;
 
     private FoeWatch(OmoriFoe foe, Fighter on) {
@@ -62,7 +64,9 @@ final class FoeWatch {
         });
         NeoForge.EVENT_BUS.addListener(EventPriority.LOWEST, false, ServerTickEvent.Post.class, event -> {
             for (FoeWatch one : ALL) {
-                one.ticks++;
+                if (one.ticks++ % 20 == 0) {
+                    one.trail.append(Math.round(one.foe.distanceTo(one.on))).append(one.foe.getTarget() == one.on ? " " : one.foe.getTarget() == null ? "- " : "! ");
+                }
                 one.on.setHealth(one.on.getMaxHealth());
                 one.on.clearFire();
                 // (Nobody by the sun, nor for want of light.)

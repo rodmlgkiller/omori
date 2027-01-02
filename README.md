@@ -37,6 +37,11 @@ Un OMORI es, a propósito, mucho más fuerte que un jugador. Para ajustarlo a ot
 con armas y armaduras de cualquier mod, y el mod calcula las estadísticas con las que OMORI, a nivel máximo, queda igualado con él. Los jefes y los
 enemigos del mod cuestan lo mismo se elija lo que se elija. Las cuentas, en [`docs/BALANCE.md`](docs/BALANCE.md).
 
+Lo que cuestan los enemigos y los jefes se elige aparte: Config → «Enemigos y jefes (dificultad)» (o el menú de OMORI → OPTIONS, o
+`config/omori-foes.toml`, o `/omorifoes`): cinco dificultades para todos a la vez y, de cada uno, su nivel según dónde aparezca, sus
+estadísticas, cada cosa que hace con su fuerza y sus tiempos, cómo es con quien no es OMORI y lo que da, con la cuenta al lado de cómo
+iría una pelea con él. Cómo va, en [`docs/FOES.md`](docs/FOES.md).
+
 Entre jugadores, las cuatro «ultis» de OMORI (FINAL STRIKE, FRENZY, TERMINATE, MEMENTO MORI) valen lo mismo bien jugadas, y ninguna mata de una a
 quien tenía más del 70 % de su vida (salvo a otro OMORI, que tiene su PLOT ARMOR): lo deja en un 10 %, una vez cada 10 minutos, y un corazón con alas se
 rompe encima de él y en su pantalla. Las dos cosas se cambian en Config → «Ultis (contra jugadores)» (`config/omori-ultis-server.toml`).

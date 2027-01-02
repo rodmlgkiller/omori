@@ -4,13 +4,11 @@ import com.mojang.blaze3d.systems.RenderSystem;
 import com.omori.omorimod.OmoriMod;
 import com.omori.omorimod.balance.Balance;
 import com.omori.omorimod.balance.FoeDuel;
-import com.omori.omorimod.balance.Loadout;
 import com.omori.omorimod.foe.book.FoePlace;
 import com.omori.omorimod.foe.book.FoeRules;
 import com.omori.omorimod.foe.book.FoeSettings;
 import com.omori.omorimod.foe.book.FoeSheet;
 import com.omori.omorimod.foe.book.FoeSkill;
-import com.omori.omorimod.foe.book.FoeStat;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.network.chat.Component;
@@ -36,6 +34,15 @@ import static com.omori.omorimod.client.FoeRowsScreen.PANEL_X;
 import static com.omori.omorimod.client.FoeRowsScreen.PANELS_H;
 import static com.omori.omorimod.client.FoeRowsScreen.RED;
 import static com.omori.omorimod.client.FoeRowsScreen.TOP;
+import static com.omori.omorimod.foe.book.FoeWords.blow;
+import static com.omori.omorimod.foe.book.FoeWords.blowOnOthers;
+import static com.omori.omorimod.foe.book.FoeWords.heart;
+import static com.omori.omorimod.foe.book.FoeWords.hearts;
+import static com.omori.omorimod.foe.book.FoeWords.levels;
+import static com.omori.omorimod.foe.book.FoeWords.number;
+import static com.omori.omorimod.foe.book.FoeWords.part;
+import static com.omori.omorimod.foe.book.FoeWords.seconds;
+import static com.omori.omorimod.foe.book.FoeWords.usual;
 
 /**
  * What is told of OMORI's enemies on the right of their screens (FoesScreen, FoeScreen), as they come beside as they are set:
@@ -104,21 +111,16 @@ final class FoeCard {
         fight(on, graphics, sheet, place, settings, true, y + 25);
     }
 
-    private static Component levels(int[] two) {
-        return Component.literal(two[0] == two[1] ? String.valueOf(two[0]) : two[0] + " - " + two[1]);
-    }
-
     /** Its figures: what it has, what its blows take and how often, what it gives. */
     private static void figures(CanvasScreen on, GuiGraphics graphics, FoeSheet sheet, FoePlace place, FoeSettings settings, FoeRules comes, FoeRules set, int y) {
         int omori = FoeFights.omoriLevel(sheet, place), was = FoeFights.level(FoeSettings.AS_IT_COMES, sheet, place, omori), is = FoeFights.level(settings, sheet, place, omori);
-        // (What it does most, if it does nothing at all between one thing and the next.)
-        FoeSkill blow = sheet.basic() != null && sheet.basic().share() > 0 ? sheet.basic()
-                : sheet.skills().stream().filter(skill -> skill.share() > 0).findFirst().orElse(null);
+        FoeSkill blow = usual(sheet);
         y = both(on, graphics, "heart", y, rules -> number(heart(rules, place, rules == set ? is : was)), comes, set);
         if (blow != null) {
             y = both(on, graphics, "blow", y, rules -> part(blow(rules, blow)), comes, set);
-            y = both(on, graphics, "blow.others", y, rules -> hearts(sheet.kind.minecraftDamage() / sheet.kind.share() * blow(rules, blow) * rules.times(FoeStat.OTHERS_DAMAGE)), comes, set);
-            y = both(on, graphics, "every", y, rules -> seconds(rules.wait(blow, blow.least()), rules.wait(blow, blow.most())), comes, set);
+            y = both(on, graphics, "blow.others", y, rules -> hearts(blowOnOthers(rules, blow)), comes, set);
+            y = both(on, graphics, "every", y, rules -> blow.isLast() ? Component.translatable(KEY + "card.once") : seconds(rules.wait(blow, blow.least()), rules.wait(blow, blow.most())),
+                    comes, set);
         }
         int[] gave = sheet.gives(was), gives = sheet.gives(is);
         y = both(on, graphics, "exp", y, rules -> number(rules.exp((rules == set ? gives : gave)[0])), comes, set);
@@ -161,15 +163,6 @@ final class FoeCard {
     private static void within(CanvasScreen on, GuiGraphics graphics, Component what, int middle, int y, int color) {
         float size = Math.min(1.15F, 80F / Math.max(1, on.width(what, 1)));
         on.centred(graphics, what, middle, y, color, size);
-    }
-
-    private static float heart(FoeRules rules, FoePlace place, int level) {
-        float times = rules.sheet.homes().stream().filter(home -> home.place() == place).map(FoeSheet.Home::times).findFirst().orElse(1F);
-        return rules.sheet.heart(level) * times * rules.times(FoeStat.HEART);
-    }
-
-    private static float blow(FoeRules rules, FoeSkill skill) {
-        return rules.share(skill) * rules.times(FoeStat.DAMAGE);
     }
 
     // ---------------------------------------------------------------- how a fight with it goes
@@ -236,24 +229,5 @@ final class FoeCard {
     private static void word(CanvasScreen on, GuiGraphics graphics, @Nullable FoeDuel.Told told, int middle, int y) {
         Component word = told == null ? Component.literal("...") : Component.translatable(KEY + "hard." + told.hard());
         on.centred(graphics, word, middle, y, told == null ? GREY : HARD[told.hard()], Math.min(1.05F, 72F / Math.max(1, on.width(word, 1))));
-    }
-
-    // ---------------------------------------------------------------- numbers
-
-    static Component number(double number) {
-        return Component.literal(Loadout.number(number >= 100 ? Math.round(number) : Math.round(number * 10) / 10.0));
-    }
-
-    static Component part(double share) {
-        return Component.literal(Loadout.number(Math.round(share * 1000) / 10.0) + "%");
-    }
-
-    private static Component hearts(double damage) {
-        return Component.translatable(KEY + "card.hearts", Loadout.number(Math.round(damage / 2 * 10) / 10.0));
-    }
-
-    static Component seconds(int least, int most) {
-        String from = Loadout.number(Math.round(least / 2.0) / 10.0), to = Loadout.number(Math.round(most / 2.0) / 10.0);
-        return Component.translatable(KEY + "card.s", from.equals(to) ? from : from + "-" + to);
     }
 }

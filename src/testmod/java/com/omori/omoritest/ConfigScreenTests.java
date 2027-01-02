@@ -84,7 +84,7 @@ final class ConfigScreenTests {
         return out;
     }
 
-    private static JsonObject lang(String code) {
+    static JsonObject lang(String code) {
         try (var in = Minecraft.getInstance().getResourceManager()
                 .open(ResourceLocation.fromNamespaceAndPath(OmoriMod.MOD_ID, "lang/" + code + ".json"))) {
             return JsonParser.parseReader(new InputStreamReader(in, StandardCharsets.UTF_8)).getAsJsonObject();
@@ -135,14 +135,15 @@ final class ConfigScreenTests {
             List<String> missing = new ArrayList<>();
             int[] count = {0};
             configs().forEach(config -> {
-                walk(((ModConfigSpec) config.getSpec()).getSpec(), en, es, missing, count);
+                // (The enemies' has a screen of its own, never NeoForge's: FoeScreenTests.)
+                if (config.getSpec() != com.omori.omorimod.foe.book.FoesConfig.SPEC) walk(((ModConfigSpec) config.getSpec()).getSpec(), en, es, missing, count);
                 String file = "omori.configuration.section." + config.getFileName().replaceAll("[^a-zA-Z0-9]+", ".");
                 if (!en.has(file) || !es.has(file) || !en.has(file + ".title") || !es.has(file + ".title")) {
                     missing.add(file);
                 }
             });
             LOGGER.info("[OMORITEST] {} config files, {} entries, missing {}", configs().size(), count[0], missing);
-            check("every config entry has its names and its tooltip", configs().size() == 11 && count[0] > 95 && missing.isEmpty());
+            check("every config entry has its names and its tooltip", configs().size() == 12 && count[0] > 95 && missing.isEmpty());
         });
         language(mc, "es_es");
         step(5, () -> check("the mod's Config button has its screen", openConfig(mc)));

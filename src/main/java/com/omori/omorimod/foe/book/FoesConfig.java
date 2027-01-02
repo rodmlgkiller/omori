@@ -216,6 +216,47 @@ public final class FoesConfig {
         }
     }
 
+    /** What is written means for that name, or null if it cannot be that: a number, true or false, one of its words, one or two levels. */
+    @org.jetbrains.annotations.Nullable
+    public static Object read(String name, String written) {
+        ModConfigSpec.ConfigValue<?> value = VALUES.get(name);
+        if (value == null) {
+            return null;
+        }
+        Object comes = value.getDefault(), said;
+        try {
+            said = switch (comes) {
+                case Boolean ignored -> written.equalsIgnoreCase("true") ? Boolean.TRUE : written.equalsIgnoreCase("false") ? Boolean.FALSE : null;
+                case String ignored -> written.toUpperCase(Locale.ROOT);
+                case List<?> ignored -> {
+                    List<Integer> levels = new ArrayList<>();
+                    for (String one : written.replaceAll("[\\[\\],-]", " ").strip().split("\\s+")) {
+                        if (!one.isEmpty()) levels.add(Integer.parseInt(one));
+                    }
+                    if (levels.size() == 1) levels.add(levels.getFirst());
+                    yield levels.size() > 2 ? null : levels.stream().sorted().toList();
+                }
+                case Integer ignored -> Integer.parseInt(written);
+                default -> Double.parseDouble(written);
+            };
+        } catch (NumberFormatException nothing) {
+            return null;
+        }
+        return said != null && value.getSpec().test(said) ? said : null;
+    }
+
+    /** Whether that is what it comes with. */
+    public static boolean comes(String name, Object value) {
+        return same(value, VALUES.get(name).getDefault());
+    }
+
+    /** The words it can be, if it is one of a few. */
+    public static List<String> words(String name) {
+        ModConfigSpec.ConfigValue<?> value = VALUES.get(name);
+        return value == null ? List.of() : value.getDefault() instanceof Boolean ? List.of("true", "false") : !(value.getDefault() instanceof String) ? List.of()
+                : name.endsWith(".emotion") ? EMOTIONS : MANNERS;
+    }
+
     /** Whether there is anything of that name to set. */
     public static boolean knows(String name) {
         return VALUES.containsKey(name);

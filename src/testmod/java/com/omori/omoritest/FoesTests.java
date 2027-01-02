@@ -1,6 +1,8 @@
 package com.omori.omoritest;
 
 import com.omori.omorimod.balance.FoeDuel;
+import com.omori.omorimod.blackspace.BlackSpace;
+import com.omori.omorimod.blackspace.BlackSpaceSequence;
 import com.omori.omorimod.emotion.Emotion;
 import com.omori.omorimod.foe.FoeKind;
 import com.omori.omorimod.foe.OmoriFoe;
@@ -14,12 +16,14 @@ import com.omori.omorimod.foe.book.FoeStat;
 import com.omori.omorimod.foe.book.FoesConfig;
 import com.omori.omorimod.foe.book.GlitchSheets;
 import com.omori.omorimod.foe.book.Others;
+import com.omori.omorimod.friends.FriendsFight;
 import com.omori.omorimod.glitch.GlitchKind;
 import com.omori.omorimod.glitch.GlitchSpawner;
 import com.omori.omorimod.item.KnifeKind;
 import com.omori.omorimod.testplayer.TestPlayers;
 import net.minecraft.client.Minecraft;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
@@ -87,6 +91,77 @@ final class FoesTests {
 
     private static int inTheWorld(ServerLevel level) {
         return (int) FoeBook.all().stream().filter(sheet -> sheet.kind != null && FoeWatch.type(level, sheet.kind) != null).count();
+    }
+
+    /** What one who only stands there has lost of their HEART, a part of it, since {@link #stands}. */
+    private static final double[] LOST = {0};
+    private static int stood;
+    private static ServerPlayer standing;
+    private static boolean counting;
+
+    /** That one stands there from now on, whole again each tick, and what is taken of them counted ({@code null}: no more). */
+    static void stands(@org.jetbrains.annotations.Nullable ServerPlayer player) {
+        if (!counting) {
+            counting = true;
+            net.neoforged.neoforge.common.NeoForge.EVENT_BUS.addListener(net.neoforged.bus.api.EventPriority.LOWEST, false, net.neoforged.neoforge.event.entity.living.LivingDamageEvent.Post.class, event -> {
+                if (standing != null && event.getEntity() == standing) LOST[0] += event.getNewDamage() / standing.getMaxHealth();
+            });
+            net.neoforged.neoforge.common.NeoForge.EVENT_BUS.addListener(net.neoforged.bus.api.EventPriority.LOWEST, false, net.neoforged.neoforge.event.tick.ServerTickEvent.Post.class, event -> {
+                if (standing != null) {
+                    stood++;
+                    standing.setHealth(standing.getMaxHealth());
+                }
+            });
+        }
+        standing = player;
+        LOST[0] = 0;
+        stood = 0;
+    }
+
+    static int stood() {
+        return stood;
+    }
+
+    /** What was taken of whoever stands there, a second, beside what is told of that one (balance/FoeDuel), there, of that level. */
+    static boolean toldAsItIs(FoeSheet sheet, FoePlace place, int level) {
+        double took = LOST[0] / stood * 20, told = FoeDuel.takes(FoeSettings.AS_IT_COMES, sheet, place, level, 1, new FoeDuel.Rival(level, null, 0), 60);
+        LOGGER.info(String.format(Locale.ROOT, "[OMORITEST] TOLD;%s;%d;%.4f of the HEART a second;%.4f in the game;x%.2f", sheet.id, level, told, took, told / took));
+        return told / took > 0.6 && told / took < 1.7;
+    }
+
+    private static void friends() {
+        section("foes.friends");
+        commands(1, "gamerule sendCommandFeedback false", "class @s omori", "gamemode survival", "difficulty normal", "effect clear @s", "emotion @s neutral",
+                "clear @s", "charm @s equip none", "omoriexp @s level 40", "blackspace @s reset", "execute in minecraft:overworld run tp @s 1000.5 -60 1000.5 0 0");
+        commands(20, "blackspace @s sequence 18");
+        step(60, com.omori.omorimod.client.BlackSpaceClient::hush);
+        serverCheck(1, "in PLAYGROUND, its scene seen before", player -> {
+            asTheyCome();
+            BlackSpace.seeScene(player, BlackSpaceSequence.onMap(FriendsFight.MAP));
+            return FriendsTests.whole(player);
+        });
+        serverUntil(120, "...no fight on", player -> !FriendsFight.on());
+        commands(1, "blackspace @s sequence 18");
+        step(40, com.omori.omorimod.client.BlackSpaceClient::hush);
+        serverCheck(1, "up to them", player -> {
+            FriendsTests.put(player, 10.5, 25, 180);
+            return true;
+        });
+        serverUntil(200, "...the fight", player -> FriendsFight.fighting());
+        serverCheck(1, "(one who only stands there)", player -> {
+            FriendsTests.whole(player);
+            stands(player);
+            return true;
+        });
+        step(1, () -> command("tick rate 120"));
+        serverUntil(2400, "(...a minute and a half)", player -> stood() >= 1800);
+        step(1, () -> command("tick rate 20"));
+        serverCheck(1, "what is told of a fight with KEL?, AUBREY? and HERO? is what they take of one who stands there", player -> {
+            boolean as = toldAsItIs(FoeBook.of("kel"), FoePlace.PLAYGROUND, 40);
+            stands(null);
+            return as;
+        });
+        commands(20, "blackspace @s reset", "execute in minecraft:overworld run tp @s 1000.5 -60 1000.5 0 0");
     }
 
     static void sectionsFoes(Minecraft mc) {
@@ -245,7 +320,7 @@ final class FoesTests {
         commands(1, "class @s omori", "gamemode creative", "difficulty normal", "time set noon", "gamerule doMobSpawning false", "execute in minecraft:overworld run tp @s 1000.5 -60 1000.5 -90 0");
         Map<FoeKind, double[]> asItCame = new HashMap<>();
         Map<FoeKind, Double> inTheGame = new HashMap<>();
-        watched("as they come", all -> all, true, 600, watch -> {
+        watched("as they come", all -> all, true, 1200, watch -> {
             asItCame.put(watch.foe.foeKind(), new double[]{watch.hits.size(), watch.each(), watch.apart(), watch.between()});
             inTheGame.put(watch.foe.foeKind(), watch.took() / watch.ticks * 20);
             // (Each of them gets to whoever is there, and hits.)
@@ -267,12 +342,13 @@ final class FoesTests {
             double was = asItCame.get(watch.foe.foeKind())[1];
             return watch.foe.foeKind() == GlitchKind.SPROUT_MOLE || Math.abs(watch.each() / was - 0.5) < 0.12 ? null : watch.each() + ", it was " + was;
         });
-        watched("their waits three times as long", all -> all.with(ENEMIES, FoeStat.WAITS, 3), true, 600, watch -> {
+        watched("their waits three times as long", all -> all.with(ENEMIES, FoeStat.WAITS, 3), true, 1200, watch -> {
             double[] was = asItCame.get(watch.foe.foeKind());
-            // (A SHARK FIN's goes by as it comes round again, nearly all of it; a dash may miss: fewer of them, then.)
-            double longer = watch.foe.foeKind() == GlitchKind.SHARK_FIN ? 1.15 : 1.8;
-            return watch.foe.foeKind() == GlitchKind.SPROUT_MOLE || watch.between() / was[3] > longer || watch.hits.size() < 2 && was[0] >= 3 ? null
-                    : watch.between() + " ticks between, it was " + was[3];
+            // (So many fewer in the same time as their sheet says; half of that at least, as luck has it.)
+            FoeSkill basic = FoeBook.of(watch.foe.foeKind()).basic();
+            double wait = (basic.least() + basic.most()) / 2.0, longer = (3 * wait + basic.busy()) / Math.max(1, wait + basic.busy());
+            LOGGER.info(String.format(Locale.ROOT, "[OMORITEST] WAITS;%s;%d hits;%d it was;x%.2f told;x%.2f so", watch.foe.foeKind(), watch.hits.size(), (int) was[0], longer, was[0] / Math.max(1, watch.hits.size())));
+            return watch.foe.foeKind() == GlitchKind.SPROUT_MOLE || watch.hits.size() <= was[0] / (1 + (longer - 1) / 2) + 1 ? null : watch.hits.size() + " hits, it was " + was[0];
         });
         watched("nothing to do with those who are no OMORI until hurt", all -> {
             for (FoeSheet sheet : FoeBook.all()) all = all.with(FoeSettings.others(sheet), "DEFENDS");
@@ -320,6 +396,7 @@ final class FoesTests {
             asTheyCome();
             return all(wrong, "those with nothing to do with them", of);
         });
+        friends();
     }
 
     /** Each of those that are met loose, left for so long before an OMORI of its level (or a player who is none) that stands there. */
@@ -343,7 +420,10 @@ final class FoesTests {
                 LOGGER.info(String.format(Locale.ROOT, "[OMORITEST] WATCHED;%s;%s;%d;%d hits;%.4f each;%.1f apart;%.1f between", how, watch.foe.foeKind(), watch.foe.omoriLevel(),
                         watch.hits.size(), watch.each(), watch.apart(), watch.between()));
                 String is = wrong.apply(watch);
-                if (is != null) off.add(watch.foe.foeKind() + ": " + is);
+                if (is != null) {
+                    off.add(watch.foe.foeKind() + ": " + is);
+                    LOGGER.info("[OMORITEST] ...{}'s distance: {}", watch.foe.foeKind(), watch.trail);
+                }
             }
             return all(off, how, FoeWatch.all().size());
         });

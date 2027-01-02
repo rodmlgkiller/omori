@@ -31,7 +31,7 @@ import java.util.stream.Collectors;
 public class FoesScreen extends FoeRowsScreen {
 
     private static final int SEARCH_Y = TOP, SEARCH_H = 30, LONGEST = 24;
-    private static final int[] BUTTONS_X = {10, 188, 352, 530}, BUTTONS_W = {172, 158, 172, 100};
+    private static final int[] BUTTONS_X = {10, 182, 338, 510}, BUTTONS_W = {166, 150, 166, 120};
 
     private String looked = "";
     private boolean ready;
@@ -118,7 +118,7 @@ public class FoesScreen extends FoeRowsScreen {
     /** How hard they are now, in a word (the O menu's). */
     static Component used() {
         Difficulty now = Difficulty.of(FoeRules.settings());
-        return now == null || FoeRules.settings().any("foes") ? Component.translatable(KEY + "difficulty.own") : now.title();
+        return now == null || FoeRules.settings().any("foes") ? Component.translatable(KEY + "used.own") : now.title();
     }
 
     private static Component many(int many) {

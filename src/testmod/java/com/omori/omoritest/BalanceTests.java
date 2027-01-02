@@ -471,12 +471,12 @@ final class BalanceTests {
         mc.disconnect(new GenericMessageScreen(Component.translatable("menu.savingLevel")));
     }
 
-    private static void grab(Minecraft mc, String name) {
+    static void grab(Minecraft mc, String name) {
         Screenshot.grab(mc.gameDirectory, name, mc.getMainRenderTarget(), message -> {
         });
     }
 
-    /** From OMORI's own menu too: OPTIONS, the last of them. */
+    /** From OMORI's own menu too: OPTIONS, the last but one of them. */
     private static void menu(Minecraft mc) {
         section("balance.menu");
         commands(2, "class @s omori", "omoriexp @s level 50", "emotion @s neutral");
@@ -495,6 +495,7 @@ final class BalanceTests {
         });
         step(2, () -> press(GLFW.GLFW_KEY_Z));
         step(2, () -> press(GLFW.GLFW_KEY_UP));
+        step(1, () -> press(GLFW.GLFW_KEY_UP));
         step(3, () -> screenshot("omoritest_balance_menu_es.png"));
         step(1, () -> mc.setScreen(null));
         serverCheck(1, "(OMORI's own)", player -> {
@@ -511,9 +512,10 @@ final class BalanceTests {
         });
         step(2, () -> press(GLFW.GLFW_KEY_Z));
         step(2, () -> press(GLFW.GLFW_KEY_UP));
+        step(1, () -> press(GLFW.GLFW_KEY_UP));
         step(3, () -> screenshot("omoritest_balance_menu.png"));
         step(1, () -> press(GLFW.GLFW_KEY_RIGHT));
-        step(2, () -> check("OMORI's menu, OPTIONS, the last of them: nothing to change there", mc.screen instanceof OmoriMenuScreen));
+        step(2, () -> check("OMORI's menu, OPTIONS, the last but one: nothing to change there", mc.screen instanceof OmoriMenuScreen));
         step(1, () -> press(GLFW.GLFW_KEY_Z));
         until(200, "...pressed, how strong an OMORI is: it opens, and tells what is recommended", () -> mc.screen instanceof BalanceScreen screen && screen.told());
         step(3, () -> screenshot("omoritest_balance_menu_opened.png"));

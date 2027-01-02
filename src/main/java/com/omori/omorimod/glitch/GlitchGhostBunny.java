@@ -12,6 +12,7 @@ import net.minecraft.util.Mth;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.EntityType;
 import com.omori.omorimod.foe.book.FoeStat;
+import com.omori.omorimod.foe.book.GlitchSheets;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.ai.attributes.AttributeSupplier;
@@ -31,6 +32,8 @@ import java.util.EnumSet;
 public class GlitchGhostBunny extends GlitchMob {
 
     private static final EntityDataAccessor<Boolean> CHARGING = SynchedEntityData.defineId(GlitchGhostBunny.class, EntityDataSerializers.BOOLEAN);
+    /** What goes by from one dash to the next, about: as it comes, as long as it takes it to float somewhere (foe/book/GlitchSheets#GHOST_DASH). */
+    private static final int ROUND = (GlitchSheets.ROUND_LEAST + GlitchSheets.ROUND_MOST) / 2;
     @Nullable
     private BlockPos home;
 
@@ -160,6 +163,8 @@ public class GlitchGhostBunny extends GlitchMob {
 
     /** Now and then a dash at its target's eyes; it hits when it gets there. */
     private final class ChargeGoal extends Goal {
+        private int dashed = -ROUND;
+
         ChargeGoal() {
             setFlags(EnumSet.of(Flag.MOVE));
         }
@@ -167,8 +172,10 @@ public class GlitchGhostBunny extends GlitchMob {
         @Override
         public boolean canUse() {
             LivingEntity target = getTarget();
-            return target != null && target.isAlive() && !getMoveControl().hasWanted() && random.nextInt(reducedTickDelay(rules().waitBasic(7))) == 0
-                    && distanceToSqr(target) > 4;
+            // (Made to wait longer: so much more, floating about; less: it leaves off floating and is at them.)
+            int round = rules().waitBasic(ROUND), since = tickCount - dashed;
+            return target != null && target.isAlive() && (!getMoveControl().hasWanted() && since >= round - ROUND || round < ROUND && since >= round)
+                    && random.nextInt(reducedTickDelay(7)) == 0 && distanceToSqr(target) > 4;
         }
 
         @Override
@@ -191,6 +198,7 @@ public class GlitchGhostBunny extends GlitchMob {
         @Override
         public void stop() {
             setCharging(false);
+            dashed = tickCount;
         }
 
         @Override

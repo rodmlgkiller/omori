@@ -367,7 +367,7 @@ abstract class FoeRowsScreen extends CanvasScreen {
     /** What it is, and how things are, along the top. */
     void heading(GuiGraphics graphics) {
         text(graphics, title, 24, 19, WHITE, 1.5F);
-        Component is = Component.translatable(KEY + (waiting() ? "is.waiting" : FoeRules.settings().any("") ? "is.changed" : "is.comes"));
+        Component is = waiting() ? Component.translatable(KEY + "is.waiting") : Component.translatable(KEY + "is.used", FoesScreen.used());
         text(graphics, is, 618 - width(is, 1.1F), 21, waiting() ? YELLOW : GREY, 1.1F);
     }
 
@@ -599,5 +599,10 @@ abstract class FoeRowsScreen extends CanvasScreen {
 
     public static void forget() {
         choosing = null;
+    }
+
+    /** Whether all it has asked for is told. */
+    public boolean toldForTests() {
+        return FoeFights.done();
     }
 }
