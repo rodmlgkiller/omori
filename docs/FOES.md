@@ -33,6 +33,9 @@ duración. Izquierda y derecha cambian; un número se puede escribir; SUPR lo de
 
 Lo de uno se multiplica por lo de todos: DIFÍCIL (daño x1,3) y el DAÑO de KEL? a x2 dan x2,6.
 
+Cada cifra es la del sitio elegido. Algunos hacen cosas que solo pueden hacer en su propia sala (un MIEDO, sus caídas, sus luces o su agua): fuera de ella pone **AQUÍ NO**.
+Y los «???» del PYREFLY FOREST nunca quitan allí más de una parte fija con cada golpe, por mucha FUERZA que se les dé (**MÁX.**); el DAÑO sí cuenta encima.
+
 ## Cómo iría una pelea
 
 Debajo de las cifras hay dos peleas: **contra un OMORI** (con el cuchillo que tiene a ese nivel) y **contra cualquier otro jugador** (con el arma y la armadura elegidas en la
