@@ -1,5 +1,6 @@
 package com.omori.omorimod.stranger;
 
+import com.omori.omorimod.foe.book.StrangerSheets;
 import com.omori.omorimod.headspace.StrangerPlayer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -54,7 +55,8 @@ public final class SunflowerPatch {
     /** One to three of them in the arena, apart from each other, from STRANGER and from whom it fights. */
     void cast(StrangerPlayer self, StrangerArena arena, List<ServerPlayer> targets, RandomSource random) {
         boolean dry = StrangerFight.dry();
-        for (Vec3 at : spots(self, arena, targets, countForTests > 0 ? countForTests : 1 + random.nextInt(MOST_FLOWERS), random)) {
+        int count = countForTests > 0 ? countForTests : StrangerFight.rules().many(StrangerSheets.SUNFLOWERS, 1 + random.nextInt(MOST_FLOWERS));
+        for (Vec3 at : spots(self, arena, targets, count, random)) {
             // (Turned to the nearest as they come up.)
             ServerPlayer near = targets.stream().min((a, b) -> Double.compare(a.position().distanceToSqr(at), b.position().distanceToSqr(at)))
                     .orElse(null);
@@ -89,7 +91,7 @@ public final class SunflowerPatch {
     /** A little one out of a dried one's head at {@code from}, if there are not too many about. */
     boolean drop(StrangerPlayer owner, Vec3 from) {
         little.removeIf(Entity::isRemoved);
-        if (little.size() >= MOST_LITTLE) {
+        if (little.size() >= StrangerFight.rules().many(StrangerSheets.LITTLE_ONES, MOST_LITTLE)) {
             return false;
         }
         ServerLevel level = owner.serverLevel();

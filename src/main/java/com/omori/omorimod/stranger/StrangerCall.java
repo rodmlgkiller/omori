@@ -3,6 +3,8 @@ package com.omori.omorimod.stranger;
 import com.omori.omorimod.OmoriMod;
 import com.omori.omorimod.abyss.TheAbyss;
 import com.omori.omorimod.exp.OmoriExp;
+import com.omori.omorimod.foe.book.FoeRules;
+import com.omori.omorimod.foe.book.StrangerSheets;
 import com.omori.omorimod.headspace.StrangerPlayer;
 import com.omori.omorimod.juice.JuiceUtil;
 import com.omori.omorimod.something.SomethingEntities;
@@ -100,14 +102,19 @@ public final class StrangerCall {
         StrangerFight.fighters(self.serverLevel()).stream().filter(JuiceUtil::isOmori)
                 .min(Comparator.comparingDouble(p -> p.distanceToSqr(self))).ifPresent(p -> level = OmoriExp.getLevel(p));
 
-        int count = littleForTests > 0 ? littleForTests : LEAST_LITTLE + random.nextInt(MOST_LITTLE - LEAST_LITTLE + 1);
+        // (As many as the settings have it call, or none of them.)
+        FoeRules rules = StrangerFight.rules();
+        int count = littleForTests > 0 ? littleForTests
+                : rules.many(StrangerSheets.LITTLE_ONES, LEAST_LITTLE + random.nextInt(MOST_LITTLE - LEAST_LITTLE + 1));
+        count = StrangerFight.does(StrangerSheets.LITTLE_ONES) ? count : 0;
         List<Vec3> taken = new ArrayList<>();
         int i = 0;
         for (Vec3 spot : spots(self, arena, targets, count, 6, 13, 2, taken, random)) {
             due.add(new Due(2 + i++ * 3 + random.nextInt(3), spot, null));
         }
-        int more = somethingsForTests > 0 ? somethingsForTests : 1 + random.nextInt(MOST_SOMETHINGS);
-        more = Math.min(more, MOST_SOMETHINGS - somethings.size());
+        int more = somethingsForTests > 0 ? somethingsForTests : rules.many(StrangerSheets.SOMETHINGS, 1 + random.nextInt(MOST_SOMETHINGS));
+        more = Math.min(more, rules.many(StrangerSheets.SOMETHINGS, MOST_SOMETHINGS) - somethings.size());
+        more = StrangerFight.does(StrangerSheets.SOMETHINGS) ? more : 0;
         int k = 0;
         for (Vec3 spot : spots(self, arena, targets, more, 6, 13, 4, taken, random)) {
             due.add(new Due(8 + k++ * 16, spot, KINDS[random.nextInt(KINDS.length)]));

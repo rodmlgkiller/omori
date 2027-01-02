@@ -14,6 +14,12 @@ import com.omori.omorimod.headspace.HsWorld;
 import com.omori.omorimod.headspace.LooseStranger;
 import com.omori.omorimod.headspace.StrangerPlayer;
 import com.omori.omorimod.foe.OmoriFoe;
+import com.omori.omorimod.foe.book.FoePlace;
+import com.omori.omorimod.foe.book.FoeRules;
+import com.omori.omorimod.foe.book.FoeSkill;
+import com.omori.omorimod.foe.book.FoeStat;
+import com.omori.omorimod.foe.book.Others;
+import com.omori.omorimod.foe.book.StrangerSheets;
 import com.omori.omorimod.juice.Juice;
 import com.omori.omorimod.juice.JuiceUtil;
 import com.omori.omorimod.network.StrangerDuelInputPayload;
@@ -38,8 +44,10 @@ import net.minecraft.world.damagesource.DamageTypes;
 import net.minecraft.util.Mth;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.BossEvent;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.ai.attributes.AttributeInstance;
+import net.minecraft.world.entity.ai.attributes.AttributeModifier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.block.Blocks;
@@ -80,7 +88,8 @@ import java.util.UUID;
  * {@link StrangerDuel}.
  * <p>
  * Its armor is OMORI's (its curve, OmoriArmor): the DEFENSE of an OMORI of level 45, as STRESSED OUT has it. Its hits
- * (the GARDEN SHEARS, each vine) take what {@link #hitOn} says, after the target's DEFENSE, as OMORI's foes' do.
+ * (the GARDEN SHEARS, each vine) take what {@link #hitOn} says, after the target's DEFENSE, as OMORI's foes' do. All of it
+ * as it comes: what the settings of OMORI's enemies make of it, {@link #rules}.
  */
 @EventBusSubscriber(modid = OmoriMod.MOD_ID)
 public final class StrangerFight {
@@ -136,8 +145,87 @@ public final class StrangerFight {
     private static int waiting, away, falling;
     /** How many times it has begun (its music's: another fight, its song from the beginning). */
     private static int number;
+    /** The level this fight of its is of (see {@link #start}). */
+    private static int itsLevel = LEVEL;
+    /** Its HEART over its Minecraft health: more than a player can have (as OmoriFoe#heartScale). */
+    private static float heartScale = 1;
+    /** What the settings make of its speed. */
+    private static final ResourceLocation AS_SET = ResourceLocation.fromNamespaceAndPath(OmoriMod.MOD_ID, "foes_as_set");
+    /** The players no OMORI who have struck at it (foe/book/Others#DEFENDS). */
+    private static final Set<UUID> PROVOKED_BY = new HashSet<>();
 
     private StrangerFight() {
+    }
+
+    // ---------------------------------------------------------------- what the settings make of it (omori-foes.toml)
+
+    /** What is set of it (foe/book/StrangerSheets#STRANGER); nothing set: all of it as it comes. */
+    public static FoeRules rules() {
+        return FoeRules.of(StrangerSheets.STRANGER);
+    }
+
+    /** Whether it does that at all: it is to, and not to bring none of what it is. */
+    static boolean does(FoeSkill skill) {
+        return rules().may(skill) && (skill.brings() <= 0 || rules().many(skill) > 0);
+    }
+
+    /** How many times its HEART is over its Minecraft health (1 most often): of each hit it takes that much less. */
+    public static float heartScale() {
+        return heartScale;
+    }
+
+    /** So much of the HEART it comes with, as much more or less as it has more or less of it: of its Minecraft health. */
+    static float hearts(float comes) {
+        return comes * rules().times(FoeStat.HEART) / heartScale;
+    }
+
+    /** Its HEART, its DEFENSE and its speed as they are to be; hurt, it stays as hurt. */
+    private static void asSet(StrangerPlayer stranger) {
+        FoeRules rules = rules();
+        float hurt = Mth.clamp(stranger.getHealth() / stranger.getMaxHealth(), 0, 1), heart = StrangerConfig.heart() * rules.times(FoeStat.HEART);
+        boolean kept = floor(stranger) > 0;
+        heartScale = Math.max(1, heart / (float) Attributes.MAX_HEALTH.value().sanitizeValue(Double.MAX_VALUE));
+        base(stranger, Attributes.MAX_HEALTH, Math.max(1, Math.round(heart / heartScale)));
+        stranger.setHealth(Math.max(stranger.getMaxHealth() * hurt, kept ? least(stranger) : 0));
+        base(stranger, Attributes.ARMOR, defense());
+        AttributeInstance speed = stranger.getAttribute(Attributes.MOVEMENT_SPEED);
+        if (speed != null) {
+            speed.removeModifier(AS_SET);
+            if (rules.times(FoeStat.SPEED) != 1) {
+                speed.addTransientModifier(new AttributeModifier(AS_SET, rules.times(FoeStat.SPEED) - 1, AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL));
+            }
+        }
+    }
+
+    /** Something of it was changed while it is there. */
+    public static void rulesChanged(StrangerPlayer stranger) {
+        if (stranger == one && stranger.fights()) {
+            asSet(stranger);
+        }
+    }
+
+    /** Whether it fights that one: an OMORI, always; anyone else as the settings say, perhaps only once they have struck at it. */
+    private static boolean after(ServerPlayer player) {
+        return JuiceUtil.isOmori(player) || switch (rules().others()) {
+            case ATTACKS -> true;
+            case DEFENDS -> PROVOKED_BY.contains(player.getUUID());
+            case IGNORES -> false;
+        };
+    }
+
+    /** Whether what it throws, or what goes off all round it, is for that one. */
+    public static boolean strikes(LivingEntity target) {
+        return !(target instanceof Player) || JuiceUtil.isOmori(target) || rules().others() != Others.IGNORES;
+    }
+
+    /** What is left of a hit of that one's (null: nobody's) once what it does not feel of it is taken off. */
+    private static float felt(@Nullable Entity by) {
+        return (1 - rules().times(FoeStat.DEFENSE)) * (by instanceof Player player && !JuiceUtil.isOmori(player) ? rules().times(FoeStat.OTHERS_HITS) : 1);
+    }
+
+    /** How many times what they take as it comes its blows take of that one. */
+    static float harder(LivingEntity target) {
+        return rules().times(FoeStat.DAMAGE) * (target instanceof Player && !JuiceUtil.isOmori(target) ? rules().times(FoeStat.OTHERS_DAMAGE) : 1);
     }
 
     // ---------------------------------------------------------------- whom, where
@@ -218,7 +306,7 @@ public final class StrangerFight {
     /** Whom it fights: OMORI's on the stage (its scene over) who have not beaten it; out of its egg, whoever is near. */
     public static List<ServerPlayer> fighters(ServerLevel level) {
         var about = level.players().stream().filter(p -> !p.isFakePlayer() && p.isAlive() && !p.isSpectator()
-                && !OmoriDefeat.active(p));
+                && !OmoriDefeat.active(p) && (after(p) || LAST.holds(p.getUUID())));
         if (one != null && LooseStranger.is(one)) {
             return about.filter(p -> p.distanceToSqr(one) < SEES * SEES).toList();
         }
@@ -270,12 +358,16 @@ public final class StrangerFight {
 
     /**
      * What a hit of its of that {@code share} takes from that one, after its DEFENSE (OmoriFoe#through), STRESSED OUT's ATTACK
-     * counted: with the tables as they come, as that share of the HEART an OMORI has (stats/AsItComes).
+     * and what the settings make of its blows counted: with the tables as they come, as that share of the HEART an OMORI has
+     * (stats/AsItComes).
      */
     public static float hitOn(LivingEntity target, float share) {
-        float times = (float) (StrangerConfig.damage() * EmotionEffects.of(Emotion.STRESSED_OUT).attack());
+        float times = (float) (StrangerConfig.damage() * EmotionEffects.of(Emotion.STRESSED_OUT).attack()) * harder(target);
+        if (share <= 0) {
+            return 0;
+        }
         if (JuiceUtil.isOmori(target)) {
-            OmoriStats mine = OmoriStats.defaultsForLevel(LEVEL);
+            OmoriStats mine = OmoriStats.defaultsForLevel(itsLevel);
             return OmoriFoe.through(share * mine.heart(), (float) mine.defense(), (float) AsItComes.defense(target)) * times * AsItComes.heartTimes(target);
         }
         return share * 20 * times;
@@ -283,23 +375,36 @@ public final class StrangerFight {
 
     /** The same, nothing of DEFENSE or armor taken off it (its gladioli: "un daño considerable que ignorara armadura"). */
     public static float hitThrough(LivingEntity target, float share) {
-        float times = (float) (StrangerConfig.damage() * EmotionEffects.of(Emotion.STRESSED_OUT).attack());
-        return share * (JuiceUtil.isOmori(target) ? OmoriStats.defaultsForLevel(LEVEL).heart() * AsItComes.heartTimes(target) : 20) * times;
+        float times = (float) (StrangerConfig.damage() * EmotionEffects.of(Emotion.STRESSED_OUT).attack()) * harder(target);
+        return share * (JuiceUtil.isOmori(target) ? OmoriStats.defaultsForLevel(itsLevel).heart() * AsItComes.heartTimes(target) : 20) * times;
+    }
+
+    /** A blow of that skill's ({@code share}: as it comes), as the settings have it. */
+    static float hitOf(FoeSkill skill, LivingEntity target, float share) {
+        return hitOn(target, share * rules().power(skill));
     }
 
     /**
      * BLEEDING for 5 seconds (effect/Bleeding) from what pricked or impaled it. Pricked again while it bleeds, it goes on
      * to at least 5 seconds more, at the same beat: a new effect each time would never come to its first loss.
      */
-    public static void bleed(LivingEntity target, @Nullable net.minecraft.world.entity.Entity from) {
+    public static void bleed(LivingEntity target, @Nullable Entity from) {
+        bleed(target, from, BLEEDS);
+    }
+
+    /** ...for so long (none at all: 0). */
+    static void bleed(LivingEntity target, @Nullable Entity from, int bleeds) {
+        if (bleeds <= 0) {
+            return;
+        }
         MobEffectInstance has = target.getEffect(ModEffects.BLEEDING);
-        int ticks = BLEEDS;
+        int ticks = bleeds;
         if (has != null && !has.isInfiniteDuration()) {
             int left = has.getDuration();
             if (left >= ticks) {
                 return;
             }
-            ticks = left + Bleeding.EVERY * Mth.ceil((BLEEDS - left) / (float) Bleeding.EVERY);
+            ticks = left + Bleeding.EVERY * Mth.ceil((bleeds - left) / (float) Bleeding.EVERY);
         }
         target.addEffect(new MobEffectInstance(ModEffects.BLEEDING, ticks, 0), from);
     }
@@ -350,16 +455,22 @@ public final class StrangerFight {
 
     /** Its DEFENSE: an OMORI's of its level as it comes, as STRESSED OUT has it. */
     public static double defense() {
-        return OmoriStats.defaultsForLevel(LEVEL).defense() * EmotionEffects.of(Emotion.STRESSED_OUT).defense();
+        return OmoriStats.defaultsForLevel(itsLevel).defense() * EmotionEffects.of(Emotion.STRESSED_OUT).defense();
     }
 
-    /** Its GARDEN SHEARS' cut on a player: that much (after its DEFENSE already). */
+    /** Its GARDEN SHEARS' cut on a player: that much (after its DEFENSE already). None of its blows for whoever it is to leave alone. */
     @SubscribeEvent(priority = EventPriority.HIGH)
     public static void onCut(LivingIncomingDamageEvent event) {
-        if (event.getSource().getDirectEntity() instanceof StrangerPlayer stranger && stranger.fights()
+        if (event.getSource().getEntity() instanceof StrangerPlayer stranger && stranger.fights() && !strikes(event.getEntity())) {
+            event.setCanceled(true);
+        } else if (event.getSource().getDirectEntity() instanceof StrangerPlayer stranger && stranger.fights()
                 && !event.getSource().is(OmoriDamageTypes.WILTED_VINES) && !event.getSource().is(OmoriDamageTypes.DUEL)
                 && event.getEntity() instanceof Player player) {
-            event.setAmount(hitOn(player, SHEARS));
+            float cuts = hitOf(StrangerSheets.SHEARS, player, SHEARS);
+            event.setAmount(cuts);
+            if (cuts <= 0) {
+                event.setCanceled(true);
+            }
         }
     }
 
@@ -395,7 +506,7 @@ public final class StrangerFight {
      */
     public static void threatened(ServerPlayer by, LivingEntity target, float expected, int ticks) {
         if (fought(target) && by != one && !LAST.on() && JuiceUtil.isOmori(by)) {
-            COCOON.threatened(one, floored(one, expected), ticks);
+            COCOON.threatened(one, floored(one, expected * felt(by) / heartScale), ticks);
         }
     }
 
@@ -410,9 +521,13 @@ public final class StrangerFight {
         if (stranger != one) {
             return 0;
         }
-        // (Its second phase: never under 20, its last stand's.)
-        float floor = !DUEL.broken() ? Math.round(stranger.getMaxHealth() * FLOOR_SHARE) : DUEL.wrapped() ? StrangerLastStand.FLOOR : 0;
+        float floor = least(stranger);
         return floor > 0 && stranger.getHealth() >= floor ? floor : 0;
+    }
+
+    /** ...whatever it has left: its second phase, never under 20, its last stand's. */
+    private static float least(StrangerPlayer stranger) {
+        return !DUEL.broken() ? Math.round(stranger.getMaxHealth() * FLOOR_SHARE) : DUEL.wrapped() ? hearts(StrangerLastStand.FLOOR) : 0;
     }
 
     /** As much of {@code damage} about to come off its HEART as leaves it on its {@link #floor}. */
@@ -432,6 +547,24 @@ public final class StrangerFight {
     static void collapses() {
         if (brain != null) {
             brain.collapse(fighters(one.serverLevel()).stream().filter(p -> !p.isCreative()).toList(), arena());
+        }
+    }
+
+    /**
+     * What it feels of a hit, as the settings say, and of HEART over a player's as much less of it (as OMORI's other enemies:
+     * OmoriCombat#onFoeDamagePre). One who is no OMORI has struck at it.
+     */
+    @SubscribeEvent(priority = EventPriority.HIGH)
+    public static void onFelt(LivingDamageEvent.Pre event) {
+        if (!fought(event.getEntity()) || event.getSource().is(DamageTypeTags.BYPASSES_INVULNERABILITY)) {
+            return;
+        }
+        if (event.getSource().getEntity() instanceof Player by) {
+            PROVOKED_BY.add(by.getUUID());
+        }
+        float left = felt(event.getSource().getEntity()) / heartScale;
+        if (left != 1) {
+            event.setNewDamage(event.getNewDamage() * left);
         }
     }
 
@@ -462,6 +595,10 @@ public final class StrangerFight {
             // (Its first phase: not under its floor. A command's kill goes through.)
             if (event.getEntity() instanceof StrangerPlayer stranger && !event.getSource().is(DamageTypeTags.BYPASSES_INVULNERABILITY)) {
                 event.setNewDamage(floored(stranger, event.getNewDamage()));
+                // (Of HEART over a player's: as much as it takes of it.)
+                if (heartScale > 1 && event.getNewDamage() > 0) {
+                    com.omori.omorimod.stats.OmoriCombat.showAs(stranger, event.getNewDamage() * heartScale);
+                }
             }
         }
     }
@@ -508,7 +645,7 @@ public final class StrangerFight {
                 LAST.tick(stranger);
                 return;
             }
-            if (DUEL.wrapped() && stranger.getHealth() <= StrangerLastStand.FLOOR + 0.5F) {
+            if (DUEL.wrapped() && stranger.getHealth() <= hearts(StrangerLastStand.FLOOR) + 0.5F) {
                 lastStand(stranger);
                 return;
             }
@@ -610,9 +747,15 @@ public final class StrangerFight {
                 || source.typeHolder().unwrapKey().filter(k -> k.location().getPath().startsWith("skill")).isPresent();
     }
 
-    /** A cactus or a sunflower struck: how charged the attack is (gone by the time the hit comes). */
+    /**
+     * A cactus or a sunflower struck: how charged the attack is (gone by the time the hit comes). It itself, perhaps not
+     * fighting yet: whoever does has something to answer for.
+     */
     @SubscribeEvent
     public static void onAttack(AttackEntityEvent event) {
+        if (one != null && event.getTarget() == one) {
+            PROVOKED_BY.add(event.getEntity().getUUID());
+        }
         if (event.getTarget() instanceof StrangerCactus cactus) {
             cactus.charged(event.getEntity().getAttackStrengthScale(0.5F));
         } else if (event.getTarget() instanceof StrangerSunflower flower) {
@@ -726,9 +869,9 @@ public final class StrangerFight {
     private static void start(StrangerPlayer stranger) {
         stranger.fights(true);
         number++;
-        base(stranger, Attributes.MAX_HEALTH, StrangerConfig.heart());
+        itsLevel = rules().level(LooseStranger.is(stranger) ? FoePlace.EGG : FoePlace.CHURCH, FoeRules.strongest(fighters(stranger.serverLevel())));
+        asSet(stranger);
         stranger.setHealth(stranger.getMaxHealth());
-        base(stranger, Attributes.ARMOR, defense());
         base(stranger, Attributes.KNOCKBACK_RESISTANCE, 0.7);
         int juice = StrangerConfig.juice();
         JuiceUtil.setAndSync(stranger, new Juice(juice, juice), false);
@@ -757,7 +900,7 @@ public final class StrangerFight {
         clearSkills(level);
         CACTI.sink();
         CALLED.clear(level);
-        stranger.setHealth(Math.max(stranger.getHealth(), StrangerLastStand.FLOOR));
+        stranger.setHealth(Math.max(stranger.getHealth(), hearts(StrangerLastStand.FLOOR)));
         LAST.begin(stranger);
     }
 
@@ -805,6 +948,7 @@ public final class StrangerFight {
         }
         brain = null;
         fought.clear();
+        PROVOKED_BY.clear();
         waiting = away = 0;
     }
 

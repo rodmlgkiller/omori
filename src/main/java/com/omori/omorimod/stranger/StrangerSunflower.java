@@ -1,6 +1,8 @@
 package com.omori.omorimod.stranger;
 
 import com.omori.omorimod.OmoriMod;
+import com.omori.omorimod.foe.book.FoeRules;
+import com.omori.omorimod.foe.book.StrangerSheets;
 import com.omori.omorimod.headspace.StrangerPlayer;
 import net.minecraft.core.particles.BlockParticleOption;
 import net.minecraft.core.particles.ParticleTypes;
@@ -77,6 +79,8 @@ public final class StrangerSunflower extends Entity {
     /** Where its head looks. */
     private static final EntityDataAccessor<Float> LOOK_YAW = SynchedEntityData.defineId(StrangerSunflower.class, EntityDataSerializers.FLOAT);
     private static final EntityDataAccessor<Float> LOOK_PITCH = SynchedEntityData.defineId(StrangerSunflower.class, EntityDataSerializers.FLOAT);
+    /** The ticks of its last shot's drawing back. */
+    private static final EntityDataAccessor<Integer> DRAWS = SynchedEntityData.defineId(StrangerSunflower.class, EntityDataSerializers.INT);
 
     /** Client: the event of a hit that did not cut it (it sways). */
     private static final byte SWAYS = 61;
@@ -84,7 +88,8 @@ public final class StrangerSunflower extends Entity {
     @Nullable
     private StrangerPlayer owner;
     private float charge = 1;
-    private int nextAct;
+    /** The ages it first does anything at, and its next act. */
+    private int wakes = RISES, nextAct;
     private boolean risen;
     /** (For the tests: what it shoots at with no one of the fight about.) */
     @Nullable
@@ -105,14 +110,16 @@ public final class StrangerSunflower extends Entity {
     /** One of {@code owner}'s there, its head first turned {@code yaw}, dried or not. */
     static StrangerSunflower at(StrangerPlayer owner, Vec3 at, float yaw, boolean dry) {
         ServerLevel level = owner.serverLevel();
+        FoeRules rules = StrangerFight.rules();
         StrangerSunflower flower = StrangerEntities.SUNFLOWER.get().create(level);
         flower.owner = owner;
         flower.entityData.set(DRY, dry);
         flower.entityData.set(BORN, level.getGameTime());
-        flower.entityData.set(SINKS_AT, RISES + STANDS);
+        flower.entityData.set(SINKS_AT, RISES + rules.lasts(StrangerSheets.SUNFLOWERS, STANDS));
         flower.entityData.set(LOOK_YAW, yaw);
         flower.entityData.set(LOOK_PITCH, dry ? 35F : 0F);
-        flower.nextAct = dry ? DRY_WAKES + level.random.nextInt(20) : RISES + FIRST_SHOT + level.random.nextInt(30);
+        flower.wakes = dry ? Math.max(RISES, rules.wait(DRY_WAKES)) : RISES;
+        flower.nextAct = dry ? flower.wakes + level.random.nextInt(20) : RISES + rules.wait(FIRST_SHOT + level.random.nextInt(30));
         flower.moveTo(at.x, at.y, at.z, yaw, 0);
         level.addFreshEntity(flower);
         return flower;
@@ -146,6 +153,11 @@ public final class StrangerSunflower extends Entity {
 
     public int actAt() {
         return entityData.get(ACT_AT);
+    }
+
+    /** How long it draws its head back before its petals (ticks). */
+    public int draws() {
+        return entityData.get(DRAWS);
     }
 
     public float lookYaw() {
@@ -203,6 +215,7 @@ public final class StrangerSunflower extends Entity {
         builder.define(ACT_AT, -1000);
         builder.define(LOOK_YAW, 0F);
         builder.define(LOOK_PITCH, 0F);
+        builder.define(DRAWS, WINDUP);
     }
 
     @Override
@@ -237,7 +250,7 @@ public final class StrangerSunflower extends Entity {
             return;
         }
         // (Dried, it does nothing at first, not so much as turn its head.)
-        if (cut() || age < (dry() ? DRY_WAKES : RISES) || age >= sinksAt()) {
+        if (cut() || age < wakes || age >= sinksAt()) {
             return;
         }
         List<ServerPlayer> targets = StrangerFight.fighters(level).stream().filter(p -> !p.isCreative()).toList();
@@ -279,14 +292,16 @@ public final class StrangerSunflower extends Entity {
     /** Fresh: its head drawn back, then its petals at it one after another, then a while till the next. */
     private void shoot(ServerLevel level, Vec3 aim) {
         int age = age(), since = age - actAt();
-        if (age >= nextAct && since > WINDUP + PETALS * PETAL_GAP) {
+        if (age >= nextAct && since > draws() + PETALS * PETAL_GAP) {
+            FoeRules rules = StrangerFight.rules();
             entityData.set(ACT_AT, age);
-            nextAct = age + SHOOTS_EVERY + random.nextInt(SHOOTS_MORE);
+            entityData.set(DRAWS, rules.warning(StrangerSheets.SUNFLOWERS, WINDUP));
+            nextAct = age + rules.wait(SHOOTS_EVERY + random.nextInt(SHOOTS_MORE));
             sound(level, SoundEvents.BAMBOO_WOOD_HIT, 0.9F, 0.6F);
             sound(level, "blackspace.se.se_tree_rustle", 0.45F, 1.8F);
             return;
         }
-        int fired = since - WINDUP;
+        int fired = since - draws();
         if (fired >= 0 && fired < PETALS * PETAL_GAP && fired % PETAL_GAP == 0) {
             Vec3 from = face().add(way(lookYaw(), lookPitch()).scale(0.25))
                     .add((random.nextDouble() - 0.5) * 0.5, (random.nextDouble() - 0.5) * 0.5, (random.nextDouble() - 0.5) * 0.5);
@@ -300,8 +315,13 @@ public final class StrangerSunflower extends Entity {
     private void shake(ServerLevel level) {
         int age = age();
         if (age >= nextAct) {
+            FoeRules rules = StrangerFight.rules();
+            if (!StrangerFight.does(StrangerSheets.LITTLE_ONES)) {
+                nextAct = age + SHAKES_EVERY;
+                return;
+            }
             entityData.set(ACT_AT, age);
-            nextAct = age + SHAKES_EVERY;
+            nextAct = age + Math.max(SHAKE, rules.wait(StrangerSheets.LITTLE_ONES, SHAKES_EVERY));
             shakes++;
             sound(level, SoundEvents.SKELETON_STEP, 1.0F, 0.6F);
             sound(level, "blackspace.se.se_tree_rustle", 1.0F, 0.6F);
@@ -316,7 +336,7 @@ public final class StrangerSunflower extends Entity {
                     5, 0.3, 0.3, 0.3, 0.05);
         }
         if (since == DROPS_AT) {
-            int count = 1 + random.nextInt(DROPS);
+            int count = StrangerFight.rules().many(StrangerSheets.LITTLE_ONES, 1 + random.nextInt(DROPS));
             for (int i = 0; i < count; i++) {
                 if (StrangerFight.sunflowers().drop(owner, face())) {
                     dropped++;

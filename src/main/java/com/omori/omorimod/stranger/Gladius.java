@@ -1,6 +1,7 @@
 package com.omori.omorimod.stranger;
 
 import com.omori.omorimod.OmoriMod;
+import com.omori.omorimod.foe.book.StrangerSheets;
 import com.omori.omorimod.headspace.StrangerPlayer;
 import com.omori.omorimod.network.GladiusPayload;
 import com.omori.omorimod.skill.OmoriDamageTypes;
@@ -65,11 +66,14 @@ public final class Gladius {
     public record Flower(Vec3 at, int delay, float size, int seed) {
     }
 
-    /** One call: STRANGER's feet then, the way the corridor goes (flat), how long, its flowers; dry: its cracks too. */
-    public record Cast(Vec3 feet, Vec3 way, double length, List<Flower> flowers, boolean dry, List<List<Vec3>> cracks) {
+    /**
+     * One call: STRANGER's feet then, the way the corridor goes (flat), how long, its flowers; dry: its cracks too; the
+     * ticks it is marked alone, and those its flowers stand.
+     */
+    public record Cast(Vec3 feet, Vec3 way, double length, List<Flower> flowers, boolean dry, List<List<Vec3>> cracks, int marked, int stands) {
 
         public Cast(Vec3 feet, Vec3 way, double length, List<Flower> flowers) {
-            this(feet, way, length, flowers, false, List.of());
+            this(feet, way, length, flowers, false, List.of(), MARKED, STANDS);
         }
 
         /** Where the corridor starts: a step before its feet. */
@@ -79,8 +83,8 @@ public final class Gladius {
 
         /** Ticks after the call by which all of them are gone. */
         public int life() {
-            return flowers.stream().mapToInt(Flower::delay).max().orElse(STABS + MARKED) + GROWS
-                    + (dry ? STANDS_DRY + TOPPLES + LIES : STANDS + SINKS);
+            return flowers.stream().mapToInt(Flower::delay).max().orElse(STABS + marked) + GROWS
+                    + stands + (dry ? TOPPLES + LIES : SINKS);
         }
     }
 
@@ -115,29 +119,33 @@ public final class Gladius {
 
     /** How far out a flower is {@code age} ticks after the call: 0 not up (or gone), 1 standing. */
     public static double grown(Flower flower, float age) {
+        return grown(flower, age, STANDS);
+    }
+
+    private static double grown(Flower flower, float age, int stands) {
         float t = age - flower.delay;
-        if (t <= 0 || t >= GROWS + STANDS + SINKS) {
+        if (t <= 0 || t >= GROWS + stands + SINKS) {
             return 0;
         }
         if (t < GROWS) {
             return t / GROWS;
         }
-        return t < GROWS + STANDS ? 1 : 1 - (t - GROWS - STANDS) / SINKS;
+        return t < GROWS + stands ? 1 : 1 - (t - GROWS - stands) / SINKS;
     }
 
     /** The same for one of {@code cast}'s (a dry one stays whole till it crumbles). */
     public static double grown(Cast cast, Flower flower, float age) {
         if (!cast.dry) {
-            return grown(flower, age);
+            return grown(flower, age, cast.stands);
         }
         float t = age - flower.delay;
-        return t <= 0 || t >= GROWS + STANDS_DRY + TOPPLES + LIES ? 0 : Math.min(1, t / GROWS);
+        return t <= 0 || t >= GROWS + cast.stands + TOPPLES + LIES ? 0 : Math.min(1, t / GROWS);
     }
 
     /** The way its stem leans {@code age} ticks after the call: a dry one toppling over at its end, some way of its own. */
     public static Vec3 lean(Cast cast, Flower flower, float age) {
         Vec3 lean = lean(cast, flower);
-        float t = age - flower.delay - GROWS - STANDS_DRY;
+        float t = age - flower.delay - GROWS - cast.stands;
         if (!cast.dry || t <= 0) {
             return lean;
         }
@@ -185,26 +193,27 @@ public final class Gladius {
             length += 0.5;
         }
         length = Math.max(length, 2);
+        int marked = StrangerFight.rules().warning(StrangerSheets.GLADIUS, MARKED);
         List<Flower> flowers = new ArrayList<>();
         // Clumps along the way, off its line to one side or the other, with gaps between them.
         for (double far = 0.3; far < length + PAST; far += 0.7 + random.nextDouble() * 1.1) {
             double off = random.nextGaussian() * 1.0;
             for (int i = 1 + random.nextInt(5); i > 0; i--) {
                 double along = far + random.nextGaussian() * 0.55, aside = off + random.nextGaussian() * 0.6;
-                grow(flowers, start, way, side, along, aside, foot, arena, heights, random);
+                grow(flowers, start, way, side, along, aside, foot, arena, heights, marked, random);
             }
         }
         // And strays, anywhere about it.
         for (int i = (int) (length * 0.6); i > 0; i--) {
             double along = random.nextDouble() * (length + PAST), aside = (random.nextDouble() - 0.5) * 2 * SPREAD;
-            grow(flowers, start, way, side, along, aside, foot, arena, heights, random);
+            grow(flowers, start, way, side, along, aside, foot, arena, heights, marked, random);
         }
-        return new Cast(foot, way, length, flowers);
+        return new Cast(foot, way, length, flowers, false, List.of(), marked, StrangerFight.rules().lasts(StrangerSheets.GLADIUS, STANDS));
     }
 
     /** A flower {@code along} the way from {@code start} and {@code aside} of it, if there is room for one. */
     private static void grow(List<Flower> flowers, Vec3 start, Vec3 way, Vec3 side, double along, double aside, Vec3 foot,
-                             StrangerArena arena, List<Double> heights, RandomSource random) {
+                             StrangerArena arena, List<Double> heights, int marked, RandomSource random) {
         Vec3 flat = start.add(way.scale(along)).add(side.scale(aside));
         if (along < 0 || Math.abs(aside) > SPREAD || !arena.holds(flat.x, flat.z, 0.25)
                 || Math.hypot(flat.x - foot.x, flat.z - foot.z) < 1.1
@@ -216,7 +225,7 @@ public final class Gladius {
         if (Double.isNaN(ground)) {
             return;
         }
-        flowers.add(new Flower(new Vec3(flat.x, ground, flat.z), STABS + MARKED + (int) (along * WAVE) + random.nextInt(LAG),
+        flowers.add(new Flower(new Vec3(flat.x, ground, flat.z), STABS + marked + (int) (along * WAVE) + random.nextInt(LAG),
                 0.7F + random.nextFloat() * 0.65F, random.nextInt()));
     }
 
@@ -247,6 +256,7 @@ public final class Gladius {
                 }
             }
         }
+        int marked = StrangerFight.rules().warning(StrangerSheets.GLADIUS, MARKED_DRY);
         List<Flower> flowers = new ArrayList<>();
         double longest = 2;
         for (List<Vec3> crack : cracks) {
@@ -261,7 +271,7 @@ public final class Gladius {
                     double ground = arena.holds(x, z, 0.25) ? arena.ground(x, z, on.y) : Double.NaN;
                     if (!Double.isNaN(ground) && Math.hypot(x - foot.x, z - foot.z) >= 1.1
                             && flowers.stream().noneMatch(f -> Math.hypot(f.at.x - x, f.at.z - z) < APART * 0.9)) {
-                        flowers.add(new Flower(new Vec3(x, ground, z), STABS + MARKED_DRY + (int) (far * 0.2) + random.nextInt(18),
+                        flowers.add(new Flower(new Vec3(x, ground, z), STABS + marked + (int) (far * 0.2) + random.nextInt(18),
                                 0.6F + random.nextFloat() * 0.65F, random.nextInt()));
                     }
                     next += 0.55 + random.nextDouble() * 0.6;
@@ -270,7 +280,7 @@ public final class Gladius {
             }
             longest = Math.max(longest, along);
         }
-        return new Cast(foot, way, longest, flowers, true, cracks);
+        return new Cast(foot, way, longest, flowers, true, cracks, marked, StrangerFight.rules().lasts(StrangerSheets.GLADIUS, STANDS_DRY));
     }
 
     /** A jagged crack on the floor from {@code from}, going about {@code angle} off {@code way}, {@code length} long at most. */
@@ -327,7 +337,7 @@ public final class Gladius {
                     }
                     StrangerDust.burst(level, at.x, at.y + 0.04, at.z, 0.12, 8);
                 }
-                if (s.cast.dry && age == flower.delay + GROWS + STANDS_DRY && i % 2 == 0) {
+                if (s.cast.dry && age == flower.delay + GROWS + s.cast.stands && i % 2 == 0) {
                     level.playSound(null, flower.at.x, flower.at.y, flower.at.z, SoundEvents.BAMBOO_BREAK, SoundSource.HOSTILE, 0.7F,
                             0.6F + level.random.nextFloat() * 0.4F);
                 }
@@ -340,7 +350,8 @@ public final class Gladius {
                     if (s.struck.contains(target.getUUID()) || !touches(target, flower.at, tip)) {
                         continue;
                     }
-                    if (target.hurt(OmoriDamageTypes.gladius(stranger), StrangerFight.hitThrough(target, StrangerFight.GLADIUS))) {
+                    if (target.hurt(OmoriDamageTypes.gladius(stranger), StrangerFight.hitThrough(target, StrangerFight.GLADIUS
+                            * StrangerFight.rules().power(StrangerSheets.GLADIUS)))) {
                         s.struck.add(target.getUUID());
                         level.playSound(null, target.getX(), target.getY() + 1, target.getZ(), SoundEvents.TRIDENT_HIT,
                                 SoundSource.HOSTILE, 0.9F, 0.8F);

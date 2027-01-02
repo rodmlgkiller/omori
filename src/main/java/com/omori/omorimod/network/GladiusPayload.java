@@ -44,6 +44,8 @@ public record GladiusPayload(Gladius.Cast cast) implements CustomPacketPayload {
                     buf.writeVarInt(crack.size());
                     crack.forEach(buf::writeVec3);
                 }
+                buf.writeVarInt(cast.marked());
+                buf.writeVarInt(cast.stands());
             },
             buf -> {
                 Vec3 feet = buf.readVec3(), way = buf.readVec3();
@@ -67,7 +69,8 @@ public record GladiusPayload(Gladius.Cast cast) implements CustomPacketPayload {
                     }
                     cracks.add(crack);
                 }
-                return new GladiusPayload(new Gladius.Cast(feet, way, length, flowers, dry, cracks));
+                int marked = buf.readVarInt();
+                return new GladiusPayload(new Gladius.Cast(feet, way, length, flowers, dry, cracks, marked, buf.readVarInt()));
             });
 
 

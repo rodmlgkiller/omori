@@ -99,30 +99,31 @@ public final class SlashEffects {
      * {@code up}: where its middle is from the middle of whom it is on (of that one's height: to the screen's right, up);
      * {@code echoA}, {@code echoB}: the colours of the two fainter ones beside it, a frame behind it (0: none);
      * {@code art}: its picture (a knife's slash, or the shears' cut); {@code own}: its slash's own middle is what is put there
-     * and turned about, not its picture's; {@code bold}: one of those that are seen from further off ({@link #BOLD_ASIDE}).
+     * and turned about, not its picture's; {@code bold}: one of those that are seen from further off ({@link #BOLD_ASIDE});
+     * {@code comes}, {@code seen}: the ticks to its burst, as it comes and as it is seen coming now (foe/book/Pace).
      */
     private record Slash(int entityId, long start, int tint, long frameMs, float turn, boolean flipped, float size, float aside, float up, int echoA, int echoB,
-                         Art art, float pace, boolean own, boolean bold) {
+                         Art art, float pace, boolean own, boolean bold, int comes, int seen) {
 
         /** A knife's slash: as it always was, or, a basic hit's, its own way ({@code which}: BasicCut#of). */
         static Slash knife(int entityId, long start, int tint, int which) {
             if (which == BasicCut.AS_EVER) {
-                return new Slash(entityId, start, tint, FRAME_MS, 0, false, 1, 0, 0, 0, 0, Art.KNIFE, 1, false, false);
+                return new Slash(entityId, start, tint, FRAME_MS, 0, false, 1, 0, 0, 0, 0, Art.KNIFE, 1, false, false, 0, 0);
             }
             BasicCut cut = BasicCut.of(which);
             float turn = (float) Math.toRadians(cut.flipped() ? -cut.flatter() : cut.flatter());
-            return new Slash(entityId, start, tint, FRAME_MS, turn, cut.flipped(), cut.size(), cut.aside(), cut.up() + BASIC_UP, 0, 0, Art.KNIFE, 1, true, false);
+            return new Slash(entityId, start, tint, FRAME_MS, turn, cut.flipped(), cut.size(), cut.aside(), cut.up() + BASIC_UP, 0, 0, Art.KNIFE, 1, true, false, 0, 0);
         }
 
         /** The shears' cut: as it is, level, at its own pace (frameMs is not used), or {@code pace} times as fast. */
-        static Slash shears(int entityId, long start, float pace) {
-            return new Slash(entityId, start, 0xFFFFFFFF, 0, 0, false, 1, 0, 0, 0, 0, Art.SHEARS, pace, false, false);
+        static Slash shears(int entityId, long start, float pace, int comes, int seen) {
+            return new Slash(entityId, start, 0xFFFFFFFF, 0, 0, false, 1, 0, 0, 0, 0, Art.SHEARS, pace, false, false, comes, seen);
         }
 
         /** Current frame, or -1 once it is over. */
         int frame(long now) {
             if (art == Art.SHEARS) {
-                long left = (long) ((now - start) * pace);
+                long left = (long) ((comes == seen ? now - start : com.omori.omorimod.foe.book.Pace.age((now - start) / 50F, comes, seen) * 50) * pace);
                 for (int i = 0; i < BASIL_MS.length; i++) {
                     left -= BASIL_MS[i];
                     if (left < 0) {
@@ -171,7 +172,7 @@ public final class SlashEffects {
 
     static {
         SlashPayload.clientHandler = payload -> ACTIVE.add(payload.knife() == SlashPayload.SHEARS
-                ? Slash.shears(payload.entityId(), Util.getMillis(), 1)
+                ? Slash.shears(payload.entityId(), Util.getMillis(), 1, 0, 0)
                 : Slash.knife(payload.entityId(), Util.getMillis(), com.omori.omorimod.item.KnifeKind.byOrdinal(payload.knife()).slashTint(), payload.which()));
     }
 
@@ -202,9 +203,12 @@ public final class SlashEffects {
         return cut(on, from, goes, tint, 0, 0, 1.35F, 70, 0, -0.07F);
     }
 
-    /** STRANGER's strike begins: its shears' cut over that one, {@code pace} times as fast as the original's. */
-    static void shears(int entityId, float pace) {
-        ACTIVE.add(Slash.shears(entityId, Util.getMillis(), pace));
+    /**
+     * STRANGER's strike begins: its shears' cut over that one, {@code pace} times as fast as the original's; its burst
+     * {@code seen} ticks from now, where as it comes it would be {@code comes}.
+     */
+    static void shears(int entityId, float pace, int comes, int seen) {
+        ACTIVE.add(Slash.shears(entityId, Util.getMillis(), pace, comes, seen));
     }
 
     /** STRANGER's strike turned aside: its shears' cut over that one gone. */
@@ -236,7 +240,7 @@ public final class SlashEffects {
         float turn = (float) Math.atan2(y, x) - (flipped ? GOES_FLIPPED : GOES);
         float aside = echoA == 0 ? 0 : (which * 37 % 11 / 10F - 0.5F) * 0.16F;
         ACTIVE.add(new Slash(on.getId(), Util.getMillis(), tint, frameMs, turn, flipped, size, aside, upBy, echoA == 0 ? 0 : echoA | 0xFF000000,
-                echoB == 0 ? 0 : echoB | 0xFF000000, Art.KNIFE, 1, true, true));
+                echoB == 0 ? 0 : echoB | 0xFF000000, Art.KNIFE, 1, true, true, 0, 0));
         return new float[]{(float) Math.toDegrees(turn), flipped ? 1 : 0, (float) Math.toDegrees(Math.atan2(y, x))};
     }
 

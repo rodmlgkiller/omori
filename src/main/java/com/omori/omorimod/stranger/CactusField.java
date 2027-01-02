@@ -1,5 +1,7 @@
 package com.omori.omorimod.stranger;
 
+import com.omori.omorimod.foe.book.FoeRules;
+import com.omori.omorimod.foe.book.StrangerSheets;
 import com.omori.omorimod.headspace.StrangerPlayer;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.util.RandomSource;
@@ -21,6 +23,8 @@ public final class CactusField {
     public static final int STANDS = 400, STANDS_MORE = 200;
     /** The red mark, at least (ticks). */
     public static final int MARKS = 20;
+    /** The cacti of each of its rings, and the gaps of the outer one; the rest, over the stage; its second phase's rest. */
+    public static final int RING = 14, OUTER = 16, GAPS = 3, SCATTERED = 36, SCATTERED_DRY = 40;
 
     private final List<StrangerCactus> cacti = new ArrayList<>();
     @Nullable
@@ -56,12 +60,15 @@ public final class CactusField {
     public void call(StrangerPlayer stranger, StrangerArena arena, RandomSource random) {
         double floor = arena.ground(stranger.getX(), stranger.getZ(), stranger.getY());
         middle = new Vec3(stranger.getX(), Double.isNaN(floor) ? stranger.getY() : floor, stranger.getZ());
+        FoeRules rules = StrangerFight.rules();
         List<Vec3> spots = new ArrayList<>();
         List<Integer> waits = new ArrayList<>();
-        ring(spots, waits, 14, 1.7, 0, 0, arena, random, 0);
-        ring(spots, waits, 16, 3.3, Math.PI / 16, 3, arena, random, 6);
+        ring(spots, waits, RING, 1.7, 0, 0, arena, random, 0);
+        ring(spots, waits, OUTER, 3.3, Math.PI / 16, GAPS, arena, random, 6);
         AABB box = arena.scatter(middle);
-        for (int tries = 0, added = 0; tries < 600 && added < 36; tries++) {
+        // (More of them, over the stage; fewer, of all of them: kept.)
+        int rest = Math.max(SCATTERED, rules.many(StrangerSheets.CACTI, SCATTERED));
+        for (int tries = 0, added = 0; tries < 600 && added < rest; tries++) {
             double x = box.minX + 0.7 + random.nextDouble() * (box.getXsize() - 1.4),
                     z = box.minZ + 0.7 + random.nextDouble() * (box.getZsize() - 1.4);
             double far = Math.hypot(x - middle.x, z - middle.z);
@@ -76,9 +83,19 @@ public final class CactusField {
             waits.add((int) Math.min(22, 8 + far) + random.nextInt(4));
             added++;
         }
+        int marks = rules.warning(StrangerSheets.CACTI, MARKS);
         for (int i = 0; i < spots.size(); i++) {
-            cacti.add(StrangerCactus.at(stranger, spots.get(i), MARKS + waits.get(i), STANDS + random.nextInt(STANDS_MORE + 1)));
+            int stands = rules.lasts(StrangerSheets.CACTI, STANDS + random.nextInt(STANDS_MORE + 1));
+            if (kept(i, spots.size())) {
+                cacti.add(StrangerCactus.at(stranger, spots.get(i), marks + waits.get(i), stands));
+            }
         }
+    }
+
+    /** Of {@code all} of them, whether that one comes up: fewer than they are, as the settings may have it, some here and there. */
+    private static boolean kept(int i, int all) {
+        int wanted = StrangerFight.rules().many(StrangerSheets.CACTI, all);
+        return wanted >= all || (i + 1) * wanted / all > i * wanted / all;
     }
 
     /**
@@ -89,6 +106,7 @@ public final class CactusField {
     public void callDry(StrangerPlayer stranger, StrangerArena arena, RandomSource random, List<ServerPlayer> targets) {
         double floor = arena.ground(stranger.getX(), stranger.getZ(), stranger.getY());
         middle = new Vec3(stranger.getX(), Double.isNaN(floor) ? stranger.getY() : floor, stranger.getZ());
+        FoeRules rules = StrangerFight.rules();
         List<Vec3> spots = new ArrayList<>();
         // (The wait before each comes up, and how long it stands before it bursts.)
         List<int[]> times = new ArrayList<>();
@@ -112,7 +130,8 @@ public final class CactusField {
             }
         }
         AABB box = arena.scatter(middle);
-        for (int tries = 0, added = 0; tries < 700 && added < 40; tries++) {
+        int rest = Math.max(SCATTERED_DRY, rules.many(StrangerSheets.CACTI, SCATTERED_DRY));
+        for (int tries = 0, added = 0; tries < 700 && added < rest; tries++) {
             double x = box.minX + 0.7 + random.nextDouble() * (box.getXsize() - 1.4),
                     z = box.minZ + 0.7 + random.nextDouble() * (box.getZsize() - 1.4);
             if (Math.hypot(x - middle.x, z - middle.z) < 4.2 || spots.stream().anyMatch(s -> Math.hypot(s.x - x, s.z - z) < 1.8)) {
@@ -123,9 +142,12 @@ public final class CactusField {
             }
         }
         for (int i = 0; i < spots.size(); i++) {
-            int marked = MARKS + times.get(i)[0];
-            cacti.add(StrangerCactus.dryAt(stranger, spots.get(i), marked, STANDS + random.nextInt(STANDS_MORE + 1),
-                    marked + StrangerCactus.RISES + times.get(i)[1]));
+            int marked = rules.warning(StrangerSheets.CACTI, MARKS) + times.get(i)[0];
+            int stands = rules.lasts(StrangerSheets.CACTI, STANDS + random.nextInt(STANDS_MORE + 1));
+            if (kept(i, spots.size())) {
+                cacti.add(StrangerCactus.dryAt(stranger, spots.get(i), marked, stands,
+                        marked + StrangerCactus.RISES + rules.lasts(StrangerSheets.CACTI, times.get(i)[1])));
+            }
         }
     }
 

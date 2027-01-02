@@ -4,6 +4,7 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import com.omori.omorimod.OmoriMod;
 import com.omori.omorimod.client.StrangerDuelClient;
 import com.omori.omorimod.client.something.BasilSomethingRound;
+import com.omori.omorimod.foe.book.Pace;
 import com.omori.omorimod.stranger.StrangerDuel;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.MultiBufferSource;
@@ -43,14 +44,21 @@ public final class LashRenderer {
     private static final class Lash {
         final int target;
         final float start;
-        final int windUp;
+        /** Ticks to its blow: as it comes, and as it is seen coming now (foe/book/Pace). */
+        final int windUp, seen;
         /** When it was knocked back (client time; -1: not). */
         float turned = -1;
 
-        Lash(int target, float start, int windUp) {
+        Lash(int target, float start, int windUp, int seen) {
             this.target = target;
             this.start = start;
             this.windUp = windUp;
+            this.seen = seen;
+        }
+
+        /** How far into it one is, that long after its start. */
+        float age(float since) {
+            return Pace.age(since, windUp, seen);
         }
     }
 
@@ -113,9 +121,9 @@ public final class LashRenderer {
     private LashRenderer() {
     }
 
-    /** It comes now from that STRANGER at that target: its blow {@code windUp} ticks on. */
-    public static void start(int stranger, int target, int windUp) {
-        LASHES.put(stranger, new Lash(target, StrangerDuelClient.time(0), windUp));
+    /** It comes now from that STRANGER at that target: its blow {@code seen} ticks on, where as it comes it is {@code windUp}. */
+    public static void start(int stranger, int target, int windUp, int seen) {
+        LASHES.put(stranger, new Lash(target, StrangerDuelClient.time(0), windUp, seen));
     }
 
     /** Parried: knocked back off its way. */
@@ -195,9 +203,13 @@ public final class LashRenderer {
             Map.Entry<Integer, Lash> one = it.next();
             Lash lash = one.getValue();
             Entity stranger = mc.level.getEntity(one.getKey()), target = mc.level.getEntity(lash.target);
-            float t = now - lash.start;
+            float t = lash.age(now - lash.start);
             // (Its blow; knocked back, it meets OMORI's knife two ticks after the right click, however early.)
-            float blow = lash.windUp + StrangerDuel.LATE, turned = lash.turned < 0 ? -1 : lash.turned - lash.start;
+            float blow = lash.windUp + StrangerDuel.LATE, turned = lash.turned < 0 ? -1 : lash.age(lash.turned - lash.start);
+            if (turned >= 0 && lash.seen != lash.windUp) {
+                // (From there on as ever.)
+                t = now < lash.turned ? t : turned + now - lash.turned;
+            }
             float contact = turned < 0 ? blow : turned + 2;
             if (stranger == null || target == null || t > contact + AFTER) {
                 it.remove();

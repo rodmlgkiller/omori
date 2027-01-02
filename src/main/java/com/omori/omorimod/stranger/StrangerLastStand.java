@@ -3,6 +3,7 @@ package com.omori.omorimod.stranger;
 import com.omori.omorimod.battle.BlackDoorSpit;
 import com.omori.omorimod.battle.WhiteDoorEntity;
 import com.omori.omorimod.classes.OmoriUnmask;
+import com.omori.omorimod.foe.book.StrangerSheets;
 import com.omori.omorimod.headspace.LooseStranger;
 import com.omori.omorimod.headspace.StrangerPlayer;
 import com.omori.omorimod.juice.JuiceUtil;
@@ -115,7 +116,8 @@ public final class StrangerLastStand {
      * Of the HEART of an OMORI of its level, what a blow of its tendrils takes, by ring (StrangerFight#hitOn: DEFENSE and
      * STRESSED OUT's ATTACK counted; "sus ataques hagan mucho daño").
      */
-    public static final float[] SHARE = {0.12F, 0.16F, 0.20F};
+    public static final float SHARE_ONE = 0.12F, SHARE_TWO = 0.16F, SHARE_THREE = 0.20F;
+    public static final float[] SHARE = {SHARE_ONE, SHARE_TWO, SHARE_THREE};
     /**
      * Ticks: between its blows at whoever is within its ring; from its ring's lashing beginning to the first; how long one
      * struck is left be (flung, in the air).
@@ -312,9 +314,10 @@ public final class StrangerLastStand {
         waves = struck = 0;
         // (Nothing of the blow that felled it carries it on.)
         self.setDeltaMovement(0, Math.min(0, self.getDeltaMovement().y), 0);
-        stage(haul > 0 ? Stage.HAULED : Stage.ATTACK);
-        // (Its attack's clock: from when it is up on its hands and knees in its place.)
-        at = level.getGameTime() + prelude(haul);
+        boolean lashes = haul > 0 || lashes();
+        stage(haul > 0 ? Stage.HAULED : lashes ? Stage.ATTACK : Stage.DOWN);
+        // (Its attack's clock: from when it is up on its hands and knees in its place; over already, if it makes none.)
+        at = level.getGameTime() + (lashes ? prelude(haul) : -ENDS);
         send(self, StrangerLastPayload.ATTACK, -1, at, new int[0]);
         if (haul == 0) {
             down(self);
@@ -400,8 +403,21 @@ public final class StrangerLastStand {
         }
         if (t >= prelude(haul)) {
             self.setPos(center.x, Math.max(center.y, self.getY()), center.z);
-            stage(Stage.ATTACK);
+            if (lashes()) {
+                stage(Stage.ATTACK);
+                return;
+            }
+            // (Its tendrils where its attack would have left them, all at once, at one scream.)
+            at = level.getGameTime() - ENDS;
+            send(self, StrangerLastPayload.ATTACK, -1, at, new int[0]);
+            StrangerDuel.scream(self, 1.5F);
+            stage(Stage.DOWN);
         }
+    }
+
+    /** Whether it lashes all round it, as the settings have it: if not, it goes down and waits at once. */
+    private static boolean lashes() {
+        return StrangerFight.does(StrangerSheets.LAST_STAND);
     }
 
     /** Onto its hands and knees, its SOMETHING's tendrils over it (as at its LITTLE ONES'). */
@@ -507,7 +523,7 @@ public final class StrangerLastStand {
             }
             Vec3 to = player.position().subtract(center).multiply(1, 0, 1);
             if (to.length() > reach + player.getBbWidth() / 2
-                    || !player.hurt(OmoriDamageTypes.lash(self), StrangerFight.hitOn(player, SHARE[ring]))) {
+                    || !player.hurt(OmoriDamageTypes.lash(self), StrangerFight.hitOf(StrangerSheets.LAST_STAND, player, SHARE[ring]))) {
                 continue;
             }
             struck++;
