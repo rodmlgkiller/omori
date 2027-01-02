@@ -18,10 +18,15 @@ import com.omori.omorimod.foe.book.FoeSkill;
 import com.omori.omorimod.foe.book.FoeStat;
 import com.omori.omorimod.foe.book.FoeWords;
 import com.omori.omorimod.foe.book.FoesConfig;
+import com.omori.omorimod.foe.book.FriendSheets;
 import com.omori.omorimod.foe.book.GlitchSheets;
 import com.omori.omorimod.foe.book.Others;
 import com.omori.omorimod.foe.book.SomethingSheets;
+import com.omori.omorimod.foe.book.StrangerSheets;
+import com.omori.omorimod.friends.FriendBoss;
+import com.omori.omorimod.friends.FriendKind;
 import com.omori.omorimod.friends.FriendsFight;
+import com.omori.omorimod.friends.KelBall;
 import com.omori.omorimod.glitch.GlitchKind;
 import com.omori.omorimod.glitch.GlitchSpawner;
 import com.omori.omorimod.item.KnifeKind;
@@ -205,7 +210,43 @@ final class FoesTests {
             asTheyCome();
             return as;
         });
+        // KEL?'s charged ball by its own POWER (it went by his common throw's hit, whatever it was set to).
+        double[] each = new double[2];
+        step(1, () -> command("tick rate 100"));
+        for (int i = 0; i < 2; i++) {
+            int of = i;
+            serverCheck(1, "KEL? told to charge one, its POWER x" + (i + 1), player -> {
+                FriendBoss.holdForTests = true;
+                set(all -> all.with(FoeSettings.knob(FoeBook.of("kel"), FriendSheets.KEL_CHARGE, FoeSkill.Knob.POWER), of + 1.0));
+                FriendsTests.put(player, 16.5, 27, 180);
+                FriendsTests.whole(player);
+                return FriendsTests.tell(FriendKind.KEL, FriendBoss.Act.CHARGE);
+            });
+            serverUntil(200, "...thrown", player -> bounces(player));
+            serverCheck(1, "(what it takes, each time)", player -> {
+                stands(player);
+                return true;
+            });
+            serverUntil(400, "...done with bouncing", player -> !bounces(player));
+            serverCheck(1, i == 0 ? "...it hit more than once" : "...and takes twice as much", player -> {
+                double[] his = BY.entrySet().stream().filter(by -> by.getKey().endsWith("kel")).map(Map.Entry::getValue).findFirst().orElse(new double[2]);
+                each[of] = his[1] / Math.max(1, his[0]);
+                LOGGER.info("[OMORITEST] his charged ball, POWER x{}: {} times, {} each", of + 1, (int) his[0], each[of]);
+                stands(null);
+                return his[0] > 1 && (of == 0 || Math.abs(each[1] / each[0] - 2) < 0.5);
+            });
+        }
+        serverCheck(1, "(as they come)", player -> {
+            FriendBoss.holdForTests = false;
+            asTheyCome();
+            return true;
+        });
+        step(1, () -> command("tick rate 20"));
         commands(20, "blackspace @s reset", "execute in minecraft:overworld run tp @s 1000.5 -60 1000.5 0 0");
+    }
+
+    private static boolean bounces(ServerPlayer player) {
+        return player.serverLevel().getEntitiesOfClass(KelBall.class, player.getBoundingBox().inflate(60)).stream().anyMatch(ball -> ball.charged() && !ball.rests());
     }
 
     /** What is told of the fights with that one there, as it comes and on each difficulty; into {@code wrong}, one that is easier on a harder one. */
@@ -240,6 +281,14 @@ final class FoesTests {
             List<String> lines = FoeBook.all().parallelStream().flatMap(sheet -> sheet.homes().stream().flatMap(home -> fights(sheet, home.place(), wrong).stream())).toList();
             lines.forEach(line -> LOGGER.info("[OMORITEST] {}", line));
             return all(wrong, "fights", lines.size() * Difficulty.values().length);
+        });
+        serverCheck(1, "STRANGER: minutes of it, its shears turning most of it aside; and nobody but an OMORI brings it down", player -> {
+            FoeDuel.Told[] told = new FoeDuel.Told[2];
+            for (int i = 0; i < 2; i++) {
+                told[i] = FoeDuel.reckon(FoeSettings.AS_IT_COMES, StrangerSheets.STRANGER, FoePlace.CHURCH, 45, 1, new FoeDuel.Rival(45, i == 0 ? null : BalanceTests.NETHERITE.gear(), 50));
+                LOGGER.info("[OMORITEST] STRANGER, {}: {}", i == 0 ? "an OMORI" : "in netherite", told[i]);
+            }
+            return told[0].seconds() > 180 && told[0].seconds() < 360 && told[0].blows() > 200 && told[0].blows() < 450 && told[0].hard() < 6 && told[1].hard() == 6 && told[1].wins() == 0;
         });
 
         section("foes.as_they_come");

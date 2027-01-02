@@ -4446,6 +4446,34 @@ sus timings cooldowns etc, experiencia y mas datos que consideres convenientes".
 - The pictures (`textures/gui/foes/`, 64x64): each of them as its own renderer draws it in the world (`foes.portraits`); those that are OMORI's flat drawings (the
   SOMETHINGs, the fears, ABBI, KITE KID...) cut out of those drawings, the black ones with a thin light line round them to be seen on black; the glitched kite is the
   other kite torn in bands, as the game tears it.
+- **What was decided of each, as it was made to go by its sheet.** With nothing set all of it is as it was:
+  - *The SOMETHINGs*: what each did by chance at each turn is now a wait of its own (a turn's 60 ticks over its chance), so the chances are the old ones; with more
+    set than fits in a turn, their turns come sooner. SOMETHING's HEART is 143 at any level, and is multiplied. Not to be set: SOMETHING's DEFENSE and its never dying,
+    what they feel (nothing, all of them), what drowning takes (only how fast the breath goes).
+  - *The fears*: THE FALL goes by their DAMAGE and their manner with others; a BLACK HAND held for longer is more keys to press (in rows of ten); the fear of spiders'
+    three ways of coming up have each their own wait (none of them to be used: it stays down); their levels in the OVERWORLD are apart from those of BLACK SPACE.
+    What frightens in the OVERWORLD (`FearConfig`), the one that watches, and the scenes have their own settings or none.
+  - *The friends*: the three are one fight (each one's card tells of all three). KEL?'s charged ball took a common throw's hit in the game whatever its own figure said
+    (0.10 of the HEART, and 0.06 after the first): it is now written as what it has always taken (0.07), and its POWER counts.
+  - *ABBI and KITE KID*: a wait is there a chance at each turn and no clock (half of it: about twice the chance), and the usual blow gets what the rest leave (SEIZE, ERUPT
+    and LUNGE all at half their wait: her ATTACK no longer comes). Her TENTACLES and his kites are of their boss's level unless they are given one; at most one guard for each of
+    her three parts; more than four TENTACLES stand in places of their own. KITE KID set to IGNORE still hits whoever is in the way of his blows; set to DEFEND, a hit on
+    any of his kites sets him off too. Beaten by one who is no OMORI he counts as beaten. Not to be set: the pool's TENTACLES, how much harder she hits ANGRY, shoves, and
+    how KITE KID turns round, gets dizzy and quickens.
+    The one thing that is not as it was with nothing set: a blow KITE KID was winding up as he passed half his HEART never landed. It does.
+  - *BLACK SPACE's*: the faceless without their survival (off, or no time to it): the first one beaten leaves the BLACK KEY and what it gives; without their horde: those of the
+    opening, and then one at a time. What KING CRAWLER and MELON MIMIC do next is still by chance, and a wait holds each thing back or brings it on. MELON MIMIC's arms have a
+    level and a HEART of their own, and its blows, waits and reward are the body's; without its guard it fights on with the arms it has. The small spiders that come with a fear
+    in the OVERWORLD are as many and as often as the fears' own settings say. Not to be set: what is scripted (openings, what follows a blow, the eight clicks of a spider).
+  - *STRANGER*: its REMEDY's wait is how long its JUICE lasts it; its HEART is at least 10, and all the lines its fight goes by (650, 550, 500, the STAB's, the last 20) go with it;
+    without its clash, or its last stand, the fight comes to the same end by itself; the SOMETHINGs it calls go by their own settings. Nobody but an OMORI takes it out of
+    its first phase, and it is told so. *OMORI?* keeps an OMORI's JUICE, ENERGY and cooldowns: with shorter waits its skills cost it less. Not to be set: the parry's chance,
+    the clash's keys, the last stand's beat, the 200 of its roses.
+- **Told beside what the game does** (how much of its HEART an OMORI who stands there loses a second, told ÷ measured): SOMETHING 0.99, THE DARK 0.80, THE WALLS 0.88, BABY SPIDER 1.03,
+  the fear of water 0.79, CINDI 0.97, DOROTHI 0.96, LILLI 0.97, MERCI 0.88, NANCI 1.01, SALLI 0.98, ANGI 0.83, the fear of heights 0.96, of spiders 1.46, ABBI 0.83 (0.95 right before
+  her), her TENTACLE 1.34, KITE KID 0.99, KID'S KITE 1.15, GLITCHED KITE 1.35, KEL? 0.97, the faceless 0.98, small spider 0.95, KING CRAWLER 1.22, MELON MIMIC 1.11, STRANGER 1.00 and
+  1.12 (its second phase), OMORI? 0.96 to 1.23 by its level. What of a hit never gets to STRANGER (its shears turn most of them aside) makes its fight told of so much longer, and not
+  harder: in one of four minutes there is time to eat, and nobody does in these.
 - Guide, in Spanish: `docs/FOES.md`.
 
 And: "quiza seria recomendable una pequeña skill para que me assesoraras cuando estoy creando los dialogos de los personajes": the skill

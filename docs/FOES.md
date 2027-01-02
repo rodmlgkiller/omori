@@ -53,3 +53,6 @@ Son 240 peleas calculadas golpe a golpe (`balance/FoeDuel`): hace una cosa cada 
 parte de los golpes que se ven venir (la mitad, si no se dice otra cosa: GOLPES ESQUIVADOS). También se puede decir de qué nivel es el OMORI, cuántos enemigos hay a la vez y dónde.
 Quien pelea con él no huye, ni come, ni se cubre, ni recibe ayuda: sirve para saber lo difícil que es uno al lado de otro, y cuánto más o menos lo es como se ha dejado, no para adivinar
 quién ganará.
+
+**STRANGER** es aparte: solo un OMORI puede vencerlo (a los demás no les deja pasar de su primera fase, y ahí pone INVENCIBLE), y como para con sus tijeras la mayoría de los golpes, su
+pelea es la más larga: unos cuatro minutos.

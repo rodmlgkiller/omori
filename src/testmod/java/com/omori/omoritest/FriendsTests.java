@@ -69,7 +69,7 @@ final class FriendsTests {
         return FriendsFight.one(kind);
     }
 
-    private static boolean tell(FriendKind kind, FriendBoss.Act act) {
+    static boolean tell(FriendKind kind, FriendBoss.Act act) {
         FriendBoss boss = one(kind);
         if (boss == null) {
             return false;

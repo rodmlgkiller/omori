@@ -1084,6 +1084,8 @@ final class FoesBlackSpaceTests {
             so(List.of("hurt, as it comes", "a body gives it twice as much, and is gone half as long; twice as many come off it, of other levels", "nothing comes off it, nor does it eat").get(n), player -> {
                 set(n == 1 ? both(knob(KING, eat, FoeSkill.Knob.POWER, 2), knob(KING, eat, FoeSkill.Knob.LASTS, 0.5), knob(KING, feast, FoeSkill.Knob.POWER, 2), knob(KING, brood, FoeSkill.Knob.MANY, 2),
                         levels(FACELESS, FoePlace.CALLED, 12, 12), levels("sprout_mole", FoePlace.CALLED, 11, 11)) : n == 2 ? off(KING, eat, feast, brood) : all -> all);
+                // (None of those that came off it before: what levels they are to have is for those that come off it from now on.)
+                List.copyOf(king().broodForTests()).forEach(net.minecraft.world.entity.Entity::discard);
                 king().setHealth(king().getMaxHealth() * 0.45F);
                 gained[0] = king().getHealth();
                 gained[1] = 0;

@@ -206,6 +206,19 @@ final class FoeScreenTests {
         step(3, () -> screenshot("omoritest_foes_es_es_19_not_there.png"));
         step(1, () -> press(GLFW.GLFW_KEY_X));
         step(1, () -> check("(back)", all(mc) != null));
+        // The longest of all, and nobody's but an OMORI's.
+        step(1, () -> {
+            all(mc).pointAt("stranger");
+            press(GLFW.GLFW_KEY_ENTER);
+        });
+        step(1, () -> one(mc).pointAt("fight.omori"));
+        told(mc, "(STRANGER)");
+        step(3, () -> screenshot("omoritest_foes_es_es_20_its_minutes.png"));
+        step(1, () -> one(mc).pointAt("fight.other"));
+        told(mc, "(...and for whoever is no OMORI)");
+        step(3, () -> screenshot("omoritest_foes_es_es_21_only_omori.png"));
+        step(1, () -> press(GLFW.GLFW_KEY_X));
+        step(1, () -> check("(back again)", all(mc) != null));
     }
 
     private static void screen(Minecraft mc) {
