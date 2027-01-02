@@ -176,16 +176,24 @@ public final class StrangerFight {
 
     /** So much of the HEART it comes with, as much more or less as it has more or less of it: of its Minecraft health. */
     static float hearts(float comes) {
-        return comes * rules().times(FoeStat.HEART) / heartScale;
+        return comes * heartTimes() / heartScale;
+    }
+
+    /** Its Minecraft health at the least, however little HEART it is given: room for the lines its fight goes by (its {@link #floor}, and weak over it). */
+    public static final float LEAST_HEART = 10;
+
+    /** How many times the HEART it comes with it has. */
+    private static float heartTimes() {
+        return Math.max(rules().times(FoeStat.HEART), LEAST_HEART / StrangerConfig.heart());
     }
 
     /** Its HEART, its DEFENSE and its speed as they are to be; hurt, it stays as hurt. */
     private static void asSet(StrangerPlayer stranger) {
         FoeRules rules = rules();
-        float hurt = Mth.clamp(stranger.getHealth() / stranger.getMaxHealth(), 0, 1), heart = StrangerConfig.heart() * rules.times(FoeStat.HEART);
+        float hurt = Mth.clamp(stranger.getHealth() / stranger.getMaxHealth(), 0, 1), heart = StrangerConfig.heart() * heartTimes();
         boolean kept = floor(stranger) > 0;
         heartScale = Math.max(1, heart / (float) Attributes.MAX_HEALTH.value().sanitizeValue(Double.MAX_VALUE));
-        base(stranger, Attributes.MAX_HEALTH, Math.max(1, Math.round(heart / heartScale)));
+        base(stranger, Attributes.MAX_HEALTH, Math.round(heart / heartScale));
         stranger.setHealth(Math.max(stranger.getMaxHealth() * hurt, kept ? least(stranger) : 0));
         base(stranger, Attributes.ARMOR, defense());
         AttributeInstance speed = stranger.getAttribute(Attributes.MOVEMENT_SPEED);
