@@ -53,6 +53,7 @@ public final class FoeSheet {
     /** What it gives as a fight of its own gives it (-1: its kind's). */
     private int exp = -1, clams = -1;
     private final Map<FoePlace, Given> given = new EnumMap<>(FoePlace.class);
+    private final Map<FoePlace, Map<String, FoeSkill>> otherwise = new EnumMap<>(FoePlace.class);
     /** Its HEART, if it is the same at any level (0: its kind's hits of an OMORI's of its level). */
     private float heart;
     /** The level its blows are told at, if it is as strong as an OMORI of its level (0: it is not; {@link #asOmori}). */
@@ -127,6 +128,12 @@ public final class FoeSheet {
 
     public FoeSheet does(FoeSkill... its) {
         skills.addAll(List.of(its));
+        return this;
+    }
+
+    /** ...that one otherwise there than elsewhere (the same of it to set: one of the same name). */
+    public FoeSheet doesAt(FoePlace place, FoeSkill its) {
+        otherwise.computeIfAbsent(place, there -> new HashMap<>()).put(its.id(), its);
         return this;
     }
 
@@ -231,8 +238,27 @@ public final class FoeSheet {
         return homes.isEmpty() ? FoePlace.EGG : homes.getFirst().place;
     }
 
+    /** All it does, wherever. */
     public List<FoeSkill> skills() {
         return skills;
+    }
+
+    /** What it does there, as it does it there: some things are done only in a room of its own. */
+    public List<FoeSkill> skills(FoePlace place) {
+        Map<String, FoeSkill> there = otherwise.getOrDefault(place, Map.of());
+        return skills.stream().map(skill -> there.getOrDefault(skill.id(), skill)).filter(skill -> skill.isAt(place)).toList();
+    }
+
+    /** That one of them as it does it there, or null: not there. */
+    @Nullable
+    public FoeSkill skill(FoePlace place, FoeSkill its) {
+        return skills(place).stream().filter(skill -> skill.id().equals(its.id())).findFirst().orElse(null);
+    }
+
+    /** Where it is met there (how hard it is there, otherwise than elsewhere), or null: that is none of its homes. */
+    @Nullable
+    public Home home(FoePlace place) {
+        return homes.stream().filter(home -> home.place == place).findFirst().orElse(null);
     }
 
     public Others others() {
@@ -324,7 +350,8 @@ public final class FoeSheet {
         boolean fight = exp >= 0;
         int[] its = there != null && there.exp >= 0 ? new int[]{there.exp, there.clams} : fight ? new int[]{exp, clams}
                 : kind.gives(com.omori.omorimod.emotion.Emotion.NEUTRAL, level);
-        float heart = heart(level) * homes.stream().filter(home -> home.place == place).map(Home::times).findFirst().orElse(1F);
+        Home home = home(place);
+        float heart = heart(level) * (home == null ? 1 : home.times);
         int worth = fight ? 0 : Math.max(1, Math.round(Math.min(MOST_HEALTH, heart) / 2));
         boolean below = !fight && (place == FoePlace.DEEP_WELL || place == FoePlace.THE_ABYSS);
         return new int[]{((below ? 0 : its[0]) + kind.orbs()) * times, (its[1] + worth) * times};

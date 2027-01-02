@@ -146,9 +146,13 @@ public final class OmoriFoesCommand {
             lines.add(Component.translatable(KEY + "show.place", home.place().title(), FoeWords.levels(levels), FoeWords.number(FoeWords.heart(rules, home.place(), levels[1])),
                     FoeWords.number(rules.exp(gives[0])), FoeWords.number(rules.clams(gives[1]))));
         }
+        int level = rules.levels(sheet.home())[1];
         for (FoeSkill skill : sheet.skills()) {
             MutableComponent does = Component.empty();
-            if (skill.share() > 0) does.append(" ").append(Component.translatable(KEY + "show.takes", FoeWords.part(FoeWords.blow(rules, skill)), FoeWords.hearts(FoeWords.blowOnOthers(rules, skill))));
+            if (skill.share() > 0) {
+                does.append(" ").append(Component.translatable(KEY + "show.takes", FoeWords.takes(rules, skill, sheet.home(), level),
+                        FoeWords.hearts(FoeWords.blowOnOthers(rules, skill, sheet.home(), level))));
+            }
             if (skill.heals() > 0) does.append(" ").append(Component.translatable(KEY + "show.heals", FoeWords.part(rules.heals(skill))));
             if (skill.brings() > 0) does.append(" ").append(Component.translatable(KEY + "show.many", rules.many(skill)));
             if (skill.most() > 0) does.append(" ").append(Component.translatable(KEY + "show.every", FoeWords.seconds(rules.wait(skill, skill.least()), rules.wait(skill, skill.most()))));

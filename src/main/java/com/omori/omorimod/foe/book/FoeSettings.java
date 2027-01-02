@@ -2,9 +2,13 @@ package com.omori.omorimod.foe.book;
 
 import com.omori.omorimod.emotion.Emotion;
 
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
+import java.util.Set;
 import java.util.TreeMap;
+import java.util.stream.Stream;
 
 /**
  * What is set of OMORI's enemies, and only that: whatever is not in it is as it comes. By the same names as in omori-foes.toml
@@ -130,11 +134,13 @@ public final class FoeSettings {
         return with(knob(sheet, skill, knob), within == 1 ? null : (Object) within);
     }
 
-    /** Only what bears on that one (and on those it is fought together with): its own, and what is for all of its group. */
+    /** Only what bears on that one (and on those it is fought together with, or sets on one): its own, and what is for all of its group. */
     public FoeSettings about(FoeSheet sheet) {
+        Set<String> whose = new HashSet<>();
+        Stream.concat(Stream.of(sheet), Stream.concat(sheet.with().stream(), sheet.skills().stream().map(FoeSkill::by)).map(FoeBook::of).filter(Objects::nonNull))
+                .forEach(one -> whose.addAll(List.of(of(one) + ".", group(one.boss) + ".")));
         Map<String, Object> now = new TreeMap<>(set);
-        now.keySet().removeIf(name -> !name.startsWith(of(sheet) + ".") && !name.startsWith(group(sheet.boss) + ".")
-                && sheet.with().stream().noneMatch(other -> name.startsWith("foes." + other + ".")));
+        now.keySet().removeIf(name -> whose.stream().noneMatch(name::startsWith));
         return new FoeSettings(now);
     }
 

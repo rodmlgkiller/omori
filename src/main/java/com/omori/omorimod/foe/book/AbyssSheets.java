@@ -20,9 +20,9 @@ public final class AbyssSheets {
     // (Her ATTACK, when it is none of the rest; a turn now and then goes to her TENTACLES.)
     public static final FoeSkill ABBI_ATTACK = FoeSkill.basic("abbi_attack").takes(AbbiEntity.ATTACK_SHARE).warns(AbbiEntity.TELL + AbbiEntity.ATTACK_STRIKE)
             .busy(AbbiEntity.TELL + AbbiEntity.ATTACK_LASTS).fromOne(AbbiEntity.TURN, AbbiEntity.TURN + AbbiEntity.TURN_SPREAD - 1).chance(0.7F),
-            ABBI_SEIZE = FoeSkill.of("abbi_seize").takes(AbbiTentacle.SQUEEZE_SHARE, (AbbiTentacle.HOLD - 1) / AbbiTentacle.SQUEEZE_EVERY)
+            ABBI_SEIZE = FoeSkill.of("abbi_seize").lasts(AbbiTentacle.HOLD).takesEvery(AbbiTentacle.SQUEEZE_SHARE, AbbiTentacle.SQUEEZE_EVERY)
                     .warns(AbbiTentacle.QUICK_RISE + AbbiTentacle.TELL).busy(AbbiTentacle.QUICK_RISE + AbbiTentacle.TELL + AbbiTentacle.HOLD)
-                    .lasts(AbbiTentacle.HOLD).fromOne(HERS * 4, HERS * 6),
+                    .fromOne(HERS * 4, HERS * 6),
             // (Two rows of it once ANGRY, or half beaten.)
             ABBI_ERUPT = FoeSkill.of("abbi_erupt").takes(AbbiEntity.ERUPT_SHARE, 2).brings(1).warns(AbbiEntity.ERUPT_TELL).busy(HERS).fromOne(HERS * 5, HERS * 7),
             ABBI_LUNGE = FoeSkill.of("abbi_lunge").takes(AbbiEntity.LUNGE_SHARE, 5).brings(5).warns(AbbiEntity.LUNGE_TELL + AbbiEntity.LUNGE_OUT).busy(HERS)

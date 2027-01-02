@@ -537,7 +537,10 @@ public class AbbiTentacle extends OmoriFoe implements com.omori.omorimod.skill.S
             case GRAB -> "something.se.ba_grab";
             default -> "something.se.ba_goop";
         };
-        AbbiEntity.animate(this, on, animation);
+        // (Seen coming for less than that takes to its blow: that much faster up to it.)
+        FoeSkill its = skillOf(act);
+        int strikes = its == null ? 0 : its.warning() - TELL;
+        AbbiEntity.animate(this, on, animation, strikes, Math.min(strikes, lands - rearsFor()));
         level().playSound(null, on.getX(), on.getY(), on.getZ(), TheAbyss.sound(sound), SoundSource.HOSTILE, 1.1F, 1);
     }
 
