@@ -40,9 +40,9 @@ public final class BlackSpaceSheets {
                     .every(SmallSpider.LEAP_WAIT, SmallSpider.LEAP_WAIT + SmallSpider.LEAP_MORE - 1),
             SPIDER_CLIMB = FoeSkill.of("spider_climb").takes(SmallSpider.BITE_SHARE).every(SmallSpider.BITE_TICKS).chance(SmallSpider.CLIMBS).brings(SpiderNest.MOST_ON)
                     .lasts(SmallSpider.LIES),
-            // (In the overworld how often and how many is the fears' own: fear/FearConfig.)
-            SPIDER_NEST = FoeSkill.of("spider_nest").brings(SpiderNest.MOST).every(SpiderNest.OFTEN, SpiderNest.OFTEN + SpiderNest.OFTEN_MORE - 1).warns(SmallSpider.DIGS)
-                    .only(FoePlace.SPIDERS);
+            SPIDER_NEST = FoeSkill.of("spider_nest").brings(SpiderNest.MOST).every(SpiderNest.OFTEN, SpiderNest.OFTEN + SpiderNest.OFTEN_MORE - 1).warns(SmallSpider.DIGS);
+    /** ...in the overworld: how long they dig their way out alone (how often and how many is the fears' own: fear/FearConfig). */
+    private static final FoeSkill FEARED_NEST = FoeSkill.of("spider_nest").warns(SmallSpider.DIGS);
 
     /** KING CRAWLER. (Which it does next, and when, is as it comes out: every so long each, on the whole.) */
     public static final FoeSkill CRAWLER_BITE = FoeSkill.basic("crawler_bite").takes(KingCrawler.BITE_SHARE).warns(KingCrawler.BITE_LANDS).busy(KingCrawler.BITE_OVER)
@@ -81,7 +81,7 @@ public final class BlackSpaceSheets {
             // (Nothing is given for them: SmallSpider#givesNothing. In the overworld, of the level of whoever fears them.)
             FoeSheet.common("small_spider", "small_spider", SmallSpiderKind.ONE).at(FoePlace.SPIDERS).at(FoePlace.OVERWORLD, OmoriLevels.MIN_LEVEL, OmoriLevels.MAX_LEVEL)
                     .gives(0, 0).creatures(null).without(FoeStat.SIGHT, FoeStat.OFTEN, FoeStat.EXP, FoeStat.CLAMS, FoeStat.OTHERS_XP)
-                    .does(SPIDER_LEAP, SPIDER_CLIMB, SPIDER_NEST),
+                    .does(SPIDER_LEAP, SPIDER_CLIMB, SPIDER_NEST).doesAt(FoePlace.OVERWORLD, FEARED_NEST),
             FoeSheet.boss("king_crawler", "king_crawler", CrawlerKind.KING).at(FoePlace.CRAWLER).gives(CrawlerKind.EXP, CrawlerKind.CLAMS).within(0.7F).creatures(null)
                     .does(CRAWLER_BITE, CRAWLER_CHARGE, CRAWLER_BURROW, CRAWLER_COIL, CRAWLER_EAT, CRAWLER_FEAST, CRAWLER_BROOD, CRAWLER_TOUCH),
             FoeSheet.boss("melon_mimic", "melon_mimic", MelonKind.BODY).at(FoePlace.WATERMELON).gives(MelonKind.EXP, MelonKind.CLAMS).within(0.65F).creatures(null).family("melon")

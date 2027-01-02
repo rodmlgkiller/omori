@@ -22,6 +22,7 @@ import com.omori.omorimod.foe.book.FoeSkill;
 import com.omori.omorimod.foe.book.FoeStat;
 import com.omori.omorimod.foe.book.Pace;
 import com.omori.omorimod.item.KnifeKind;
+import com.omori.omorimod.juice.JuiceUtil;
 import com.omori.omorimod.melon.boss.MelonArm;
 import com.omori.omorimod.melon.boss.MelonFight;
 import com.omori.omorimod.melon.boss.MelonKind;
@@ -70,8 +71,12 @@ final class FoesBlackSpaceTests {
     private FoesBlackSpaceTests() {
     }
 
-    /** What hit whoever stands there: when (ticks since it is watched), what part of its whole health it took, what with, and how far into that (ticks). */
-    private record Hit(int tick, double took, String with, int into) {
+    /**
+     * What hit whoever stands there: when (ticks since it is watched), what part of its whole health it took, what with, how far into
+     * that (ticks) and whether that was {@code seen} from its start; and what it takes by itself, {@code blow}: in Minecraft's flash
+     * of another it takes only what it is more than that one, and of an OMORI the least it may (stats/OmoriCombat).
+     */
+    private record Hit(int tick, double took, String with, int into, boolean seen, double blow) {
     }
 
     /** What the one that is watched did, from when till when; {@code whole}: all of it seen. */
@@ -99,6 +104,8 @@ final class FoesBlackSpaceTests {
     private static String at = "";
     private static int since, ticks;
     private static boolean listening, whole;
+    /** What the last of its blows was, the flash of which another may land in. */
+    private static double last;
     /** How far into what it does one of them is drawn (client), and what that is. */
     @Nullable
     private static volatile Function<Entity, Float> age;
@@ -117,9 +124,12 @@ final class FoesBlackSpaceTests {
                 return;
             }
             Entity with = event.getSource().getDirectEntity();
-            // (Of what it shoots: how long that has been on its way.)
-            Hit hit = new Hit(ticks + 1, event.getNewDamage() / on.getMaxHealth(), with instanceof MelonShot shot ? shot.kind().name() : act.get().name(),
-                    with instanceof MelonShot shot ? shot.tickCount : ticks + 1 - since);
+            double took = event.getNewDamage() / on.getMaxHealth();
+            boolean flash = on.invulnerableTime < 20, begun = !act.get().name().equals(at);
+            last = flash ? last + took : took;
+            // (Of what it shoots: how long that has been on its way. Of what it has begun in this very tick: none of it yet.)
+            Hit hit = with instanceof MelonShot shot ? new Hit(ticks + 1, took, shot.kind().name(), shot.tickCount, true, flash && JuiceUtil.isOmori(on) ? last / 0.8 : last)
+                    : new Hit(ticks + 1, took, act.get().name(), begun ? 0 : ticks + 1 - since, begun || whole, flash && JuiceUtil.isOmori(on) ? last / 0.8 : last);
             HITS.add(hit);
             Function<Entity, Float> how = age;
             int id = foe.getId();
@@ -190,8 +200,9 @@ final class FoesBlackSpaceTests {
         return did(act, 0);
     }
 
+    /** What one of them takes by itself, on average. */
     private static double took(List<Hit> hits) {
-        return hits.stream().mapToDouble(Hit::took).average().orElse(-1);
+        return hits.stream().mapToDouble(Hit::blow).average().orElse(-1);
     }
 
     private static double mean(List<Did> acts) {
@@ -238,8 +249,9 @@ final class FoesBlackSpaceTests {
         return lasted(what, all, ticks, ticks);
     }
 
-    /** Whether all of them landed so far into what it did (ticks), there being some. */
-    private static boolean into(String what, List<Hit> all, int least, int most) {
+    /** Whether all of them landed so far into what it did (ticks), there being some: of those it began while it was watched. */
+    private static boolean into(String what, List<Hit> hits, int least, int most) {
+        List<Hit> all = hits.stream().filter(Hit::seen).toList();
         return is(what + ", the soonest of " + all.size(), all.stream().mapToInt(Hit::into).min().orElse(-1), least, most)
                 & is(what + ", the latest", all.stream().mapToInt(Hit::into).max().orElse(-1), least, most);
     }
@@ -432,6 +444,16 @@ final class FoesBlackSpaceTests {
         };
     }
 
+    /** None of them there, and whoever stands there not just let go by one of them: spared for a while then (faceless/Grip). */
+    private static void freed() {
+        so("none of them there", player -> {
+            MeatRoom.ones().forEach(Entity::discard);
+            foe = null;
+            anew();
+        });
+        left(80);
+    }
+
     /** An OMORI (0: a player who is none) in MEAT ROOM, the survival on, none of them there nor coming. */
     private static void meatRoom(int omoriLevel) {
         so("nobody there", player -> {
@@ -506,6 +528,7 @@ final class FoesBlackSpaceTests {
             return lasted("it crouches for", did("CROUCH"), dive.warning()) & is("its dive gets them", hits("DIVE").size(), 1) & takes("that", hits("DIVE"), dive.share())
                     & is("it is on top of them", one.state() == FacelessMob.State.PIN) & is("a blow each", apart(hits("PIN")), pin.least()) & takes("each", hits("PIN"), pin.share());
         });
+        freed();
         so("its dive seen coming for twice as long; on top of them twice as hard, half as often", player -> {
             set(knob(FACELESS, dive, FoeSkill.Knob.WARNING, 2), knob(FACELESS, pin, FoeSkill.Knob.POWER, 2), knob(FACELESS, pin, FoeSkill.Knob.WAIT, 2));
             runs(player);
@@ -515,6 +538,7 @@ final class FoesBlackSpaceTests {
             told(FACELESS + " diving, set");
             return lasted("it crouches for", did("CROUCH"), 2 * dive.warning()) & is("a blow each", apart(hits("PIN")), 2 * pin.least()) & takes("each", hits("PIN"), 2 * pin.share());
         });
+        freed();
         so("it does not hold anybody down", player -> {
             set(off(FACELESS, pin));
             runs(player);
@@ -809,7 +833,8 @@ final class FoesBlackSpaceTests {
         left(600);
         serverCheck(1, "...as its sheet says", player -> {
             told(SPIDER + " on OMORI");
-            return is("its bites", apart(hits("ON")), climb.least()) & takes("each", hits("ON"), climb.share()) & lasted("it lies there for", did("FALLEN"), climb.lasts(), climb.lasts() + 3);
+            // (Clicked off at the end of a tick: seen there from the next.)
+            return is("its bites", apart(hits("ON")), climb.least()) & takes("each", hits("ON"), climb.share()) & lasted("it lies there for", did("FALLEN"), climb.lasts() - 1, climb.lasts() + 2);
         });
         so("half as often, twice as hard, twice as long on its back", player -> {
             set(knob(SPIDER, climb, FoeSkill.Knob.WAIT, 2), knob(SPIDER, climb, FoeSkill.Knob.POWER, 2), knob(SPIDER, climb, FoeSkill.Knob.LASTS, 2));
@@ -818,14 +843,22 @@ final class FoesBlackSpaceTests {
         });
         left(900);
         serverCheck(1, "...so it is", player -> is("its bites", apart(hits("ON")), 2 * climb.least()) & takes("each", hits("ON"), 2 * climb.share())
-                & lasted("it lies there for", did("FALLEN"), 2 * climb.lasts(), 2 * climb.lasts() + 3));
+                & lasted("it lies there for", did("FALLEN"), 2 * climb.lasts() - 1, 2 * climb.lasts() + 2));
+        int[] atOnce = {0};
         so("four of them, a third as many on OMORI at once", player -> {
             set(knob(SPIDER, climb, FoeSkill.Knob.MANY, 0.34));
             spider(player, true);
-            for (int i = 0; i < 3; i++) SpiderNest.come(player.serverLevel(), on.position().add(-2 + 2 * i, 0, -2.5));
+            for (int i = 0; i < 3; i++) SpiderNest.come(player.serverLevel(), on.position().add(0.6 * (i - 1), 0, 3));
+            atOnce[0] = 0;
+            also = () -> atOnce[0] = Math.max(atOnce[0], SpiderNest.allOn(on).size());
         });
         left(600);
-        serverCheck(1, "...two", player -> is("on OMORI", SpiderNest.allOn(on).size(), 2));
+        serverCheck(1, "...two", player -> {
+            LOGGER.info("[OMORITEST] {} of them there", SpiderNest.ones().stream().filter(Entity::isAlive).count());
+            also = () -> {
+            };
+            return is("on OMORI", SpiderNest.allOn(on).size(), 2) & is("at most, at any time", atOnce[0], 2);
+        });
         so("it never climbs", player -> {
             set(off(SPIDER, climb));
             spider(player, true);
@@ -915,7 +948,7 @@ final class FoesBlackSpaceTests {
     }
 
     private static List<Hit> blows(String with) {
-        return hits(with).stream().filter(hit -> hit.took > BLOWS).toList();
+        return hits(with).stream().filter(hit -> hit.blow > BLOWS).toList();
     }
 
     /** A fight with it begun anew by an OMORI of that level (0: a player who is none) that stands there. */
@@ -944,7 +977,17 @@ final class FoesBlackSpaceTests {
 
     /** How long it had gone along the ground before each bite of its own, not those its coils end with (ticks). */
     private static List<Integer> crawledBeforeBites() {
-        return java.util.stream.IntStream.range(1, DID.size()).filter(FoesBlackSpaceTests::itsOwnBite).map(i -> DID.get(i - 1).lasted()).boxed().toList();
+        return crawledBefore("BITE");
+    }
+
+    /** ...before each of those. */
+    private static List<Integer> crawledBefore(String... acts) {
+        return java.util.stream.IntStream.range(1, DID.size()).filter(i -> List.of(acts).contains(DID.get(i).act) && DID.get(i - 1).act.equals("CRAWL") && DID.get(i - 1).whole)
+                .map(i -> DID.get(i - 1).lasted()).boxed().toList();
+    }
+
+    private static int most(List<Integer> of) {
+        return of.stream().mapToInt(Integer::intValue).max().orElse(-1);
     }
 
     /** ...and from each of them, over, to the next. */
@@ -974,32 +1017,35 @@ final class FoesBlackSpaceTests {
                     & is("a body, of its HEART", KingCrawler.EATEN / (foe.getMaxHealth() * foe.heartScale()), KingCrawler.EATEN_PART * 0.98, KingCrawler.EATEN_PART * 1.02);
         });
         kingWith("as it comes", all -> all, 6000);
-        double[] was = new double[2];
+        double[] was = {0};
         serverCheck(1, "...as its sheet says", player -> {
-            was[0] = mean(did("CRAWL"));
-            was[1] = mean(did("CHARGE"));
+            was[0] = mean(did("CHARGE"));
             return into("its bite lands", blows("BITE"), bite.warning(), bite.warning() + 2) & takes("its bite", blows("BITE"), bite.share())
                     & into("its charge lands", blows("CHARGE"), charge.warning(), charge.busy()) & takes("its charge", blows("CHARGE"), charge.share())
                     & into("it comes up", blows("BURROW"), burrow.warning()) & takes("that", blows("BURROW"), burrow.share())
                     & lasted("its bite goes on for", did("BITE"), bite.busy()) & lasted("it is under there for", did("BURROW"), burrow.busy())
                     & lasted("it coils for", did("COIL"), coil.warning() - bite.warning())
                     // (As before any of it could be set: no bite till it has gone so long along the ground, and then at once.)
-                    & is("along the ground before a bite, at the least", least(crawledBeforeBites()), bite.least()) & is("from a bite to the next, at the least", least(betweenBites()), bite.least())
-                    & is("its body, each time", took(HITS.stream().filter(hit -> hit.took <= BLOWS).toList()), touch.share() * 0.9, touch.share() * 1.1)
+                    & is("along the ground before a bite, at the least", least(crawledBeforeBites()), bite.least()) & is("from a bite to the next, at the least", least(betweenBites()), bite.least(), 60)
+                    & is("before anything else, at the least", least(crawledBefore("CHARGE", "BURROW", "COIL")), bite.least(), KingCrawler.WAIT + KingCrawler.WAIT_MORE)
+                    & is("at the most", most(crawledBefore("CHARGE", "BURROW", "COIL")), bite.least(), KingCrawler.WAIT + KingCrawler.WAIT_MORE)
+                    & is("its body, each time", took(HITS.stream().filter(hit -> hit.blow <= BLOWS).toList()), touch.share() * 0.9, touch.share() * 1.1)
                     & toldAsItIs(KING, FoePlace.CRAWLER, 44, FoeSettings.AS_IT_COMES);
         });
         kingWith("twice the waits, twice the warnings, a bite half as much again", both(stat(KING, FoeStat.WAITS, 2), stat(KING, FoeStat.WARNINGS, 2), knob(KING, bite, FoeSkill.Knob.POWER, 1.5)), 4000);
         serverCheck(1, "...so it is", player -> into("its bite lands", blows("BITE"), 28, 30) & into("its charge lands", blows("CHARGE"), 52, 73)
                 & into("it comes up", blows("BURROW"), 166) & takes("that", blows("BURROW"), burrow.share()) & lasted("it coils for", did("COIL"), 168)
                 // (Those its coils end with are theirs: as they come.)
-                & is("its hardest bite", blows("BITE").stream().mapToDouble(Hit::took).max().orElse(-1), bite.share() * 1.25, bite.share() * 1.82)
-                & is("it goes along the ground for", mean(did("CRAWL")), was[0] * 1.3, was[0] * 2.3));
+                & is("its hardest bite", blows("BITE").stream().mapToDouble(Hit::blow).max().orElse(-1), bite.share() * 1.25, bite.share() * 1.82)
+                & is("along the ground before a bite, at the least", least(crawledBeforeBites()), 2 * bite.least(), 2 * bite.least() + 20)
+                & is("before anything else, at the least", least(crawledBefore("CHARGE", "BURROW", "COIL")), 2 * bite.least(), 2 * (KingCrawler.WAIT + KingCrawler.WAIT_MORE))
+                & is("at the most", most(crawledBefore("CHARGE", "BURROW", "COIL")), 2 * bite.least(), 2 * (KingCrawler.WAIT + KingCrawler.WAIT_MORE)));
         kingWith("half the warnings", stat(KING, FoeStat.WARNINGS, 0.5), 3000);
         serverCheck(1, "...so it is", player -> into("its bite lands", blows("BITE"), 7, 9) & into("its charge lands", blows("CHARGE"), 13, 34)
                 & into("it comes up", blows("BURROW"), 41, 42) & lasted("it coils for", did("COIL"), 42));
         kingWith("neither charge, burrow nor coil, its body no harm", off(KING, charge, burrow, coil, touch), 1000);
         serverCheck(1, "...it goes on biting", player -> is("none of those", each("CHARGE") + each("BURROW") + each("COIL"), 0) & is("bites", each("BITE"), 5, 60)
-                & is("nothing hits but its bites", HITS.stream().allMatch(hit -> hit.took > BLOWS && hit.with.equals("BITE"))));
+                & is("nothing hits but its bites", HITS.stream().allMatch(hit -> hit.blow > BLOWS && hit.with.equals("BITE"))));
         // (More than it goes along the ground for, at any time: it bites all the same, so long after the last of them.)
         kingWith("its bite's own wait ten times as long", knob(KING, bite, FoeSkill.Knob.WAIT, 10), 4000);
         serverCheck(1, "...so it is", player -> is("bites of its own", crawledBeforeBites().size(), 4, 31) & is("from a bite to the next, at the least", least(betweenBites()), 10 * bite.least(), 1000));
@@ -1008,14 +1054,14 @@ final class FoesBlackSpaceTests {
         kingWith("its charge's own wait ten times as long", knob(KING, charge, FoeSkill.Knob.WAIT, 10), 3000);
         serverCheck(1, "...hardly any", player -> is("charges", each("CHARGE"), 0, 1) & is("the others", each("BURROW") + each("COIL"), 8, 40));
         kingWith("twice as fast, stunned three times as long", both(stat(KING, FoeStat.SPEED, 2), knob(KING, charge, FoeSkill.Knob.LASTS, 3)), 3000);
-        serverCheck(1, "...so it is", player -> is("its charge goes on for", mean(did("CHARGE")), charge.warning(), was[1] - 4)
+        serverCheck(1, "...so it is", player -> is("its charge goes on for", mean(did("CHARGE")), charge.warning(), was[0] - 4)
                 & (did("STUNNED").isEmpty() || lasted("stunned for", did("STUNNED"), 3 * KingCrawler.STUN)));
         so("(only what it is told)", player -> KingCrawler.holdForTests = true);
         for (double times : new double[]{2, 0.5}) {
             for (KingCrawler.Act one : List.of(KingCrawler.Act.BURROW, KingCrawler.Act.CHARGE)) {
                 left(20, "it waits", player -> king().act() == KingCrawler.Act.CRAWL);
                 pictured(KING, "its " + one, times, e -> ((KingCrawler) e).actAge(0), e -> ((KingCrawler) e).act(), player -> king().forced = one,
-                        hit -> hit.with.equals(one.name()) && hit.took > BLOWS, one == KingCrawler.Act.BURROW ? burrow.warning() : charge.warning());
+                        hit -> hit.with.equals(one.name()) && hit.blow > BLOWS, one == KingCrawler.Act.BURROW ? burrow.warning() : charge.warning());
             }
         }
         so("(by itself)", player -> KingCrawler.holdForTests = false);
@@ -1094,7 +1140,7 @@ final class FoesBlackSpaceTests {
         serverCheck(1, "...so it is", player -> {
             told(KING + " and no OMORI");
             double a = CrawlerKind.KING.minecraftDamage() / CrawlerKind.KING.share() * 0.5;
-            return is("its bite takes of their 20", took(hits("BITE").stream().filter(hit -> hit.took * 20 > a * touch.share() * 1.2).toList()) * 20, a * bite.share() * 0.98, a * bite.share() * 1.02);
+            return is("its bite takes of their 20", took(hits("BITE").stream().filter(hit -> hit.blow * 20 > a * touch.share() * 1.2).toList()) * 20, a * bite.share() * 0.98, a * bite.share() * 1.02);
         });
         so("nothing to do with them", player -> {
             set(others(KING, "IGNORES"));
@@ -1260,6 +1306,12 @@ final class FoesBlackSpaceTests {
             MelonMimic.holdForTests = true;
         });
         left(20, "it waits", player -> mimic().act() == MelonMimic.Act.WAIT);
+        // (Three at most, one after another, whatever is set: something else first.)
+        so("SLAM", player -> {
+            mimic().forced = MelonMimic.Act.SLAM;
+            anew();
+        });
+        left(20, "...done", player -> each("SLAM") > 0);
         so("DRAG, " + what, player -> {
             FoesTests.set(as);
             from[0] = from[1] = -1;
@@ -1407,7 +1459,8 @@ final class FoesBlackSpaceTests {
                 near[0] = near[1] = mimic().position();
                 steps[0] = 0;
                 also = () -> {
-                    if (mimic().act() == MelonMimic.Act.DRAG && !at.equals("DRAG")) near[1] = mimic().position();
+                    // (Begun in this very tick: its body where it was still.)
+                    if (at.equals("DRAG") && since == ticks) near[1] = mimic().position();
                     steps[0] = Math.max(steps[0], mimic().position().distanceTo(near[1]));
                 };
                 anew();
