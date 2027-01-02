@@ -4,8 +4,16 @@ import com.omori.omorimod.faceless.FacelessEntities;
 import com.omori.omorimod.faceless.FacelessMob;
 import com.omori.omorimod.foe.FoeKind;
 import com.omori.omorimod.foe.GlitchingFoe;
+import com.omori.omorimod.foe.book.BlackSpaceSheets;
+import com.omori.omorimod.foe.book.FoePlace;
+import com.omori.omorimod.foe.book.FoeRules;
+import com.omori.omorimod.foe.book.FoeSkill;
+import com.omori.omorimod.foe.book.FoeStat;
+import com.omori.omorimod.foe.book.Pace;
+import com.omori.omorimod.foe.book.Turns;
 import com.omori.omorimod.glitch.GlitchEntities;
 import com.omori.omorimod.glitch.GlitchSproutMole;
+import com.omori.omorimod.stats.OmoriStats;
 import net.minecraft.core.particles.DustParticleOptions;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.network.syncher.EntityDataAccessor;
@@ -49,7 +57,8 @@ import java.util.UUID;
  *     <li>SHAKE: each fifth of its HEART lost, it shakes, and SPROUT MOLES and faceless ones fall off it; its HEART back over one
  *     of those fifths, it does so again as it loses it again.</li>
  * </ul>
- * The less HEART it has, the quicker. The server moves all of it.
+ * The less HEART it has, the quicker. The server moves all of it. Each of those as the settings say (omori-foes.toml:
+ * foe/book/BlackSpaceSheets), but how it comes, which is watched.
  */
 public class KingCrawler extends GlitchingFoe {
 
@@ -65,6 +74,8 @@ public class KingCrawler extends GlitchingFoe {
     private static final EntityDataAccessor<Float> MOUTH = SynchedEntityData.defineId(KingCrawler.class, EntityDataSerializers.FLOAT);
     /** How many pieces it has still (beaten, they burst one after another). */
     private static final EntityDataAccessor<Integer> PIECES = SynchedEntityData.defineId(KingCrawler.class, EntityDataSerializers.INT);
+    /** What it does now seen coming for so long, as set (ticks; {@link #blowAt}: as it comes). */
+    private static final EntityDataAccessor<Integer> WARNS = SynchedEntityData.defineId(KingCrawler.class, EntityDataSerializers.INT);
 
     public static final int SEGMENTS = 16;
     /** From one piece to the next, along where it has been (blocks). */
@@ -78,21 +89,24 @@ public class KingCrawler extends GlitchingFoe {
     public static final int BURSTS = 30, UP = 48, LUNGES = 60, SWALLOWS = 67, REARS = 82, REARED = 96, ROARS = 102, COMES_DOWN = 138, COME = 160;
     /** How high it is over the key, and as it roars; how far behind the key it comes out (blocks). */
     private static final double OVER = 4.4, RISES = 5.4, BEHIND = 5;
-    /** A bite: back; at it; over. */
-    public static final int BITES = 11, BITTEN = 16, BITE_OVER = 26;
-    /** A charge: marked; going (at most); how fast (blocks a tick), how far (blocks). */
+    /** A bite: back; at it; whoever is before it bitten; over; not again for so long. */
+    public static final int BITES = 11, BITTEN = 16, BITE_LANDS = 14, BITE_OVER = 26, BITE_AGAIN = 13;
+    /** A charge: marked; going (at most); how fast (blocks a tick), how far (blocks); all of it, about. */
     public static final int CHARGES = 26, CHARGED = 46;
     private static final double CHARGE_SPEED = 1.15, CHARGE_FAR = 24;
+    public static final int CHARGE_OVER = 47;
     public static final double LANE = 1.5;
-    private static final int STUN = 54;
-    /** Under the ground: down; after OMORI till; the mark set, up; over. */
-    public static final int DOWN = 26, SETS = 62, ERUPTS = 80, ERUPT_OVER = 112;
+    public static final int STUN = 54;
+    /** Under the ground: down; after OMORI till; the mark set, up; out of it; over. */
+    public static final int DOWN = 26, SETS = 62, ERUPTS = 80, ERUPTED = 83, ERUPT_OVER = 112;
     public static final double ERUPT_HALF = 2.6;
-    private static final int COILS = 84;
+    public static final int COILS = 84;
     private static final double COIL_FROM = 6.4, COIL_TO = 3.1;
     public static final int SHAKES = 44;
     /** A body eaten gives it so much HEART (the user's: "haz que cada cuerpo del suelo le cure 75 de vida"); hurt so much of it on its way to one, it lets it be. */
     public static final float EATEN = 75;
+    /** ...the part of its HEART that is, of level 44. */
+    public static final float EATEN_PART = 0.045F;
     private static final float LETS_BE = 0.045F;
     /**
      * Each so much of its HEART lost, it shakes (the user's: "cuando baje de ese segmento [...] otra vez genere mas enemigos", and
@@ -105,12 +119,16 @@ public class KingCrawler extends GlitchingFoe {
     /** A feast: so many bodies, how much quicker it goes; not again for so long (ticks), nor before it has lost so much. */
     public static final int FEAST_LEAST = 2, FEAST_MOST = 6;
     private static final double FEAST_SPEED = 1.9;
-    private static final int FEAST_AGAIN = 900;
+    public static final int FEAST_AGAIN = 900;
+    private static final int FEAST_FIRST = 300;
     private static final float FEAST_FROM = 0.75F;
-    /** Its brood about at once, at most. */
+    /** What it sheds each time it shakes: so many SPROUT MOLES and faceless ones at most; its brood about at once, at most. */
+    public static final int MOLES = 5, FACELESS = 2;
     private static final int BROOD = 9;
     public static final int DIES = 100;
-    private static final float BITE_SHARE = 0.13F, CHARGE_SHARE = 0.18F, ERUPT_SHARE = 0.19F, TOUCH_SHARE = 0.05F;
+    public static final float BITE_SHARE = 0.13F, CHARGE_SHARE = 0.18F, ERUPT_SHARE = 0.19F, TOUCH_SHARE = 0.05F;
+    /** Whoever is against its body is hurt again after so long (ticks). */
+    public static final int TOUCHES = 20;
     private static final double BAR_RANGE = 90, SPEED = 0.29;
 
     public static final Vector3f GORE = new Vector3f(0.38F, 0.2F, 0.95F), EARTH = new Vector3f(0.36F, 0.13F, 0.16F), LEAF = new Vector3f(0.8F, 0.58F, 1);
@@ -132,9 +150,13 @@ public class KingCrawler extends GlitchingFoe {
     private boolean struck;
     /** In which fifth of its HEART it was when it last shook (or came back up to). */
     private int part = PARTS;
-    private int feast, feastIn = 300;
+    private int feast, feastIn = FEAST_FIRST;
     private float heartFrom;
     private Act before = Act.CRAWL;
+    private final Pace pace = new Pace();
+    private final Turns turns = new Turns();
+    /** Whether the bite it is at is the one its coils end with. */
+    private boolean coiled;
     @Nullable
     private final ServerBossEvent bossBar;
     /** Client: when (its own tickCount) its act last changed. */
@@ -166,6 +188,7 @@ public class KingCrawler extends GlitchingFoe {
         builder.define(MARK_TO, new Vector3f());
         builder.define(MOUTH, 0F);
         builder.define(PIECES, SEGMENTS);
+        builder.define(WARNS, 0);
     }
 
     public Act act() {
@@ -173,19 +196,59 @@ public class KingCrawler extends GlitchingFoe {
     }
 
     private void setAct(Act act) {
+        coiled &= act == Act.BITE;
+        FoeSkill skill = coiled ? BlackSpaceSheets.CRAWLER_COIL : skillOf(act);
+        entityData.set(WARNS, skill == null ? 0 : rules().warning(skill, blowAt(act)));
         entityData.set(ACT, act.ordinal());
         actTicks = 0;
+        pace.begins();
         struck = false;
         from = position();
         heartFrom = getHealth();
         if (act == Act.CRAWL) {
-            waits = Math.round((46 + random.nextInt(24)) * (1 - 0.45F * angry()));
+            waits = rules().wait(Math.round((46 + random.nextInt(24)) * (1 - 0.45F * angry())));
         }
     }
 
-    /** Client: ticks since what it does last changed. */
+    /** What of its (foe/book/BlackSpaceSheets) that is; null: none. */
+    @Nullable
+    private static FoeSkill skillOf(Act act) {
+        return switch (act) {
+            case BITE -> BlackSpaceSheets.CRAWLER_BITE;
+            case CHARGE -> BlackSpaceSheets.CRAWLER_CHARGE;
+            case BURROW -> BlackSpaceSheets.CRAWLER_BURROW;
+            case COIL -> BlackSpaceSheets.CRAWLER_COIL;
+            case EAT -> BlackSpaceSheets.CRAWLER_EAT;
+            case FEAST -> BlackSpaceSheets.CRAWLER_FEAST;
+            case SHAKE -> BlackSpaceSheets.CRAWLER_BROOD;
+            default -> null;
+        };
+    }
+
+    /** So far into it as it comes (ticks) its blow is (0: none that is seen coming). */
+    private static int blowAt(Act act) {
+        return switch (act) {
+            case BITE -> BITE_LANDS;
+            case CHARGE -> CHARGES;
+            case BURROW -> ERUPTED;
+            case COIL -> COILS;
+            default -> 0;
+        };
+    }
+
+    /** How long its charge is marked now: the less HEART it has, the less. */
+    private int charges() {
+        return Math.round(CHARGES * (1 - 0.25F * angry()));
+    }
+
+    /** Client: how far into what it does it is (ticks): its blow when it lands, for however long it is seen coming. */
     public float actAge(float partialTick) {
-        return tickCount - actSince + partialTick;
+        return Pace.age(tickCount - actSince + partialTick, blowAt(act()), entityData.get(WARNS));
+    }
+
+    /** Client: whether it gets to that tick of what it does in this one of the game's. */
+    public boolean reaches(int tick) {
+        return actAge(0) >= tick && (tickCount == actSince || actAge(-1) < tick);
     }
 
     @Override
@@ -239,6 +302,11 @@ public class KingCrawler extends GlitchingFoe {
         return 1 - getHealth() / getMaxHealth();
     }
 
+    /** How fast it goes, against how fast it does as it comes. */
+    private double quick() {
+        return rules().times(FoeStat.SPEED);
+    }
+
     private double floor() {
         return home.y;
     }
@@ -286,6 +354,7 @@ public class KingCrawler extends GlitchingFoe {
     /** Under there, its body straight down behind it. */
     void comes(Vec3 key, ServerPlayer near) {
         home = key;
+        feastIn = rules().wait(BlackSpaceSheets.CRAWLER_FEAST, FEAST_FIRST);
         Vec3 off = near.position().subtract(key).multiply(1, 0, 1);
         toOmori = off.lengthSqr() < 0.01 ? new Vec3(-1, 0, 0) : off.normalize();
         way = toOmori;
@@ -307,7 +376,7 @@ public class KingCrawler extends GlitchingFoe {
             Vec3 at = along((i + 1) * APART + 0.35);
             piece.moveTo(at.x, at.y, at.z, 0, 0);
             piece.finalizeSpawn(level, level.getCurrentDifficultyAt(blockPosition()), MobSpawnType.EVENT, null);
-            piece.setOmoriLevel(CrawlerKind.LEVEL);
+            piece.setOmoriLevel(omoriLevel());
             level.addFreshEntity(piece);
             pieces.add(piece);
         }
@@ -394,29 +463,40 @@ public class KingCrawler extends GlitchingFoe {
             follows();
             return;
         }
-        actTicks++;
-        ServerPlayer target = CrawlerFight.nearest(level, position());
+        ServerPlayer target = CrawlerFight.nearest(level, position(), this::after);
         if (act() == Act.COME) {
+            actTicks++;
             comes(level);
-        } else if (target != null) {
+        } else if (target == null) {
+            actTicks++;
+        } else {
             leaks();
             feastIn--;
             part = Math.max(part, partNow());
-            switch (act()) {
-                case CRAWL -> crawls(target);
-                case BITE -> bites(target);
-                case CHARGE -> charges(target);
-                case STUNNED -> stunned();
-                case BURROW -> burrows(level, target);
-                case COIL -> coils(target);
-                case EAT, FEAST -> eats(level);
-                case SHAKE -> shakes(level);
-                default -> {
-                }
+            Act was = act();
+            int comes = was == Act.CHARGE ? charges() : blowAt(was), set = was == Act.CHARGE ? rules().warning(BlackSpaceSheets.CRAWLER_CHARGE, comes) : entityData.get(WARNS);
+            for (int n = pace.steps(actTicks, comes, set); n > 0 && act() == was; n--) {
+                actTicks++;
+                does(level, target);
             }
             touches(level);
         }
         follows();
+    }
+
+    private void does(ServerLevel level, ServerPlayer target) {
+        switch (act()) {
+            case CRAWL -> crawls(target);
+            case BITE -> bites(target);
+            case CHARGE -> charges(target);
+            case STUNNED -> stunned();
+            case BURROW -> burrows(level, target);
+            case COIL -> coils(target);
+            case EAT, FEAST -> eats(level);
+            case SHAKE -> shakes(level);
+            default -> {
+            }
+        }
     }
 
     private void leaks() {
@@ -524,7 +604,7 @@ public class KingCrawler extends GlitchingFoe {
         if (t >= COME) {
             way = toOmori;
             setAct(Act.CRAWL);
-            waits = 30;
+            waits = rules().wait(30);
         }
     }
 
@@ -553,21 +633,43 @@ public class KingCrawler extends GlitchingFoe {
 
     /** What is next. */
     private Act next(ServerPlayer target, double far) {
-        if (feastIn <= 0 && getHealth() / getMaxHealth() < FEAST_FROM && CrawlerFight.bodiesLeft() >= FEAST_LEAST && random.nextFloat() < 0.6F) {
+        FoeRules rules = rules();
+        if (feastIn <= 0 && rules.may(BlackSpaceSheets.CRAWLER_FEAST) && rules.many(BlackSpaceSheets.CRAWLER_FEAST) > 0 && getHealth() / getMaxHealth() < FEAST_FROM
+                && CrawlerFight.bodiesLeft() >= FEAST_LEAST && random.nextFloat() < 0.6F) {
             return Act.FEAST;
         }
-        if (getHealth() / getMaxHealth() < 0.8F && meals < 2 && random.nextFloat() < 0.4F && CrawlerFight.nearestBody(position(), 26) >= 0) {
+        if (getHealth() / getMaxHealth() < 0.8F && meals < 2 && turns.may(rules, BlackSpaceSheets.CRAWLER_EAT, tickCount)
+                && (turns.due(rules, BlackSpaceSheets.CRAWLER_EAT, tickCount) || random.nextFloat() < 0.4F) && CrawlerFight.nearestBody(position(), 26) >= 0) {
             return Act.EAT;
         }
         float r = random.nextFloat();
         Act next = far > 9 ? r < 0.55F ? Act.CHARGE : r < 0.9F ? Act.BURROW : Act.COIL : r < 0.36F ? Act.COIL : r < 0.7F ? Act.BURROW : Act.CHARGE;
-        return next == before ? next == Act.CHARGE ? Act.BURROW : Act.CHARGE : next;
+        return asSet(next == before ? next == Act.CHARGE ? Act.BURROW : Act.CHARGE : next);
+    }
+
+    private static final List<Act> THREE = List.of(Act.CHARGE, Act.BURROW, Act.COIL);
+
+    /** That one of the three, if it does it and it is its turn; else another of them; none: on along the ground, biting. */
+    private Act asSet(Act next) {
+        FoeRules rules = rules();
+        for (Act one : THREE) {
+            if (one != before && turns.due(rules, skillOf(one), tickCount)) {
+                return one;
+            }
+        }
+        if (turns.may(rules, skillOf(next), tickCount)) {
+            return next;
+        }
+        List<Act> others = THREE.stream().filter(one -> turns.may(rules, skillOf(one), tickCount)).toList();
+        return others.stream().filter(one -> one != before).findFirst().orElse(others.isEmpty() ? Act.CRAWL : others.getFirst());
     }
 
     private void crawls(ServerPlayer target) {
         mouth(0.12F + 0.12F * Mth.sin(tickCount * 0.3F));
         double far = target.position().subtract(position()).horizontalDistance();
-        if (partNow() < part) {
+        if (partNow() < part && !rules().may(BlackSpaceSheets.CRAWLER_BROOD)) {
+            part = partNow();
+        } else if (partNow() < part) {
             setAct(Act.SHAKE);
             return;
         }
@@ -586,10 +688,10 @@ public class KingCrawler extends GlitchingFoe {
         // Winding, as a snake goes.
         double side = Math.sin(tickCount * 0.16) * Math.min(3, far * 0.35);
         Vec3 to = target.position().subtract(position()).multiply(1, 0, 1).normalize();
-        towards(target.position().add(new Vec3(-to.z, 0, to.x).scale(side)), SPEED * (1 + 0.5 * angry()), 9);
-        if (far < 4.4 && way.dot(to) > 0.6 && actTicks > 12 && bites < 2) {
+        towards(target.position().add(new Vec3(-to.z, 0, to.x).scale(side)), SPEED * (1 + 0.5 * angry()) * quick(), 9);
+        if (far < 4.4 && way.dot(to) > 0.6 && actTicks >= rules().waitBasic(BITE_AGAIN) && bites < 2) {
             starts(Act.BITE, target);
-        } else if (actTicks >= waits || bites >= 2 && actTicks > 12) {
+        } else if (actTicks >= waits || bites >= 2 && actTicks >= rules().wait(BITE_AGAIN)) {
             starts(next(target, far), target);
         }
     }
@@ -599,6 +701,9 @@ public class KingCrawler extends GlitchingFoe {
         if (act != Act.BITE) {
             meals = act == Act.EAT ? meals + 1 : 0;
             before = act;
+        }
+        if (skillOf(act) != null) {
+            turns.done(skillOf(act), tickCount);
         }
         setAct(act);
         Vec3 to = target.position().subtract(position()).multiply(1, 0, 1);
@@ -625,12 +730,12 @@ public class KingCrawler extends GlitchingFoe {
                 playSe("blackspace.se.se_bs_strange_movement", 1.6F, 0.4F);
             }
             case EAT, FEAST -> {
-                feast = act == Act.FEAST ? FEAST_LEAST + random.nextInt(FEAST_MOST - FEAST_LEAST + 1) : 1;
+                feast = act == Act.FEAST ? rules().many(BlackSpaceSheets.CRAWLER_FEAST, FEAST_LEAST + random.nextInt(FEAST_MOST - FEAST_LEAST + 1)) : 1;
                 eating = CrawlerFight.nearestBody(position(), act == Act.FEAST ? 200 : 60);
                 if (eating < 0) {
                     setAct(Act.CRAWL);
                 } else if (act == Act.FEAST) {
-                    feastIn = FEAST_AGAIN;
+                    feastIn = rules().wait(BlackSpaceSheets.CRAWLER_FEAST, FEAST_AGAIN);
                     playSe("abyss.ba_roar", 2, 0.8F);
                 }
             }
@@ -647,7 +752,7 @@ public class KingCrawler extends GlitchingFoe {
     private boolean hits(Vec3 at, double reach, float share, Vec3 along, double up) {
         boolean any = false;
         for (ServerPlayer player : CrawlerFight.fighters((ServerLevel) level())) {
-            if (player.position().subtract(at).horizontalDistance() < reach && Math.abs(player.getY() - at.y) < 2.6
+            if (strikes(player) && player.position().subtract(at).horizontalDistance() < reach && Math.abs(player.getY() - at.y) < 2.6
                     && player.hurt(damageSources().mobAttack(this), damageTo(player, share))) {
                 player.setDeltaMovement(along.x, up, along.z);
                 player.hurtMarked = true;
@@ -671,7 +776,7 @@ public class KingCrawler extends GlitchingFoe {
             setPos(at.x, floor() + 1.2 * (1 - k), at.z);
             looks(way);
             if (!struck && k > 0.4) {
-                struck = hits(position().add(way.scale(1.1)), 2, BITE_SHARE, way.scale(0.7), 0.32);
+                struck = hits(position().add(way.scale(1.1)), 2, rules().share(coiled ? BlackSpaceSheets.CRAWLER_COIL : BlackSpaceSheets.CRAWLER_BITE), way.scale(0.7), 0.32);
             }
             if (actTicks == BITTEN) {
                 mouth(0);
@@ -689,7 +794,7 @@ public class KingCrawler extends GlitchingFoe {
     }
 
     private void charges(ServerPlayer target) {
-        int sets = Math.round(CHARGES * (1 - 0.25F * angry()));
+        int sets = charges();
         if (actTicks < sets) {
             // Drawn back, its lane marked; after OMORI till the last of it.
             if (actTicks < sets - 9) {
@@ -709,16 +814,20 @@ public class KingCrawler extends GlitchingFoe {
             playSe("abyss.ba_roar", 1.6F, 1);
         }
         mouth(1);
+        double speed = CHARGE_SPEED * quick();
         Vec3 to = markTo(), left = to.subtract(position()).multiply(1, 0, 1);
-        boolean ends = left.length() <= CHARGE_SPEED;
-        Vec3 at = ends ? to : position().add(left.normalize().scale(CHARGE_SPEED));
+        boolean ends = left.length() <= speed;
+        Vec3 at = ends ? to : position().add(left.normalize().scale(speed));
         goes(new Vec3(at.x, floor(), at.z));
         looks(way);
         earth(position(), 6, 0.9);
-        hits(position().add(way.scale(0.8)), 2, CHARGE_SHARE, way.scale(1.1).add(way.z * 0.3, 0, -way.x * 0.3), 0.45);
-        if (ends || actTicks > CHARGED + sets) {
+        // (All along where it has gone in this tick: a step of its, as it comes, or more.)
+        for (double back = 0; back == 0 || back < speed - 0.5; back += 1.5) {
+            hits(position().add(way.scale(0.8 - back)), 2, rules().share(BlackSpaceSheets.CRAWLER_CHARGE), way.scale(1.1).add(way.z * 0.3, 0, -way.x * 0.3), 0.45);
+        }
+        if (ends || actTicks > CHARGED / Mth.clamp(quick(), 0.25, 1) + sets) {
             // (Its lane cut short: the end of the ground there, and its head against it.)
-            boolean wall = to.subtract(from).horizontalDistance() < CHARGE_FAR - 0.5;
+            boolean wall = ends && to.subtract(from).horizontalDistance() < CHARGE_FAR - 0.5;
             if (wall) {
                 playSe("blackspace.se.se_impact_double", 2.2F, 0.6F);
                 earth(position(), 50, 1.4);
@@ -736,7 +845,7 @@ public class KingCrawler extends GlitchingFoe {
             double a = actTicks * 0.35;
             level.sendParticles(ParticleTypes.CRIT, getX() + Math.cos(a) * 1.2, getY() + 3.3, getZ() + Math.sin(a) * 1.2, 4, 0.1, 0.1, 0.1, 0.02);
         }
-        if (actTicks >= STUN) {
+        if (actTicks >= rules().lasts(BlackSpaceSheets.CRAWLER_CHARGE, STUN)) {
             way = way.scale(-1);
             over();
         }
@@ -761,7 +870,7 @@ public class KingCrawler extends GlitchingFoe {
         if (t < ERUPTS) {
             // Under the ground, after OMORI: the earth over it; the mark, set, where it will come up.
             Vec3 to = CrawlerFight.within(t < SETS ? target.position() : mark(), 2), off = to.subtract(position()).multiply(1, 0, 1);
-            double step = Math.min(off.length(), t < SETS ? 0.42 + 0.2 * angry() : 0.6);
+            double step = Math.min(off.length(), t < SETS ? (0.42 + 0.2 * angry()) * quick() : 0.6);
             Vec3 at = off.length() < 0.05 ? position() : position().add(off.normalize().scale(step));
             // (Its body all under before its head goes on up: deeper till then.)
             goes(new Vec3(at.x, Math.max(floor() - 9, position().y - 0.4), at.z));
@@ -789,7 +898,7 @@ public class KingCrawler extends GlitchingFoe {
                 playSe("blackspace.se.se_impact_double", 2.2F, 0.7F);
                 playSe("blackspace.se.se_bs_creature", 1.8F, 0.9F);
                 earth(on, 90, 1.7);
-                hits(on, ERUPT_HALF + 0.3, ERUPT_SHARE, new Vec3(random.nextGaussian() * 0.25, 0, random.nextGaussian() * 0.25), 0.95);
+                hits(on, ERUPT_HALF + 0.3, rules().share(BlackSpaceSheets.CRAWLER_BURROW), new Vec3(random.nextGaussian() * 0.25, 0, random.nextGaussian() * 0.25), 0.95);
                 Vec3 to = target.position().subtract(on).multiply(1, 0, 1);
                 way = to.lengthSqr() < 0.2 ? way : to.normalize();
                 from = on;
@@ -815,7 +924,7 @@ public class KingCrawler extends GlitchingFoe {
     }
 
     private void coils(ServerPlayer target) {
-        double k = actTicks / (double) COILS, r = Mth.lerp(Math.min(1, k), COIL_FROM, COIL_TO), speed = 0.62 + 0.2 * angry();
+        double k = actTicks / (double) COILS, r = Mth.lerp(Math.min(1, k), COIL_FROM, COIL_TO), speed = (0.62 + 0.2 * angry()) * quick();
         turned += speed / r;
         Vec3 ring = middle.add(Math.cos(turned) * r, 0, Math.sin(turned) * r);
         // (To its ring first, if it is far from it.)
@@ -834,6 +943,7 @@ public class KingCrawler extends GlitchingFoe {
             Vec3 to = middle.subtract(position()).multiply(1, 0, 1);
             Vec3 there = target.position().distanceTo(middle) < COIL_TO + 1 ? target.position().subtract(position()).multiply(1, 0, 1) : to;
             way = there.lengthSqr() < 0.1 ? way : there.normalize();
+            coiled = true;
             setAct(Act.BITE);
             playSe("blackspace.se.se_bs_scare2", 1.2F, 0.6F);
         }
@@ -852,7 +962,7 @@ public class KingCrawler extends GlitchingFoe {
         }
         Vec3 at = bodies.get(eating);
         if (!struck) {
-            towards(at, SPEED * (feasts ? FEAST_SPEED : 1.35) * (1 + 0.4 * angry()), feasts ? 24 : 15);
+            towards(at, SPEED * (feasts ? FEAST_SPEED : 1.35) * (1 + 0.4 * angry()) * quick(), feasts ? 24 : 15);
             double far = at.subtract(position()).horizontalDistance();
             mouth(far < 5 ? 1 : 0.4F);
             if (far < 1.7) {
@@ -860,7 +970,7 @@ public class KingCrawler extends GlitchingFoe {
                 actTicks = 100;
                 CrawlerFight.eats(level, eating);
                 // (As HEART is shown.)
-                heal(EATEN / heartScale());
+                heal(eaten(feasts ? BlackSpaceSheets.CRAWLER_FEAST : BlackSpaceSheets.CRAWLER_EAT) / heartScale());
                 feast--;
                 heartFrom = getHealth();
                 playSe("something.se.se_bs_popping", 1.8F, 0.5F);
@@ -887,6 +997,12 @@ public class KingCrawler extends GlitchingFoe {
         }
     }
 
+    /** The HEART a body gives it back: the same part of its own whatever its level and its HEART are set to. */
+    private float eaten(FoeSkill eats) {
+        float level = omoriLevel() == CrawlerKind.LEVEL ? 1 : omoriHit(OmoriStats.defaultsForLevel(omoriLevel())) / omoriHit(OmoriStats.defaultsForLevel(CrawlerKind.LEVEL));
+        return EATEN * level * rules().times(FoeStat.HEART) * rules().power(eats);
+    }
+
     /** Shaking all over: some of those it is made of come off, and get up. */
     private void shakes(ServerLevel level) {
         if (actTicks == 1) {
@@ -901,8 +1017,9 @@ public class KingCrawler extends GlitchingFoe {
             gore(pieces.get(random.nextInt(pieces.size())), 10, 0.9);
         }
         if (actTicks == 14) {
-            int moles = 1 + random.nextInt(5), faceless = 1 + random.nextInt(2);
-            for (int i = 0; i < moles + faceless && brood.size() < BROOD; i++) {
+            FoeSkill shakes = BlackSpaceSheets.CRAWLER_BROOD;
+            int moles = rules().many(shakes, 1 + random.nextInt(MOLES)), faceless = rules().many(shakes, 1 + random.nextInt(FACELESS));
+            for (int i = 0; i < moles + faceless && brood.size() < rules().many(shakes, BROOD); i++) {
                 sheds(level, i < faceless);
             }
             glitchBurst(40);
@@ -933,10 +1050,10 @@ public class KingCrawler extends GlitchingFoe {
         }
         one.moveTo(at.x, at.y + 1.1, at.z, random.nextFloat() * 360, 0);
         if (one instanceof GlitchSproutMole mole) {
-            mole.setOmoriLevel(CrawlerKind.THEIRS);
+            mole.setOmoriLevel(mole.rules().level(FoePlace.CALLED, mole.getRandom()));
             mole.setRewardTimes(1);
         } else if (one instanceof FacelessMob mob) {
-            mob.setOmoriLevel(CrawlerKind.THEIRS);
+            mob.setOmoriLevel(mob.rules().level(FoePlace.CALLED, mob.getRandom()));
         }
         one.finalizeSpawn(level, level.getCurrentDifficultyAt(blockOf(at)), MobSpawnType.MOB_SUMMONED, null);
         one.setHealth(one.getMaxHealth());
@@ -957,6 +1074,9 @@ public class KingCrawler extends GlitchingFoe {
     private void touches(ServerLevel level) {
         touched.values().removeIf(until -> until < tickCount);
         for (ServerPlayer player : CrawlerFight.fighters(level)) {
+            if (!strikes(player)) {
+                continue;
+            }
             Entity against = null;
             for (int i = -1; i < pieces.size() && against == null; i++) {
                 Entity piece = i < 0 ? this : pieces.get(i);
@@ -970,9 +1090,9 @@ public class KingCrawler extends GlitchingFoe {
             }
             Vec3 off = player.position().subtract(against.position()).multiply(1, 0, 1);
             Vec3 out = off.lengthSqr() < 1e-3 ? new Vec3(-way.z, 0, way.x) : off.normalize();
-            if (act() != Act.STUNNED && act() != Act.SHAKE && !touched.containsKey(player.getUUID())) {
-                touched.put(player.getUUID(), tickCount + 20);
-                player.hurt(damageSources().mobAttack(this), damageTo(player, TOUCH_SHARE));
+            if (act() != Act.STUNNED && act() != Act.SHAKE && rules().may(BlackSpaceSheets.CRAWLER_TOUCH) && !touched.containsKey(player.getUUID())) {
+                touched.put(player.getUUID(), tickCount + rules().wait(BlackSpaceSheets.CRAWLER_TOUCH, TOUCHES));
+                player.hurt(damageSources().mobAttack(this), damageTo(player, rules().share(BlackSpaceSheets.CRAWLER_TOUCH)));
             }
             if (tickCount % 3 == 0) {
                 player.setDeltaMovement(out.x * 0.42, 0.12, out.z * 0.42);

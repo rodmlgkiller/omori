@@ -1,5 +1,6 @@
 package com.omori.omorimod.foe.book;
 
+import com.omori.omorimod.crawler.CrawlerKind;
 import com.omori.omorimod.foe.FoeMeleeGoal;
 import com.omori.omorimod.glitch.GlitchKind;
 import com.omori.omorimod.glitch.GlitchSproutMole;
@@ -29,7 +30,9 @@ public final class GlitchSheets {
     // (How often each gets to whoever stands there: as FoesTests measured it, "TOLD;" in its log.)
     static final List<FoeSheet> ALL = List.of(
             of(GlitchKind.SPROUT_MOLE, BURST, SKIP).at(FoePlace.FIRST_ONES, 1, 1).at(FoePlace.VAST_FOREST)
-                    .at(FoePlace.PYREFLY_FOREST, GlitchKind.BUG_BUNNY.fewestLevel, GlitchKind.BUG_BUNNY.mostLevel),
+                    .at(FoePlace.PYREFLY_FOREST, GlitchKind.BUG_BUNNY.fewestLevel, GlitchKind.BUG_BUNNY.mostLevel)
+                    // (Shaken off KING CRAWLER.)
+                    .at(FoePlace.CALLED, CrawlerKind.THEIRS, CrawlerKind.THEIRS),
             of(GlitchKind.FOREST_BUNNY, BITE.reaches(0.45F), SKIP).at(FoePlace.VAST_FOREST).at(FoePlace.OLD_SHOE),
             of(GlitchKind.DUST_BUNNY, BITE.reaches(0.6F), SKIP).at(FoePlace.OLD_SHOE),
             of(GlitchKind.GINGERDEAD_MAN, HUNGRY_HIT, SKIP).at(FoePlace.LADDER_RIFTS),

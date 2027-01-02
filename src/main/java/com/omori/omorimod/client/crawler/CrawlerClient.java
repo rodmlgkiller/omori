@@ -64,8 +64,9 @@ public final class CrawlerClient {
         }
     }
 
+    /** (Which, how long ago, how long it is gone: kept as if it were gone for as long as it comes.) */
     public static void eaten(Vec3 what) {
-        EATEN.put((int) what.x, now - (int) what.y);
+        EATEN.put((int) what.x, now - (int) what.y + (int) what.z - CrawlerFight.BODY_BACK);
     }
 
     public static boolean fightNear() {
@@ -164,7 +165,7 @@ public final class CrawlerClient {
                 }
             }
             case BURROW -> {
-                if (age == KingCrawler.ERUPTS + 3) {
+                if (one.reaches(KingCrawler.ERUPTED)) {
                     CameraShake.shake(450, 45, near, true);
                 }
             }

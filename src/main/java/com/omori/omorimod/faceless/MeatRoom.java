@@ -8,8 +8,13 @@ import com.omori.omorimod.blackspace.BlackSpaceSequence;
 import com.omori.omorimod.blackspace.DroppedKeys;
 import com.omori.omorimod.foe.FightRewards;
 import com.omori.omorimod.foe.GlitchingFoe;
+import com.omori.omorimod.foe.book.BlackSpaceSheets;
+import com.omori.omorimod.foe.book.FoePlace;
+import com.omori.omorimod.foe.book.FoeRules;
+import com.omori.omorimod.foe.book.Others;
 import com.omori.omorimod.headspace.Headspace;
 import com.omori.omorimod.headspace.HsWorld;
+import com.omori.omorimod.juice.JuiceUtil;
 import com.omori.omorimod.network.BlackSpaceEffectPayload;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
@@ -55,6 +60,7 @@ import java.util.UUID;
  *     (Grip).</li>
  *     <li>Nobody left in it (beaten, gone off): over, and from the start the next time.</li>
  * </ul>
+ * All of it as the settings say (omori-foes.toml: foe/book/BlackSpaceSheets), but the film.
  */
 @EventBusSubscriber(modid = OmoriMod.MOD_ID)
 public final class MeatRoom {
@@ -65,8 +71,10 @@ public final class MeatRoom {
     /** When each of the first comes, how long it trembles (ticks): the first one is watched from near. */
     private static final int[][] FIRST = {{8, 60}, {46, 48}, {54, 40}, {60, 52}, {66, 44}, {74, 40}};
     /** How often another one comes, at first and at the end (ticks; and up to OFTEN_MORE), and how many there are at once at most. */
-    private static final int OFTEN_FIRST = 25, OFTEN_LAST = 14, OFTEN_MORE = 5;
+    public static final int OFTEN_FIRST = 25, OFTEN_LAST = 14, OFTEN_MORE = 5;
     public static final int MOST = 20;
+    /** How long one trembles at its hole's edge before it jumps out (ticks; and up to TREMBLES_MORE). */
+    public static final int TREMBLES = 38, TREMBLES_MORE = 30;
     /** How far from OMORI they come (tiles); from one another and from what stands there. */
     private static final double NEAREST = 2.5, FURTHEST = 8, APART = 1.4;
 
@@ -90,8 +98,9 @@ public final class MeatRoom {
     public static final int LEARNS = 5 * 20, LEARNS_LEAST = 20;
     private static final float LEARNS_SOONER = 0.85F;
     private static int learnEvery = LEARNS, learnIn = LEARNS;
-    /** How often a hole OMORI steps on has one in it that takes its leg. */
+    /** How often a hole OMORI steps on has one in it that takes its leg; so long between one and the next of whoever goes about there (ticks, about). */
     public static final double GRABS = 0.01;
+    public static final int GRABS_EVERY = 2000;
     /** The tile each OMORI there was on last (y * width + x). */
     private static final Map<UUID, Integer> steps = new HashMap<>();
     /** The floor's holes (tiles; tools/headspace/FacelessArt), those nothing stands at. */
@@ -114,6 +123,23 @@ public final class MeatRoom {
 
     private static BlackSpaceSequence sequence() {
         return BlackSpaceSequence.onMap(MAP);
+    }
+
+    /** What is set of them. */
+    private static FoeRules rules() {
+        return FoeRules.of(FacelessKind.ONE);
+    }
+
+    /** How long it has to be survived (ticks), as set: 0, the first of them beaten has the key. */
+    private static int lasts() {
+        return rules().may(BlackSpaceSheets.FACELESS_SURVIVAL) ? rules().lasts(BlackSpaceSheets.FACELESS_SURVIVAL, LASTS) : 0;
+    }
+
+    /** How many of them there are at most. */
+    private static int most(List<ServerPlayer> there) {
+        int most = rules().may(BlackSpaceSheets.FACELESS_HORDE) ? rules().many(BlackSpaceSheets.FACELESS_HORDE, MOST) : 0;
+        // (Nobody left to take the key from, and none to come: one does.)
+        return most == 0 && survived() && there.stream().anyMatch(MeatRoom::keyless) ? 1 : most;
     }
 
     public static List<int[]> holes() {
@@ -162,7 +188,7 @@ public final class MeatRoom {
     /** Whom one of them goes after: the nearest of those in it. */
     @Nullable
     static ServerPlayer nearest(FacelessMob one) {
-        return ((ServerLevel) one.level()).players().stream().filter(MeatRoom::there).min(Comparator.comparingDouble(one::distanceToSqr)).orElse(null);
+        return ((ServerLevel) one.level()).players().stream().filter(p -> there(p) && one.after(p)).min(Comparator.comparingDouble(one::distanceToSqr)).orElse(null);
     }
 
     /** Whether they are only being watched yet: nobody is hit. */
@@ -180,7 +206,7 @@ public final class MeatRoom {
 
     /** Whether it has been survived: the next one beaten has the key. */
     public static boolean survived() {
-        return stage == Stage.SURVIVAL && ticks >= LASTS;
+        return stage == Stage.SURVIVAL && (again || ticks >= lasts());
     }
 
     /** For tests: those there now. */
@@ -237,7 +263,7 @@ public final class MeatRoom {
                 if (++ticks >= OPENS) {
                     stage = Stage.SURVIVAL;
                     ticks = 0;
-                    nextIn = OFTEN_FIRST;
+                    nextIn = rules().wait(BlackSpaceSheets.FACELESS_HORDE, OFTEN_FIRST);
                 }
             }
             case SURVIVAL -> {
@@ -255,13 +281,13 @@ public final class MeatRoom {
                     // (Its time is up: heard, nothing said.)
                     there.forEach(p -> p.playNotifySound(GlitchingFoe.sound("mari.distort"), SoundSource.HOSTILE, 0.7F, 0.8F));
                 }
-                float along = Math.min(1, ticks / (float) LASTS);
+                float along = survived() ? 1 : Math.min(1, ticks / (float) lasts());
                 if (--nextIn <= 0 && !noneForTests) {
-                    nextIn = Math.round(Mth.lerp(along, OFTEN_FIRST, OFTEN_LAST)) + level.random.nextInt(OFTEN_MORE);
-                    if (many() < MOST) {
+                    nextIn = rules().wait(BlackSpaceSheets.FACELESS_HORDE, Math.round(Mth.lerp(along, OFTEN_FIRST, OFTEN_LAST)) + level.random.nextInt(OFTEN_MORE));
+                    if (many() < most(there)) {
                         int[] hole = hole(level, there.get(level.random.nextInt(there.size())));
                         if (hole != null) {
-                            come(level, hole, 38 + level.random.nextInt(30));
+                            come(level, hole, TREMBLES + level.random.nextInt(TREMBLES_MORE));
                         }
                     }
                 }
@@ -271,19 +297,24 @@ public final class MeatRoom {
 
     /** None beaten for a while: the one that has been on its feet the longest learns to run. */
     private static void learn() {
-        List<FacelessMob> walking = plainForTests ? List.of() : ones.stream().filter(o -> o.walks() && !o.runs()).toList();
+        List<FacelessMob> walking = plainForTests || !rules().may(BlackSpaceSheets.FACELESS_RUN) ? List.of() : ones.stream().filter(o -> o.walks() && !o.runs()).toList();
         if (walking.isEmpty() || --learnIn > 0) {
             return;
         }
         walking.stream().max(Comparator.comparingInt(o -> o.tickCount)).orElseThrow().learn();
-        learnEvery = Math.max(LEARNS_LEAST, Math.round(learnEvery * LEARNS_SOONER));
-        learnIn = learnEvery;
+        learnsIn(Math.max(LEARNS_LEAST, Math.round(learnEvery * LEARNS_SOONER)));
+    }
+
+    /** The next one learns so long from now (ticks, as it comes). */
+    private static void learnsIn(int ticks) {
+        learnEvery = ticks;
+        learnIn = rules().wait(BlackSpaceSheets.FACELESS_RUN, ticks);
     }
 
     /** One of them is beaten: one that walked, and the others are to learn from the start. */
     static void died(FacelessMob one) {
         if (!one.runs()) {
-            learnEvery = learnIn = LEARNS;
+            learnsIn(LEARNS);
         }
     }
 
@@ -296,7 +327,10 @@ public final class MeatRoom {
         Vec3 least = at(new int[]{0, 0});
         int x = (int) Math.round((player.getX() - least.x) / 2), y = (int) Math.round((player.getZ() - least.z) / 2), tile = y * map.width + x;
         Integer was = steps.put(player.getUUID(), tile);
-        if (was == null || was == tile || plainForTests || level.random.nextDouble() >= (grabsForTests < 0 ? GRABS : grabsForTests)) {
+        FoeRules rules = rules();
+        // (Of those who are no OMORI, whoever they are after by themselves.)
+        if (was == null || was == tile || plainForTests || !rules.may(BlackSpaceSheets.FACELESS_GRAB) || !JuiceUtil.isOmori(player) && rules.others() != Others.ATTACKS
+                || level.random.nextDouble() >= (grabsForTests < 0 ? GRABS : grabsForTests) * (100.0 / rules.wait(BlackSpaceSheets.FACELESS_GRAB, 100))) {
             return;
         }
         int[] hole = holes().stream().filter(h -> h[0] == x && h[1] == y).findFirst().orElse(null);
@@ -337,7 +371,8 @@ public final class MeatRoom {
                 where[i] = new double[]{its.get(i).getX(), its.get(i).getZ()};
                 chasing[i] = its.get(i).post() == null;
             }
-            double[][] posts = blindForTests ? new double[its.size()][] : Cordon.posts(paths.get(player.getUUID()).runner(room), where, chasing, pace, room);
+            double[][] posts = blindForTests || !rules().may(BlackSpaceSheets.FACELESS_CORDON) ? new double[its.size()][]
+                    : Cordon.posts(paths.get(player.getUUID()).runner(room), where, chasing, pace, room);
             for (int i = 0; i < posts.length; i++) {
                 its.get(i).setPost(posts[i] == null ? null : new Vec3(posts[i][0], player.getY(), posts[i][1]));
             }
@@ -414,7 +449,7 @@ public final class MeatRoom {
         one.yBodyRot = one.yBodyRotO = yaw;
         one.setYHeadRot(yaw);
         one.finalizeSpawn(level, level.getCurrentDifficultyAt(BlockPos.containing(at)), MobSpawnType.EVENT, null);
-        one.setOmoriLevel(FacelessKind.LEVEL);
+        one.setOmoriLevel(one.rules().level(FoePlace.MEAT_ROOM, one.getRandom()));
         one.setHealth(one.getMaxHealth());
         one.of(FacelessMob.Who.values()[lately], trembles);
         level.addFreshEntity(one);
@@ -439,7 +474,7 @@ public final class MeatRoom {
             if (fought.contains(player.getUUID()) && Headspace.mapAt(player.getX(), player.getY(), player.getZ()) == MAP
                     && keyless(player)) {
                 DroppedKeys.drop(player, MAP, at);
-                FightRewards.give(player, FacelessKind.EXP, FacelessKind.CLAMS);
+                FightRewards.give(player, rules().exp(FacelessKind.EXP), rules().clams(FacelessKind.CLAMS));
                 left = true;
             }
         }
@@ -472,7 +507,7 @@ public final class MeatRoom {
         ones.forEach(Entity::discard);
         ones.clear();
         steps.clear();
-        learnEvery = learnIn = LEARNS;
+        learnsIn(LEARNS);
         first.clear();
         fought.clear();
         paths.clear();

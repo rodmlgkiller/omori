@@ -192,7 +192,7 @@ public final class BlackSpaceClient {
             case KEY_DROPPED -> DROPPED_KEYS.put(com.omori.omorimod.blackspace.DroppedKeys.mapOf(at), at);
             case FACELESS -> com.omori.omorimod.client.faceless.FacelessScene.start(at);
             case MELON -> com.omori.omorimod.client.melon.MelonClient.told(at);
-            case MELON_SPLAT -> com.omori.omorimod.client.melon.MelonClient.splat();
+            case MELON_SPLAT -> com.omori.omorimod.client.melon.MelonClient.splat((int) at.x);
             case CRAWLER -> com.omori.omorimod.client.crawler.CrawlerClient.told(at);
             case BODY_EATEN -> com.omori.omorimod.client.crawler.CrawlerClient.eaten(at);
             case MIRROR_COMES -> com.omori.omorimod.client.twoside.BrokenMirrors.comes((int) at.x, (int) at.y);

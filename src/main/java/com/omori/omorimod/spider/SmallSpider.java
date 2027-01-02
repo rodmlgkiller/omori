@@ -2,6 +2,9 @@ package com.omori.omorimod.spider;
 
 import com.omori.omorimod.foe.FoeKind;
 import com.omori.omorimod.foe.GlitchingFoe;
+import com.omori.omorimod.foe.book.BlackSpaceSheets;
+import com.omori.omorimod.foe.book.FoeStat;
+import com.omori.omorimod.foe.book.Pace;
 import com.omori.omorimod.juice.JuiceUtil;
 import com.omori.omorimod.network.SpiderOnPayload;
 import net.minecraft.core.particles.DustParticleOptions;
@@ -38,6 +41,9 @@ public class SmallSpider extends GlitchingFoe {
         DIG, RUN, LEAP, ON, FALLEN
     }
 
+    /** How long it digs its way out, as set (ticks; as it comes, DIGS); 0 once out. */
+    private static final EntityDataAccessor<Integer> WARNS = SynchedEntityData.defineId(SmallSpider.class, EntityDataSerializers.INT);
+
     private static final EntityDataAccessor<Integer> STATE = SynchedEntityData.defineId(SmallSpider.class, EntityDataSerializers.INT);
     /** Whom it is on (entity id), or -1. */
     private static final EntityDataAccessor<Integer> ON = SynchedEntityData.defineId(SmallSpider.class, EntityDataSerializers.INT);
@@ -48,17 +54,20 @@ public class SmallSpider extends GlitchingFoe {
     public static final float CLIMBS = 0.15F;
     public static final int CLICKS = 8;
     /** Its bites on OMORI: how often (ticks), how much of its HEART. */
-    private static final int BITE_TICKS = 25;
-    private static final float BITE_SHARE = 0.035F;
+    public static final int BITE_TICKS = 25;
+    public static final float BITE_SHARE = 0.035F;
+    /** From one jump at OMORI to the next (ticks; and up to LEAP_MORE). */
+    public static final int LEAP_WAIT = 24, LEAP_MORE = 22;
     /** Where each on an OMORI sits: before its eyes, to its left, over them (blocks). */
     private static final float[][] PLACES = {{0.3F, 0, -0.25F}, {-0.05F, 0.05F, 0.2F}, {0.05F, 0.34F, -0.45F}, {0.05F, -0.34F, -0.5F}, {-0.32F, 0.08F, -0.55F}, {0.3F, -0.05F, -0.85F}};
-    private static final double LEAP_FROM = 3.2, HITS_AT = 1.15;
+    private static final double LEAP_FROM = 3.2, HITS_AT = 1.15, LEAP_ALONG = 0.42;
     private static final Vector3f EARTH = new Vector3f(0.03F, 0, 0.62F), DARK = new Vector3f(0.02F, 0.01F, 0.07F);
 
     /** For tests: how often it climbs (less than 0: as it is). */
     public static float climbsForTests = -1;
 
     private int stateTicks, leapIn, clicked;
+    private final Pace goes = new Pace();
     private boolean hitThisLeap;
     @Nullable
     private ServerPlayer rides;
@@ -85,6 +94,12 @@ public class SmallSpider extends GlitchingFoe {
         super.defineSynchedData(builder);
         builder.define(STATE, 0);
         builder.define(ON, -1);
+        builder.define(WARNS, DIGS);
+    }
+
+    /** About to dig its way out: for as long as set. */
+    void digs() {
+        entityData.set(WARNS, rules().warning(BlackSpaceSheets.SPIDER_NEST, DIGS));
     }
 
     public State state() {
@@ -97,6 +112,7 @@ public class SmallSpider extends GlitchingFoe {
     }
 
     private void setState(State state) {
+        entityData.set(WARNS, 0);
         entityData.set(STATE, state.ordinal());
         stateTicks = 0;
     }
@@ -109,9 +125,9 @@ public class SmallSpider extends GlitchingFoe {
         }
     }
 
-    /** Client: ticks since its state last changed. */
-    public int stateAge() {
-        return tickCount - stateSince;
+    /** Client: how far into what it is at it is (ticks): out of the ground at DIGS, for however long it digs. */
+    public float stateAge(float partialTick) {
+        return Pace.age(tickCount - stateSince + partialTick, state() == State.DIG ? DIGS : 0, entityData.get(WARNS));
     }
 
     /** (The user's: "ni las arañas something de clams ni experiencia de ningun tipo al matarlos".) */
@@ -174,20 +190,27 @@ public class SmallSpider extends GlitchingFoe {
         @Override
         public void tick() {
             LivingEntity target = SpiderNest.nearest(SmallSpider.this);
-            stateTicks++;
             leapIn--;
             setTarget(state() == State.RUN ? target : null);
-            switch (state()) {
-                case DIG -> dig(target);
-                case RUN -> run(target);
-                case LEAP -> leap(target);
-                case ON -> {
-                }
-                case FALLEN -> {
-                    if (stateTicks >= LIES && onGround()) {
-                        leapIn = 20;
-                        setState(State.RUN);
-                    }
+            State was = state();
+            for (int n = goes.steps(stateTicks, was == State.DIG ? DIGS : 0, entityData.get(WARNS)); n > 0 && state() == was; n--) {
+                stateTicks++;
+                does(target);
+            }
+        }
+    }
+
+    private void does(@Nullable LivingEntity target) {
+        switch (state()) {
+            case DIG -> dig(target);
+            case RUN -> run(target);
+            case LEAP -> leap(target);
+            case ON -> {
+            }
+            case FALLEN -> {
+                if (stateTicks >= rules().lasts(BlackSpaceSheets.SPIDER_CLIMB, LIES) && onGround()) {
+                    leapIn = rules().waitBasic(20);
+                    setState(State.RUN);
                 }
             }
         }
@@ -207,7 +230,7 @@ public class SmallSpider extends GlitchingFoe {
         }
         if (stateTicks >= DIGS) {
             setState(State.RUN);
-            leapIn = 6 + random.nextInt(12);
+            leapIn = rules().waitBasic(6 + random.nextInt(12));
             setDeltaMovement(0, 0.25, 0);
             playSe("something.se.se_bugs4", 0.25F, 1.5F + random.nextFloat() * 0.3F);
         }
@@ -226,7 +249,9 @@ public class SmallSpider extends GlitchingFoe {
             getNavigation().stop();
             setState(State.LEAP);
             hitThisLeap = false;
-            setDeltaMovement(way.x * 0.42, 0.34, way.z * 0.42);
+            // (However fast it goes, not past whom it jumps at.)
+            double along = LEAP_ALONG * Math.min(1.6, rules().times(FoeStat.SPEED));
+            setDeltaMovement(way.x * along, 0.34, way.z * along);
             hasImpulse = true;
             setOnGround(false);
             return;
@@ -243,14 +268,14 @@ public class SmallSpider extends GlitchingFoe {
                 && getY() < target.getY() + target.getBbHeight() && getY() > target.getY() - 0.8) {
             hitThisLeap = true;
             boolean hurt = doHurtTarget(target);
-            if (hurt && target instanceof ServerPlayer player && player.isAlive() && JuiceUtil.isOmori(player)
+            if (hurt && target instanceof ServerPlayer player && player.isAlive() && JuiceUtil.isOmori(player) && rules().may(BlackSpaceSheets.SPIDER_CLIMB)
                     && random.nextFloat() < (climbsForTests < 0 ? CLIMBS : climbsForTests) && SpiderNest.free(player)) {
                 climb(player);
                 return;
             }
         }
         if (stateTicks > 3 && onGround() || stateTicks > LEAPS * 3) {
-            leapIn = 24 + random.nextInt(22);
+            leapIn = rules().waitBasic(LEAP_WAIT + random.nextInt(LEAP_MORE));
             setState(State.RUN);
         }
     }
@@ -334,8 +359,9 @@ public class SmallSpider extends GlitchingFoe {
         setDeltaMovement(Vec3.ZERO);
         setYRot(player.getYHeadRot());
         yBodyRot = getYRot();
-        if (stateTicks % BITE_TICKS == BITE_TICKS - 1) {
-            hurtTarget(player, damageTo(player, BITE_SHARE));
+        int every = rules().wait(BlackSpaceSheets.SPIDER_CLIMB, BITE_TICKS);
+        if (stateTicks % every == every - 1) {
+            hurtTarget(player, damageTo(player, rules().share(BlackSpaceSheets.SPIDER_CLIMB)));
             playSe("something.se.gen_cut", 0.5F, 1.4F);
         }
     }
