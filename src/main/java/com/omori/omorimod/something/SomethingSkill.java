@@ -64,4 +64,9 @@ public enum SomethingSkill {
     static int ticks(int frame) {
         return Math.round(frame * 4 / 3F);
     }
+
+    /** Whether nothing comes of it: a turn of its that goes by. */
+    public boolean idle() {
+        return this == NOTHING || this == LAUGH || this == CRAWL;
+    }
 }

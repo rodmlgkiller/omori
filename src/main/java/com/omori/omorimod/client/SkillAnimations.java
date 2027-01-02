@@ -74,6 +74,20 @@ public final class SkillAnimations {
             this(texture, frameW, frameH, frameMs, onTarget, anchorX, anchorY, worldSize, screenShare, onTarget);
         }
 
+        /**
+         * The same, its blow, that comes at its tick {@code comes}, at {@code set}: what of it is before it so much slower, or faster
+         * (an enemy's, seen coming for longer or for less than it comes: foe/book/Pace#age).
+         */
+        Animation paced(int comes, int set) {
+            long[] paced = frameMs.clone();
+            long at = 0;
+            for (int i = 0; i < paced.length && at + frameMs[i] / 2 < comes * 50L; i++) {
+                at += frameMs[i];
+                paced[i] = Math.round(frameMs[i] * set / (double) comes);
+            }
+            return new Animation(texture, frameW, frameH, paced, onTarget, anchorX, anchorY, worldSize, screenShare, atBody, order);
+        }
+
         /** Frames in the strip. */
         int frames() {
             return order == null ? frameMs.length : Arrays.stream(order).max().orElse(0) + 1;
@@ -310,6 +324,12 @@ public final class SkillAnimations {
         return shown;
     }
 
+    /** For tests: the frame of that strip ("something/144") shown now, over whomever; -1: none. */
+    public static int frameForTests(String strip) {
+        long now = Util.getMillis();
+        return ACTIVE.stream().filter(playing -> playing.animation.texture.getPath().endsWith("/" + strip + ".png")).mapToInt(playing -> playing.frame(now)).max().orElse(-1);
+    }
+
     /** Whether that one is a cut of OMORI's knife: its white is red with the RED KNIFE. */
     private static boolean isCut(Animation animation) {
         return animation == SLASH || animation == HACK_AWAY_ALL || animation == HACK_AWAY_CUTS_1 || animation == HACK_AWAY_CUTS_2
@@ -363,9 +383,11 @@ public final class SkillAnimations {
             // ...and its target's SPEED falling, a second after TRIP began (the server says when: only if its shove landed).
             case "followup:stat_down" -> List.of(new Part(STAT_DOWN, 0));
             default -> {
-                // A SOMETHING's skill (something/SomethingMob): "something:" + its animation's id.
-                Animation something = id.startsWith("something:") ? SOMETHING.get(Integer.parseInt(id.substring(10))) : null;
-                yield something == null ? List.of() : List.of(new Part(something, 0));
+                // A SOMETHING's skill (something/SomethingMob): "something:" + its animation's id; and, its blow seen coming for longer
+                // or for less than it comes, ":" + the tick of it its blow is at + ":" + the one it is to be at.
+                String[] its = id.split(":");
+                Animation something = its[0].equals("something") ? SOMETHING.get(Integer.parseInt(its[1])) : null;
+                yield something == null ? List.of() : List.of(new Part(its.length < 4 ? something : something.paced(Integer.parseInt(its[2]), Integer.parseInt(its[3])), 0));
             }
         };
     }

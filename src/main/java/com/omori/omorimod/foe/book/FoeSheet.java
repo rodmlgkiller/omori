@@ -49,6 +49,8 @@ public final class FoeSheet {
     /** The part of the time it can be got at (foe/book/FoeSheet#within). */
     private float within = 1;
     private String family = "";
+    /** Whether it can feel anything; whether it can be beaten. */
+    private boolean feels = true, falls = true;
 
     private FoeSheet(String id, String name, FoeKind kind, boolean boss) {
         this.id = id;
@@ -162,6 +164,18 @@ public final class FoeSheet {
         return this;
     }
 
+    /** It feels nothing: NEUTRAL always, no emotion to come with. */
+    public FoeSheet feelsNothing() {
+        feels = false;
+        return this;
+    }
+
+    /** It is not to be beaten, whatever is done to it. */
+    public FoeSheet neverFalls() {
+        falls = false;
+        return this;
+    }
+
     // ---------------------------------------------------------------- read
 
     public List<Home> homes() {
@@ -194,7 +208,12 @@ public final class FoeSheet {
 
     /** Whether the emotion it comes with can be set: one of those that come with any. */
     public boolean anyEmotion() {
-        return !boss;
+        return !boss && feels;
+    }
+
+    /** Whether it can be beaten at all. */
+    public boolean falls() {
+        return falls;
     }
 
     public List<String> with() {

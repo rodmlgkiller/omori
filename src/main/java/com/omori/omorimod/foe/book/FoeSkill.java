@@ -2,6 +2,7 @@ package com.omori.omorimod.foe.book;
 
 import com.omori.omorimod.OmoriMod;
 import net.minecraft.network.chat.Component;
+import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -56,6 +57,9 @@ public final class FoeSkill {
     private boolean running, last;
     /** Whose HEART it gives back (its sheet's id), or "": whoever of them needs it most. */
     private String mends = "";
+    /** What it comes of, if it is not done by itself. */
+    @Nullable
+    private FoeSkill of;
 
     private FoeSkill(String id, boolean always) {
         this.id = id;
@@ -87,6 +91,7 @@ public final class FoeSkill {
         other.running = running;
         other.last = last;
         other.mends = mends;
+        other.of = of;
         change.accept(other);
         return other;
     }
@@ -176,6 +181,11 @@ public final class FoeSkill {
         return but(one -> one.last = true);
     }
 
+    /** It comes of that one (shoved off a height, one falls): as often as that is done, and never without it. No wait of its own. */
+    public FoeSkill comesOf(FoeSkill other) {
+        return but(one -> one.of = other);
+    }
+
     // ---------------------------------------------------------------- read
 
     public String id() {
@@ -246,6 +256,11 @@ public final class FoeSkill {
 
     public boolean isLast() {
         return last;
+    }
+
+    /** What is waited for before it is done again: itself, or what it comes of. */
+    public FoeSkill waitedFor() {
+        return of == null ? this : of;
     }
 
     /** What of it can be set. */
