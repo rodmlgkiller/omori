@@ -179,7 +179,7 @@ public final class FoeRules {
                 return bringer;
             }
         }
-        return Mth.clamp(bringer, two[0], two[1]);
+        return within(place, bringer);
     }
 
     /** One of them, whichever. */
@@ -188,10 +188,15 @@ public final class FoeRules {
         return two[0] + random.nextInt(two[1] - two[0] + 1);
     }
 
-    /** The nearest of them to that one (the strongest OMORI's there). */
+    /** That of one made for an OMORI of that level (the strongest there): theirs, or the nearest of its own; so many more, if that is set for all. */
     public int level(FoePlace place, int strongest) {
+        return within(place, strongest + more);
+    }
+
+    /** The nearest of them to that one. */
+    public int within(FoePlace place, int level) {
         int[] two = levels(place);
-        return Mth.clamp(strongest, two[0], two[1]);
+        return Mth.clamp(level, two[0], two[1]);
     }
 
     // ---------------------------------------------------------------- what it does

@@ -178,6 +178,36 @@ final class FoeScreenTests {
 
     // ---------------------------------------------------------------- gone through
 
+    /** One whose blows take no more than so much there; and one that does less in one place than in another. */
+    private static void elsewhere(Minecraft mc) {
+        step(1, () -> {
+            all(mc).pointAt("salli");
+            press(GLFW.GLFW_KEY_ENTER);
+        });
+        told(mc, "(SALLI)");
+        step(3, () -> screenshot("omoritest_foes_es_es_17_at_most.png"));
+        step(1, () -> press(GLFW.GLFW_KEY_X));
+        step(1, () -> {
+            all(mc).pointAt("something_in_the_dark");
+            press(GLFW.GLFW_KEY_ENTER);
+        });
+        step(1, () -> one(mc).pointAt("dark_fall.power"));
+        told(mc, "(SOMETHING IN THE DARK)");
+        step(3, () -> screenshot("omoritest_foes_es_es_18_its_fall.png"));
+        step(1, () -> {
+            one(mc).pointAt("fight.place");
+            press(GLFW.GLFW_KEY_LEFT);
+        });
+        step(1, () -> {
+            check("where it is fought, one to the left: out of its egg", one(mc).valueOf("fight.place").equals(FoePlace.EGG.title().getString()));
+            one(mc).pointAt("dark_fall.power");
+        });
+        told(mc, "(there)");
+        step(3, () -> screenshot("omoritest_foes_es_es_19_not_there.png"));
+        step(1, () -> press(GLFW.GLFW_KEY_X));
+        step(1, () -> check("(back)", all(mc) != null));
+    }
+
     private static void screen(Minecraft mc) {
         section("foes.screen");
         commands(1, "class @s omori", "omoriexp @s level 50", "gamemode creative");
@@ -219,6 +249,7 @@ final class FoeScreenTests {
             }
             if (spanish) {
                 changed(mc);
+                elsewhere(mc);
             }
             step(1, () -> mc.setScreen(null));
         }

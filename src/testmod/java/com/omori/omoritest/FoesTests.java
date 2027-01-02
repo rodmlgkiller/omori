@@ -326,6 +326,26 @@ final class FoesTests {
             if (!close(FoeWords.blowOnOthers(dark1, SomethingSheets.DARK_FALL, FoePlace.FEARS, 45), 5)) wrong.add("a fall, of one who is none: " + FoeWords.blowOnOthers(dark1, SomethingSheets.DARK_FALL, FoePlace.FEARS, 45));
             return all(wrong, "what is told of a blow there", 10);
         });
+        serverCheck(1, "so many levels more than each of them is of, wherever it is met", player -> {
+            List<String> wrong = new ArrayList<>();
+            int of = 0;
+            for (FoeSheet sheet : FoeBook.all()) {
+                for (FoeSheet.Home home : sheet.homes()) {
+                    FoeRules comes = new FoeRules(FoeSettings.AS_IT_COMES, sheet), more = new FoeRules(FoeSettings.AS_IT_COMES.with(FoeSettings.levels(sheet.boss), 5), sheet),
+                            fewer = new FoeRules(FoeSettings.AS_IT_COMES.with(FoeSettings.levels(sheet.boss), -5), sheet);
+                    for (int omori : new int[]{1, 10, 23, 50}) {
+                        int as = comes.level(home.place(), omori);
+                        if (as != net.minecraft.util.Mth.clamp(omori, home.fewest(), home.most())) wrong.add(sheet.id + " " + home.place() + " as it comes: " + as + " for " + omori);
+                        if (more.level(home.place(), omori) != Math.min(50, as + 5)) wrong.add(sheet.id + " " + home.place() + " +5: " + more.level(home.place(), omori) + " for " + omori);
+                        if (fewer.level(home.place(), omori) != Math.max(1, as - 5)) wrong.add(sheet.id + " " + home.place() + " -5: " + fewer.level(home.place(), omori) + " for " + omori);
+                        int its = more.level(home.place(), omori);
+                        if (more.within(home.place(), its) != its) wrong.add(sheet.id + " " + home.place() + ": not of its levels once there");
+                        of += 4;
+                    }
+                }
+            }
+            return all(wrong, "levels more and fewer", of);
+        });
         serverCheck(1, "those it brings as hard as they are set; as many blows as it lasts", player -> {
             FoeSheet walls = FoeBook.of("something_in_the_walls"), baby = FoeBook.of("baby_spider"), abbi = FoeBook.of("abbi");
             List<String> wrong = new ArrayList<>();
@@ -341,11 +361,11 @@ final class FoesTests {
             double told = FoeWords.blow(rules, SomethingSheets.WALLS_SPIDERS, FoePlace.FEARS, 44), toldOthers = FoeWords.blowOnOthers(rules, SomethingSheets.WALLS_SPIDERS, FoePlace.FEARS, 44);
             if (!close(told, baby.kind.share() * 1.5 * 3)) wrong.add("a bite told " + told);
             if (!close(toldOthers, baby.kind.minecraftDamage() * 1.5 * 3 * 2)) wrong.add("a bite on others told " + toldOthers);
-            TestPlayers.leave(with[0]);
-            TestPlayers.leave(with[1]);
-            with[0] = Fighter.omori(player.server.overworld(), new Vec3(1000.5, -60, 1000.5), 0, 44, KnifeKind.SHINY);
-            with[1] = Fighter.player(player.server.overworld(), new Vec3(1002.5, -60, 1000.5), 0, com.omori.omorimod.balance.Loadout.NOTHING);
-            float bites = spider.damageTo(with[0]) / with[0].getMaxHealth(), onOthers = spider.damageTo(with[1]);
+            Fighter omori = Fighter.omori(player.server.overworld(), new Vec3(1000.5, -60, 1000.5), 0, 44, KnifeKind.SHINY),
+                    other = Fighter.player(player.server.overworld(), new Vec3(1002.5, -60, 1000.5), 0, com.omori.omorimod.balance.Loadout.NOTHING);
+            float bites = spider.damageTo(omori) / omori.getMaxHealth(), onOthers = spider.damageTo(other);
+            TestPlayers.leave(omori);
+            TestPlayers.leave(other);
             LOGGER.info("[OMORITEST] BITES;{} of HEART told, {} so;{} told, {} so", told, bites, toldOthers, onOthers);
             if (Math.abs(bites / told - 1) > 0.06) wrong.add("a bite takes " + bites + ", told " + told);
             if (!close(onOthers, toldOthers)) wrong.add("a bite does " + onOthers + ", told " + toldOthers);

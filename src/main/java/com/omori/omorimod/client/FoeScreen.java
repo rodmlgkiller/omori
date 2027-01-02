@@ -126,8 +126,12 @@ public class FoeScreen extends FoeRowsScreen {
                     })
                     .comes(() -> chosen().levels(name) != null, () -> choose(chosen().with(name, null))));
         }
-        rows.add(Row.header(Component.translatable(KEY + "rows.others")));
-        rows.add(manner("others.are", FoeSettings.others(sheet), sheet.others()));
+        if (sheet.others() != null || OTHERS.stream().anyMatch(sheet::has)) {
+            rows.add(Row.header(Component.translatable(KEY + "rows.others")));
+        }
+        if (sheet.others() != null) {
+            rows.add(manner("others.are", FoeSettings.others(sheet), sheet.others()));
+        }
         OTHERS.stream().filter(sheet::has).forEach(stat -> rows.add(stat(whose, stat)));
         if (sheet.creatures() != null) {
             rows.add(manner("others.creatures", FoeSettings.creatures(sheet), sheet.creatures()));

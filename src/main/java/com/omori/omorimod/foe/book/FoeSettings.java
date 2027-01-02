@@ -81,7 +81,7 @@ public final class FoeSettings {
 
     /** How it is with the players who are no OMORI. */
     public Others withOthers(FoeSheet sheet) {
-        return set.get(others(sheet)) instanceof String word ? Others.valueOf(word) : sheet.others();
+        return set.get(others(sheet)) instanceof String word ? Others.valueOf(word) : sheet.others() == null ? Others.ATTACKS : sheet.others();
     }
 
     /** ...and with whatever else is alive. */

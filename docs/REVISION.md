@@ -4429,13 +4429,23 @@ sus timings cooldowns etc, experiencia y mas datos que consideres convenientes".
   what its blows take of them, what theirs take of it, the experience of Minecraft's it gives.
 - **How a fight would go** (`balance/FoeDuel`): 240 fights reckoned tick by tick, against an OMORI of the level it is meant for (or any other) with the knife it has
   by then, and against a player with the weapon and armor chosen in OMORI's strength's screen; half of the blows seen coming are got out of the
-  way of, unless one says otherwise. Measured in the game against it: the part of its HEART an OMORI who stands there loses a second, for
-  each of them (`foes.loose` and each boss's own section).
+  way of, unless one says otherwise. Nobody heals, braces or flees in them, and they never fight one another: they never do in the game. Measured in the
+  game against it: the part of its HEART an OMORI who stands there loses a second, for each of them (`foes.loose` and each boss's own section).
+- **Levels**: a boss is of the strongest OMORI's there, no further than its own two; one brought by another, of that one's; the rest, any of their own. "So many
+  levels more" goes on top of whichever that is. Levels and emotions count for those that appear from then on; the rest, at once.
+- **A walking mob's pace goes by the square of its MOVEMENT_SPEED**: SPEED x2 is there its square root, so that it really goes twice as far (`foes.speed` measures
+  each of them); those that swim, fly or are moved by their own code, as they are.
+- **What a blow takes, told as it lands**: whose it is (WALLS' BABY SPIDERS bite as hard as they are set themselves, ABBI's TENTACLES as theirs), what that
+  place lets it take at most (the "???" of PYREFLY FOREST), and only what it does there (a fear does without its own room what it can: no fall, no lights, no water).
+- **Three reviews** of it all by others than who wrote it, each of a third of the enemies: what they found is mended, each with its check. What had changed with
+  nothing set, and is as it was: how far the loose ones see (each with Minecraft's own luck added), and a MELON MIMIC come back after a defeat.
 - **The warnings** (`Pace`): a blow seen coming for twice as long is drawn at half the pace until it lands, and not after.
 - **In the game**: `client/FoesScreen` (all of them, by where they are met, with their pictures; typed: looked for) and `client/FoeScreen` (one of them, or a whole
   group), from the mod's Config and from OMORI's menu, OPTIONS, ENEMIES. As OMORI's strength's: what it is now beside what it comes with, a
   line that says what each thing is, one button to apply. `/omorifoes` for servers.
-- The pictures (`textures/gui/foes/`, 64x64): each of them as its own renderer draws it in the world (`foes.portraits`).
+- The pictures (`textures/gui/foes/`, 64x64): each of them as its own renderer draws it in the world (`foes.portraits`); those that are OMORI's flat drawings (the
+  SOMETHINGs, the fears, ABBI, KITE KID...) cut out of those drawings, the black ones with a thin light line round them to be seen on black; the glitched kite is the
+  other kite torn in bands, as the game tears it.
 - Guide, in Spanish: `docs/FOES.md`.
 
 And: "quiza seria recomendable una pequeña skill para que me assesoraras cuando estoy creando los dialogos de los personajes": the skill

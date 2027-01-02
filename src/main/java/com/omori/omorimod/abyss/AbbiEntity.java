@@ -655,7 +655,7 @@ public class AbbiEntity extends OmoriFoe implements SkillSight {
             return;
         }
         // (One of hers, whatever she was made of before: an ABBI of an older version of the mod, or other levels set.)
-        int its = rules().level(FoePlace.THE_ABYSS, omoriLevel());
+        int its = rules().within(FoePlace.THE_ABYSS, omoriLevel());
         if (omoriLevel() != its) {
             setOmoriLevel(its);
             if (!fighting()) {
