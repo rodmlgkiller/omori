@@ -304,7 +304,8 @@ public final class AbyssSpawns {
         try {
             GlitchKind glitch = GlitchKind.valueOf(kind.toUpperCase(Locale.ROOT));
             GlitchMob g = GlitchEntities.type(glitch).create(level);
-            if (g == null) {
+            // (Set never to come out: its place empty.)
+            if (g == null || FoeRules.of(glitch).times(FoeStat.OFTEN) <= 0) {
                 return;
             }
             g.setOmoriLevel(FoeRules.of(glitch).level(FoePlace.THE_ABYSS, level.random));
@@ -312,7 +313,6 @@ public final class AbyssSpawns {
         } catch (IllegalArgumentException notGlitch) {
             SomethingKind something = SomethingKind.valueOf(kind.toUpperCase(Locale.ROOT));
             SomethingMob s = SomethingEntities.type(something).create(level);
-            // (Set never to come out: its place empty.)
             if (s == null || FoeRules.of(something).times(FoeStat.OFTEN) <= 0) {
                 return;
             }

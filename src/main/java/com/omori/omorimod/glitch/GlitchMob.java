@@ -42,7 +42,7 @@ public abstract class GlitchMob extends OmoriFoe {
 
     protected GlitchMob(EntityType<? extends GlitchMob> type, Level level) {
         super(type, level);
-        xpReward = 3 + 2 * kind().stage;
+        xpReward = kind().orbs();
     }
 
     public abstract GlitchKind kind();

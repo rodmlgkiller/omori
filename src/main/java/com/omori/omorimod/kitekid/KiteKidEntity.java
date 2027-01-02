@@ -157,7 +157,7 @@ public class KiteKidEntity extends OmoriFoe {
     public KiteKidEntity(EntityType<? extends KiteKidEntity> type, Level level) {
         super(type, level);
         getAttribute(Attributes.KNOCKBACK_RESISTANCE).setBaseValue(1);
-        xpReward = 30;
+        xpReward = KiteKidKind.KITE_KID.orbs();
         setPersistenceRequired();
         // (His bar a fear's: client/FearBossBars draws it by its colour and notches, SomethingMob#isFearBar.)
         bossBar = level.isClientSide ? null : new ServerBossEvent(getDisplayName(), BossEvent.BossBarColor.PURPLE, BossEvent.BossBarOverlay.NOTCHED_12);
@@ -434,7 +434,7 @@ public class KiteKidEntity extends OmoriFoe {
 
     /** His blows are for whoever is in their way, those he does not go after too (as he comes, whoever is no OMORI). */
     @Override
-    public boolean ignores(LivingEntity one) {
+    public boolean spares(LivingEntity one) {
         return false;
     }
 

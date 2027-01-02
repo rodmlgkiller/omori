@@ -51,9 +51,9 @@ public enum FoeStat {
         return Math.round(Math.clamp(value, least, most) * 1000) / 1000.0;
     }
 
-    /** Two of them together: one of all its kind's, and its own. */
+    /** Two of them together: one of all its kind's, and its own (no more, nor less, than either could be set to). */
     double with(double other, double own) {
-        return this == DEFENSE ? 1 - (1 - other) * (1 - own) : other * own;
+        return Math.clamp(this == DEFENSE ? 1 - (1 - other) * (1 - own) : other * own, least, most);
     }
 
     public Component title() {

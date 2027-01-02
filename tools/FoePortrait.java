@@ -6,8 +6,9 @@ import java.io.File;
  * The little pictures of OMORI's enemies in the screen of their settings (assets/omori/textures/gui/foes, 64x64): one of those the
  * test section foes.portraits writes (run-test/portraits, each enemy as the game draws it, on nothing), cut to what is drawn in
  * it and made to fit, {@code room} pixels left round it.
- * <pre>java tools/FoePortrait.java 64 1 src/main/resources/assets/omori/textures/gui/foes/kel.png run-test/portraits/kel.png [x y w h]</pre>
- * (x y w h: only that part of it.)
+ * <pre>java tools/FoePortrait.java 64 1 src/main/resources/assets/omori/textures/gui/foes/kel.png run-test/portraits/kel.png [x y w h [rim]]</pre>
+ * (x y w h: only that part of it: a frame of an enemy's own drawing, for those that are one. rim: RRGGBB, a line that thin all round
+ * it, for what is black itself: those pictures are seen on black.)
  */
 public class FoePortrait {
 
@@ -62,6 +63,36 @@ public class FoePortrait {
                 }
             }
         }
-        ImageIO.write(out, "png", new File(args[2]));
+        ImageIO.write(args.length > 8 ? rimmed(out, Integer.parseInt(args[8], 16)) : out, "png", new File(args[2]));
+    }
+
+    /** With a line of that colour all round what is drawn in it. */
+    private static BufferedImage rimmed(BufferedImage of, int rim) {
+        BufferedImage out = new BufferedImage(of.getWidth(), of.getHeight(), BufferedImage.TYPE_INT_ARGB);
+        for (int y = 0; y < of.getHeight(); y++) {
+            for (int x = 0; x < of.getWidth(); x++) {
+                int color = of.getRGB(x, y);
+                double a = (color >>> 24) / 255.0, near = 0;
+                for (int j = -1; j <= 1; j++) {
+                    for (int i = -1; i <= 1; i++) {
+                        int px = x + i, py = y + j;
+                        if (px >= 0 && py >= 0 && px < of.getWidth() && py < of.getHeight()) {
+                            near = Math.max(near, (of.getRGB(px, py) >>> 24) / 255.0 * (i != 0 && j != 0 ? 0.6 : 1));
+                        }
+                    }
+                }
+                // (Under what is drawn there, whose own edge is half see-through.)
+                double whole = a + near * (1 - a);
+                if (whole <= 0) {
+                    continue;
+                }
+                int rgb = 0;
+                for (int shift = 16; shift >= 0; shift -= 8) {
+                    rgb |= (int) Math.round(((color >> shift & 255) * a + (rim >> shift & 255) * near * (1 - a)) / whole) << shift;
+                }
+                out.setRGB(x, y, (int) Math.round(255 * whole) << 24 | rgb);
+            }
+        }
+        return out;
     }
 }

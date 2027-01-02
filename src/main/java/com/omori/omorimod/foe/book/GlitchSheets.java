@@ -4,6 +4,7 @@ import com.omori.omorimod.crawler.CrawlerKind;
 import com.omori.omorimod.foe.FoeMeleeGoal;
 import com.omori.omorimod.glitch.GlitchKind;
 import com.omori.omorimod.glitch.GlitchSproutMole;
+import com.omori.omorimod.glitch.TutorialMoles;
 
 import java.util.List;
 import java.util.Locale;
@@ -29,7 +30,7 @@ public final class GlitchSheets {
 
     // (How often each gets to whoever stands there: as FoesTests measured it, "TOLD;" in its log.)
     static final List<FoeSheet> ALL = List.of(
-            of(GlitchKind.SPROUT_MOLE, BURST, SKIP).at(FoePlace.FIRST_ONES, 1, 1).at(FoePlace.VAST_FOREST)
+            of(GlitchKind.SPROUT_MOLE, BURST, SKIP).at(FoePlace.FIRST_ONES, 1, 1).givesAt(FoePlace.FIRST_ONES, TutorialMoles.TIMES).at(FoePlace.VAST_FOREST)
                     .at(FoePlace.PYREFLY_FOREST, GlitchKind.BUG_BUNNY.fewestLevel, GlitchKind.BUG_BUNNY.mostLevel)
                     // (Shaken off KING CRAWLER.)
                     .at(FoePlace.CALLED, CrawlerKind.THEIRS, CrawlerKind.THEIRS),
@@ -45,10 +46,11 @@ public final class GlitchSheets {
             // (It swims on past whoever it has bitten, and comes round again.)
             of(GlitchKind.SHARK_FIN, BITE.busy(28).reaches(0.7F), RUSH, SKIP).at(FoePlace.SEA_RIFTS).at(FoePlace.DEEP_WELL).at(FoePlace.THE_ABYSS),
             of(GlitchKind.SNALEY, BITE, INK).at(FoePlace.SEA_RIFTS).at(FoePlace.DEEP_WELL),
-            of(GlitchKind.SQUIZZARD, HEX, SKIP).at(FoePlace.EGG),
-            of(GlitchKind.WATERMELON_MIMIC, HOMING, SHELL, SKIP).at(FoePlace.EGG),
-            of(GlitchKind.SHADY_MOLE, BOLT, SKIP).at(FoePlace.EGG),
-            of(GlitchKind.RABBIT, BLOW, ELSEWHERE, SKIP).at(FoePlace.EGG));
+            // (Out of an egg alone: nowhere to come out more often, or never.)
+            of(GlitchKind.SQUIZZARD, HEX, SKIP).at(FoePlace.EGG).without(FoeStat.OFTEN),
+            of(GlitchKind.WATERMELON_MIMIC, HOMING, SHELL, SKIP).at(FoePlace.EGG).without(FoeStat.OFTEN, FoeStat.SPEED),
+            of(GlitchKind.SHADY_MOLE, BOLT, SKIP).at(FoePlace.EGG).without(FoeStat.OFTEN),
+            of(GlitchKind.RABBIT, BLOW, ELSEWHERE, SKIP).at(FoePlace.EGG).without(FoeStat.OFTEN));
 
     private GlitchSheets() {
     }

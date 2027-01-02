@@ -266,7 +266,7 @@ public abstract class GlitchSwimmer extends GlitchMob {
                 GlitchRift sea = sea();
                 Vec3 there = sea != null ? SeaRift.somewhere((ServerLevel) level(), sea, random, getBbHeight()) : new Vec3(x + 0.5, y, z + 0.5);
                 if (level().noCollision(GlitchSwimmer.this, getBoundingBox().move(there.subtract(position())))) {
-                    getMoveControl().setWantedPosition(there.x, there.y, there.z, wander());
+                    getMoveControl().setWantedPosition(there.x, there.y, there.z, wander() * rules().times(FoeStat.SPEED));
                     getLookControl().setLookAt(there.x, there.y, there.z, 180, 20);
                     return;
                 }

@@ -128,7 +128,7 @@ public class MelonMimic extends GlitchingFoe {
         super(type, level);
         noPhysics = true;
         setNoGravity(true);
-        xpReward = 60;
+        xpReward = MelonKind.BODY.orbs();
         bossBar = level.isClientSide ? null : new ServerBossEvent(getDisplayName(), BossEvent.BossBarColor.PURPLE, BossEvent.BossBarOverlay.NOTCHED_12);
     }
 

@@ -78,7 +78,7 @@ public final class SomethingSheets {
                     turn(SomethingKind.SOMETHING_IN_THE_WATER, SomethingSkill.WHIRLPOOL, FoeSkill.of("water_whirlpool").lasts(SomethingMob.WHIRLED_TICKS)),
                     WATER_HAND, WATER_BREATH).within(0.6F),
             of(SomethingKind.BABY_SPIDER, turn(SomethingKind.BABY_SPIDER, SomethingSkill.ATTACK, FoeSkill.basic("bite")))
-                    .at(FoePlace.CALLED).at(FoePlace.EGG).without(FoeStat.OFTEN));
+                    .at(FoePlace.CALLED).givesAt(FoePlace.CALLED, 0).at(FoePlace.EGG).without(FoeStat.OFTEN));
 
     private SomethingSheets() {
     }
@@ -152,9 +152,11 @@ public final class SomethingSheets {
         if (kind.common()) {
             int[] levels = ForestSomethings.levels(kind);
             sheet.at(FoePlace.PYREFLY_FOREST, levels[0], levels[1], ForestSomethings.HEART_TIMES, ForestSomethings.SHARE_MOST)
-                    .gives(ForestSomethings.TIMES * ForestSomethings.gives()[0], ForestSomethings.TIMES * ForestSomethings.gives()[1]);
-        } else {
-            sheet.without(FoeStat.EXP, FoeStat.CLAMS);
+                    .givesAt(FoePlace.PYREFLY_FOREST, ForestSomethings.gives()[0], ForestSomethings.gives()[1], ForestSomethings.TIMES);
+        }
+        // (Anywhere else it was called up by the place: nothing for it. Out of an egg it is worth CLAMS, as anything beaten.)
+        for (FoePlace place : new FoePlace[]{FoePlace.DEEP_WELL, FoePlace.THE_ABYSS, FoePlace.BLACK_SPACE}) {
+            sheet.givesAt(place, 0);
         }
         if (kind == SomethingKind.LILLI || kind == SomethingKind.MERCI) {
             sheet.at(FoePlace.DEEP_WELL, DeepWellSpawner.ABYSS_FEWEST, DeepWellSpawner.ABYSS_MOST, DeepWellSpawner.ABYSS_HEART_TIMES, 0);

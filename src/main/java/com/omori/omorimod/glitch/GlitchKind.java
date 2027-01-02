@@ -116,6 +116,12 @@ public enum GlitchKind implements com.omori.omorimod.foe.FoeKind {
         return minecraftDamage;
     }
 
+    /** (A dust slime's pieces, fewer: GlitchDustBunny#setSize.) */
+    @Override
+    public int orbs() {
+        return 3 + 2 * stage;
+    }
+
     /** {EXP, CLAMS} its OMORI enemy gave, beaten with that emotion (its family's: HAPPY, SAD, ANGRY, otherwise NEUTRAL). */
     @Override
     public int[] gives(Emotion emotion, int level) {

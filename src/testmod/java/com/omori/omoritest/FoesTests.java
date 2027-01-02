@@ -21,6 +21,7 @@ import com.omori.omorimod.friends.FriendsFight;
 import com.omori.omorimod.glitch.GlitchKind;
 import com.omori.omorimod.glitch.GlitchSpawner;
 import com.omori.omorimod.item.KnifeKind;
+import com.omori.omorimod.kitekid.KiteKidKind;
 import com.omori.omorimod.testplayer.TestPlayers;
 import net.minecraft.client.Minecraft;
 import net.minecraft.server.level.ServerLevel;
@@ -267,6 +268,19 @@ final class FoesTests {
             }
             return all(wrong, "what each does", of);
         });
+        serverCheck(1, "what an OMORI gets for beating each, as it is told", player -> {
+            int[] of = {0};
+            return all(eachOfTheBook(player.server.overworld(), (sheet, foe) -> {
+                // (A dust slime's are of it and all its pieces; those whose fight gives it all: their own tests.)
+                if (foe.givesNothing() && sheet.kind != KiteKidKind.KITE_KID || sheet.kind == GlitchKind.DUST_BUNNY || !sheet.falls()) return null;
+                of[0]++;
+                FoePlace place = sheet.kind == KiteKidKind.KITE_KID ? FoePlace.KITE_ISLAND : FoePlace.EGG;
+                int[] told = sheet.gives(place, foe.omoriLevel());
+                int exp = foe.expGiven() + foe.getExperienceReward(player.server.overworld(), null), clams = foe.clamsGiven() + com.omori.omorimod.clams.ClamsUtil.worth(foe);
+                LOGGER.info("[OMORITEST] GIVES;{};{};{} EXP, {} CLAMS told;{}, {} so", sheet.id, foe.omoriLevel(), told[0], told[1], exp, clams);
+                return Math.abs(told[0] - exp) <= 1 && Math.abs(told[1] - clams) <= 1 ? null : told[0] + " EXP and " + told[1] + " CLAMS for " + exp + " and " + clams;
+            }), "what they give", of[0]) && of[0] >= 20;
+        });
 
         section("foes.set");
         commands(1, "class @s omori", "gamemode creative", "difficulty normal", "gamerule doMobSpawning false", "execute in minecraft:overworld run tp @s 1000.5 -60 1000.5 -90 0");
@@ -304,7 +318,9 @@ final class FoesTests {
                 if (!close(foe.damageTo(with[0]), was[1] * damage)) return "its blow " + foe.damageTo(with[0]) + " for " + was[1] * damage;
                 if (!close(foe.damageTo(with[1]), was[2] * damage * (sheet.has(FoeStat.OTHERS_DAMAGE) ? 2 : 1))) return "on no OMORI " + foe.damageTo(with[1]) + ", it was " + was[2];
                 if (!close(foe.damageTo(with[0], 0.03F), was[3] * damage)) return "a skill's blow " + foe.damageTo(with[0], 0.03F) + " for " + was[3] * damage;
-                if (sheet.has(FoeStat.SPEED) && !close(foe.getAttributeValue(Attributes.MOVEMENT_SPEED), was[4] * 2)) return "speed " + foe.getAttributeValue(Attributes.MOVEMENT_SPEED);
+                if (foe.damageTo(with[0], 0) != 0 || foe.damageTo(with[1], 0) != 0) return "a blow set to take nothing: " + foe.damageTo(with[0], 0);
+                // (A mob goes as fast as its square: section foes.speed.)
+                if (sheet.has(FoeStat.SPEED) && !close(foe.getAttributeValue(Attributes.MOVEMENT_SPEED), was[4] * Math.sqrt(2))) return "speed " + foe.getAttributeValue(Attributes.MOVEMENT_SPEED);
                 if (sheet.has(FoeStat.SIGHT) && !close(foe.getAttributeValue(Attributes.FOLLOW_RANGE), was[5] / 2)) return "sight " + foe.getAttributeValue(Attributes.FOLLOW_RANGE);
                 // (By its HEART before anything is set, in whole points: one more or less.)
                 return foe.expGiven() >= was[6] - 1 && Math.abs(com.omori.omorimod.clams.ClamsUtil.worth(foe) - was[8]) <= 1 ? null
@@ -326,6 +342,11 @@ final class FoesTests {
                 if (Math.abs(foe.expGiven() - exp * was[6]) > 2 || Math.abs(foe.clamsGiven() - clams * was[7]) > 3) return "gives " + foe.expGiven() + ", " + foe.clamsGiven();
                 if (Math.abs(com.omori.omorimod.clams.ClamsUtil.worth(foe) - clams * was[8]) > 3) return "worth " + com.omori.omorimod.clams.ClamsUtil.worth(foe);
                 if (foe.getExperienceReward(player.server.overworld(), null) != Math.round(xp * was[9])) return "xp " + foe.getExperienceReward(player.server.overworld(), null);
+                // (Beaten by an OMORI, EXP as any: as their EXP is set.)
+                foe.setLastHurtByPlayer(with[0]);
+                if (foe.getExperienceReward(player.server.overworld(), null) != Math.round(exp * was[9])) return "xp to an OMORI " + foe.getExperienceReward(player.server.overworld(), null);
+                foe.setLastHurtByPlayer(with[1]);
+                if (foe.getExperienceReward(player.server.overworld(), null) != Math.round(xp * was[9])) return "xp to one who is none " + foe.getExperienceReward(player.server.overworld(), null);
                 return foe.felt(with[0]) == 0.5F && foe.felt(with[1]) == 0.25F && foe.felt(null) == 0.5F ? null : "felt " + foe.felt(with[0]) + ", " + foe.felt(with[1]);
             }), "what each gives and feels", came.size());
         });
@@ -365,7 +386,7 @@ final class FoesTests {
             LOGGER.info("[OMORITEST] HEART {} (it was {}), {} of it left; speed {} ({})", there[0].getMaxHealth(), was[0], there[0].getHealth(),
                     there[0].getAttributeValue(Attributes.MOVEMENT_SPEED), was[1]);
             boolean so = Math.abs(there[0].getMaxHealth() - 2 * was[0]) <= 1 && Math.abs(there[0].getHealth() / there[0].getMaxHealth() - 0.25) < 0.01
-                    && close(there[0].getAttributeValue(Attributes.MOVEMENT_SPEED), was[1] * 1.5);
+                    && close(there[0].getAttributeValue(Attributes.MOVEMENT_SPEED), was[1] * Math.sqrt(1.5));
             there[0].discard();
             return so;
         });
@@ -377,6 +398,11 @@ final class FoesTests {
             boolean so = is.all().size() == 5 && FoeRules.of(GlitchKind.SPROUT_MOLE).warning(GlitchSheets.BURST) == 45 && !FoeRules.of(GlitchKind.SHARK_FIN).may(GlitchSheets.RUSH)
                     && FoeRules.of(GlitchKind.RABBIT).emotion() == Emotion.SAD && FoeRules.of(GlitchKind.RABBIT).others() == Others.DEFENDS;
             LOGGER.info("[OMORITEST] {} names to set; set: {}", FoesConfig.names().size(), is);
+            // (All of them and one of them together, no further than either goes; one level alone: that one.)
+            set(all -> all.with(BOSSES, FoeStat.EXP, 1000).with("foes.kel", FoeStat.EXP, 1000).with(ENEMIES, FoeStat.HEART, 0.05).with("foes.rabbit", FoeStat.HEART, 0.05)
+                    .with(FoeSettings.levels(FoeBook.of("rabbit"), FoePlace.EGG), List.of(12)));
+            so &= FoeRules.of(FoeBook.of("kel")).times(FoeStat.EXP) == 1000 && FoeRules.of(GlitchKind.RABBIT).times(FoeStat.HEART) == 0.05F
+                    && java.util.Arrays.equals(FoeRules.of(GlitchKind.RABBIT).levels(FoePlace.EGG), new int[]{12, 12});
             asTheyCome();
             TestPlayers.leave(with[0]);
             TestPlayers.leave(with[1]);
@@ -484,6 +510,69 @@ final class FoesTests {
             FoeWatch.clear();
             asTheyCome();
             return all(wrong, "those with nothing to do with them", of);
+        });
+
+        // ---------------------------------------------------------------- how fast they go, how far they see
+
+        section("foes.speed");
+        commands(1, "class @s omori", "gamemode creative", "difficulty normal", "time set noon", "gamerule doMobSpawning false", "execute in minecraft:overworld run tp @s 1000.5 -60 1000.5 -90 0");
+        serverUntil(1200, "(where each of them will be: there already)", player -> FoeWatch.ready(player.server.overworld(), GlitchKind.values().length));
+        Map<FoeKind, Double> pace = new HashMap<>();
+        for (double times : new double[]{1, 2, 0.5}) {
+            serverCheck(1, "(from afar, x" + times + " as fast)", player -> {
+                FoeWatch.clear();
+                set(all -> {
+                    all = all.with(ENEMIES, FoeStat.SPEED, times).with(ENEMIES, FoeStat.SIGHT, 3);
+                    for (GlitchKind kind : GlitchKind.values()) {
+                        // (On its way, and nothing else.)
+                        FoeSheet sheet = FoeBook.of(kind);
+                        for (FoeSkill skill : sheet.skills()) if (!skill.always()) all = all.with(FoeSettings.does(sheet, skill), false);
+                    }
+                    return all;
+                });
+                int n = 0;
+                for (GlitchKind kind : GlitchKind.values()) {
+                    FoeWatch.put(player.server.overworld(), n++, kind, kind.mostLevel(), true, 26, null);
+                }
+                return true;
+            });
+            step(1, () -> command("tick rate 300"));
+            serverUntil(600, "(...on their way)", player -> FoeWatch.all().getFirst().ticks >= 180);
+            step(1, () -> command("tick rate 20"));
+            serverCheck(1, "x" + times + " as fast: so they go", player -> {
+                List<String> wrong = new ArrayList<>();
+                for (FoeWatch watch : FoeWatch.all()) {
+                    FoeKind kind = watch.foe.foeKind();
+                    pace.putIfAbsent(kind, watch.fastest);
+                    double was = pace.get(kind), so = watch.fastest / Math.max(0.01, was);
+                    LOGGER.info(String.format(Locale.ROOT, "[OMORITEST] PACE;%s;x%s;%.2f blocks a second;x%.2f of %.2f;%s", kind, times, watch.fastest, so, was, watch.trail));
+                    if (kind == GlitchKind.WATERMELON_MIMIC) continue;
+                    if (watch.fastest < 0.3 || so < times * 0.7 || so > times * 1.4) wrong.add(kind + ": x" + so);
+                }
+                return all(wrong, "x" + times + " as fast", FoeWatch.all().size());
+            });
+        }
+        serverCheck(1, "(seeing nobody)", player -> {
+            FoeWatch.clear();
+            set(all -> all.with(ENEMIES, FoeStat.SIGHT, 0));
+            int n = 0;
+            for (GlitchKind kind : GlitchKind.values()) {
+                FoeWatch.put(player.server.overworld(), n++, kind, kind.mostLevel(), true, 6, null);
+            }
+            return true;
+        });
+        step(1, () -> command("tick rate 300"));
+        serverUntil(600, "(...left there)", player -> FoeWatch.all().getFirst().ticks >= 200);
+        step(1, () -> command("tick rate 20"));
+        serverCheck(1, "SIGHT at none: after nobody", player -> {
+            List<String> wrong = new ArrayList<>();
+            for (FoeWatch watch : FoeWatch.all()) {
+                if (!watch.hits.isEmpty() || watch.foe.getTarget() != null) wrong.add(watch.foe.foeKind() + ": " + watch.hits.size() + " hits, after " + watch.foe.getTarget());
+            }
+            int of = FoeWatch.all().size();
+            FoeWatch.clear();
+            asTheyCome();
+            return all(wrong, "those that see nobody", of);
         });
         friends();
     }

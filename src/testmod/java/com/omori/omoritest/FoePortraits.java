@@ -10,6 +10,7 @@ import com.mojang.blaze3d.vertex.VertexSorting;
 import com.omori.omorimod.ModAttachments;
 import com.omori.omorimod.OmoriMod;
 import com.omori.omorimod.classes.ClassData;
+import com.omori.omorimod.client.kitekid.FlyingKiteRenderer;
 import com.omori.omorimod.foe.book.FoeBook;
 import com.omori.omorimod.foe.book.FoeSheet;
 import com.omori.omorimod.foe.book.StrangerSheets;
@@ -18,6 +19,8 @@ import com.omori.omorimod.glitch.GlitchMob;
 import com.omori.omorimod.headspace.StrangerPlayer;
 import com.omori.omorimod.item.KnifeKind;
 import com.omori.omorimod.item.ModItems;
+import com.omori.omorimod.kitekid.FlyingKite;
+import com.omori.omorimod.melon.boss.MelonMimic;
 import com.omori.omorimod.twoside.MirrorOmori;
 import net.minecraft.client.Camera;
 import net.minecraft.client.Minecraft;
@@ -27,6 +30,7 @@ import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.entity.EntityRenderDispatcher;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.contents.TranslatableContents;
+import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.Entity;
@@ -38,6 +42,8 @@ import org.joml.Quaternionf;
 
 import java.io.File;
 import java.io.IOException;
+import java.lang.reflect.Field;
+import java.lang.reflect.Method;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -108,12 +114,34 @@ final class FoePortraits {
                     glitch.setSeed(chosen == null ? seed * 7919 : chosen * 7919);
                     write(mc, folder, entity, sheet.id + (chosen == null ? "_" + seed : ""), none);
                 }
+            } else if (entity instanceof FlyingKite) {
+                // (Torn by the game's time and by which it is: some of them, to choose from.)
+                for (int id = 1; id <= 12; id++) {
+                    entity.setId(-id * 31);
+                    write(mc, folder, entity, sheet.id + "_" + id, none);
+                }
             } else {
+                if (entity instanceof MelonMimic mimic) together(mimic);
                 write(mc, folder, entity, sheet.id, none);
             }
         }
         mc.getMainRenderTarget().bindWrite(true);
         return none;
+    }
+
+    /** It as it is once it has come together, both its arms out (its own ARM's picture is cut of this one: alone it is not drawn). */
+    private static void together(MelonMimic mimic) {
+        try {
+            for (Map.Entry<String, Integer> of : Map.of("ACT", MelonMimic.Act.WAIT.ordinal(), "LEFT_GROWS", 1000, "RIGHT_GROWS", 1000).entrySet()) {
+                Field field = MelonMimic.class.getDeclaredField(of.getKey());
+                field.setAccessible(true);
+                @SuppressWarnings("unchecked")
+                EntityDataAccessor<Integer> key = (EntityDataAccessor<Integer>) field.get(null);
+                mimic.getEntityData().set(key, of.getValue());
+            }
+        } catch (ReflectiveOperationException e) {
+            throw new IllegalStateException(e);
+        }
     }
 
     private static void write(Minecraft mc, File folder, Entity entity, String name, List<String> none) {
@@ -169,7 +197,15 @@ final class FoePortraits {
         MultiBufferSource.BufferSource buffers = mc.renderBuffers().bufferSource();
         try {
             dispatcher.render(entity, at.x - from.x, at.y - from.y, at.z - from.z, facing, 1, new PoseStack(), buffers, LightTexture.FULL_BRIGHT);
+            if (entity instanceof FlyingKite) {
+                // (A kite is drawn once the ground is.)
+                Method later = FlyingKiteRenderer.class.getDeclaredMethod("drawLater", PoseStack.class, MultiBufferSource.class, Vec3.class, float.class);
+                later.setAccessible(true);
+                later.invoke(null, new PoseStack(), buffers, from, 1F);
+            }
             buffers.endBatch();
+        } catch (ReflectiveOperationException e) {
+            throw new IllegalStateException(e);
         } finally {
             mc.options.hideGui = hides;
             dispatcher.setRenderShadow(true);

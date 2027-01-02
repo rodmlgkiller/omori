@@ -90,7 +90,7 @@ public class GlitchWatermelonMimic extends GlitchMob {
             amount *= SHELL;
         }
         boolean hurt = super.hurt(source, amount);
-        if (hurt && !level().isClientSide && isAlive() && random.nextFloat() < 0.3F) {
+        if (hurt && !level().isClientSide && isAlive() && random.nextFloat() < 0.3F && rules().may(GlitchSheets.SKIP)) {
             skip(getTarget());
         }
         return hurt;

@@ -379,9 +379,9 @@ public class AbbiTentacle extends OmoriFoe implements com.omori.omorimod.skill.S
     // (The one that grabs is something she does: whom it is for, and how hard it is on them, as set of her.)
 
     @Override
-    public boolean ignores(LivingEntity one) {
+    public boolean spares(LivingEntity one) {
         AbbiEntity abbi = role() == Role.GRABBER ? abbi() : null;
-        return abbi != null ? abbi.ignores(one) : super.ignores(one);
+        return abbi != null ? abbi.spares(one) : super.spares(one);
     }
 
     @Override

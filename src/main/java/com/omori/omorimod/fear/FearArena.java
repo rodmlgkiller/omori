@@ -871,7 +871,12 @@ public final class FearArena {
         return often;
     }
 
-    /** From now, when it next goes up into the dark (-1: with none of the three to do, it does not). */
+    /** Whether it goes up into the dark at all: not with none of the three to do. */
+    private static boolean climbsEver(Fight fight) {
+        return java.util.Arrays.stream(climbsOften(fight)).sum() > 0;
+    }
+
+    /** From now, when it next goes up into the dark (-1: it does not). */
     private static void climbsAgain(Fight fight, long now) {
         double all = java.util.Arrays.stream(climbsOften(fight)).sum();
         fight.nextClimb = all <= 0 ? -1 : now + Math.max(1, Math.round(1 / all));
@@ -907,7 +912,7 @@ public final class FearArena {
             fight.shieldUntil = now + fear.rules().lasts(SomethingSheets.WALLS_SHIELD, PHASE_SHIELD);
         }
         level.playSound(null, fear.getX(), fear.getY() + 2, fear.getZ(), se("se_bs_creature"), SoundSource.HOSTILE, 1.6F, 0.8F);
-        if (fight.climb == Climb.NONE && java.util.Arrays.stream(climbsOften(fight)).sum() > 0) {
+        if (fight.climb == Climb.NONE && climbsEver(fight)) {
             startClimb(level, fight, fear, now);
         }
     }
@@ -943,7 +948,12 @@ public final class FearArena {
                 climbsAgain(fight, now);
             }
             if (fight.nextClimb >= 0 && now >= fight.nextClimb && (!climbsOff || fight.nextClimb == 0)) {
-                startClimb(level, fight, fear, now);
+                // (Set to do none of the three since: it stays.)
+                if (fight.forcedMove >= 0 || climbsEver(fight)) {
+                    startClimb(level, fight, fear, now);
+                } else {
+                    fight.nextClimb = -1;
+                }
             }
             return;
         }

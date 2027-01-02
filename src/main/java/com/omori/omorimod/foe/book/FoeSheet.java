@@ -9,6 +9,7 @@ import net.minecraft.resources.ResourceLocation;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
+import java.util.EnumMap;
 import java.util.EnumSet;
 import java.util.HashMap;
 import java.util.List;
@@ -29,6 +30,13 @@ public final class FoeSheet {
     public record Home(FoePlace place, int fewest, int most, float times, float shareMost) {
     }
 
+    /** What beating it gives at one place, otherwise than elsewhere: its own EXP and CLAMS (-1: its kind's), and all it gives so many times over (0: nothing). */
+    private record Given(int exp, int clams, int times) {
+    }
+
+    /** The most health a mob has in Minecraft (more HEART is so much less of each hit: foe/OmoriFoe#heartScale). */
+    private static final float MOST_HEALTH = 1024;
+
     /** In omori-foes.toml, in the texts and its picture's name. */
     public final String id;
     /** What it is called: its entity's, or a name of the texts'. */
@@ -44,12 +52,15 @@ public final class FoeSheet {
     private Others others = Others.ATTACKS, creatures;
     /** What it gives as a fight of its own gives it (-1: its kind's). */
     private int exp = -1, clams = -1;
+    private final Map<FoePlace, Given> given = new EnumMap<>(FoePlace.class);
     /** Its HEART, if it is the same at any level (0: its kind's hits of an OMORI's of its level). */
     private float heart;
     /** The level its blows are told at, if it is as strong as an OMORI of its level (0: it is not; {@link #asOmori}). */
     private int toldAt;
     /** The part of the time it can be got at (foe/book/FoeSheet#within). */
     private float within = 1;
+    /** The part that gets to it of an OMORI's basic hits, and of any other blow ({@link #feels}). */
+    private float cuts = 1, rest = 1;
     private String family = "";
     /** Whether it can feel anything; whether it can be beaten. */
     private boolean feels = true, falls = true;
@@ -144,6 +155,17 @@ public final class FoeSheet {
         return this;
     }
 
+    /** ...at that place, otherwise than elsewhere: its kind's so many times over (0: nothing at all). */
+    public FoeSheet givesAt(FoePlace place, int times) {
+        return givesAt(place, -1, -1, times);
+    }
+
+    /** ...that EXP and those CLAMS, so many times over. */
+    public FoeSheet givesAt(FoePlace place, int exp, int clams, int times) {
+        given.put(place, new Given(exp, clams, times));
+        return this;
+    }
+
     /** Fought together with these others (their sheets' ids): a fight with it is one with all of them. */
     public FoeSheet with(String... others) {
         with.addAll(List.of(others));
@@ -166,6 +188,17 @@ public final class FoeSheet {
      */
     public FoeSheet within(float part) {
         this.within = part;
+        return this;
+    }
+
+    /**
+     * The part of them that gets to it, as it comes: of an OMORI's basic hits ({@code cuts}: STRANGER feels a share of each, and
+     * turns many aside) and of everything else ({@code rest}: an OMORI's skills, the blows of whoever is none, past the DEFENSE it
+     * has). Reckoned with as {@link #within} is. (One that is an OMORI as any, {@link #asOmori}, has an OMORI's DEFENSE already.)
+     */
+    public FoeSheet feels(float cuts, float rest) {
+        this.cuts = cuts;
+        this.rest = rest;
         return this;
     }
 
@@ -246,6 +279,10 @@ public final class FoeSheet {
         return within;
     }
 
+    public float felt(boolean cut) {
+        return cut ? cuts : rest;
+    }
+
     public String family() {
         return family;
     }
@@ -253,6 +290,11 @@ public final class FoeSheet {
     /** Its HEART, at that level (its kind's: a home may have it otherwise). */
     public float heart(int level) {
         return heart > 0 ? heart : toldAt > 0 ? OmoriStats.defaultsForLevel(level).heart() : kind.hits() * OmoriFoe.omoriHit(OmoriStats.defaultsForLevel(level));
+    }
+
+    /** Whether it is an OMORI as any of its level ({@link #asOmori}): what an OMORI's DEFENSE makes of a blow it makes of one on it. */
+    public boolean isOmori() {
+        return toldAt > 0;
     }
 
     /** How many times what its blows are said to take of the HEART of an OMORI of its level they take at that one (1, but for an OMORI as any). */
@@ -271,9 +313,24 @@ public final class FoeSheet {
         return stats.contains(stat) && (stat != FoeStat.WARNINGS || skills.stream().anyMatch(skill -> skill.warning() > 0));
     }
 
-    /** {EXP, CLAMS} an OMORI gets for beating it at that level, NEUTRAL. */
-    public int[] gives(int level) {
-        return exp >= 0 ? new int[]{exp, clams} : kind.gives(com.omori.omorimod.emotion.Emotion.NEUTRAL, level);
+    /**
+     * {EXP, CLAMS} an OMORI with no charm gets for beating it there at that level, NEUTRAL, as it comes: what it gave in OMORI,
+     * the CLAMS anything beaten is worth (clams/ClamsUtil#worth; not of one whose fight gives it all), and an EXP for each point
+     * of Minecraft's it leaves, which is all the EXP there is down in the DEEP WELL and THE ABYSS.
+     */
+    public int[] gives(FoePlace place, int level) {
+        Given there = given.get(place);
+        int times = there == null ? 1 : there.times;
+        if (times == 0 || !falls || !stats.contains(FoeStat.EXP) && !stats.contains(FoeStat.CLAMS)) {
+            return new int[2];
+        }
+        boolean fight = exp >= 0;
+        int[] its = there != null && there.exp >= 0 ? new int[]{there.exp, there.clams} : fight ? new int[]{exp, clams}
+                : kind.gives(com.omori.omorimod.emotion.Emotion.NEUTRAL, level);
+        float heart = heart(level) * homes.stream().filter(home -> home.place == place).map(Home::times).findFirst().orElse(1F);
+        int worth = fight ? 0 : Math.max(1, Math.round(Math.min(MOST_HEALTH, heart) / 2));
+        boolean below = !fight && (place == FoePlace.DEEP_WELL || place == FoePlace.THE_ABYSS);
+        return new int[]{((below ? 0 : its[0]) + kind.orbs()) * times, (its[1] + worth) * times};
     }
 
     public Component title() {
