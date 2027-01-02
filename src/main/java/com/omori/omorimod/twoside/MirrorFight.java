@@ -230,7 +230,7 @@ public final class MirrorFight {
                     if (!BlackSpace.progress(player).keyFound(sequence().index())) {
                         DroppedKeys.drop(player, MAP, within(at));
                     }
-                    FightRewards.give(player, EXP, CLAMS);
+                    FightRewards.give(player, MirrorRules.rules().exp(EXP), MirrorRules.rules().clams(CLAMS));
                 }
             }
         }));

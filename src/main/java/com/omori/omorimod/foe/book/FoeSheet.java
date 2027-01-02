@@ -42,6 +42,8 @@ public final class FoeSheet {
     private int exp = -1, clams = -1;
     /** Its HEART, if it is the same at any level (0: its kind's hits of an OMORI's of its level). */
     private float heart;
+    /** The level its blows are told at, if it is as strong as an OMORI of its level (0: it is not; {@link #asOmori}). */
+    private int toldAt;
     /** The part of the time it can be got at (foe/book/FoeSheet#within). */
     private float within = 1;
     private String family = "";
@@ -89,6 +91,15 @@ public final class FoeSheet {
     /** That HEART, whatever its level. */
     public FoeSheet heart(float heart) {
         this.heart = heart;
+        return this;
+    }
+
+    /**
+     * It is an OMORI as any (OMORI?): with the HEART one of its level has, each blow taking of one of its own level what an
+     * OMORI's does. What its skills are said to take is so at level {@code told} ({@link #grown}).
+     */
+    public FoeSheet asOmori(int told) {
+        toldAt = told;
         return this;
     }
 
@@ -197,7 +208,18 @@ public final class FoeSheet {
 
     /** Its HEART, at that level (its kind's: a home may have it otherwise). */
     public float heart(int level) {
-        return heart > 0 ? heart : kind.hits() * OmoriFoe.omoriHit(OmoriStats.defaultsForLevel(level));
+        return heart > 0 ? heart : toldAt > 0 ? OmoriStats.defaultsForLevel(level).heart() : kind.hits() * OmoriFoe.omoriHit(OmoriStats.defaultsForLevel(level));
+    }
+
+    /** How many times what its blows are said to take of the HEART of an OMORI of its level they take at that one (1, but for an OMORI as any). */
+    public float grown(int level) {
+        return toldAt <= 0 || toldAt == level ? 1 : hit(level) / hit(toldAt);
+    }
+
+    /** What part of its own HEART an OMORI's hit is. */
+    private static float hit(int level) {
+        OmoriStats stats = OmoriStats.defaultsForLevel(level);
+        return OmoriFoe.omoriHit(stats) / stats.heart();
     }
 
     /** Whether that number of its can be set. */

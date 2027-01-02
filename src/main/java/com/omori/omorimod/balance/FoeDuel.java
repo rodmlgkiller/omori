@@ -93,7 +93,7 @@ public final class FoeDuel {
             double damage = rules.times(FoeStat.DAMAGE) * (other ? rules.times(FoeStat.OTHERS_DAMAGE) : 1);
             minecraft = sheet.kind.minecraftDamage() / Math.max(0.01, sheet.kind.share());
             for (FoeSkill skill : sheet.skills()) {
-                double share = Math.min(rules.share(skill), home == null || home.shareMost() <= 0 ? Double.MAX_VALUE : home.shareMost()) * damage;
+                double share = Math.min(rules.share(skill) * sheet.grown(level), home == null || home.shareMost() <= 0 ? Double.MAX_VALUE : home.shareMost()) * damage;
                 double brought = skill.brings() > 0 ? rules.many(skill) / (double) skill.brings() : 1;
                 int blows = (int) Math.ceil(skill.blows() * brought - 1e-6);
                 if (!rules.may(skill) || (share <= 0 || blows <= 0) && skill.heals() <= 0) {
