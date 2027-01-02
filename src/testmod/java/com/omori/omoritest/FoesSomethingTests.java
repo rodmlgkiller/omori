@@ -858,6 +858,15 @@ final class FoesSomethingTests {
         fearSpiders(stood.who).forEach(net.minecraft.world.entity.Entity::discard);
     }
 
+    /** The lights on in the fear of spiders' room (its webs, more each stage, left out). */
+    private static int lightsOn(ServerPlayer there) {
+        int half = FearArena.SPIDERS_HALF, floor = FearArena.SPIDERS_FLOOR, on = 0;
+        for (net.minecraft.core.BlockPos at : net.minecraft.core.BlockPos.betweenClosed(SPIDERS.x - half, floor + 1, -half, SPIDERS.x + half, floor + 6, half)) {
+            if (there.serverLevel().getBlockState(at).is(net.minecraft.world.level.block.Blocks.LIGHT)) on++;
+        }
+        return on;
+    }
+
     /** It comes down behind them: so long seen coming, so hard a blow. */
     private static void ambush(String how, UnaryOperator<FoeSettings> as, int seen, double takes) {
         serverCheck(1, "(" + how + ": up, to come down behind them)", player -> {
@@ -945,7 +954,9 @@ final class FoesSomethingTests {
             in(SPIDERS).fear().setHealth(in(SPIDERS).fear().getMaxHealth() * 0.6F);
             return true;
         });
-        serverCheck(FearArena.PHASE_SHIELD + 20, "...untouchable for three seconds, up into the dark at once", player -> {
+        // (By the ticks that go by there, not the client's: a busy PC.)
+        serverUntil(600, "(...four seconds)", player -> in(SPIDERS).ticks >= FearArena.PHASE_SHIELD + 20);
+        serverCheck(1, "...untouchable for three seconds, up into the dark at once", player -> {
             LOGGER.info("[OMORITEST] stage {}: untouchable {} ticks, {}", FearArena.phase(SPIDERS), in(SPIDERS).shielded, in(SPIDERS).climbs);
             return Math.abs(in(SPIDERS).shielded - FearArena.PHASE_SHIELD) <= 1 && in(SPIDERS).climbs.getFirst().what == FearArena.Climb.UP && in(SPIDERS).climbs.getFirst().tick <= 1;
         });
@@ -957,14 +968,15 @@ final class FoesSomethingTests {
         int[] lights = {0};
         serverCheck(1, "(...its last stage)", player -> {
             in(SPIDERS).fresh();
-            lights[0] = arenaCount(in(SPIDERS).who, SPIDERS) / 100;
+            lights[0] = lightsOn(in(SPIDERS).who);
             in(SPIDERS).fear().setHealth(in(SPIDERS).fear().getMaxHealth() * 0.3F);
             return lights[0] > 0;
         });
-        serverCheck(FearArena.PHASE_SHIELD, "...untouchable half as long; the lights still on, nothing over their eyes", player -> {
+        serverUntil(600, "(...three seconds)", player -> in(SPIDERS).ticks >= FearArena.PHASE_SHIELD);
+        serverCheck(1, "...untouchable half as long; the lights still on, nothing over their eyes", player -> {
             LOGGER.info("[OMORITEST] stage {}: untouchable {} ticks; lights {} (they were {}), dark {}", FearArena.phase(SPIDERS), in(SPIDERS).shielded,
-                    arenaCount(in(SPIDERS).who, SPIDERS) / 100, lights[0], in(SPIDERS).who.hasEffect(MobEffects.DARKNESS));
-            return FearArena.phase(SPIDERS) == 3 && Math.abs(in(SPIDERS).shielded - FearArena.PHASE_SHIELD / 2) <= 1 && arenaCount(in(SPIDERS).who, SPIDERS) / 100 == lights[0]
+                    lightsOn(in(SPIDERS).who), lights[0], in(SPIDERS).who.hasEffect(MobEffects.DARKNESS));
+            return FearArena.phase(SPIDERS) == 3 && Math.abs(in(SPIDERS).shielded - FearArena.PHASE_SHIELD / 2) <= 1 && lightsOn(in(SPIDERS).who) == lights[0]
                     && !in(SPIDERS).who.hasEffect(MobEffects.DARKNESS);
         });
         into("level 48, never untouchable, never up", all -> off(all, WALLS, SomethingSheets.WALLS_SHIELD, SomethingSheets.WALLS_CLIMB, SomethingSheets.WALLS_SPIDERS, SomethingSheets.WALLS_AMBUSH), 48,
