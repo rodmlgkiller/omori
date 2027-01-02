@@ -21,7 +21,10 @@ import java.util.function.Consumer;
 public record StrangerDuelPayload(int kind, int stranger, int other, float value, int next, double x, double y, double z)
         implements CustomPacketPayload {
 
-    /** Its attack with the shears begins at {@code other} (its hit in {@code next} ticks). */
+    /**
+     * Its attack with the shears begins at {@code other} (its hit in {@code next} ticks; as it comes it would be in {@code x}
+     * of them: omori-foes.toml).
+     */
     public static final int STRIKE = 0;
     /** STRANGER turned aside {@code other}'s hit. */
     public static final int PARRIED = 1;
@@ -43,7 +46,7 @@ public record StrangerDuelPayload(int kind, int stranger, int other, float value
     public static final int LEAP = 15;
     /** It speaks in the third clash ({@code next} 0) or after it (1, 2). */
     public static final int SAY = 16;
-    /** OMORI held: FURIOUS, the black screen, its STAB. */
+    /** OMORI held: FURIOUS, the black screen, its STAB ({@code next}: what it takes). */
     public static final int FINALE = 17;
     /** BASIL's SOMETHING comes out round it. */
     public static final int WRAP = 18;
@@ -54,8 +57,8 @@ public record StrangerDuelPayload(int kind, int stranger, int other, float value
     /** Its second phase's parry of {@code other}'s hit: braced against it for {@code next} ticks, pushed back. */
     public static final int BRACE = 21;
     /**
-     * Its second phase's second blow at {@code other}: BASIL's SOMETHING's tendril, down in {@code next} ticks, turned
-     * aside by a right click in its last {@code value}; and that it was.
+     * Its second phase's second blow at {@code other}: BASIL's SOMETHING's tendril, down in {@code next} ticks (as it comes,
+     * in {@code x}), turned aside by a right click in its last {@code value}; and that it was.
      */
     public static final int LASH = 22, LASH_TURNED = 23;
     /**
@@ -63,6 +66,8 @@ public record StrangerDuelPayload(int kind, int stranger, int other, float value
      * ({@link #FROM_ALL_FOURS}) or its RISE (the same).
      */
     public static final int DRAIN = 24;
+    /** It has no remedy to take, its clash won: nothing of its goes on, it stands as ever. */
+    public static final int STANDS = 25;
 
     /** {@link #STATE}: its right eye's side broken open; BASIL's SOMETHING round it. */
     public static final int BROKEN = 1, WRAPPED = 2;

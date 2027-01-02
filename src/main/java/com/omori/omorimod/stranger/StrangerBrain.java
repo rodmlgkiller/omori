@@ -1,5 +1,8 @@
 package com.omori.omorimod.stranger;
 
+import com.omori.omorimod.foe.book.FoeRules;
+import com.omori.omorimod.foe.book.FoeSkill;
+import com.omori.omorimod.foe.book.StrangerSheets;
 import com.omori.omorimod.headspace.StrangerPlayer;
 import com.omori.omorimod.juice.Juice;
 import com.omori.omorimod.juice.JuiceUtil;
@@ -30,21 +33,23 @@ import java.util.UUID;
  * desordenados"): its skills come sooner and in no set order, now and then one on the heels of another; its vines shoot
  * in bursts, some out of the ground about whom it is after; its tulips cross from two sides at once; its sunflowers drop
  * little ones that come back to it. Its JUICE spent, no cacti then: down on its hands and knees at once (StrangerDuel).
+ * <p>
+ * Each of its waits, and which of its skills it has, as the settings of OMORI's enemies say (StrangerFight#rules).
  */
-final class StrangerBrain {
+public final class StrangerBrain {
 
     /** Ticks: before the first call of the vines; between one call's last vine back and the next call; between cuts. */
-    static final int FIRST = 40, EVERY = 90, EVERY_MORE = 40, HITS = 20;
+    public static final int FIRST = 40, EVERY = 90, EVERY_MORE = 40, HITS = 20;
     /** Ticks: standing as it calls the cacti up (not its last: StrangerDuel); before the first; between one and the next. */
-    static final int CACTI_CALLS = 30, CACTI_FIRST = 300, CACTI_EVERY = 760, CACTI_EVERY_MORE = 240;
+    public static final int CACTI_CALLS = 30, CACTI_FIRST = 300, CACTI_EVERY = 760, CACTI_EVERY_MORE = 240;
     /** Ticks: in its stab (client/StrangerStabPose) for its gladioli; before the first; between one and the next. */
-    static final int GLADIUS_CALLS = 30, GLADIUS_FIRST = 120, GLADIUS_EVERY = 200, GLADIUS_EVERY_MORE = 80;
+    public static final int GLADIUS_CALLS = 30, GLADIUS_FIRST = 120, GLADIUS_EVERY = 200, GLADIUS_EVERY_MORE = 80;
     /** Ticks: standing as it calls its roses up; before the first; between one call and the next. */
-    static final int ROSE_CALLS = 22, ROSE_FIRST = 170, ROSE_EVERY = 260, ROSE_EVERY_MORE = 100;
+    public static final int ROSE_CALLS = 22, ROSE_FIRST = 170, ROSE_EVERY = 260, ROSE_EVERY_MORE = 100;
     /** Ticks: standing as it sends its tulips (client/StrangerSweepPose); before the first; between one call and the next. */
-    static final int TULIPS_CALLS = 24, TULIPS_FIRST = 220, TULIPS_EVERY = 300, TULIPS_EVERY_MORE = 100;
+    public static final int TULIPS_CALLS = 24, TULIPS_FIRST = 220, TULIPS_EVERY = 300, TULIPS_EVERY_MORE = 100;
     /** Ticks: standing as it calls its sunflowers up; before the first; between one call and the next. */
-    static final int SUNFLOWERS_CALLS = 30, SUNFLOWERS_FIRST = 150, SUNFLOWERS_EVERY = 900, SUNFLOWERS_EVERY_MORE = 300;
+    public static final int SUNFLOWERS_CALLS = 30, SUNFLOWERS_FIRST = 150, SUNFLOWERS_EVERY = 900, SUNFLOWERS_EVERY_MORE = 300;
     /** Out of its egg (no stage to cross), blocks: how far the one it is after may be for them. */
     private static final double TULIPS_TO = 14;
     /** Ticks after one of these calls before another begins. */
@@ -67,12 +72,12 @@ final class StrangerBrain {
     private static final float TURNS = 25;
 
     private final StrangerPlayer self;
-    private int casting, nextCast = FIRST, nextHit = HITS, side = 1, sideFor = 40, casts, cactiCalls;
+    private int casting, nextCast, nextHit, side = 1, sideFor = 40, casts, cactiCalls;
     /** For tests: its cacti asked for; its tulips, vines, gladioli, roses. */
     private boolean cactiAsked, tulipsAsked, vinesAsked, gladiusAsked, roseAsked;
-    private int rest, nextGladius = GLADIUS_FIRST, nextRose = ROSE_FIRST, nextCacti = CACTI_FIRST, gladiusCalls, roseCalls;
-    private int nextTulips = TULIPS_FIRST, tulipCalls;
-    private int nextSunflowers = SUNFLOWERS_FIRST, sunflowerCalls;
+    private int rest, nextGladius, nextRose, nextCacti, gladiusCalls, roseCalls;
+    private int nextTulips, tulipCalls;
+    private int nextSunflowers, sunflowerCalls;
     private boolean sunflowersAsked;
     /** Of the vines of this call: how many are still to shoot, how many have, ticks till the next. */
     private int shots, shot, nextShot;
@@ -87,18 +92,47 @@ final class StrangerBrain {
 
     StrangerBrain(StrangerPlayer self) {
         this.self = self;
+        nextHit = rules().waitBasic(HITS);
+        from(FIRST, GLADIUS_FIRST, ROSE_FIRST, TULIPS_FIRST, CACTI_FIRST, SUNFLOWERS_FIRST);
+    }
+
+    private static FoeRules rules() {
+        return StrangerFight.rules();
+    }
+
+    /** So long till the first of each of its skills. */
+    private void from(int vines, int gladius, int roses, int tulips, int cacti, int sunflowers) {
+        FoeRules rules = rules();
+        nextCast = rules.wait(StrangerSheets.VINES, vines);
+        nextGladius = rules.wait(StrangerSheets.GLADIUS, gladius);
+        nextRose = rules.wait(StrangerSheets.ROSES, roses);
+        nextTulips = rules.wait(StrangerSheets.TULIPS, tulips);
+        nextCacti = rules.wait(StrangerSheets.CACTI, cacti);
+        nextSunflowers = rules.wait(StrangerSheets.SUNFLOWERS, sunflowers);
+    }
+
+    /** So long till that one of its skills comes again: sooner in its second phase. */
+    private int again(FoeSkill skill, int every, int more) {
+        int ticks = every + random().nextInt(more);
+        return rules().wait(skill, StrangerFight.dry() ? sooner(ticks) : ticks);
+    }
+
+    /** Whether it has any of its skills (those of its JUICE). */
+    private static boolean hasSkills() {
+        return StrangerFight.does(StrangerSheets.VINES) || StrangerFight.does(StrangerSheets.GLADIUS) || StrangerFight.does(StrangerSheets.ROSES)
+                || StrangerFight.does(StrangerSheets.TULIPS) || growsSunflowers() || StrangerFight.does(StrangerSheets.CACTI);
+    }
+
+    /** Whether it grows its SUNFLOWERS: dried, they are there for the LITTLE ONES in them. */
+    private static boolean growsSunflowers() {
+        return StrangerFight.does(StrangerSheets.SUNFLOWERS) && (!StrangerFight.dry() || StrangerFight.does(StrangerSheets.LITTLE_ONES));
     }
 
     /** Its second phase begins: its skills' timers anew, its vines first. */
     void withers() {
         casting = rest = shots = unthrown = 0;
         locked = pressed = false;
-        nextCast = VINES_DRY;
-        nextGladius = GLADIUS_DRY;
-        nextRose = ROSE_DRY;
-        nextTulips = TULIPS_DRY;
-        nextCacti = CACTI_DRY;
-        nextSunflowers = SUNFLOWERS_DRY;
+        from(VINES_DRY, GLADIUS_DRY, ROSE_DRY, TULIPS_DRY, CACTI_DRY, SUNFLOWERS_DRY);
     }
 
     /** For tests: the next call now. */
@@ -116,12 +150,7 @@ final class StrangerBrain {
         casting = rest = shots = unthrown = 0;
         pressed = false;
         cactiAsked = tulipsAsked = vinesAsked = gladiusAsked = roseAsked = sunflowersAsked = false;
-        nextCast = FIRST;
-        nextGladius = GLADIUS_FIRST;
-        nextRose = ROSE_FIRST;
-        nextCacti = CACTI_FIRST;
-        nextTulips = TULIPS_FIRST;
-        nextSunflowers = SUNFLOWERS_FIRST;
+        from(FIRST, GLADIUS_FIRST, ROSE_FIRST, TULIPS_FIRST, CACTI_FIRST, SUNFLOWERS_FIRST);
     }
 
     /** For tests: its sunflowers now. */
@@ -190,11 +219,11 @@ final class StrangerBrain {
     /** It covers itself (StrangerCocoon): what it was calling up or shooting left off, and a moment before the next. */
     void interrupt() {
         if (shots > 0) {
-            nextCast = EVERY + random().nextInt(EVERY_MORE);
+            nextCast = rules().wait(StrangerSheets.VINES, EVERY + random().nextInt(EVERY_MORE));
         }
         shots = casting = 0;
         locked = pressed = false;
-        rest = Math.max(rest, StrangerFight.dry() ? REST_DRY : REST);
+        rest = Math.max(rest, rests());
         go(Vec3.ZERO, false, false);
     }
 
@@ -206,7 +235,7 @@ final class StrangerBrain {
      */
     void braced(List<ServerPlayer> targets, StrangerArena arena) {
         ServerPlayer target = follows(targets);
-        if (target == null || !StrangerFight.dry() || !pressed && unthrown <= HELD_BACK) {
+        if (target == null || !StrangerFight.dry() || !pressed && unthrown <= rules().wait(HELD_BACK)) {
             return;
         }
         if (shots > 0) {
@@ -216,7 +245,7 @@ final class StrangerBrain {
         }
         pressed = false;
         // (Its JUICE short of one: none; down it goes, as ever (StrangerDuel#heldTooLong).)
-        if (JuiceUtil.get(self).current() < StrangerDuel.COST) {
+        if (JuiceUtil.get(self).current() < StrangerDuel.cost()) {
             return;
         }
         double far = target.position().subtract(self.position()).horizontalDistance();
@@ -287,6 +316,11 @@ final class StrangerBrain {
         nextSunflowers--;
         Vec3 to = target.position().subtract(self.position()).multiply(1, 0, 1);
         double far = to.horizontalDistance();
+        if (nextCast <= 0 && !hasSkills()) {
+            // (None of its skills to do: its JUICE goes all the same, or its knees would never give way.)
+            spend();
+            nextCast = again(StrangerSheets.VINES, EVERY, EVERY_MORE);
+        }
         if (rest == 0 && StrangerFight.dry()) {
             if (dryCall(targets, target, far, arena, false)) {
                 return;
@@ -294,35 +328,42 @@ final class StrangerBrain {
         } else if (rest == 0) {
             // (Its JUICE for one skill more: that one surely its cacti, and its knees give way. Else its cacti as any
             // other of its skills, when its old ones are gone.)
-            boolean last = JuiceUtil.get(self).current() < 2 * StrangerDuel.COST;
+            boolean last = JuiceUtil.get(self).current() < 2 * StrangerDuel.cost();
             if (last) {
-                raiseCacti(targets, arena);
+                if (StrangerFight.does(StrangerSheets.CACTI)) {
+                    raiseCacti(targets, arena);
+                } else {
+                    spend();
+                }
                 StrangerFight.duel().exhaust();
                 rest = REST;
                 return;
             }
-            if (cactiAsked || nextCacti <= 0 && !cacti.any()) {
+            if (cactiAsked || nextCacti <= 0 && !cacti.any() && StrangerFight.does(StrangerSheets.CACTI)) {
                 raiseCacti(targets, arena);
                 called(CACTI_CALLS);
                 return;
             }
-            if (sunflowersAsked || nextSunflowers <= 0 && !StrangerFight.sunflowers().any()) {
+            if (sunflowersAsked || nextSunflowers <= 0 && !StrangerFight.sunflowers().any() && growsSunflowers()) {
                 grow(targets, arena);
                 return;
             }
-            if (tulipsAsked || nextTulips <= 0 && !tulips.any() && (far <= TULIPS_TO || !(arena instanceof StrangerArena.Wild))) {
+            if (tulipsAsked || nextTulips <= 0 && !tulips.any() && (far <= TULIPS_TO || !(arena instanceof StrangerArena.Wild))
+                    && StrangerFight.does(StrangerSheets.TULIPS)) {
                 send(target, tulips, arena);
                 return;
             }
-            if (nextRose <= 0 && !roses.any() && !roses.gripped(target.getUUID()) && far <= ROSE_NEAR) {
+            if (nextRose <= 0 && !roses.any() && !roses.gripped(target.getUUID()) && far <= ROSE_NEAR
+                    && (roseAsked || StrangerFight.does(StrangerSheets.ROSES))) {
                 bloom(target, roses, arena);
                 return;
             }
-            if (nextGladius <= 0 && !gladius.any() && far >= GLADIUS_FROM && far <= GLADIUS_TO) {
+            if (nextGladius <= 0 && !gladius.any() && far >= GLADIUS_FROM && far <= GLADIUS_TO
+                    && (gladiusAsked || StrangerFight.does(StrangerSheets.GLADIUS))) {
                 stab(target, gladius, arena);
                 return;
             }
-            if (nextCast <= 0 && !vines.any()) {
+            if (nextCast <= 0 && !vines.any() && (vinesAsked || StrangerFight.does(StrangerSheets.VINES))) {
                 call(target, vines, arena);
                 return;
             }
@@ -361,7 +402,7 @@ final class StrangerBrain {
         }
         if (far <= REACH && Math.abs(target.getY() - self.getY()) < 2 && nextHit == 0 && facing(target)
                 && StrangerFight.duel().strike(self, target)) {
-            nextHit = HITS - StrangerDuel.RECOVERS;
+            nextHit = rules().waitBasic(HITS - StrangerDuel.RECOVERS);
         }
     }
 
@@ -382,7 +423,7 @@ final class StrangerBrain {
             called(CACTI_CALLS);
         };
         // (No JUICE for another: no cacti in this phase (the user, 2026-12-30); down on its hands and knees.)
-        if (JuiceUtil.get(self).current() < StrangerDuel.COST) {
+        if (JuiceUtil.get(self).current() < StrangerDuel.cost()) {
             casting = 0;
             StrangerFight.duel().exhaust();
             rest = REST;
@@ -390,37 +431,40 @@ final class StrangerBrain {
         }
         if (cactiAsked) {
             chosen = field;
-        } else if ((anyTime || nextCacti <= 0) && !cacti.any()) {
+        } else if ((anyTime || nextCacti <= 0) && !cacti.any() && StrangerFight.does(StrangerSheets.CACTI)) {
             ready.add(field);
         }
         if (sunflowersAsked) {
             chosen = () -> grow(targets, arena);
-        } else if ((anyTime || nextSunflowers <= 0) && !StrangerFight.sunflowers().any()) {
+        } else if ((anyTime || nextSunflowers <= 0) && !StrangerFight.sunflowers().any() && growsSunflowers()) {
             ready.add(() -> grow(targets, arena));
         }
         if (tulipsAsked) {
             chosen = () -> send(target, tulips, arena);
-        } else if ((anyTime || nextTulips <= 0) && !tulips.any() && (far <= TULIPS_TO || !(arena instanceof StrangerArena.Wild))) {
+        } else if ((anyTime || nextTulips <= 0) && !tulips.any() && (far <= TULIPS_TO || !(arena instanceof StrangerArena.Wild))
+                && StrangerFight.does(StrangerSheets.TULIPS)) {
             ready.add(() -> send(target, tulips, arena));
         }
         if (roseAsked) {
             chosen = () -> bloom(target, roses, arena);
-        } else if ((anyTime || nextRose <= 0) && !roses.any() && !roses.gripped(target.getUUID()) && far <= ROSE_NEAR) {
+        } else if ((anyTime || nextRose <= 0) && !roses.any() && !roses.gripped(target.getUUID()) && far <= ROSE_NEAR
+                && StrangerFight.does(StrangerSheets.ROSES)) {
             ready.add(() -> bloom(target, roses, arena));
         }
         if (gladiusAsked) {
             chosen = () -> stab(target, gladius, arena);
-        } else if ((anyTime || nextGladius <= 0) && !gladius.any() && far >= GLADIUS_FROM && far <= GLADIUS_TO) {
+        } else if ((anyTime || nextGladius <= 0) && !gladius.any() && far >= GLADIUS_FROM && far <= GLADIUS_TO
+                && StrangerFight.does(StrangerSheets.GLADIUS)) {
             ready.add(() -> stab(target, gladius, arena));
         }
         if (vinesAsked) {
             chosen = () -> call(target, vines, arena);
-        } else if ((anyTime || nextCast <= 0) && !vines.any()) {
+        } else if ((anyTime || nextCast <= 0) && !vines.any() && StrangerFight.does(StrangerSheets.VINES)) {
             ready.add(() -> call(target, vines, arena));
         }
         if (chosen == null) {
             if (ready.isEmpty()) {
-                if (!anyTime) {
+                if (!anyTime || !StrangerFight.does(StrangerSheets.VINES)) {
                     return false;
                 }
                 ready.add(() -> call(target, vines, arena));
@@ -430,7 +474,7 @@ final class StrangerBrain {
         chosen.run();
         // (On the heels of this one, another: not while it shoots its vines, which holds it anyway.)
         if (shots == 0 && random().nextFloat() < DOUBLES) {
-            rest = AGAIN_DRY;
+            rest = rules().wait(AGAIN_DRY);
             casting = Math.min(casting, 16);
         }
         return true;
@@ -450,10 +494,7 @@ final class StrangerBrain {
         spend();
         cactiCalls++;
         cactiAsked = false;
-        nextCacti = CACTI_EVERY + random().nextInt(CACTI_EVERY_MORE);
-        if (dry) {
-            nextCacti = sooner(nextCacti);
-        }
+        nextCacti = again(StrangerSheets.CACTI, CACTI_EVERY, CACTI_EVERY_MORE);
     }
 
     /**
@@ -464,7 +505,7 @@ final class StrangerBrain {
         shots = casting = 0;
         locked = pressed = false;
         go(Vec3.ZERO, false, false);
-        if (!StrangerFight.dry()) {
+        if (!StrangerFight.dry() && StrangerFight.does(StrangerSheets.CACTI)) {
             raiseCacti(targets, arena);
         }
 
@@ -484,10 +525,7 @@ final class StrangerBrain {
         spend();
         sunflowerCalls++;
         sunflowersAsked = false;
-        nextSunflowers = SUNFLOWERS_EVERY + random().nextInt(SUNFLOWERS_EVERY_MORE);
-        if (StrangerFight.dry()) {
-            nextSunflowers = sooner(nextSunflowers);
-        }
+        nextSunflowers = again(StrangerSheets.SUNFLOWERS, SUNFLOWERS_EVERY, SUNFLOWERS_EVERY_MORE);
         called(SUNFLOWERS_CALLS);
     }
 
@@ -500,10 +538,7 @@ final class StrangerBrain {
         spend();
         roseCalls++;
         roseAsked = false;
-        nextRose = ROSE_EVERY + random().nextInt(ROSE_EVERY_MORE);
-        if (dry) {
-            nextRose = sooner(nextRose);
-        }
+        nextRose = again(StrangerSheets.ROSES, ROSE_EVERY, ROSE_EVERY_MORE);
         called(ROSE_CALLS);
     }
 
@@ -511,13 +546,17 @@ final class StrangerBrain {
     private void spend() {
         unthrown = 0;
         Juice juice = JuiceUtil.get(self);
-        JuiceUtil.setAndSync(self, juice.withCurrent(Math.max(0, juice.current() - StrangerDuel.COST)));
+        JuiceUtil.setAndSync(self, juice.withCurrent(Math.max(0, juice.current() - StrangerDuel.cost())));
     }
 
     /** It stands for {@code ticks} as it calls; and lets a moment go by before the next call. */
     private void called(int ticks) {
         casting = ticks;
-        rest = StrangerFight.dry() ? REST_DRY : REST;
+        rest = rests();
+    }
+
+    private static int rests() {
+        return rules().wait(StrangerFight.dry() ? REST_DRY : REST);
     }
 
     /** Its vines called up: it stands and shoots them out of itself one after another at whom it is after. */
@@ -526,7 +565,7 @@ final class StrangerBrain {
         spend();
         boolean dry = StrangerFight.dry();
         int least = dry ? WiltedVines.LEAST_DRY : WiltedVines.LEAST, most = dry ? WiltedVines.MOST_DRY : WiltedVines.MOST;
-        shots = least + random().nextInt(most - least + 1);
+        shots = Math.max(1, rules().many(StrangerSheets.VINES, least + random().nextInt(most - least + 1)));
         vinesAsked = false;
         shot = nextShot = 0;
         casts++;
@@ -557,10 +596,7 @@ final class StrangerBrain {
             pressed = false;
             // The last: it stands till it is back in it.
             called(vine.life());
-            nextCast = EVERY + random().nextInt(EVERY_MORE);
-            if (dry) {
-                nextCast = sooner(nextCast);
-            }
+            nextCast = again(StrangerSheets.VINES, EVERY, EVERY_MORE);
         }
     }
 
@@ -576,10 +612,7 @@ final class StrangerBrain {
         gladiusCalls++;
         gladiusAsked = false;
         locked = true;
-        nextGladius = GLADIUS_EVERY + random().nextInt(GLADIUS_EVERY_MORE);
-        if (dry) {
-            nextGladius = sooner(nextGladius);
-        }
+        nextGladius = again(StrangerSheets.GLADIUS, GLADIUS_EVERY, GLADIUS_EVERY_MORE);
         called(GLADIUS_CALLS);
     }
 
@@ -599,10 +632,7 @@ final class StrangerBrain {
         tulipCalls++;
         tulipsAsked = false;
         locked = true;
-        nextTulips = TULIPS_EVERY + random().nextInt(TULIPS_EVERY_MORE);
-        if (dry) {
-            nextTulips = sooner(nextTulips);
-        }
+        nextTulips = again(StrangerSheets.TULIPS, TULIPS_EVERY, TULIPS_EVERY_MORE);
         called(TULIPS_CALLS);
     }
 

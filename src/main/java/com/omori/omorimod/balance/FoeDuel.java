@@ -157,7 +157,8 @@ public final class FoeDuel {
             int apart = Math.max(4, (act.busy - act.warning) / Math.max(1, act.blows));
             if (landed < Math.max(1, act.blows) && tick - since >= act.warning + landed * apart) {
                 landed++;
-                if (act.heals > 0) {
+                // (What gives it HEART back may not get to it: FoeSkill#reaches.)
+                if (act.heals > 0 && (act.skill.reaches() >= 1 || chance.nextDouble() < act.skill.reaches())) {
                     Foe one = hurt(friends, act);
                     if (one != null) one.heart = Math.min(one.most, one.heart + one.most * act.heals);
                 }

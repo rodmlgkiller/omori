@@ -96,7 +96,7 @@ public final class GladiusRenderer {
                 long t = age - flower.delay();
                 if (s.cast.dry()) {
                     // Bits of it as it comes out, and as it strikes the floor falling over.
-                    if (t == 1 || t == Gladius.GROWS + Gladius.STANDS_DRY + Gladius.TOPPLES) {
+                    if (t == 1 || t == Gladius.GROWS + s.cast.stands() + Gladius.TOPPLES) {
                         Vec3 top = flower.at().add(Gladius.lean(s.cast, flower, age).scale(Gladius.height(flower) * (t == 1 ? 0.1 : 0.7)));
                         for (int i = 0; i < 3; i++) {
                             mc.level.addParticle(new BlockParticleOption(ParticleTypes.BLOCK, Blocks.DEAD_BUSH.defaultBlockState()),
@@ -107,7 +107,7 @@ public final class GladiusRenderer {
                     continue;
                 }
                 // A few petals shaken off as it opens, and as it goes back down.
-                if (t == Gladius.GROWS || t == Gladius.GROWS + Gladius.STANDS) {
+                if (t == Gladius.GROWS || t == Gladius.GROWS + s.cast.stands()) {
                     Vec3 top = flower.at().add(Gladius.lean(s.cast, flower).scale(Gladius.height(flower) * 0.7));
                     for (int i = 0; i < 2; i++) {
                         mc.level.addParticle(ParticleTypes.CHERRY_LEAVES, top.x + (mc.level.random.nextDouble() - 0.5) * 0.4, top.y,
@@ -163,7 +163,7 @@ public final class GladiusRenderer {
                         double grown = Gladius.grown(s.cast, flower, age);
                         if (grown > 0.02) {
                             // (A dry one crumbling: shrinking at its very end.)
-                            double left = dry ? Math.max(0, Math.min(1, (flower.delay() + Gladius.GROWS + Gladius.STANDS_DRY
+                            double left = dry ? Math.max(0, Math.min(1, (flower.delay() + Gladius.GROWS + s.cast.stands()
                                     + Gladius.TOPPLES + Gladius.LIES - age) / 4)) : 1;
                             flower(faces, pose, part, s.cast, flower, grown * (0.35 + 0.65 * left),
                                     Gladius.lean(s.cast, flower, age), light);
@@ -179,7 +179,7 @@ public final class GladiusRenderer {
     /** The corridor on the boards (or over the ground): a red wash, its two edges, chevrons going away from STRANGER, blinking. */
     private static void mark(VertexConsumer out, PoseStack.Pose pose, Gladius.Cast cast, float age, int light, Level level) {
         float t = age - Gladius.STABS;
-        double last = Gladius.MARKED + cast.length() * Gladius.WAVE + Gladius.GROWS;
+        double last = cast.marked() + cast.length() * Gladius.WAVE + Gladius.GROWS;
         if (t < 0 || t > last) {
             return;
         }
@@ -208,7 +208,7 @@ public final class GladiusRenderer {
     /** A dry call's cracks on the floor: running out from the blade, a red line along each, flickering. */
     private static void cracks(VertexConsumer out, PoseStack.Pose pose, Gladius.Cast cast, float age, int light) {
         float t = age - Gladius.STABS;
-        double last = Gladius.MARKED_DRY + cast.length() * 0.2 + 18 + Gladius.GROWS;
+        double last = cast.marked() + cast.length() * 0.2 + 18 + Gladius.GROWS;
         if (t < 0 || t > last) {
             return;
         }

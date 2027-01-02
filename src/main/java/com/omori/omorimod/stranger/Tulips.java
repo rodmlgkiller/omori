@@ -1,6 +1,7 @@
 package com.omori.omorimod.stranger;
 
 import com.omori.omorimod.OmoriMod;
+import com.omori.omorimod.foe.book.StrangerSheets;
 import com.omori.omorimod.headspace.StrangerPlayer;
 import com.omori.omorimod.network.TulipsPayload;
 import com.omori.omorimod.skill.OmoriDamageTypes;
@@ -160,7 +161,7 @@ public final class Tulips {
         }
         int[] comes = new int[far.length];
         for (int k = 0; k < far.length; k++) {
-            comes[k] = MARKS + k * EVERY;
+            comes[k] = seen(MARKS + k * EVERY);
         }
         return new Cast(way, random.nextInt(), rows(middle, field, alongX, forward, far, comes, false, arena, random));
     }
@@ -195,7 +196,18 @@ public final class Tulips {
         for (int k = 1; k < far.length; k++) {
             comes[k] = comes[k - 1] + EVERY_DRY + random.nextInt(EVERY_DRY_MORE + 1);
         }
+        for (int k = 0; k < far.length; k++) {
+            comes[k] = seen(comes[k]);
+        }
         return new Cast(way, random.nextInt(), rows(middle, field, alongX, forward, far, comes, true, arena, random), true);
+    }
+
+    /**
+     * When a row comes up, {@code comes} ticks after the call as it comes: each of them is marked as the one before comes up,
+     * so seen for longer, or for less, the whole of it goes by as much slower, or faster.
+     */
+    private static int seen(int comes) {
+        return StrangerFight.rules().warning(StrangerSheets.TULIPS, comes);
     }
 
     /** The rows over {@code field}: row {@code k} {@code far[k]} along it, coming up at {@code comes[k]}; holes in dry ones. */
@@ -314,7 +326,7 @@ public final class Tulips {
                     if (rows.get(k) || !under(target.position(), row)) {
                         continue;
                     }
-                    if (target.hurt(OmoriDamageTypes.tulips(stranger), StrangerFight.hitOn(target, StrangerFight.TULIPS))) {
+                    if (target.hurt(OmoriDamageTypes.tulips(stranger), StrangerFight.hitOf(StrangerSheets.TULIPS, target, StrangerFight.TULIPS))) {
                         rows.set(k);
                         target.setDeltaMovement(s.cast.way.x * 0.15, 0.32, s.cast.way.z * 0.15);
                         target.hurtMarked = true;

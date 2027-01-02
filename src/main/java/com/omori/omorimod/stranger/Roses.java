@@ -2,6 +2,7 @@ package com.omori.omorimod.stranger;
 
 import com.omori.omorimod.OmoriMod;
 import com.omori.omorimod.battle.OmoriDefeat;
+import com.omori.omorimod.foe.book.StrangerSheets;
 import com.omori.omorimod.headspace.Headspace;
 import com.omori.omorimod.effect.ModEffects;
 import com.omori.omorimod.effect.StatDowns;
@@ -48,6 +49,8 @@ public final class Roses {
 
     /** Ticks: the red mark; a bush coming up; up; going back into the boards. */
     public static final int MARKED = 13, GROWS = 3, STAYS = 16, SINKS = 6;
+    /** As many bushes a call, at least and at most. */
+    public static final int LEAST = 20, MOST = 26, LEAST_DRY = 30, MOST_DRY = 37;
     /** How long a grip holds (ticks: the user's 15 seconds). */
     public static final int GRIPS = 300;
     /** Blocks: how far about STRANGER they come up; how near a bush one is caught (beyond the body's box, its height). */
@@ -62,17 +65,21 @@ public final class Roses {
 
     /**
      * One bush: on the boards at {@code at}, marked {@code delay} ticks after the call, its seed; dry ones their way as
-     * they roll ({@code path}: a point every ROLLS_EVERY ticks; none: it stays).
+     * they roll ({@code path}: a point every ROLLS_EVERY ticks; none: it stays); {@code marked}: the ticks its mark shows alone.
      */
-    public record Bush(Vec3 at, int delay, int seed, boolean dry, List<Vec3> path) {
+    public record Bush(Vec3 at, int delay, int seed, boolean dry, List<Vec3> path, int marked) {
 
         public Bush(Vec3 at, int delay, int seed) {
             this(at, delay, seed, false, List.of());
         }
 
+        public Bush(Vec3 at, int delay, int seed, boolean dry, List<Vec3> path) {
+            this(at, delay, seed, dry, path, MARKED);
+        }
+
         /** How far up it is {@code age} ticks after the call (0..1). */
         public double up(float age) {
-            float t = age - delay - MARKED;
+            float t = age - delay - marked;
             if (t <= 0 || t >= ends()) {
                 return 0;
             }
@@ -95,7 +102,7 @@ public final class Roses {
 
         /** Ticks after the call by which it is gone. */
         public int life() {
-            return delay + MARKED + ends();
+            return delay + marked + ends();
         }
 
         /** Ticks it rolls. */
@@ -105,7 +112,7 @@ public final class Roses {
 
         /** Ticks it has been rolling {@code age} ticks after the call (under 0: not yet). */
         public float rolled(float age) {
-            return age - delay - MARKED - GROWS - STAYS_DRY;
+            return age - delay - marked - GROWS - STAYS_DRY;
         }
 
         /** Where it is {@code age} ticks after the call. */
@@ -181,12 +188,17 @@ public final class Roses {
                 add(bushes, near.x + Math.cos(angle) * far, near.z + Math.sin(angle) * far, near.y, middle, arena, random);
             }
         }
-        int wanted = 20 + random.nextInt(7);
+        int wanted = many(LEAST + random.nextInt(MOST - LEAST + 1));
         for (int tries = 0; tries < 400 && bushes.size() < wanted; tries++) {
             double angle = random.nextDouble() * Math.PI * 2, far = 1.2 + Math.sqrt(random.nextDouble()) * (RADIUS - 1.2);
             add(bushes, middle.x + Math.cos(angle) * far, middle.z + Math.sin(angle) * far, middle.y, middle, arena, random);
         }
-        return bushes;
+        return bushes.size() > wanted ? new ArrayList<>(bushes.subList(0, wanted)) : bushes;
+    }
+
+    /** As many of them as the settings have it call (no more than one is told of at once). */
+    private static int many(int comes) {
+        return Math.min(200, StrangerFight.rules().many(StrangerSheets.ROSES, comes));
     }
 
     /**
@@ -202,24 +214,29 @@ public final class Roses {
                 add(marked, toward.x + Math.cos(angle) * far, toward.z + Math.sin(angle) * far, toward.y, middle, arena, random);
             }
         }
-        int near = marked.size(), wanted = 30 + random.nextInt(8);
+        int near = marked.size(), wanted = many(LEAST_DRY + random.nextInt(MOST_DRY - LEAST_DRY + 1));
         for (int tries = 0; tries < 500 && marked.size() < wanted; tries++) {
             double angle = random.nextDouble() * Math.PI * 2, far = 1.2 + Math.sqrt(random.nextDouble()) * (RADIUS_DRY - 1.2);
             add(marked, middle.x + Math.cos(angle) * far, middle.z + Math.sin(angle) * far, middle.y, middle, arena, random);
         }
         List<Bush> bushes = new ArrayList<>(marked.size());
-        int rollers = 0;
+        int rollers = 0, seen = seen();
         Vec3 after = toward == null ? middle : toward;
-        for (int i = 0; i < marked.size(); i++) {
+        for (int i = 0; i < Math.min(wanted, marked.size()); i++) {
             Bush bush = marked.get(i);
             List<Vec3> path = List.of();
             if (i >= near && rollers < ROLLERS && random.nextInt(3) == 0) {
                 path = roll(bush.at, after, arena, random);
                 rollers += path.isEmpty() ? 0 : 1;
             }
-            bushes.add(new Bush(bush.at, random.nextInt(36), bush.seed, true, path));
+            bushes.add(new Bush(bush.at, random.nextInt(36), bush.seed, true, path, seen));
         }
         return bushes;
+    }
+
+    /** How long a bush's mark shows alone. */
+    private static int seen() {
+        return StrangerFight.rules().warning(StrangerSheets.ROSES, MARKED);
     }
 
     /** One's way as it rolls from {@code from} about toward {@code after}, turned back at the edges; empty: nowhere to. */
@@ -256,7 +273,7 @@ public final class Roses {
         }
         Vec3 at = new Vec3(x, ground, z);
         int delay = (int) (Math.hypot(x - middle.x, z - middle.z) * 1.1) + random.nextInt(3);
-        bushes.add(new Bush(at, delay, random.nextInt()));
+        bushes.add(new Bush(at, delay, random.nextInt(), false, List.of(), seen()));
     }
 
     /** The call made (and every client on the level told to draw it). */
@@ -280,7 +297,7 @@ public final class Roses {
             float age = now - call.start;
             for (int i = 0; i < call.bushes.size(); i++) {
                 Bush bush = call.bushes.get(i);
-                if (age == bush.delay + MARKED) {
+                if (age == bush.delay + bush.marked) {
                     StrangerDust.burst(level, bush.at.x, bush.at.y + 0.04, bush.at.z, 0.2, 6);
                     if (i % 4 == 0) {
                         play(level, bush.at, "blackspace.se.se_tree_rustle", 0.5F, 1.1F);
@@ -333,7 +350,7 @@ public final class Roses {
         ServerLevel level = stranger.serverLevel();
         Grip grip = new Grip();
         grip.dry = bush.dry;
-        int holds = grip.dry ? GRIPS_DRY : GRIPS;
+        int holds = StrangerFight.rules().lasts(StrangerSheets.ROSES, grip.dry ? GRIPS_DRY : GRIPS);
         grip.until = level.getGameTime() + holds;
         grips.put(target.getUUID(), grip);
         StatDowns.lower(target, ModEffects.ATTACK_DOWN, 1, stranger);
@@ -353,7 +370,7 @@ public final class Roses {
             return;
         }
         grip.punished = now;
-        if (player.hurt(OmoriDamageTypes.roseThorns(stranger), StrangerFight.hitOn(player, StrangerFight.ROSE))) {
+        if (player.hurt(OmoriDamageTypes.roseThorns(stranger), StrangerFight.hitOf(StrangerSheets.ROSES, player, StrangerFight.ROSE))) {
             StrangerFight.bleed(player, stranger);
             PacketDistributor.sendToPlayersInDimension(level,
                     new RoseGripPayload(player.getUUID(), (int) (grip.until - now), true, player.position(), grip.dry));

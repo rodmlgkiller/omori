@@ -1,5 +1,6 @@
 package com.omori.omorimod.stranger;
 
+import com.omori.omorimod.foe.book.StrangerSheets;
 import com.omori.omorimod.headspace.StrangerPlayer;
 import com.omori.omorimod.skill.OmoriDamageTypes;
 import net.minecraft.core.particles.DustParticleOptions;
@@ -93,10 +94,11 @@ public final class StrangerPetal extends Entity {
         }
         for (ServerPlayer player : level.players()) {
             if (player.isFakePlayer() || !player.isAlive() || player.isSpectator() || player.isCreative()
-                    || !player.getBoundingBox().inflate(0.1).intersects(getBoundingBox().expandTowards(v.scale(-1)))) {
+                    || !player.getBoundingBox().inflate(0.1).intersects(getBoundingBox().expandTowards(v.scale(-1)))
+                    || !StrangerFight.strikes(player)) {
                 continue;
             }
-            if (player.hurt(OmoriDamageTypes.petal(this, owner), StrangerFight.hitOn(player, StrangerFight.PETAL))) {
+            if (player.hurt(OmoriDamageTypes.petal(this, owner), StrangerFight.hitOf(StrangerSheets.SUNFLOWERS, player, StrangerFight.PETAL))) {
                 level.sendParticles(ParticleTypes.DAMAGE_INDICATOR, player.getX(), player.getY() + 1, player.getZ(), 1, 0.2, 0.3, 0.2, 0.05);
             }
             level.playSound(null, player.getX(), player.getY() + 1, player.getZ(), SoundEvents.PINK_PETALS_HIT, SoundSource.HOSTILE, 1.0F, 1.4F);

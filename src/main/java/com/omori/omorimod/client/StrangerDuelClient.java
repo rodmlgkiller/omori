@@ -4,6 +4,7 @@ import com.mojang.math.Axis;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.omori.omorimod.OmoriMod;
+import com.omori.omorimod.foe.book.Pace;
 import com.omori.omorimod.followup.SadFollowUps;
 import com.omori.omorimod.item.KnifeKind;
 import com.omori.omorimod.network.StrangerDuelInputPayload;
@@ -122,9 +123,11 @@ public final class StrangerDuelClient {
 
         /** How fast it plays (its attack's, as the server has it come). */
         float pace = 1;
+        /** The ticks from its start to its blow: as it comes, and as the settings of OMORI's enemies have it seen coming. */
+        int comes, seen;
 
         float time(float partial) {
-            return (ticks - start + partial) * pace;
+            return Pace.age(ticks - start + partial, comes, seen) * pace;
         }
 
         /** Its channels at {@code t} into {@code v}; how much of them shows. */
@@ -201,14 +204,14 @@ public final class StrangerDuelClient {
                 return at < 0 || kind == Kind.HELD && at >= com.omori.omorimod.stranger.LastScene.ends(LastStandClient.steps());
             }
             if (clip == OMORI_PARRY) {
-                return (ticks - start) * pace > clip.length + PARRY_BACK;
+                return time(0) > clip.length + PARRY_BACK;
             }
             // (STRANGER on the boards or getting up: till BASIL's SOMETHING is round it, then its own stance again.)
             if (kind == Kind.FALLEN && wrapStart > start) {
                 return ticks - wrapStart > com.omori.omorimod.stranger.StrangerDuel.WRAPS;
             }
             // (One that holds its last pose waits for the next; not for ever.)
-            return clip != null && (clip.out > 0 ? (ticks - start) * pace > clip.length + 1 : (ticks - start) * pace > clip.length + 400)
+            return clip != null && (clip.out > 0 ? time(0) > clip.length + 1 : time(0) > clip.length + 400)
                     || clip == null && ticks - start > 1200;
         }
     }
@@ -270,8 +273,8 @@ public final class StrangerDuelClient {
     /** What it says now (-1: nothing; 0: in the third clash; 1, 2: after), since when; whether this player read it already. */
     private static int say = -1, sayStart;
     private static boolean sayRead;
-    /** The STAB after the third clash: since when (-1: none), whose. */
-    private static int finaleStart = -1, finaleStranger = -1;
+    /** The STAB after the third clash: since when (-1: none), whose, what it takes. */
+    private static int finaleStart = -1, finaleStranger = -1, finaleTakes;
     /** Its head: broken open, BASIL's SOMETHING round it (entity number and StrangerDuelPayload's flags); when that came out. */
     private static int flagsId = -1, flags;
     private static int wrapStart = -100000;
@@ -318,13 +321,16 @@ public final class StrangerDuelClient {
         switch (p.kind()) {
             case StrangerDuelPayload.STRIKE -> {
                 // (Its ticks to its hit, faster after each of OMORI's parries; value: the right click's window.)
-                int windUp = p.next();
-                float pace = com.omori.omorimod.stranger.StrangerDuel.STRIKE / (float) windUp;
+                int windUp = p.next(), comes = Math.max(1, (int) p.x());
+                float pace = com.omori.omorimod.stranger.StrangerDuel.STRIKE / (float) comes;
                 Entity striker = mc.level.getEntity(stranger);
-                start(stranger, Kind.ATTACK, striker instanceof LivingEntity living && weary(living)
-                        ? StrangerMotion.ATTACK_WEARY : StrangerMotion.ATTACK).pace = pace;
+                Move swing = start(stranger, Kind.ATTACK, striker instanceof LivingEntity living && weary(living)
+                        ? StrangerMotion.ATTACK_WEARY : StrangerMotion.ATTACK);
+                swing.pace = pace;
+                swing.comes = comes;
+                swing.seen = windUp;
                 // (BASIL's attack over whom it strikes, its burst when the hit lands.)
-                SlashEffects.shears(other, pace);
+                SlashEffects.shears(other, pace, comes, windUp);
                 swingAt = other;
                 swingUntil = ticks + windUp + 2;
                 face(stranger, other, windUp + 8);
@@ -354,7 +360,7 @@ public final class StrangerDuelClient {
             }
             case StrangerDuelPayload.LASH -> {
                 int windUp = p.next();
-                com.omori.omorimod.client.stranger.LashRenderer.start(stranger, other, windUp);
+                com.omori.omorimod.client.stranger.LashRenderer.start(stranger, other, Math.max(1, (int) p.x()), windUp);
                 if (mine && omori(me)) {
                     expect(windUp, Math.round(p.value()), true);
                 }
@@ -482,6 +488,7 @@ public final class StrangerDuelClient {
                 start(other, Kind.FURY, StrangerMotion.FURY);
                 finaleStart = ticks;
                 finaleStranger = stranger;
+                finaleTakes = p.next();
                 duelOmori = other;
                 say = -1;
                 if (mine) {
@@ -509,6 +516,8 @@ public final class StrangerDuelClient {
                     phaseStart = ticks;
                 }
             }
+            // (Its last clip left it on its feet.)
+            case StrangerDuelPayload.STANDS -> MOVES.remove(stranger);
             case StrangerDuelPayload.STATE -> {
                 flagsId = stranger;
                 flags = p.next();
@@ -620,6 +629,11 @@ public final class StrangerDuelClient {
         heldUntil = 0;
         finaleStart = -1;
         release(mc);
+    }
+
+    /** What that STAB takes, for the black screen (client/ClashScreen). */
+    static int finaleTakes() {
+        return finaleTakes;
     }
 
     private static boolean omori(LocalPlayer me) {

@@ -1,6 +1,7 @@
 package com.omori.omorimod.stranger;
 
 import com.omori.omorimod.OmoriMod;
+import com.omori.omorimod.foe.book.StrangerSheets;
 import com.omori.omorimod.headspace.StrangerPlayer;
 import com.omori.omorimod.skill.OmoriDamageTypes;
 import net.minecraft.core.particles.BlockParticleOption;
@@ -256,7 +257,8 @@ public final class StrangerCactus extends Entity {
             }
             if (stands()) {
                 for (ServerPlayer player : level.players()) {
-                    if (!player.isFakePlayer() && player.isAlive() && !player.isSpectator() && player.getBoundingBox().intersects(getBoundingBox().inflate(0.05))) {
+                    if (!player.isFakePlayer() && player.isAlive() && !player.isSpectator() && player.getBoundingBox().intersects(getBoundingBox().inflate(0.05))
+                            && StrangerFight.strikes(player)) {
                         prick(level, player);
                     }
                 }
@@ -276,7 +278,7 @@ public final class StrangerCactus extends Entity {
             player.setDeltaMovement(away.x * 0.32, 0.12, away.z * 0.32);
             player.hurtMarked = true;
         }
-        if (player.hurt(OmoriDamageTypes.cactus(this, owner), StrangerFight.hitOn(player, StrangerFight.CACTUS))) {
+        if (player.hurt(OmoriDamageTypes.cactus(this, owner), StrangerFight.hitOf(StrangerSheets.CACTI, player, StrangerFight.CACTUS))) {
             StrangerFight.bleed(player, owner);
             level.playSound(null, player.getX(), player.getY() + 0.5, player.getZ(), SoundEvents.THORNS_HIT, SoundSource.HOSTILE, 0.8F, 1.1F);
             level.sendParticles(ParticleTypes.DAMAGE_INDICATOR, player.getX(), player.getY() + 1, player.getZ(), 3, 0.2, 0.3, 0.2, 0.05);
@@ -288,12 +290,12 @@ public final class StrangerCactus extends Entity {
         Vec3 middle = position().add(0, getBbHeight() * 0.5, 0);
         for (ServerPlayer player : level.players()) {
             if (player.isFakePlayer() || !player.isAlive() || player.isSpectator()
-                    || player.getBoundingBox().distanceToSqr(middle) > BLAST * BLAST) {
+                    || player.getBoundingBox().distanceToSqr(middle) > BLAST * BLAST || !StrangerFight.strikes(player)) {
                 continue;
             }
             Vec3 away = player.position().subtract(position()).multiply(1, 0, 1);
             away = away.lengthSqr() < 1e-4 ? Vec3.directionFromRotation(0, random.nextInt(360)) : away.normalize();
-            if (player.hurt(OmoriDamageTypes.cactus(this, owner), StrangerFight.hitOn(player, StrangerFight.CACTUS))) {
+            if (player.hurt(OmoriDamageTypes.cactus(this, owner), StrangerFight.hitOf(StrangerSheets.CACTI, player, StrangerFight.CACTUS))) {
                 player.setDeltaMovement(away.x * 0.45, 0.22, away.z * 0.45);
                 player.hurtMarked = true;
                 StrangerFight.bleed(player, owner);
