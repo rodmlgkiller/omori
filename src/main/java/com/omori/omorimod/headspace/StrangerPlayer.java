@@ -4,6 +4,7 @@ import com.mojang.authlib.GameProfile;
 import com.omori.omorimod.ModAttachments;
 import com.omori.omorimod.OmoriMod;
 import com.omori.omorimod.emotion.Emotion;
+import com.omori.omorimod.foe.book.FoeRules;
 import com.omori.omorimod.item.ModItems;
 import com.omori.omorimod.testplayer.TestPlayer;
 import com.omori.omorimod.testplayer.TestPlayers;
@@ -25,7 +26,7 @@ import java.util.UUID;
  * makes it feel anything else (emotion/EmotionUtil#canFeel). It stands there, unhurt, until its fight begins
  * (stranger/StrangerFight); nothing pushes it.
  */
-public final class StrangerPlayer extends TestPlayer {
+public final class StrangerPlayer extends TestPlayer implements FoeRules.Ruled {
 
     public static final String NAME = "STRANGER";
     public static final UUID ID = UUID.nameUUIDFromBytes((OmoriMod.MOD_ID + ":stranger").getBytes(StandardCharsets.UTF_8));
@@ -56,6 +57,12 @@ public final class StrangerPlayer extends TestPlayer {
 
     public boolean fights() {
         return fights;
+    }
+
+    /** The settings of enemies changed: its HEART and speed as they say from now on. */
+    @Override
+    public void rulesChanged() {
+        com.omori.omorimod.stranger.StrangerFight.rulesChanged(this);
     }
 
     /** Its fight on or off: on, it is hurt and attacked as a player, and hurts. */

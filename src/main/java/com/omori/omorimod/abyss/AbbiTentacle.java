@@ -7,6 +7,10 @@ import com.omori.omorimod.emotion.Emotion;
 import com.omori.omorimod.emotion.EmotionUtil;
 import com.omori.omorimod.foe.FoeKind;
 import com.omori.omorimod.foe.OmoriFoe;
+import com.omori.omorimod.foe.book.AbyssSheets;
+import com.omori.omorimod.foe.book.FoeRules;
+import com.omori.omorimod.foe.book.FoeSkill;
+import net.minecraft.core.Holder;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.EntityDataSerializers;
@@ -16,11 +20,13 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.tags.DamageTypeTags;
 import net.minecraft.world.damagesource.DamageSource;
+import net.minecraft.world.effect.MobEffect;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityDimensions;
 import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Pose;
 import net.minecraft.world.entity.ai.attributes.AttributeSupplier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
@@ -79,15 +85,20 @@ public class AbbiTentacle extends OmoriFoe implements com.omori.omorimod.skill.S
     /** The world's time it took hold of someone (held at {@link #aim} since), or 0: it holds nobody; and who (its entity's id). */
     private static final EntityDataAccessor<Integer> HELD_AT = SynchedEntityData.defineId(AbbiTentacle.class, EntityDataSerializers.INT);
     private static final EntityDataAccessor<Integer> HELD_ID = SynchedEntityData.defineId(AbbiTentacle.class, EntityDataSerializers.INT);
+    /** How long it rears back before what it does now (ticks: {@link #TELL}, or as set); how long it takes coming up (a guard, the one that grabs). */
+    private static final EntityDataAccessor<Integer> REARS = SynchedEntityData.defineId(AbbiTentacle.class, EntityDataSerializers.INT);
+    private static final EntityDataAccessor<Integer> RISES = SynchedEntityData.defineId(AbbiTentacle.class, EntityDataSerializers.INT);
 
     /** Rising out of the ground (ticks: those that fight beside her; a guard or the one that grabs, quicker); its turns, each so long give or take. */
     public static final int RISE = 24, QUICK_RISE = 12, TURN = 70, TURN_SPREAD = 20;
     /**
      * Each begins with it rearing back (ticks: whoever steps far enough away from where it was meanwhile is missed, OMORI's
      * animation not even shown); then OMORI's animation over its target, landing on its frame (ticks from its start: 15
-     * frames a second); how long each goes on after.
+     * frames a second: the second, the third, the fourth, the sixth); how long each goes on after; how long its GRAB holds,
+     * how long its WEAKEN leaves one VULNERABLE.
      */
-    public static final int TELL = 14, SLAM_AT = frame(2), WEAKEN_AT = frame(3), GRAB_AT = frame(4), GOOP_AT = frame(6), LASTS = 24, GRAB_HOLD = 20;
+    public static final int TELL = 14, SLAM_AT = (int) (2 * 4 / 3F + 0.5F), WEAKEN_AT = (int) (3 * 4 / 3F + 0.5F), GRAB_AT = (int) (4 * 4 / 3F + 0.5F),
+            GOOP_AT = (int) (6 * 4 / 3F + 0.5F), LASTS = 24, GRAB_HOLD = 20, WEAKEN_LASTS = 20 * 8;
     /** How far it reaches, how far its GOOP goes (blocks, from its foot); gone this far from where it was aimed, missed. */
     public static final double REACH = 7, GOOP_REACH = 12, DODGE = 2.5;
     /** Its hits' shares of a level 43 OMORI's HEART (its ATTACK; its GRAB, whatever the DEFENSE); ANGRY this much more. */
@@ -116,7 +127,7 @@ public class AbbiTentacle extends OmoriFoe implements com.omori.omorimod.skill.S
 
     @Nullable
     private UUID owner, target;
-    private int nextTurn = -1;
+    private int nextTurn = -1, lands;
     @Nullable
     private UUID held;
     private int heldUntil, grabbedAt, missedAt = -1;
@@ -128,11 +139,6 @@ public class AbbiTentacle extends OmoriFoe implements com.omori.omorimod.skill.S
         setNoGravity(true);
         setPersistenceRequired();
         xpReward = 0;
-    }
-
-    /** Ticks from an animation's start to its frame {@code frame} (15 frames a second). */
-    static int frame(int frame) {
-        return Math.round(frame * 4 / 3F);
     }
 
     public static AttributeSupplier.Builder attributes() {
@@ -151,6 +157,8 @@ public class AbbiTentacle extends OmoriFoe implements com.omori.omorimod.skill.S
         builder.define(ROLE, 0);
         builder.define(HELD_AT, 0);
         builder.define(HELD_ID, 0);
+        builder.define(REARS, TELL);
+        builder.define(RISES, QUICK_RISE);
     }
 
     @Override
@@ -283,9 +291,10 @@ public class AbbiTentacle extends OmoriFoe implements com.omori.omorimod.skill.S
         return entityData.get(ANGRY);
     }
 
+    /** ANGRY at her order, or no more (then what it is set to feel, or nothing). */
     void setAngry(boolean angry) {
         entityData.set(ANGRY, angry);
-        EmotionUtil.setAndSync(this, angry ? Emotion.ANGRY : Emotion.NEUTRAL);
+        EmotionUtil.setAndSync(this, angry ? Emotion.ANGRY : rules().emotion() != null ? rules().emotion() : Emotion.NEUTRAL);
     }
 
     /** Whether it holds someone now (the one that grabs; one of those that fight beside her, its GRAB's moment): {@link #aim} is where. */
@@ -322,7 +331,19 @@ public class AbbiTentacle extends OmoriFoe implements com.omori.omorimod.skill.S
 
     /** How long it takes coming up out of the ground (ticks). */
     public int riseTicks() {
-        return role() == Role.FIGHTER ? RISE : QUICK_RISE;
+        return role() == Role.FIGHTER ? RISE : entityData.get(RISES);
+    }
+
+    /** How long it rears back before what it does now (ticks). */
+    public int rearsFor() {
+        return entityData.get(REARS);
+    }
+
+    /** The one that grabs: seen coming for {@code ticks} altogether, up out of the floor and then reared back, each its part of them. */
+    void comesIn(int ticks) {
+        int rises = Math.max(1, Math.round(ticks * QUICK_RISE / (float) (QUICK_RISE + TELL)));
+        entityData.set(RISES, rises);
+        entityData.set(REARS, Math.max(0, ticks - rises));
     }
 
     /** Still coming up out of the ground (untouchable meanwhile). */
@@ -334,6 +355,39 @@ public class AbbiTentacle extends OmoriFoe implements com.omori.omorimod.skill.S
         entityData.set(ACT, act.ordinal());
         entityData.set(ACT_AT, (int) level().getGameTime());
         entityData.set(AIM, new Vector3f((float) aim.x, (float) aim.y, (float) aim.z));
+        FoeSkill skill = skillOf(act);
+        if (skill != null && role() == Role.FIGHTER) {
+            // (OMORI's animation lands on its frame: seen coming for longer, or for less, it is how long it rears back that is.)
+            int warns = rules().warning(skill);
+            entityData.set(REARS, Math.max(1, warns - (skill.warning() - TELL)));
+            lands = Math.max(rearsFor(), warns);
+        }
+    }
+
+    /** What that is in the settings (omori-foes.toml), or null: nothing of them. */
+    @Nullable
+    private static FoeSkill skillOf(Act act) {
+        return switch (act) {
+            case SLAM -> AbyssSheets.TENTACLE_SLAM;
+            case WEAKEN -> AbyssSheets.TENTACLE_WEAKEN;
+            case GRAB -> AbyssSheets.TENTACLE_GRAB;
+            case GOOP -> AbyssSheets.TENTACLE_GOOP;
+            default -> null;
+        };
+    }
+
+    // (The one that grabs is something she does: whom it is for, and how hard it is on them, as set of her.)
+
+    @Override
+    public boolean spares(LivingEntity one) {
+        AbbiEntity abbi = role() == Role.GRABBER ? abbi() : null;
+        return abbi != null ? abbi.spares(one) : super.spares(one);
+    }
+
+    @Override
+    public float asSet(Entity target, float damage) {
+        AbbiEntity abbi = role() == Role.GRABBER ? abbi() : null;
+        return abbi != null ? abbi.asSet(target, damage) : super.asSet(target, damage);
     }
 
     // ---------------------------------------------------------------- its turns
@@ -356,7 +410,7 @@ public class AbbiTentacle extends OmoriFoe implements com.omori.omorimod.skill.S
         switch (role()) {
             case GUARD -> {
                 // (Stood its while: drawn back.)
-                if (tickCount > GUARD_LASTS) {
+                if (tickCount > abbi.rules().lasts(AbyssSheets.ABBI_GUARD, GUARD_LASTS)) {
                     withdraw();
                 }
             }
@@ -369,28 +423,32 @@ public class AbbiTentacle extends OmoriFoe implements com.omori.omorimod.skill.S
     private void fighter(AbbiEntity abbi) {
         holdWhoIsHeld();
         if (nextTurn < 0) {
-            nextTurn = tickCount + RISE + 20 + slot() * 17;
+            nextTurn = tickCount + RISE + rules().wait(20 + slot() % AbbiEntity.TENTACLES * 17);
         }
         int t = actTicks();
         Act act = act();
         // What it does: reared back, OMORI's animation over its target, landing on its frame.
-        if (act != Act.IDLE && t == TELL) {
+        if (act != Act.IDLE && t == rearsFor()) {
             show(act);
-        } else if (act == Act.SLAM && t == TELL + SLAM_AT) {
-            slam(abbi);
-        } else if (act == Act.WEAKEN && t == TELL + WEAKEN_AT) {
-            weaken();
-        } else if (act == Act.GRAB && t == TELL + GRAB_AT) {
-            grab(abbi);
-        } else if (act == Act.GOOP && t == TELL + GOOP_AT) {
-            goop();
         }
-        if (act != Act.IDLE && t > TELL + LASTS + (act == Act.GRAB ? GRAB_HOLD : 0)) {
+        if (act != Act.IDLE && t == lands) {
+            switch (act) {
+                case SLAM -> slam(abbi);
+                case WEAKEN -> weaken();
+                case GRAB -> grab(abbi);
+                default -> goop();
+            }
+        }
+        if (act != Act.IDLE && t > rearsFor() + LASTS + (act == Act.GRAB ? rules().lasts(AbyssSheets.TENTACLE_GRAB, GRAB_HOLD) : 0)) {
             act(Act.IDLE, aim());
         }
         if (tickCount >= nextTurn && act() == Act.IDLE) {
-            nextTurn = tickCount + TURN + random.nextInt(TURN_SPREAD);
+            int pause = TURN + random.nextInt(TURN_SPREAD);
+            nextTurn = tickCount + rules().wait(pause);
             turn(abbi);
+            if (act() == Act.SLAM) {
+                nextTurn = tickCount + rules().waitBasic(pause);
+            }
         }
     }
 
@@ -405,7 +463,7 @@ public class AbbiTentacle extends OmoriFoe implements com.omori.omorimod.skill.S
 
     /** Its turn: as OMORI's AI tries them, its emotion's chances (ATTACK, WEAKEN, GRAB; GOOP if none), what it can reach. */
     private void turn(AbbiEntity abbi) {
-        ServerPlayer on = abbi.targetFor(position());
+        ServerPlayer on = abbi.targetFor(position(), this::after);
         // (Whoever the one that grabs holds can't step away: left alone meanwhile.)
         if (on == null || abbi.seized(on)) {
             return;
@@ -417,15 +475,40 @@ public class AbbiTentacle extends OmoriFoe implements com.omori.omorimod.skill.S
             case ANGRY -> new float[]{0.45F, 0.20F, 0.35F};
             default -> new float[]{0.40F, 0.30F, 0.30F};
         };
-        if (far <= REACH && random.nextFloat() < chances[0]) {
-            start(Act.SLAM, on);
-        } else if (far <= REACH && random.nextFloat() < chances[1] && !on.hasEffect(ModEffects.VULNERABLE)) {
-            start(Act.WEAKEN, on);
-        } else if (far <= REACH && random.nextFloat() < chances[2] && held == null) {
-            start(Act.GRAB, on);
-        } else if (far <= GOOP_REACH) {
-            start(Act.GOOP, on);
+        boolean near = far <= REACH;
+        Act pick = near && random.nextFloat() < chances[0] ? Act.SLAM
+                : near && random.nextFloat() < chances[1] && !on.hasEffect(ModEffects.VULNERABLE) ? Act.WEAKEN
+                : near && random.nextFloat() < chances[2] && held == null ? Act.GRAB
+                : far <= GOOP_REACH ? Act.GOOP : Act.IDLE;
+        pick = asOften(pick, chances, near, on);
+        if (pick != Act.IDLE) {
+            start(pick, on);
         }
+    }
+
+    /**
+     * {@code pick}, each of them as often as set: one that is to come less often, now and then its ATTACK instead (out of its
+     * reach: nothing); more often, now and then that one instead of its ATTACK.
+     */
+    private Act asOften(Act pick, float[] chances, boolean near, ServerPlayer on) {
+        FoeRules rules = rules();
+        if (pick == Act.IDLE) {
+            return pick;
+        }
+        if (pick != Act.SLAM) {
+            float often = rules.often(skillOf(pick));
+            return often >= 1 || random.nextFloat() < often ? pick : near ? Act.SLAM : Act.IDLE;
+        }
+        // (Of a hundred turns, how many more of each: as many as it has as it comes, tried one after another, so many times.)
+        float weaken = (1 - chances[0]) * chances[1], grab = (1 - chances[0] - weaken) * chances[2], goop = 1 - chances[0] - weaken - grab;
+        weaken *= on.hasEffect(ModEffects.VULNERABLE) ? 0 : Math.max(0, rules.often(AbyssSheets.TENTACLE_WEAKEN) - 1);
+        grab *= held != null ? 0 : Math.max(0, rules.often(AbyssSheets.TENTACLE_GRAB) - 1);
+        goop *= Math.max(0, rules.often(AbyssSheets.TENTACLE_GOOP) - 1);
+        if (weaken + grab + goop <= 0) {
+            return pick;
+        }
+        float at = random.nextFloat() * Math.max(chances[0], weaken + grab + goop);
+        return at < weaken ? Act.WEAKEN : at < weaken + grab ? Act.GRAB : at < weaken + grab + goop ? Act.GOOP : pick;
     }
 
     /** That act begun on {@code on}: it rears back, a low growl. */
@@ -454,7 +537,10 @@ public class AbbiTentacle extends OmoriFoe implements com.omori.omorimod.skill.S
             case GRAB -> "something.se.ba_grab";
             default -> "something.se.ba_goop";
         };
-        AbbiEntity.animate(this, on, animation);
+        // (Seen coming for less than that takes to its blow: that much faster up to it.)
+        FoeSkill its = skillOf(act);
+        int strikes = its == null ? 0 : its.warning() - TELL;
+        AbbiEntity.animate(this, on, animation, strikes, Math.min(strikes, lands - rearsFor()));
         level().playSound(null, on.getX(), on.getY(), on.getZ(), TheAbyss.sound(sound), SoundSource.HOSTILE, 1.1F, 1);
     }
 
@@ -467,6 +553,7 @@ public class AbbiTentacle extends OmoriFoe implements com.omori.omorimod.skill.S
         return angry() ? ANGRY_HIT : 1;
     }
 
+    /** Whom it is after now, if still there, or null. */
     @Nullable
     private ServerPlayer after() {
         if (target == null || !(level() instanceof ServerLevel level)) {
@@ -491,7 +578,7 @@ public class AbbiTentacle extends OmoriFoe implements com.omori.omorimod.skill.S
     /** Its ATTACK lands: a hit. */
     private void slam(AbbiEntity abbi) {
         ServerPlayer on = landsOn(REACH);
-        if (on != null && on.hurt(damageSources().mobAttack(this), damageTo(on, SLAM_SHARE * mult()))) {
+        if (on != null && on.hurt(damageSources().mobAttack(this), damageTo(on, rules().share(AbyssSheets.TENTACLE_SLAM) * mult()))) {
             abbi.hit(on);
             AbbiEntity.shake(on);
         }
@@ -500,8 +587,9 @@ public class AbbiTentacle extends OmoriFoe implements com.omori.omorimod.skill.S
     /** Its WEAKEN lands: its target's guard down, VULNERABLE (its next hit right in the HEART). */
     private void weaken() {
         ServerPlayer on = landsOn(REACH);
-        if (on != null) {
-            on.addEffect(new MobEffectInstance(ModEffects.VULNERABLE, 20 * 8, 0));
+        int lasts = rules().lasts(AbyssSheets.TENTACLE_WEAKEN, WEAKEN_LASTS);
+        if (on != null && lasts > 0) {
+            on.addEffect(new MobEffectInstance(ModEffects.VULNERABLE, lasts, 0));
         }
     }
 
@@ -512,23 +600,31 @@ public class AbbiTentacle extends OmoriFoe implements com.omori.omorimod.skill.S
             return;
         }
         held = on.getUUID();
-        heldUntil = tickCount + GRAB_HOLD;
+        int hold = rules().lasts(AbyssSheets.TENTACLE_GRAB, GRAB_HOLD);
+        heldUntil = tickCount + hold;
         // (Held where it is now, coiled round meanwhile.)
         entityData.set(AIM, new Vector3f((float) on.getX(), (float) on.getY(), (float) on.getZ()));
         setHolding(on);
         level().playSound(null, on.getX(), on.getY(), on.getZ(), TheAbyss.sound("something.se.se_bs_drowning"), SoundSource.HOSTILE, 1, 0.9F);
-        if (on.hurt(damageSources().mobAttack(this), damageTo(on, GRAB_SHARE * mult(), true))) {
+        if (on.hurt(damageSources().mobAttack(this), damageTo(on, rules().share(AbyssSheets.TENTACLE_GRAB) * mult(), true))) {
             abbi.hit(on);
             AbbiEntity.shake(on);
         }
         still(on);
-        on.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, GRAB_HOLD, 9, false, false));
-        on.addEffect(new MobEffectInstance(MobEffects.JUMP, GRAB_HOLD, 250, false, false));
+        roots(on, hold);
         if (EmotionUtil.get(on).family() != Emotion.AFRAID) {
             EmotionUtil.setAndSync(on, Emotion.AFRAID);
         }
         if (EmotionUtil.get(on).family() != Emotion.AFRAID) {
             StatDowns.lower(on, ModEffects.SPEED_DOWN, 1, this);
+        }
+    }
+
+    /** That one can't walk nor jump for so long (held). */
+    private static void roots(ServerPlayer on, int ticks) {
+        if (ticks > 0) {
+            on.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, ticks, 9, false, false));
+            on.addEffect(new MobEffectInstance(MobEffects.JUMP, ticks, 250, false, false));
         }
     }
 
@@ -562,17 +658,28 @@ public class AbbiTentacle extends OmoriFoe implements com.omori.omorimod.skill.S
             return;
         }
         AbbiEntity.shake(on);
-        StatDowns.lower(on, ModEffects.ATTACK_DOWN, 1, this);
-        StatDowns.lower(on, ModEffects.DEFENSE_DOWN, 1, this);
-        StatDowns.lower(on, ModEffects.SPEED_DOWN, 1, this);
+        lowers(on, ModEffects.ATTACK_DOWN);
+        lowers(on, ModEffects.DEFENSE_DOWN);
+        lowers(on, ModEffects.SPEED_DOWN);
+    }
+
+    /** That stat of that one's a tier down (effect/StatDowns), for as long as set. */
+    private void lowers(ServerPlayer on, Holder<MobEffect> stat) {
+        int lasts = rules().lasts(AbyssSheets.TENTACLE_GOOP, StatDowns.TICKS);
+        if (lasts == StatDowns.TICKS) {
+            StatDowns.lower(on, stat, 1, this);
+        } else if (lasts > 0) {
+            on.addEffect(new MobEffectInstance(stat, lasts, Math.min(StatDowns.MAX_TIER, StatDowns.tier(on, stat) + 1) - 1), this);
+            com.omori.omorimod.sound.ModSounds.playAt(on, com.omori.omorimod.sound.ModSounds.STAT_DOWN);
+        }
     }
 
     // ---------------------------------------------------------------- the one that grabs
 
     /**
-     * The one that comes for someone: up (QUICK_RISE), reared back (TELL), then it grabs: whoever it is after, still within
-     * its reach, is held where it stands and squeezed every so often, till this is broken or has held long enough;
-     * missed, it stays up a moment (to be hit), then sinks.
+     * The one that comes for someone: up (QUICK_RISE), reared back (TELL; as set: comesIn), then it grabs: whoever it is after,
+     * still within its reach, is held where it stands and squeezed every so often, till this is broken or has held long
+     * enough; missed, it stays up a moment (to be hit), then sinks.
      */
     private void grabber(AbbiEntity abbi) {
         ServerPlayer on = after();
@@ -585,7 +692,7 @@ public class AbbiTentacle extends OmoriFoe implements com.omori.omorimod.skill.S
             keep(on);
             if (tickCount > grabbedAt && (tickCount - grabbedAt) % SQUEEZE_EVERY == 0) {
                 level().playSound(null, on.getX(), on.getY(), on.getZ(), TheAbyss.sound("blackspace.se.ft_gross"), SoundSource.HOSTILE, 0.8F, 0.7F);
-                if (on.hurt(damageSources().mobAttack(this), damageTo(on, SQUEEZE_SHARE * mult()))) {
+                if (on.hurt(damageSources().mobAttack(this), damageTo(on, abbi.rules().share(AbyssSheets.ABBI_SEIZE) * mult()))) {
                     abbi.hit(on);
                     AbbiEntity.shake(on);
                 }
@@ -599,11 +706,12 @@ public class AbbiTentacle extends OmoriFoe implements com.omori.omorimod.skill.S
             }
             return;
         }
-        if (tickCount == QUICK_RISE) {
+        if (tickCount == riseTicks()) {
             // (Up: it rears back over whoever it is after.)
             act(Act.GRAB, on != null ? on.position() : position());
             level().playSound(null, getX(), getY() + 2, getZ(), TheAbyss.sound("something.se.se_bs_creature"), SoundSource.HOSTILE, 0.9F, 1.6F);
-        } else if (tickCount == QUICK_RISE + TELL) {
+        }
+        if (tickCount == riseTicks() + rearsFor()) {
             if (on != null && horizontal(on.position()) <= GRABBER_REACH && on.getY() < getY() + 3) {
                 seize(abbi, on);
             } else {
@@ -617,15 +725,15 @@ public class AbbiTentacle extends OmoriFoe implements com.omori.omorimod.skill.S
     /** It has that one: held where it stands (OMORI's GRAB animation over it), squeezed from now on. */
     private void seize(AbbiEntity abbi, ServerPlayer on) {
         held = on.getUUID();
-        heldUntil = tickCount + HOLD;
+        int hold = abbi.rules().lasts(AbyssSheets.ABBI_SEIZE, HOLD);
+        heldUntil = tickCount + hold;
         grabbedAt = tickCount;
         entityData.set(AIM, new Vector3f((float) on.getX(), (float) on.getY(), (float) on.getZ()));
         setHolding(on);
         AbbiEntity.animate(this, on, 197);
         level().playSound(null, on.getX(), on.getY(), on.getZ(), TheAbyss.sound("something.se.ba_grab"), SoundSource.HOSTILE, 1.1F, 1);
         level().playSound(null, on.getX(), on.getY(), on.getZ(), TheAbyss.sound("something.se.se_bs_drowning"), SoundSource.HOSTILE, 1, 0.9F);
-        on.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, HOLD, 9, false, false));
-        on.addEffect(new MobEffectInstance(MobEffects.JUMP, HOLD, 250, false, false));
+        roots(on, hold);
         abbi.hit(on);
         AbbiEntity.shake(on);
     }
@@ -662,6 +770,8 @@ public class AbbiTentacle extends OmoriFoe implements com.omori.omorimod.skill.S
             AbbiEntity abbi = abbi();
             if (abbi != null) {
                 abbi.hit(player);
+                // (Hers: as if it were she who was hit.)
+                abbi.provoked(player);
             }
         }
         return hurt;

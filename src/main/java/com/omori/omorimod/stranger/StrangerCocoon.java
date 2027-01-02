@@ -1,6 +1,7 @@
 package com.omori.omorimod.stranger;
 
 import com.omori.omorimod.OmoriMod;
+import com.omori.omorimod.foe.book.StrangerSheets;
 import com.omori.omorimod.followup.AngryFollowUps;
 import com.omori.omorimod.followup.FollowUps;
 import com.omori.omorimod.followup.HappyFollowUps;
@@ -60,8 +61,8 @@ public final class StrangerCocoon {
     public static boolean offForTests;
 
     private boolean covered, lit;
-    /** Ticks covered; that of the last blow it took, or of the last an attack of OMORI's has still to land; ticks to its burst. */
-    private int t, last, fuse;
+    /** Ticks covered; that of the last blow it took, or of the last an attack of OMORI's has still to land; ticks to its burst, of how many. */
+    private int t, last, fuse, fuses = FUSE;
     /** Where it covered itself: it stays there. */
     private Vec3 spot = Vec3.ZERO;
     /** What was queued as it last burst (SkillEffects#queued): dropped if it comes for it. */
@@ -89,12 +90,14 @@ public final class StrangerCocoon {
 
     /** Whether it may cover itself now: in its fight, free for it, with JUICE for it (or HEART to pay for it). */
     private boolean may(StrangerPlayer self) {
-        if (offForTests || covered || !self.fights() || self.isDeadOrDying() || !StrangerFight.duel().coversNow()) {
+        if (offForTests || covered || !self.fights() || self.isDeadOrDying() || !StrangerFight.duel().coversNow()
+                || !StrangerFight.does(StrangerSheets.COCOON)) {
             return false;
         }
         // (At no JUICE, at its price: not its last HEART, nor, its first phase's, under its floor.)
+        float cost = StrangerFight.hearts(HEART_COST);
         return JuiceUtil.get(self).current() > 0
-                || self.getHealth() > HEART_COST && self.getHealth() - HEART_COST >= StrangerFight.floor(self);
+                || self.getHealth() > cost && self.getHealth() - cost >= StrangerFight.floor(self);
     }
 
     /**
@@ -103,7 +106,7 @@ public final class StrangerCocoon {
      */
     void threatened(StrangerPlayer self, float expected, int ticks) {
         if (!covered) {
-            if (expected <= LEAST || !may(self)) {
+            if (expected * StrangerFight.heartScale() <= LEAST || !may(self)) {
                 return;
             }
             cover(self);
@@ -120,21 +123,21 @@ public final class StrangerCocoon {
             return damage;
         }
         if (!covered) {
-            if (StrangerFight.floored(self, damage) <= LEAST || !omorisAttack(self, source) || !may(self)) {
+            if (StrangerFight.floored(self, damage) * StrangerFight.heartScale() <= LEAST || !omorisAttack(self, source) || !may(self)) {
                 return damage;
             }
             cover(self);
         }
         last = Math.max(last, t);
         Juice juice = JuiceUtil.get(self);
-        int takes = (int) Math.ceil(damage * TIMES - 1e-3F);
+        int takes = (int) Math.ceil(damage * StrangerFight.heartScale() * TIMES - 1e-3F);
         // (Its number, as what it has become: of its JUICE, twice over, and whole though less of it is left.)
         Popups.showAround(self, Popup.JUICE_DAMAGE, takes);
         if (!lit) {
             if (takes > juice.current()) {
                 lit = true;
-                fuse = FUSE;
-                send(self, StrangerCocoonPayload.LIGHT, FUSE);
+                fuse = fuses = StrangerFight.rules().warning(StrangerSheets.COCOON, FUSE);
+                send(self, StrangerCocoonPayload.LIGHT, fuse);
                 sound(self, "blackspace.se.se_bs_shocking", 0.5F, 1.2F);
             } else {
                 send(self, StrangerCocoonPayload.HIT, Math.round(100F * takes / Math.max(1, juice.current())));
@@ -165,8 +168,9 @@ public final class StrangerCocoon {
         spot = new Vec3(self.getX(), Double.isNaN(floor) ? self.getY() : floor, self.getZ());
         // (With no JUICE left, at a price.)
         if (JuiceUtil.get(self).current() <= 0) {
-            Popups.showAround(self, Popup.HP_DAMAGE, Popup.displayAmount(HEART_COST));
-            self.setHealth(self.getHealth() - HEART_COST);
+            float cost = StrangerFight.hearts(HEART_COST);
+            Popups.showAround(self, Popup.HP_DAMAGE, Popup.displayAmount(cost * StrangerFight.heartScale()));
+            self.setHealth(self.getHealth() - cost);
         }
         StrangerFight.duel().covers(self);
         StrangerFight.coversItself();
@@ -199,7 +203,7 @@ public final class StrangerCocoon {
                 burst(self);
             } else if (fuse % 4 == 2) {
                 self.level().playSound(null, self.getX(), self.getY() + 1, self.getZ(), SoundEvents.SKELETON_STEP, SoundSource.HOSTILE, 1.0F,
-                        0.8F + 0.6F * (1 - fuse / (float) FUSE));
+                        0.8F + 0.6F * (1 - fuse / (float) fuses));
             }
             return;
         }
@@ -230,12 +234,12 @@ public final class StrangerCocoon {
         Vec3 middle = self.position().add(0, 1, 0);
         for (ServerPlayer player : level.players()) {
             if (player == self || player.isFakePlayer() || !player.isAlive() || player.isSpectator() || player.isCreative()
-                    || player.getBoundingBox().distanceToSqr(middle) > BLAST * BLAST) {
+                    || player.getBoundingBox().distanceToSqr(middle) > BLAST * BLAST || !StrangerFight.strikes(player)) {
                 continue;
             }
             Vec3 away = player.position().subtract(self.position()).multiply(1, 0, 1);
             away = away.lengthSqr() < 1e-4 ? Vec3.directionFromRotation(0, self.getRandom().nextInt(360)) : away.normalize();
-            if (player.hurt(OmoriDamageTypes.wiltedVines(self), StrangerFight.hitOn(player, StrangerFight.CACTUS))) {
+            if (player.hurt(OmoriDamageTypes.wiltedVines(self), StrangerFight.hitOf(StrangerSheets.COCOON, player, StrangerFight.CACTUS))) {
                 player.setDeltaMovement(away.x * 0.55, 0.3, away.z * 0.55);
                 player.hurtMarked = true;
                 StrangerFight.bleed(player, self);

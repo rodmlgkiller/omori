@@ -5,6 +5,10 @@ import com.omori.omorimod.emotion.Emotion;
 import com.omori.omorimod.emotion.EmotionUtil;
 import com.omori.omorimod.foe.FoeKind;
 import com.omori.omorimod.foe.OmoriFoe;
+import com.omori.omorimod.foe.book.FoeSkill;
+import com.omori.omorimod.foe.book.FoeStat;
+import com.omori.omorimod.foe.book.KiteSheets;
+import com.omori.omorimod.foe.book.Pace;
 import com.omori.omorimod.network.FearRevealPayload;
 import com.omori.omorimod.network.ShakePayload;
 import com.omori.omorimod.network.SkillAnimationPayload;
@@ -32,6 +36,7 @@ import net.minecraft.world.entity.ai.attributes.AttributeSupplier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.ai.goal.FloatGoal;
 import net.minecraft.world.entity.ai.goal.Goal;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
@@ -64,7 +69,8 @@ import java.util.UUID;
  * </ul>
  * Under half his HEART the glitch takes more of him: a burst, kites at once, two RUSHes one after the other, less to wait.
  * Beaten, the glitch takes all of him: he glitches out, and is gone as a television's picture goes, with a noise and a
- * burst of the glitch (KiteKidFight gives what he gave).
+ * burst of the glitch (KiteKidFight gives what he gave). Of each of his skills, what the settings of OMORI's enemies say
+ * (foe/book/KiteSheets, omori-foes.toml).
  */
 public class KiteKidEntity extends OmoriFoe {
 
@@ -89,17 +95,33 @@ public class KiteKidEntity extends OmoriFoe {
     private static final EntityDataAccessor<Boolean> AIM_SET = SynchedEntityData.defineId(KiteKidEntity.class, EntityDataSerializers.BOOLEAN);
     /** Under half his HEART: the glitch has more of him. */
     private static final EntityDataAccessor<Boolean> WORSE = SynchedEntityData.defineId(KiteKidEntity.class, EntityDataSerializers.BOOLEAN);
+    /** What he does now: when it comes, in its own ticks (0: nothing of it is seen coming); how long it is seen coming, as set (foe/book/Pace). */
+    private static final EntityDataAccessor<Integer> COMES = SynchedEntityData.defineId(KiteKidEntity.class, EntityDataSerializers.INT);
+    private static final EntityDataAccessor<Integer> WARNS = SynchedEntityData.defineId(KiteKidEntity.class, EntityDataSerializers.INT);
 
     /** The showing, in ticks: the glitch growing on him; turning round; his line; running at them; the fight. */
     public static final int REVEAL_GLITCH = 14, REVEAL_TURN = 18, REVEAL_FACING = 24, REVEAL_LINE = 26, REVEAL_RUN = 34, REVEAL_TICKS = 70;
     /** Beaten: how long he glitches out (ticks); the last of them his picture going, as a television's. */
     public static final int GOING_TICKS = 34, GOING_OFF = 8;
     /** His hits' shares of an OMORI's HEART (of his level): the blow (his kind's), the RUSH. */
-    static final float RUSH_SHARE = 0.18F;
+    public static final float RUSH_SHARE = 0.18F;
     /** How fast (blocks a tick) and how long he rushes; how far ahead he looks for ground to rush on. */
     private static final double RUSH_SPEED = 0.85;
-    private static final int RUSH_TICKS = 13;
+    public static final int RUSH_TICKS = 13;
     private static final double BASE_SPEED = 0.3;
+    /**
+     * What he does, in ticks; WORSE_: under half his HEART. His blow's wind-up, and what follows it; aiming a RUSH (right after
+     * another, AGAIN), his way set so long before he goes; dizzy after it; bragging; calling his kites; mending one; stunned.
+     */
+    public static final int WIND_UP = 10, WORSE_WIND_UP = 7, SWUNG = 8, AIMING = 20, WORSE_AIMING = 14, AIMING_AGAIN = 10, AIM_SETS = 6,
+            DIZZY_TICKS = 34, WORSE_DIZZY_TICKS = 26, BRAGS = 30, CALLS = 20, REPAIRS = 40, STUNNED_TICKS = 26;
+    /** The while between whatever he does and the next (and up to so many more); till he may do some of it again, from when he did. */
+    public static final int REST = 26, REST_MORE = 18, WORSE_REST = 16, WORSE_REST_MORE = 14, BRAG_WAIT = 260, CALL_WAIT = 420, WORSE_CALL_WAIT = 300,
+            REPAIR_WAIT = 400;
+    /** ...and as the fight starts: till the first thing he does, and the first of each of those. */
+    private static final int FIRST = 24, FIRST_BRAG = 100, FIRST_CALL = 60, FIRST_REPAIR = 160;
+    /** How many glitched kites he calls, how many RUSHES one after the other. */
+    public static final int CALLED = 2, WORSE_CALLED = 3, WORSE_RUSHES = 2;
     /** Hits that stop his BRAG or REPAIR. */
     private static final int INTERRUPTING_HITS = 2;
     /** What he says, nonsense now, glitched (lang: kitekid.omori.noise.0 ..). */
@@ -113,8 +135,9 @@ public class KiteKidEntity extends OmoriFoe {
     public static String lastRushStopForTests = "";
 
     // ---------------------------------------------------------------- server
-    private int actionTicks, cooldown = 20, interruptHits, dashesLeft;
-    private int bragCooldown = 100, callCooldown = 60, repairCooldown = 160;
+    private int actionTicks, cooldown, interruptHits, dashesLeft;
+    private int bragCooldown, callCooldown, repairCooldown;
+    private final Pace pace = new Pace();
     private final Set<UUID> dashHit = new HashSet<>();
     /** Where he was last tick of his RUSH. */
     @Nullable
@@ -134,7 +157,7 @@ public class KiteKidEntity extends OmoriFoe {
     public KiteKidEntity(EntityType<? extends KiteKidEntity> type, Level level) {
         super(type, level);
         getAttribute(Attributes.KNOCKBACK_RESISTANCE).setBaseValue(1);
-        xpReward = 30;
+        xpReward = KiteKidKind.KITE_KID.orbs();
         setPersistenceRequired();
         // (His bar a fear's: client/FearBossBars draws it by its colour and notches, SomethingMob#isFearBar.)
         bossBar = level.isClientSide ? null : new ServerBossEvent(getDisplayName(), BossEvent.BossBarColor.PURPLE, BossEvent.BossBarOverlay.NOTCHED_12);
@@ -158,6 +181,8 @@ public class KiteKidEntity extends OmoriFoe {
         builder.define(AIM, 0F);
         builder.define(AIM_SET, false);
         builder.define(WORSE, false);
+        builder.define(COMES, 0);
+        builder.define(WARNS, 0);
     }
 
     public State state() {
@@ -173,9 +198,44 @@ public class KiteKidEntity extends OmoriFoe {
     }
 
     private void setAction(Action action) {
+        int comes = comesAt(action);
+        FoeSkill skill = skillOf(action);
         entityData.set(ACTION, action.ordinal());
+        entityData.set(COMES, comes);
+        entityData.set(WARNS, skill == null ? comes : rules().warning(skill, comes));
         actionTicks = 0;
         interruptHits = 0;
+        pace.begins();
+    }
+
+    /** What that is in the settings (omori-foes.toml), or null: nothing of them. */
+    @Nullable
+    private static FoeSkill skillOf(Action action) {
+        return switch (action) {
+            case SWIPE -> KiteSheets.KITE_KID_SWIPE;
+            case RUSH_AIM -> KiteSheets.KITE_KID_RUSH;
+            case BRAG -> KiteSheets.KITE_KID_BRAG;
+            case CALL -> KiteSheets.KITE_KID_CALL;
+            case REPAIR -> KiteSheets.KITE_KID_REPAIR;
+            default -> null;
+        };
+    }
+
+    /** When that comes as he does it now, in its own ticks, as it comes (0: nothing of it is seen coming). */
+    private int comesAt(Action action) {
+        return switch (action) {
+            case SWIPE -> worse() ? WORSE_WIND_UP : WIND_UP;
+            case RUSH_AIM -> action() == Action.RUSH ? AIMING_AGAIN : worse() ? WORSE_AIMING : AIMING;
+            case BRAG -> BRAGS;
+            case CALL -> CALLS;
+            case REPAIR -> REPAIRS;
+            default -> 0;
+        };
+    }
+
+    /** What he does now comes at that tick of its own (0: nothing of it is seen coming). */
+    public int comes() {
+        return entityData.get(COMES);
     }
 
     public float aim() {
@@ -201,11 +261,12 @@ public class KiteKidEntity extends OmoriFoe {
         }
     }
 
-    /** Client: ticks since his action (or state) last changed. */
-    public int actionAge() {
-        return tickCount - actionSince;
+    /** Client: how far into what he does he is (its own ticks since his action last changed). */
+    public float actionAge(float partialTick) {
+        return Pace.age(tickCount - actionSince + partialTick, comes(), entityData.get(WARNS));
     }
 
+    /** Client: ticks since his state last changed. */
     public int stateAge() {
         return tickCount - stateSince;
     }
@@ -290,10 +351,6 @@ public class KiteKidEntity extends OmoriFoe {
             EmotionUtil.setAndSync(this, Emotion.NEUTRAL);
         }
         setInvulnerable(true);
-        cooldown = 20;
-        bragCooldown = 100;
-        callCooldown = 60;
-        repairCooldown = 160;
         if (bossBar != null) {
             bossBar.removeAllPlayers();
         }
@@ -334,7 +391,10 @@ public class KiteKidEntity extends OmoriFoe {
         if (t >= REVEAL_TICKS) {
             setState(State.FIGHT);
             setInvulnerable(false);
-            cooldown = 24;
+            cooldown = rules().wait(FIRST);
+            bragCooldown = rules().wait(KiteSheets.KITE_KID_BRAG, FIRST_BRAG);
+            callCooldown = rules().wait(KiteSheets.KITE_KID_CALL, FIRST_CALL);
+            repairCooldown = rules().wait(KiteSheets.KITE_KID_REPAIR, FIRST_REPAIR);
         }
     }
 
@@ -372,7 +432,18 @@ public class KiteKidEntity extends OmoriFoe {
         }
     }
 
-    /** Whom he goes after: the nearest OMORI in the fight. */
+    /** His blows are for whoever is in their way, those he does not go after too (as he comes, whoever is no OMORI). */
+    @Override
+    public boolean spares(LivingEntity one) {
+        return false;
+    }
+
+    /** Whether he ever does that, as set. */
+    private boolean can(FoeSkill skill) {
+        return rules().may(skill) && (skill.brings() == 0 || rules().many(skill) > 0);
+    }
+
+    /** Whom he goes after: the nearest of those in the fight. */
     @Nullable
     private LivingEntity target() {
         LivingEntity nearest = null;
@@ -403,10 +474,12 @@ public class KiteKidEntity extends OmoriFoe {
             for (ServerPlayer player : KiteKidFight.fighters((ServerLevel) level())) {
                 PacketDistributor.sendToPlayer(player, ShakePayload.INSTANCE);
             }
-            callCooldown = 0;
-            if (action() == Action.NONE) {
-                startAction(Action.CALL, target);
-                return;
+            if (can(KiteSheets.KITE_KID_CALL)) {
+                callCooldown = 0;
+                if (action() == Action.NONE) {
+                    startAction(Action.CALL, target);
+                    return;
+                }
             }
         }
         bragCooldown--;
@@ -414,8 +487,12 @@ public class KiteKidEntity extends OmoriFoe {
         repairCooldown--;
         // Quicker as he gets happier (BRAG) and as the glitch takes more of him.
         getAttribute(Attributes.MOVEMENT_SPEED).setBaseValue(BASE_SPEED * (1 + 0.1 * happyTier()) * (worse() ? 1.12 : 1));
-        if (action() != Action.NONE) {
-            actionTick(target);
+        Action was = action();
+        if (was != Action.NONE) {
+            // (As many of its own ticks as go by in this one: seen coming for longer, or less, than it comes.)
+            for (int n = pace.steps(actionTicks, comes(), entityData.get(WARNS)); n > 0 && action() == was; n--) {
+                actionTick(target);
+            }
             return;
         }
         double distance = distanceTo(target);
@@ -435,11 +512,17 @@ public class KiteKidEntity extends OmoriFoe {
         }
         getLookControl().setLookAt(target, 30, 30);
         if (--cooldown <= 0) {
-            startAction(pick(target, distance), target);
+            Action next = pick(target, distance);
+            if (next == Action.NONE) {
+                // (Nothing from where he is: nearer.)
+                cooldown = rules().wait(REST);
+            } else {
+                startAction(next, target);
+            }
         }
     }
 
-    /** What he does next (each with its chance, as OMORI's AI picks; some only now and then). */
+    /** What he does next (each with its chance, as OMORI's AI picks; some only now and then), or NONE: nothing, as set, from so far off. */
     private Action pick(LivingEntity target, double distance) {
         if (forceForTests != null) {
             Action forced = forceForTests;
@@ -447,16 +530,23 @@ public class KiteKidEntity extends OmoriFoe {
             return forced;
         }
         FlyingKite kite = KiteKidFight.kidsKite((ServerLevel) level());
-        if (repairCooldown <= 0 && (kite == null || kite.getHealth() < kite.getMaxHealth() * 0.6F) && random.nextFloat() < 0.5F) {
+        if (repairCooldown <= 0 && can(KiteSheets.KITE_KID_REPAIR) && (kite == null || kite.getHealth() < kite.getMaxHealth() * 0.6F)
+                && random.nextFloat() < 0.5F) {
             return Action.REPAIR;
         }
-        if (callCooldown <= 0 && KiteKidFight.glitchedKites((ServerLevel) level()).size() < KiteKidFight.MAX_GLITCHED && random.nextFloat() < 0.35F) {
+        if (callCooldown <= 0 && can(KiteSheets.KITE_KID_CALL)
+                && KiteKidFight.glitchedKites((ServerLevel) level()).size() < KiteKidFight.mostGlitched(this) && random.nextFloat() < 0.35F) {
             return Action.CALL;
         }
-        if (bragCooldown <= 0 && happyTier() < 3 && random.nextFloat() < 0.3F) {
+        if (bragCooldown <= 0 && can(KiteSheets.KITE_KID_BRAG) && happyTier() < 3 && random.nextFloat() < 0.3F) {
             return Action.BRAG;
         }
-        return distance <= 3.2 && random.nextFloat() < 0.65F ? Action.SWIPE : Action.RUSH_AIM;
+        // (A RUSH is not waited for: as often as set, of the times it would be one.)
+        float rush = can(KiteSheets.KITE_KID_RUSH) ? rules().often(KiteSheets.KITE_KID_RUSH) : 0;
+        if (distance <= 3.2) {
+            return random.nextFloat() < 1 - (1 - 0.65F) * rush ? Action.SWIPE : Action.RUSH_AIM;
+        }
+        return rush >= 1 || random.nextFloat() < rush ? Action.RUSH_AIM : Action.NONE;
     }
 
     private void startAction(Action action, LivingEntity target) {
@@ -465,23 +555,23 @@ public class KiteKidEntity extends OmoriFoe {
         switch (action) {
             case SWIPE -> playSe("mari.static", 0.6F, 1.6F, true);
             case RUSH_AIM -> {
-                dashesLeft = worse() ? 2 : 1;
+                dashesLeft = rules().many(KiteSheets.KITE_KID_RUSH, worse() ? WORSE_RUSHES : 1);
                 aimAt(target, false);
                 playSe("mari.static", 0.9F, 0.6F, true);
             }
             case BRAG -> {
-                bragCooldown = 260;
+                bragCooldown = rules().wait(KiteSheets.KITE_KID_BRAG, BRAG_WAIT);
                 showAnimation(this, 162);
                 playSe("ba_brag", 1.2F, 1, false);
                 babble();
             }
             case CALL -> {
-                callCooldown = worse() ? 300 : 420;
+                callCooldown = rules().wait(KiteSheets.KITE_KID_CALL, worse() ? WORSE_CALL_WAIT : CALL_WAIT);
                 playSe("mari.glitch", 1.1F, 1.1F, true);
-                KiteKidFight.openTears(this, target, worse() ? 3 : 2);
+                KiteKidFight.openTears(this, target, rules().many(KiteSheets.KITE_KID_CALL, worse() ? WORSE_CALLED : CALLED));
             }
             case REPAIR -> {
-                repairCooldown = 400;
+                repairCooldown = rules().wait(KiteSheets.KITE_KID_REPAIR, REPAIR_WAIT);
                 playSe("ba_repair", 1.2F, 1, false);
             }
             default -> {
@@ -489,30 +579,28 @@ public class KiteKidEntity extends OmoriFoe {
         }
     }
 
-    /** His skill, tick by tick (actionTicks since it began); done, a while before the next (shorter as he gets worse). */
+    /** His skill, a tick of its own (actionTicks since it began); done, a while before the next (shorter as he gets worse). */
     private void actionTick(LivingEntity target) {
-        int t = ++actionTicks;
+        int t = ++actionTicks, comes = comes();
         switch (action()) {
             case SWIPE -> {
-                int windUp = worse() ? 7 : 10;
-                if (t < windUp) {
+                if (t < comes) {
                     face(target.position());
-                } else if (t == windUp) {
+                } else if (t == comes) {
                     swipe();
-                } else if (t >= windUp + 8) {
+                } else if (t >= comes + SWUNG) {
                     rest();
                 }
             }
             case RUSH_AIM -> {
-                int aiming = worse() && dashesLeft == 1 ? 10 : worse() ? 14 : 20;
                 // Turning after them until a moment before he goes: then his way is set (the line steadies).
-                if (t < aiming - 6) {
+                if (t < comes - AIM_SETS) {
                     aimAt(target, false);
-                } else if (t == aiming - 6) {
+                } else if (t == comes - AIM_SETS) {
                     aimAt(target, true);
                     playSe("se_bs_airbeam", 0.8F, 1.4F, false);
                 }
-                if (t >= aiming) {
+                if (t >= comes) {
                     setAction(Action.RUSH);
                     dashHit.clear();
                     playSe("gen_swish", 1.2F, 0.8F, true);
@@ -521,14 +609,21 @@ public class KiteKidEntity extends OmoriFoe {
             }
             case RUSH -> {
                 Vec3 way = Vec3.directionFromRotation(0, aim());
-                Vec3 next = position().add(way.scale(RUSH_SPEED * 1.6));
+                // (As fast as set, and as far as ever; faster than he comes, looked at as often along it.)
+                int ticks = Math.max(1, Math.round(RUSH_TICKS / Math.max(0.1F, rules().times(FoeStat.SPEED))));
+                double speed = ticks == RUSH_TICKS ? RUSH_SPEED : RUSH_SPEED * RUSH_TICKS / ticks;
+                int looks = Math.max(1, (int) Math.ceil(speed / RUSH_SPEED - 1e-6));
+                Vec3 next = position().add(way.scale(Math.max(speed, RUSH_SPEED) * 1.6));
                 boolean edge = !groundAt(next);
+                for (int i = 1; i < looks && !edge; i++) {
+                    edge = !groundAt(position().lerp(next, i / (double) looks));
+                }
                 // Run into something (a tree, a pinwheel's pole): hardly moved since last tick (a graze slides on).
-                boolean bumped = t > 2 && rushWas != null && position().subtract(rushWas).horizontalDistance() < RUSH_SPEED * 0.3;
+                boolean bumped = t > 2 && rushWas != null && position().subtract(rushWas).horizontalDistance() < speed * 0.3;
                 rushWas = position();
-                if (edge || bumped || t > RUSH_TICKS) {
+                if (edge || bumped || t > ticks) {
                     rushWas = null;
-                    lastRushStopForTests = (edge ? "edge" : t > RUSH_TICKS ? "far enough" : "bumped") + " at " + position() + " tick " + t
+                    lastRushStopForTests = (edge ? "edge" : t > ticks ? "far enough" : "bumped") + " at " + position() + " tick " + t
                             + " ahead " + next;
                     setDeltaMovement(Vec3.ZERO);
                     if (edge) {
@@ -546,20 +641,13 @@ public class KiteKidEntity extends OmoriFoe {
                 setYRot(aim());
                 yBodyRot = aim();
                 setYHeadRot(aim());
-                setDeltaMovement(way.x * RUSH_SPEED, getDeltaMovement().y, way.z * RUSH_SPEED);
+                setDeltaMovement(way.x * speed, getDeltaMovement().y, way.z * speed);
                 if (level() instanceof ServerLevel level && t % 2 == 0) {
                     level.sendParticles(new DustParticleOptions(random.nextBoolean() ? PINK : CYAN, 1.2F),
                             getX(), getY() + 0.4, getZ(), 3, 0.3, 0.3, 0.3, 0);
                 }
-                for (LivingEntity hit : level().getEntitiesOfClass(LivingEntity.class, getBoundingBox().inflate(0.5),
-                        e -> e != this && prey(e) && !dashHit.contains(e.getUUID()))) {
-                    dashHit.add(hit.getUUID());
-                    if (hit.hurt(damageSources().mobAttack(this), damageTo(hit, RUSH_SHARE))) {
-                        hit.knockback(0.7, -way.x, -way.z);
-                        hit.hurtMarked = true;
-                        showAnimation(hit, 123);
-                        playSe("ba_basic_attack_solid", 1.2F, 1, false);
-                    }
+                for (int i = 0; i < looks; i++) {
+                    rushHits(getBoundingBox().move(way.scale(speed * i / looks)).inflate(0.5), way);
                 }
             }
             case DIZZY -> {
@@ -568,7 +656,7 @@ public class KiteKidEntity extends OmoriFoe {
                     level.sendParticles(ParticleTypes.CRIT, getX() + Math.cos(a) * 0.5, getY() + getBbHeight() + 0.1, getZ() + Math.sin(a) * 0.5,
                             1, 0, 0, 0, 0);
                 }
-                if (t >= (worse() ? 26 : 34)) {
+                if (t >= rules().lasts(KiteSheets.KITE_KID_RUSH, worse() ? WORSE_DIZZY_TICKS : DIZZY_TICKS)) {
                     rest();
                 }
             }
@@ -577,7 +665,7 @@ public class KiteKidEntity extends OmoriFoe {
                     // Hopping about, bragging.
                     setDeltaMovement(getDeltaMovement().x, 0.38, getDeltaMovement().z);
                 }
-                if (t >= 30) {
+                if (t >= comes) {
                     Emotion now = EmotionUtil.get(this);
                     Emotion next = now == Emotion.HAPPY ? Emotion.ECSTATIC : now == Emotion.ECSTATIC || now == Emotion.MANIC ? Emotion.MANIC : Emotion.HAPPY;
                     EmotionUtil.setAndSync(this, next);
@@ -586,7 +674,7 @@ public class KiteKidEntity extends OmoriFoe {
             }
             case CALL -> {
                 face(target.position());
-                if (t >= 20) {
+                if (t >= comes) {
                     KiteKidFight.callKites(this);
                     rest();
                 }
@@ -600,13 +688,13 @@ public class KiteKidEntity extends OmoriFoe {
                     Vec3 at = from.lerp(to, k);
                     level.sendParticles(new DustParticleOptions(random.nextBoolean() ? PINK : CYAN, 1.0F), at.x, at.y, at.z, 2, 0.1, 0.1, 0.1, 0);
                 }
-                if (t >= 40) {
+                if (t >= comes) {
                     KiteKidFight.repairKite(this);
                     rest();
                 }
             }
             case STUNNED -> {
-                if (t >= 26) {
+                if (t >= STUNNED_TICKS) {
                     rest();
                 }
             }
@@ -614,12 +702,27 @@ public class KiteKidEntity extends OmoriFoe {
         }
     }
 
+    /** His RUSH going by there: whoever it hasn't hit yet hit, and knocked along it. */
+    private void rushHits(AABB there, Vec3 way) {
+        for (LivingEntity hit : level().getEntitiesOfClass(LivingEntity.class, there, e -> e != this && strikes(e) && !dashHit.contains(e.getUUID()))) {
+            dashHit.add(hit.getUUID());
+            if (hit.hurt(damageSources().mobAttack(this), damageTo(hit, rules().share(KiteSheets.KITE_KID_RUSH)))) {
+                hit.knockback(0.7, -way.x, -way.z);
+                hit.hurtMarked = true;
+                showAnimation(hit, 123);
+                playSe("ba_basic_attack_solid", 1.2F, 1, false);
+            }
+        }
+    }
+
     /** Done: a while before the next (shorter as he gets worse, and happier). */
     private void rest() {
+        boolean swiped = action() == Action.SWIPE;
         setAction(Action.NONE);
         entityData.set(AIM_SET, false);
-        int least = worse() ? 16 : 26, more = worse() ? 14 : 18;
-        cooldown = Math.round((least + random.nextInt(more)) * (1 - 0.1F * happyTier()));
+        int least = worse() ? WORSE_REST : REST, more = worse() ? WORSE_REST_MORE : REST_MORE;
+        int pause = Math.round((least + random.nextInt(more)) * (1 - 0.1F * happyTier()));
+        cooldown = swiped ? rules().waitBasic(pause) : rules().wait(pause);
     }
 
     /** His BRAG or REPAIR stopped, hit enough meanwhile: stunned, and nothing comes of it. */
@@ -634,7 +737,7 @@ public class KiteKidEntity extends OmoriFoe {
         playSe("gen_swish", 1.1F, 1.2F, true);
         Vec3 facing = Vec3.directionFromRotation(0, getYRot());
         for (LivingEntity hit : level().getEntitiesOfClass(LivingEntity.class, getBoundingBox().inflate(3),
-                e -> e != this && prey(e))) {
+                e -> e != this && strikes(e))) {
             Vec3 to = hit.position().subtract(position());
             double across = Math.sqrt(to.x * to.x + to.z * to.z);
             if (across > 3 + hit.getBbWidth() / 2 || Math.abs(to.y) > 2.5) {
@@ -709,6 +812,10 @@ public class KiteKidEntity extends OmoriFoe {
     @Override
     public boolean hurt(DamageSource source, float amount) {
         boolean mortal = source.is(DamageTypeTags.BYPASSES_INVULNERABILITY);
+        if (!level().isClientSide && state() == State.IDLE && source.getEntity() instanceof Player player) {
+            // (At the edge nothing hurts him; but he knows who it was: foe/book/Others#DEFENDS.)
+            provoked(player);
+        }
         if ((isInvulnerable() || state() != State.FIGHT) && !mortal) {
             return false;
         }

@@ -35,7 +35,10 @@ public final class SpawnEggLevels {
         if (kind == null) {
             return;
         }
-        int[] of = com.omori.omorimod.foe.book.FoeRules.of(kind).levels(com.omori.omorimod.foe.book.FoePlace.EGG);
+        // (As they are set here: on a server of someone else's, as they come.)
+        int[] of = (FoeRowsScreen.mine() ? com.omori.omorimod.foe.book.FoeRules.of(kind)
+                : new com.omori.omorimod.foe.book.FoeRules(com.omori.omorimod.foe.book.FoeSettings.AS_IT_COMES, com.omori.omorimod.foe.book.FoeBook.of(kind)))
+                .levels(com.omori.omorimod.foe.book.FoePlace.EGG);
         Component levels = of[0] == of[1]
                 ? Component.translatable("item." + OmoriMod.MOD_ID + ".spawn_egg.level", of[0])
                 : Component.translatable("item." + OmoriMod.MOD_ID + ".spawn_egg.levels", of[0], of[1]);

@@ -4406,3 +4406,47 @@ foolish to think..."etc cambiala por "But it was foolish to think anything like 
   one over the other and are taken for one: what the user had put right. Decided alone, to be confirmed.
 - STRANGER's second, eighth and twelfth lines as the user has them now (and the Spanish with them).
 - Tests: hand_stairs (each hand a step, half a block up, flat; all 338 gone up one by one). Sheet: `docs/stranger/stairs_hands.png`.
+
+## OMORI's enemies and bosses, each of them as hard as one wants (2027-01-02)
+
+The user: "Ahora me gustaria que de la misma manera hagas una config para el nivel de dificultad de los bosess, y enemigos del mod tanto como
+el nivel para el que estaran pensados segun donde aparezcan, tambien habra configuracion sobre las habilidades de estos bosses y enemigos y
+todas sus estadisticas, tambien el como actuan contra jugadores no omori y un indicador de como seria un combate entre ellos todo, ademas de
+sus timings cooldowns etc, experiencia y mas datos que consideres convenientes". ("De la misma manera": as OMORI's strength, above.)
+
+- **The book** (`foe/book/`): every enemy and boss has a sheet (`FoeSheet`, by package in the `*Sheets`): where it is met and the levels it has
+  there, its HEART, what it does (`FoeSkill`: what a blow takes, how long till the next, how long it is seen coming, how many, how long what it
+  leaves lasts), what it gives, how it is with players who are no OMORI and with other creatures. Their code asks `FoeRules` for each of those
+  numbers; the figures in a sheet are the code's own constants.
+- **The settings** (`FoesConfig`, `config/omori-foes.toml`): what is for all the bosses and for all the rest at once, and each one's own, which count
+  besides. All of them are "how many times what it comes with", but its levels and its manner. Changed in an open world they are so at once, for
+  those in it too (each keeps the part of its HEART it had).
+- **Five difficulties** (`Difficulty`): STORY (HEART x0.5, damage x0.4, waits and warnings x1.5), EASY (x0.75, x0.7, x1.25), AS IT COMES, HARD (x1.25, x1.3,
+  x0.85), NIGHTMARE (x1.5, x1.7, x0.7). The figures are mine.
+- **With nothing set, nothing has changed**: 2263 figures of all of them were written down before (`foes_as_they_came.txt`) and are compared
+  (`foes.as_they_come`).
+- **With whoever is no OMORI** (`Others`): ATTACKS, DEFENDS (nothing to do with them until they hurt it), IGNORES (and none of its blows lands on them);
+  what its blows take of them, what theirs take of it, the experience of Minecraft's it gives.
+- **How a fight would go** (`balance/FoeDuel`): 240 fights reckoned tick by tick, against an OMORI of the level it is meant for (or any other) with the knife it has
+  by then, and against a player with the weapon and armor chosen in OMORI's strength's screen; half of the blows seen coming are got out of the
+  way of, unless one says otherwise. Nobody heals, braces or flees in them, and they never fight one another: they never do in the game. Measured in the
+  game against it: the part of its HEART an OMORI who stands there loses a second, for each of them (`foes.loose` and each boss's own section).
+- **Levels**: a boss is of the strongest OMORI's there, no further than its own two; one brought by another, of that one's; the rest, any of their own. "So many
+  levels more" goes on top of whichever that is. Levels and emotions count for those that appear from then on; the rest, at once.
+- **A walking mob's pace goes by the square of its MOVEMENT_SPEED**: SPEED x2 is there its square root, so that it really goes twice as far (`foes.speed` measures
+  each of them); those that swim, fly or are moved by their own code, as they are.
+- **What a blow takes, told as it lands**: whose it is (WALLS' BABY SPIDERS bite as hard as they are set themselves, ABBI's TENTACLES as theirs), what that
+  place lets it take at most (the "???" of PYREFLY FOREST), and only what it does there (a fear does without its own room what it can: no fall, no lights, no water).
+- **Three reviews** of it all by others than who wrote it, each of a third of the enemies: what they found is mended, each with its check. What had changed with
+  nothing set, and is as it was: how far the loose ones see (each with Minecraft's own luck added), and a MELON MIMIC come back after a defeat.
+- **The warnings** (`Pace`): a blow seen coming for twice as long is drawn at half the pace until it lands, and not after.
+- **In the game**: `client/FoesScreen` (all of them, by where they are met, with their pictures; typed: looked for) and `client/FoeScreen` (one of them, or a whole
+  group), from the mod's Config and from OMORI's menu, OPTIONS, ENEMIES. As OMORI's strength's: what it is now beside what it comes with, a
+  line that says what each thing is, one button to apply. `/omorifoes` for servers.
+- The pictures (`textures/gui/foes/`, 64x64): each of them as its own renderer draws it in the world (`foes.portraits`); those that are OMORI's flat drawings (the
+  SOMETHINGs, the fears, ABBI, KITE KID...) cut out of those drawings, the black ones with a thin light line round them to be seen on black; the glitched kite is the
+  other kite torn in bands, as the game tears it.
+- Guide, in Spanish: `docs/FOES.md`.
+
+And: "quiza seria recomendable una pequeña skill para que me assesoraras cuando estoy creando los dialogos de los personajes": the skill
+`omori-character-dialogue`, on the user's computer and not here.

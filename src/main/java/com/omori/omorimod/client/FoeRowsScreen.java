@@ -317,6 +317,8 @@ abstract class FoeRowsScreen extends CanvasScreen {
             if (can(button)) {
                 press(button);
             } else {
+                // (The one that can't be: APPLY, on a server of someone else's.)
+                done = Component.translatable(KEY + "done.not_yours");
                 play(ModSounds.MENU_BUZZER);
             }
             return;
@@ -356,7 +358,7 @@ abstract class FoeRowsScreen extends CanvasScreen {
         panel(graphics);
         OmoriMenuScreen.box(graphics, 10, ABOUT_Y, 620, ABOUT_H);
         Row row = row();
-        Component about = done != null ? done : button >= 0 ? aboutButton(button) : row == null ? Component.empty() : about(row);
+        Component about = done != null ? done : button >= 0 ? can(button) ? aboutButton(button) : Component.translatable(KEY + "done.not_yours") : row == null ? Component.empty() : about(row);
         wrapped(graphics, about, 24, ABOUT_Y + 10, 594, done != null ? YELLOW : WHITE, 1.2F, 3);
         for (int i = 0; i < buttonsX().length; i++) {
             button(graphics, button(i), buttonsX()[i], BUTTONS_Y, buttonsW()[i], BUTTONS_H, can(i) ? WHITE : GREY, button == i);
@@ -367,7 +369,7 @@ abstract class FoeRowsScreen extends CanvasScreen {
     /** What it is, and how things are, along the top. */
     void heading(GuiGraphics graphics) {
         text(graphics, title, 24, 19, WHITE, 1.5F);
-        Component is = Component.translatable(KEY + (waiting() ? "is.waiting" : FoeRules.settings().any("") ? "is.changed" : "is.comes"));
+        Component is = waiting() ? Component.translatable(KEY + "is.waiting") : Component.translatable(KEY + "is.used", FoesScreen.used());
         text(graphics, is, 618 - width(is, 1.1F), 21, waiting() ? YELLOW : GREY, 1.1F);
     }
 
@@ -511,6 +513,11 @@ abstract class FoeRowsScreen extends CanvasScreen {
         if (at < 0) {
             return super.mouseClicked(mouseX, mouseY, pressed);
         }
+        if (at == selected && button < 0 && !typing.isEmpty()) {
+            // (The number being typed there is taken, and no more.)
+            use();
+            return true;
+        }
         point(at);
         Row row = rows.get(at);
         if (row.change != null && (pressed == GLFW.GLFW_MOUSE_BUTTON_RIGHT || x >= VALUE_X && x < VALUE_X + 11)) {
@@ -599,5 +606,10 @@ abstract class FoeRowsScreen extends CanvasScreen {
 
     public static void forget() {
         choosing = null;
+    }
+
+    /** Whether all it has asked for is told. */
+    public boolean toldForTests() {
+        return FoeFights.done();
     }
 }

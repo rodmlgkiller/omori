@@ -123,8 +123,8 @@ public final class RosesRenderer {
         VertexConsumer marks = buffers.getBuffer(RenderType.entityTranslucentEmissive(WHITE));
         for (Shown s : SHOWN) {
             float t = ticks - s.start + partial - s.bush.delay();
-            if (t >= 0 && t < Roses.MARKED + Roses.GROWS) {
-                mark(marks, pose, s.bush.at(), t, light);
+            if (t >= 0 && t < s.bush.marked() + Roses.GROWS) {
+                mark(marks, pose, s.bush.at(), t, s.bush.marked(), light);
             }
         }
         buffers.endBatch(RenderType.entityTranslucentEmissive(WHITE));
@@ -154,8 +154,8 @@ public final class RosesRenderer {
     }
 
     /** A square of red on the boards, its corners turned in, beating faster as the bush comes. */
-    private static void mark(VertexConsumer out, PoseStack.Pose pose, Vec3 at, float t, int light) {
-        boolean bright = t > Roses.MARKED - 5 ? (int) t % 2 == 0 : (int) (t / 3) % 2 == 0;
+    private static void mark(VertexConsumer out, PoseStack.Pose pose, Vec3 at, float t, int marked, int light) {
+        boolean bright = t > marked - 5 ? (int) t % 2 == 0 : (int) (t / 3) % 2 == 0;
         double r = Math.min(0.52, 0.16 + t * 0.06);
         Vec3 c = at.add(0, 0.013, 0);
         Shapes.sprite(out, pose, c.add(-r, 0, -r), c.add(r, 0, -r), c.add(r, 0, r), c.add(-r, 0, r), WHOLE,

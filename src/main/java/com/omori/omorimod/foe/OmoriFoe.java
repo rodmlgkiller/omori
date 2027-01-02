@@ -22,6 +22,7 @@ import net.minecraft.world.DifficultyInstance;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.MobSpawnType;
 import net.minecraft.world.entity.SpawnGroupData;
 import net.minecraft.world.entity.ai.attributes.Attribute;
@@ -95,7 +96,19 @@ public abstract class OmoriFoe extends Monster implements FoeRules.Ruled {
         goalSelector.addGoal(8, new LookAtPlayerGoal(this, Player.class, 8));
         goalSelector.addGoal(8, new RandomLookAroundGoal(this));
         // Hit by "Mari?" or another of OMORI's enemies: never after them.
-        targetSelector.addGoal(1, new HurtByTargetGoal(this, OmoriFoe.class, MariEntity.class).setAlertOthers());
+        targetSelector.addGoal(1, new HurtByTargetGoal(this, OmoriFoe.class, MariEntity.class) {
+            /** (Those about it who come: that one has hurt them too.) */
+            @Override
+            protected void alertOther(Mob other, LivingEntity by) {
+                if (other instanceof OmoriFoe foe) {
+                    if (foe.ignores(by)) {
+                        return;
+                    }
+                    foe.provoked(by);
+                }
+                super.alertOther(other, by);
+            }
+        }.setAlertOthers());
         targetSelector.addGoal(2, new SeekGoal<>(Player.class));
         targetSelector.addGoal(3, new SeekGoal<>(LivingEntity.class));
     }
@@ -109,7 +122,14 @@ public abstract class OmoriFoe extends Monster implements FoeRules.Ruled {
 
         @Override
         protected void findTarget() {
-            targetConditions.range(getFollowDistance());
+            // (As far as its kind sees, as Minecraft's own goal has it: not the little more or less that each one is given.)
+            double far = getAttributeBaseValue(Attributes.FOLLOW_RANGE) * rules().times(FoeStat.SIGHT);
+            if (far <= 0) {
+                // (Seeing nobody: for Minecraft, none is however far.)
+                target = null;
+                return;
+            }
+            targetConditions.range(far);
             super.findTarget();
         }
     }
@@ -125,20 +145,19 @@ public abstract class OmoriFoe extends Monster implements FoeRules.Ruled {
     @Override
     public void rulesChanged() {
         applyLevel();
-        asSet(Attributes.MOVEMENT_SPEED, FoeStat.SPEED);
-        asSet(Attributes.FLYING_SPEED, FoeStat.SPEED);
-        asSet(Attributes.FOLLOW_RANGE, FoeStat.SIGHT);
+        // (A mob on the ground goes as fast as the square of it: Mob#setSpeed is both how hard it pushes and how hard it is pushed.)
+        asSet(Attributes.MOVEMENT_SPEED, Math.sqrt(rules().times(FoeStat.SPEED)));
+        asSet(Attributes.FOLLOW_RANGE, rules().times(FoeStat.SIGHT));
         if (getTarget() != null && !canAttack(getTarget())) {
             setTarget(null);
         }
     }
 
-    private void asSet(Holder<Attribute> attribute, FoeStat stat) {
+    private void asSet(Holder<Attribute> attribute, double times) {
         AttributeInstance its = getAttribute(attribute);
         if (its == null) {
             return;
         }
-        float times = rules().times(stat);
         its.removeModifier(AS_SET);
         if (times != 1) {
             its.addTransientModifier(new AttributeModifier(AS_SET, times - 1, AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL));
@@ -167,14 +186,19 @@ public abstract class OmoriFoe extends Monster implements FoeRules.Ruled {
         };
     }
 
-    /** Whether nothing of its is for that one. */
+    /** Whether it never has anything to do with that one, whatever they do. */
     public boolean ignores(LivingEntity one) {
         return with(one) == Others.IGNORES;
     }
 
+    /** Whether nothing of its is for that one: one it ignores, or who has not hurt it and is not to be gone after before. */
+    public boolean spares(LivingEntity one) {
+        return !after(one);
+    }
+
     /** Whether a blow of its all round it, or whatever it throws, is for that one. */
     public boolean strikes(LivingEntity one) {
-        return prey(one) && !ignores(one);
+        return prey(one) && !spares(one);
     }
 
     /** That one has hurt it. */
@@ -206,7 +230,7 @@ public abstract class OmoriFoe extends Monster implements FoeRules.Ruled {
 
     @Override
     public boolean canAttack(LivingEntity target) {
-        return prey(target) && !ignores(target) && super.canAttack(target);
+        return strikes(target) && super.canAttack(target);
     }
 
     @Override
@@ -332,6 +356,10 @@ public abstract class OmoriFoe extends Monster implements FoeRules.Ruled {
 
     /** The same, {@code throughDefense}: a hit OMORI's DEFENSE takes nothing from (SCREAM, SHOVE). */
     public float damageTo(Entity target, float share, boolean throughDefense) {
+        if (share <= 0) {
+            // (Set to take nothing: not the least an OMORI is hit for.)
+            return 0;
+        }
         share = capped(share);
         if (target instanceof LivingEntity living && JuiceUtil.isOmori(living) && omoriLevel > 0) {
             return asSet(target, omoriHitOn(living, share, throughDefense));
@@ -408,9 +436,10 @@ public abstract class OmoriFoe extends Monster implements FoeRules.Ruled {
         rewardTimes = Math.max(1, times);
     }
 
+    /** (To an OMORI, EXP of theirs as any, each point of it: as their EXP is set.) */
     @Override
     protected int getBaseExperienceReward() {
-        float times = rules().times(FoeStat.OTHERS_XP);
+        float times = rules().times(lastHurtByPlayer != null && JuiceUtil.isOmori(lastHurtByPlayer) ? FoeStat.EXP : FoeStat.OTHERS_XP);
         int comes = super.getBaseExperienceReward() * rewardTimes;
         return times == 1 ? comes : Math.round(comes * times);
     }

@@ -5,7 +5,12 @@ import com.omori.omorimod.OmoriMod;
 import com.omori.omorimod.effect.ModEffects;
 import com.omori.omorimod.emotion.Emotion;
 import com.omori.omorimod.emotion.EmotionUtil;
-import com.omori.omorimod.exp.OmoriExp;
+import com.omori.omorimod.foe.book.FoePlace;
+import com.omori.omorimod.foe.book.FoeRules;
+import com.omori.omorimod.foe.book.FoeSkill;
+import com.omori.omorimod.foe.book.FoeStat;
+import com.omori.omorimod.foe.book.Others;
+import com.omori.omorimod.foe.book.SomethingSheets;
 import com.omori.omorimod.headspace.Headspace;
 import com.omori.omorimod.headspace.HsFear;
 import com.omori.omorimod.juice.JuiceUtil;
@@ -215,9 +220,12 @@ public final class FearArena {
         long blackAt = -1;
         int wellPhase = 1;
         final Map<UUID, Held> held = new java.util.HashMap<>();
-        /** DROWNING: when a black hand next comes for someone (-1: not yet set); whom one holds now. */
+        /** DROWNING: when a black hand next comes for someone (-1: not yet set), and whether that one was asked for; whom one holds now. */
         long nextGrab = -1;
+        boolean grabAsked;
         final Map<UUID, Grab> grabbed = new java.util.HashMap<>();
+        /** DROWNING: what there is of a breath to be taken yet, less than a whole one of Minecraft's (its wait not as it comes). */
+        float breath;
         /**
          * SPIDERS: where it is in going up into the dark and coming down again, since when, when it next goes; from and to
          * where; whom it comes down behind, and whether its blow comes (not seen in time); when its spiders drop (ticks
@@ -555,9 +563,10 @@ public final class FearArena {
         // Looking at whoever comes in (the fear of heights: down at the landing).
         Vec3 look = arena == Arena.HEIGHTS ? new Vec3(arena.x + 0.5, LANDING + 1, 52.5) : arena.entry();
         fear.moveTo(at.x, at.y, at.z, (float) Math.toDegrees(Math.atan2(-(look.x - at.x), look.z - at.z)), 0);
-        // As strong as the strongest OMORI there, within its own levels.
-        int strongest = players.stream().filter(JuiceUtil::isOmori).mapToInt(OmoriExp::getLevel).max().orElse(0);
-        fear.setOmoriLevel(Mth.clamp(strongest, arena.kind.fewestLevel(), arena.kind.mostLevel()));
+        // As strong as the strongest OMORI there, within its own levels (the settings have some for those it took from the world one
+        // plays in: fear/WorldFears).
+        fear.setOmoriLevel(FoeRules.of(arena.kind).level(players.stream().anyMatch(WorldFears::brought) ? FoePlace.OVERWORLD : FoePlace.FEARS,
+                FoeRules.strongest(players)));
         fear.finalizeSpawn(level, level.getCurrentDifficultyAt(fear.blockPosition()), MobSpawnType.EVENT, null);
         fear.setPersistenceRequired();
         fear.addTag(TAG);
@@ -594,8 +603,14 @@ public final class FearArena {
     /** What changes at the fight's next phase (2: its HEART at two thirds; 3: at one third). */
     private static void changes(ServerLevel level, Arena arena, int phase, List<ServerPlayer> players) {
         RandomSource random = level.getRandom();
+        FoeRules rules = FoeRules.of(arena.kind);
+        // (Nothing to be told of: the landing whole, the lights on, as set.)
+        boolean same = arena == Arena.HEIGHTS && !rules.may(SomethingSheets.DARK_CRUMBLES) || arena == Arena.SPIDERS && phase == 3 && !rules.may(SomethingSheets.WALLS_LIGHTS);
         switch (arena) {
             case HEIGHTS -> {
+                if (same) {
+                    return;
+                }
                 // The landing gives way (wood breaking, falling into the dark): holes (not under anyone), then its rim.
                 int fell = 0;
                 for (int x = -7; x <= 7; x++) for (int z = 45; z <= 59; z++) {
@@ -616,7 +631,7 @@ public final class FearArena {
                         level.setBlock(p, Blocks.COBWEB.defaultBlockState(), Block.UPDATE_CLIENTS);
                     }
                 }
-                if (phase == 3) {
+                if (phase == 3 && !same) {
                     lights(level, arena, 0);
                     sound(level, arena, SoundEvents.LANTERN_BREAK, 1);
                 }
@@ -636,8 +651,15 @@ public final class FearArena {
             }
         }
         for (ServerPlayer player : players) {
-            OmoriMessages.show(player, Component.translatable(KEY + "phase." + arena.id() + "." + phase));
+            if (!same) {
+                OmoriMessages.show(player, Component.translatable(KEY + "phase." + arena.id() + "." + phase));
+            }
         }
+    }
+
+    /** Whether nothing of that arena's fear is for {@code player}: no OMORI, and the settings have it leave those alone. */
+    private static boolean spared(Arena arena, ServerPlayer player) {
+        return !JuiceUtil.isOmori(player) && FoeRules.of(arena.kind).others() == Others.IGNORES;
     }
 
     private static boolean underSomeone(ServerLevel level, BlockPos p) {
@@ -656,11 +678,11 @@ public final class FearArena {
                 }
             }
             case SPIDERS -> {
-                if (fight.phase == 3) {
+                if (fight.phase == 3 && fear.rules().may(SomethingSheets.WALLS_LIGHTS)) {
                     // The last stage: the dark over the eyes until the fight is over (kept up; gone a while after leaving).
                     for (ServerPlayer player : players) {
                         MobEffectInstance dark = player.getEffect(MobEffects.DARKNESS);
-                        if (dark == null || dark.getDuration() < 60) {
+                        if (!spared(arena, player) && (dark == null || dark.getDuration() < 60)) {
                             player.addEffect(new MobEffectInstance(MobEffects.DARKNESS, 200, 0, false, false));
                         }
                     }
@@ -682,7 +704,7 @@ public final class FearArena {
                     // The hands at the bottom take everyone down to it.
                     players.stream().filter(FearArena::inWell).forEach(player -> grab(level, fight, player));
                 }
-                handsAtTimes(level, fight, players, now, black);
+                handsAtTimes(level, fight, fear, players, now, black);
                 // It stays at the bottom of the water against the far wall (SomethingMob.inItsWell).
                 Vec3 at = inTheWaterAt(fight.wellPhase, fear.getBbWidth());
                 fear.moveTo(at.x, at.y, at.z, 180, 0);
@@ -690,11 +712,13 @@ public final class FearArena {
                 fear.setYBodyRot(180);
                 fear.setDeltaMovement(Vec3.ZERO);
                 holding(level, fight, players);
-                if (now % BREATH_EVERY == 0) {
+                if (now % BREATH_EVERY == 0 && fear.rules().may(SomethingSheets.WATER_BREATH)) {
                     // Under the water, breath goes, the more each stage (how long there is to beat it).
-                    int taken = BREATH_TAKEN[Math.min(fight.phase, 3) - 1];
+                    fight.breath += BREATH_TAKEN[Math.min(fight.phase, 3) - 1] * 1000F / fear.rules().wait(SomethingSheets.WATER_BREATH, 1000);
+                    int taken = (int) fight.breath;
+                    fight.breath -= taken;
                     for (ServerPlayer player : players) {
-                        if (inWell(player) && player.isEyeInFluid(FluidTags.WATER) && player.getAirSupply() > 0) {
+                        if (inWell(player) && !spared(arena, player) && player.isEyeInFluid(FluidTags.WATER) && player.getAirSupply() > 0) {
                             player.setAirSupply(Math.max(0, player.getAirSupply() - taken));
                         }
                     }
@@ -737,11 +761,14 @@ public final class FearArena {
      *     <li>RAIN: up there a while (RAIN_TICKS), its BABY SPIDERS dropping out of the dark all over the room, anywhen
      *     (more each stage, RAIN_SPIDERS; never hurt by the fall); then down somewhere.</li>
      * </ul>
+     * Each of the three as often as the others; as the settings say, if they do (foe/book/SomethingSheets).
      */
-    public static final int[] CLIMB_EVERY = {10 * 20, 9 * 20, 8 * 20};
+    public static final int CLIMB_FIRST = 10 * 20, CLIMB_LAST = 8 * 20;
+    public static final int[] CLIMB_EVERY = {CLIMB_FIRST, 9 * 20, CLIMB_LAST};
     public static final int CLIMB_UP = 10, UP_WAIT = 40, AMBUSH_DOWN = 40, DROP_TICKS = 40, RAIN_TICKS = 60, FALL_TICKS = 6;
     public static final float AMBUSH_FROM = 15, AMBUSH_TO = 5, AMBUSH_SHARE = 0.5F;
-    public static final int[] RAIN_SPIDERS = {4, 7, 10};
+    public static final int RAIN_MIDDLE = 7;
+    public static final int[] RAIN_SPIDERS = {4, RAIN_MIDDLE, 10};
     public static final int AMBUSH = 0, DROP = 1, RAIN = 2;
     /** At most this many BABY SPIDERS about the room. */
     private static final int MOST_SPIDERS = 16;
@@ -825,8 +852,47 @@ public final class FearArena {
             fear.setNoGravity(false);
             fear.setInvulnerable(false);
             fear.setRevealed(true);
-            fight.nextClimb = now + CLIMB_EVERY[0];
+            climbsAgain(fight, now);
         }
+    }
+
+    /** What it goes up into the dark for: AMBUSH, DROP or RAIN. */
+    private static FoeSkill climbFor(int move) {
+        return move == AMBUSH ? SomethingSheets.WALLS_AMBUSH : move == DROP ? SomethingSheets.WALLS_CLIMB : SomethingSheets.WALLS_SPIDERS;
+    }
+
+    /** How often it does each of the three at the fight's stage, as the settings say (times a tick): as it comes, each one time in three it goes up. */
+    private static double[] climbsOften(Fight fight) {
+        FoeRules rules = FoeRules.of(fight.arena.kind);
+        double[] often = new double[3];
+        for (int move = 0; move < often.length; move++) {
+            often[move] = rules.may(climbFor(move)) ? 1.0 / rules.wait(climbFor(move), often.length * CLIMB_EVERY[Math.min(fight.phase, 3) - 1]) : 0;
+        }
+        return often;
+    }
+
+    /** Whether it goes up into the dark at all: not with none of the three to do. */
+    private static boolean climbsEver(Fight fight) {
+        return java.util.Arrays.stream(climbsOften(fight)).sum() > 0;
+    }
+
+    /** From now, when it next goes up into the dark (-1: it does not). */
+    private static void climbsAgain(Fight fight, long now) {
+        double all = java.util.Arrays.stream(climbsOften(fight)).sum();
+        fight.nextClimb = all <= 0 ? -1 : now + Math.max(1, Math.round(1 / all));
+    }
+
+    /** Which of the three now: those it does more often, more often (none of them to do: down again). */
+    private static int climbsMove(Fight fight, RandomSource random) {
+        double[] often = climbsOften(fight);
+        double at = random.nextDouble() * java.util.Arrays.stream(often).sum();
+        for (int move = 0; move < often.length; move++) {
+            at -= often[move];
+            if (at < 0) {
+                return move;
+            }
+        }
+        return DROP;
     }
 
     /** OMORI's scare, loud: at {@code player}. */
@@ -841,10 +907,12 @@ public final class FearArena {
      * there or on its way already).
      */
     private static void shieldAndClimb(ServerLevel level, Fight fight, SomethingMob fear, long now) {
-        fear.setInvulnerable(true);
-        fight.shieldUntil = now + PHASE_SHIELD;
+        if (fear.rules().may(SomethingSheets.WALLS_SHIELD)) {
+            fear.setInvulnerable(true);
+            fight.shieldUntil = now + fear.rules().lasts(SomethingSheets.WALLS_SHIELD, PHASE_SHIELD);
+        }
         level.playSound(null, fear.getX(), fear.getY() + 2, fear.getZ(), se("se_bs_creature"), SoundSource.HOSTILE, 1.6F, 0.8F);
-        if (fight.climb == Climb.NONE) {
+        if (fight.climb == Climb.NONE && climbsEver(fight)) {
             startClimb(level, fight, fear, now);
         }
     }
@@ -870,16 +938,22 @@ public final class FearArena {
     private static void climbs(ServerLevel level, Fight fight, SomethingMob fear, List<ServerPlayer> players, long now) {
         int stage = Math.min(fight.phase, 3) - 1;
         RandomSource random = level.getRandom();
+        FoeRules rules = fear.rules();
         if (fight.shieldUntil >= 0 && now >= fight.shieldUntil) {
             fight.shieldUntil = -1;
             fear.setInvulnerable(false);
         }
         if (fight.climb == Climb.NONE) {
             if (fight.nextClimb < 0) {
-                fight.nextClimb = now + CLIMB_EVERY[stage];
+                climbsAgain(fight, now);
             }
-            if (now >= fight.nextClimb && (!climbsOff || fight.nextClimb == 0)) {
-                startClimb(level, fight, fear, now);
+            if (fight.nextClimb >= 0 && now >= fight.nextClimb && (!climbsOff || fight.nextClimb == 0)) {
+                // (Set to do none of the three since: it stays.)
+                if (fight.forcedMove >= 0 || climbsEver(fight)) {
+                    startClimb(level, fight, fear, now);
+                } else {
+                    fight.nextClimb = -1;
+                }
             }
             return;
         }
@@ -897,9 +971,9 @@ public final class FearArena {
             case WAIT -> {
                 place(fear, from.x, hang, from.z);
                 if (t >= UP_WAIT) {
-                    int move = fight.forcedMove >= 0 ? fight.forcedMove : random.nextInt(3);
+                    int move = fight.forcedMove >= 0 ? fight.forcedMove : climbsMove(fight, random);
                     fight.forcedMove = -1;
-                    List<ServerPlayer> there = players.stream().filter(p -> inRoom(p) && p.isAlive()).toList();
+                    List<ServerPlayer> there = players.stream().filter(p -> inRoom(p) && p.isAlive() && fear.after(p)).toList();
                     if (move == AMBUSH && !there.isEmpty()) {
                         // Behind someone, high in the dark yet, coming down slowly.
                         ServerPlayer target = there.get(random.nextInt(there.size()));
@@ -910,7 +984,7 @@ public final class FearArena {
                         climb(fight, Climb.AMBUSH, now);
                     } else if (move == RAIN) {
                         fight.rainAt.clear();
-                        for (int i = 0; i < RAIN_SPIDERS[stage]; i++) {
+                        for (int i = 0; i < rules.many(SomethingSheets.WALLS_SPIDERS, RAIN_SPIDERS[stage]); i++) {
                             // (From its first tick up there: tick 0 is the one it comes to it.)
                             fight.rainAt.add(1 + random.nextInt(RAIN_TICKS - 1));
                         }
@@ -923,13 +997,15 @@ public final class FearArena {
             }
             case AMBUSH -> {
                 ServerPlayer target = players.stream().filter(p -> p.getUUID().equals(fight.ambushed)).findFirst().orElse(null);
-                float k = Math.min(1, t / (float) AMBUSH_DOWN);
+                // (Seen coming for so long: coming down, and its fall the last of it.)
+                int down = Math.max(0, rules.warning(SomethingSheets.WALLS_AMBUSH) - FALL_TICKS);
+                float k = down == 0 ? 1 : Math.min(1, t / (float) down);
                 place(fear, from.x, SPIDERS_FLOOR + Mth.lerp(k, AMBUSH_FROM, AMBUSH_TO), from.z);
                 if (target == null || !target.isAlive() || !inRoom(target)) {
                     fight.ambushed = null;
                     fight.climbFrom = fear.position();
                     climb(fight, Climb.FALL, now);
-                } else if (looksAt(target, fear) || t >= AMBUSH_DOWN) {
+                } else if (looksAt(target, fear) || t >= down) {
                     // Their camera turned to it, the scare; not seen in time, its blow too (once down).
                     fight.ambushHits = !looksAt(target, fear);
                     net.neoforged.neoforge.network.PacketDistributor.sendToPlayer(target,
@@ -992,12 +1068,12 @@ public final class FearArena {
         level.playSound(null, fear.getX(), fear.getY(), fear.getZ(), SoundEvents.SPIDER_STEP, SoundSource.HOSTILE, 2, 0.5F);
         if (fight.ambushHits) {
             players.stream().filter(p -> p.getUUID().equals(fight.ambushed) && p.isAlive() && inRoom(p)).findFirst()
-                    .ifPresent(target -> fear.ambush(target, AMBUSH_SHARE));
+                    .ifPresent(target -> fear.ambush(target, fear.rules().share(SomethingSheets.WALLS_AMBUSH)));
         }
         fight.ambushed = null;
         fight.ambushHits = false;
         fight.climb = Climb.NONE;
-        fight.nextClimb = now + CLIMB_EVERY[Math.min(fight.phase, 3) - 1];
+        climbsAgain(fight, now);
     }
 
     /** Where it is put, held there (nothing of its own moving it). */
@@ -1023,7 +1099,7 @@ public final class FearArena {
     private static void dropSpider(ServerLevel level, SomethingMob fear, List<ServerPlayer> players, RandomSource random) {
         Arena arena = Arena.SPIDERS;
         if (level.getEntitiesOfClass(SomethingMob.class, new net.minecraft.world.phys.AABB(arena.x - 40, SPIDERS_FLOOR - 2, -40, arena.x + 40,
-                SPIDERS_FLOOR + SPIDERS_TALL, 40), m -> m.getTags().contains(SPIDER_TAG)).size() >= MOST_SPIDERS) {
+                SPIDERS_FLOOR + SPIDERS_TALL, 40), m -> m.getTags().contains(SPIDER_TAG)).size() >= fear.rules().many(SomethingSheets.WALLS_SPIDERS, MOST_SPIDERS)) {
             return;
         }
         SomethingMob spider = SomethingEntities.type(SomethingKind.BABY_SPIDER).create(level);
@@ -1033,11 +1109,10 @@ public final class FearArena {
         int most = SPIDERS_HALF - 2;
         spider.moveTo(arena.x + 0.5 + (random.nextDouble() * 2 - 1) * most, SPIDERS_FLOOR + SPIDERS_DARK_FULL + 2,
                 0.5 + (random.nextDouble() * 2 - 1) * most, random.nextFloat() * 360, 0);
-        spider.setOmoriLevel(fear.omoriLevel());
+        spider.broughtBy(fear);
         spider.finalizeSpawn(level, level.getCurrentDifficultyAt(spider.blockPosition()), MobSpawnType.MOB_SUMMONED, null);
         spider.addTag(SPIDER_TAG);
-        spider.markSummoned();
-        List<ServerPlayer> there = players.stream().filter(p -> inRoom(p) && p.isAlive()).toList();
+        List<ServerPlayer> there = players.stream().filter(p -> inRoom(p) && p.isAlive() && spider.after(p)).toList();
         if (!there.isEmpty()) {
             spider.setTarget(there.get(random.nextInt(there.size())));
         }
@@ -1050,9 +1125,10 @@ public final class FearArena {
      * DROWNING: a black hand comes for someone every so long (by stage: 13, 10, 7 seconds; from when the last let go),
      * holds it and pulls it (1.5 blocks a second) to somewhere in the stage's water (its floor, or a black rock in the
      * wall), and holds it there until it struggles free: keys pressed in turn, a letter then SPACE, so many times by stage
-     * (client/FearStruggleScreen).
+     * (client/FearStruggleScreen): some GRAB_HOLDS ticks of it.
      */
-    public static final int[] GRAB_EVERY = {13 * 20, 10 * 20, 7 * 20};
+    public static final int GRAB_FIRST = 13 * 20, GRAB_LAST = 7 * 20, GRAB_HOLDS = 4 * 20;
+    public static final int[] GRAB_EVERY = {GRAB_FIRST, 10 * 20, GRAB_LAST};
     public static final int[] GRAB_KEYS = {3, 4, 5};
     private static final double GRAB_PULL = 1.5 / 20;
     /** Ticks its rush at them takes, and its shutting on them: they cannot move meanwhile, and it pulls only after. */
@@ -1082,6 +1158,7 @@ public final class FearArena {
         if (fight != null) {
             // (A moment to see where one is.)
             fight.nextGrab = player.level().getGameTime() + 40;
+            fight.grabAsked = true;
         }
     }
 
@@ -1090,6 +1167,7 @@ public final class FearArena {
         Fight fight = FIGHTS.get(Arena.DROWNING);
         if (fight != null) {
             fight.nextGrab = 0;
+            fight.grabAsked = true;
         }
     }
 
@@ -1101,20 +1179,23 @@ public final class FearArena {
         return grab == null ? null : grab.to;
     }
 
-    private static void handsAtTimes(ServerLevel level, Fight fight, List<ServerPlayer> players, long now, long black) {
+    private static void handsAtTimes(ServerLevel level, Fight fight, SomethingMob fear, List<ServerPlayer> players, long now, long black) {
         int stage = Math.min(fight.wellPhase, 3) - 1;
+        FoeRules rules = fear.rules();
         if (fight.nextGrab < 0) {
-            fight.nextGrab = now + GRAB_EVERY[stage];
+            fight.nextGrab = now + rules.wait(SomethingSheets.WATER_HAND, GRAB_EVERY[stage]);
         }
         boolean blackout = black >= 0 && black <= BLACK_IN + BLACK_HOLD;
-        if (now >= fight.nextGrab && !blackout && (!grabsOff || fight.nextGrab == 0)) {
+        if (now >= fight.nextGrab && !blackout && (!grabsOff || fight.nextGrab == 0) && (fight.grabAsked || rules.may(SomethingSheets.WATER_HAND))) {
             List<ServerPlayer> free = players.stream().filter(p -> inWell(p) && !fight.held.containsKey(p.getUUID())
-                    && !fight.grabbed.containsKey(p.getUUID())).toList();
+                    && !fight.grabbed.containsKey(p.getUUID()) && fear.after(p)).toList();
+            fight.grabAsked = false;
             if (!free.isEmpty()) {
                 ServerPlayer player = free.get(level.getRandom().nextInt(free.size()));
                 Grab spot = grabTo(level, fight, player);
                 StringBuilder keys = new StringBuilder();
-                for (int i = 0; i < GRAB_KEYS[stage]; i++) {
+                // (As long as it is set to hold: so many more keys, or fewer.)
+                for (int i = 0; i < Math.max(1, rules.lasts(SomethingSheets.WATER_HAND, GRAB_KEYS[stage])); i++) {
                     keys.append(GRAB_LETTERS.charAt(level.getRandom().nextInt(GRAB_LETTERS.length()))).append(' ');
                 }
                 Vec3 hand = spot.hand;
@@ -1124,7 +1205,7 @@ public final class FearArena {
                 level.playSound(null, player.getX(), player.getY(), player.getZ(), se("se_bs_creature"), SoundSource.HOSTILE, 1, 0.7F);
                 OmoriMessages.show(player, Component.translatable(KEY + "grabbed"));
             }
-            fight.nextGrab = now + GRAB_EVERY[stage];
+            fight.nextGrab = now + rules.wait(SomethingSheets.WATER_HAND, GRAB_EVERY[stage]);
         }
         // Held: pulled to where the hand pulls it, and kept there.
         for (ServerPlayer player : players) {
@@ -1205,7 +1286,8 @@ public final class FearArena {
             letGo(player);
             player.level().playSound(null, player.getX(), player.getY(), player.getZ(), SoundEvents.PLAYER_SPLASH_HIGH_SPEED,
                     SoundSource.PLAYERS, 0.8F, 1.2F);
-            fight.nextGrab = Math.max(fight.nextGrab, player.level().getGameTime() + GRAB_EVERY[Math.min(fight.wellPhase, 3) - 1]);
+            fight.nextGrab = Math.max(fight.nextGrab, player.level().getGameTime()
+                    + FoeRules.of(fight.arena.kind).wait(SomethingSheets.WATER_HAND, GRAB_EVERY[Math.min(fight.wellPhase, 3) - 1]));
         }
     }
 
@@ -1286,15 +1368,24 @@ public final class FearArena {
         fight.held.keySet().removeIf(id -> players.stream().noneMatch(p -> p.getUUID().equals(id)));
     }
 
+    /** What falling into the dark takes: that part of the most HEART of whoever falls. */
+    public static final float FALL_SHARE = 0.25F;
+
     /** Fallen into the dark (off the stairs, through the landing): back on what is left of the landing, hurt, afraid. */
     private static void fallen(ServerLevel level, Arena arena, List<ServerPlayer> players) {
+        FoeRules rules = FoeRules.of(arena.kind);
         for (ServerPlayer player : players) {
             if (player.getY() < FALLEN) {
                 Vec3 back = standing(level, arena, new Vec3(arena.x + 0.5, LANDING + 1, 52.5));
                 player.teleportTo(level, back.x, back.y, back.z, player.getYRot(), player.getXRot());
                 player.fallDistance = 0;
-                player.hurt(level.damageSources().fall(), player.getMaxHealth() * 0.25F);
-                EmotionUtil.setAndSync(player, Emotion.AFRAID);
+                // (As hard as the fear's blows are set to be, its own or nobody's: it may not be there yet.)
+                float takes = !rules.may(SomethingSheets.DARK_FALL) || spared(arena, player) ? 0 : rules.share(SomethingSheets.DARK_FALL)
+                        * rules.times(FoeStat.DAMAGE) * (JuiceUtil.isOmori(player) ? 1 : rules.times(FoeStat.OTHERS_DAMAGE));
+                if (takes > 0) {
+                    player.hurt(level.damageSources().fall(), player.getMaxHealth() * takes);
+                    EmotionUtil.setAndSync(player, Emotion.AFRAID);
+                }
                 OmoriMessages.show(player, Component.translatable(KEY + "fell"));
             }
         }

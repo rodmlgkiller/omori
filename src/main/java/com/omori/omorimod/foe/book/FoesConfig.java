@@ -71,7 +71,9 @@ public final class FoesConfig {
             if (sheet.anyEmotion()) {
                 put(FoeSettings.emotion(sheet), word(builder, "emotion", ANY, EMOTIONS));
             }
-            put(FoeSettings.others(sheet), word(builder, "others.are", sheet.others().name(), MANNERS));
+            if (sheet.others() != null) {
+                put(FoeSettings.others(sheet), word(builder, "others.are", sheet.others().name(), MANNERS));
+            }
             if (sheet.creatures() != null) {
                 put(FoeSettings.creatures(sheet), word(builder, "others.creatures", sheet.creatures().name(), MANNERS));
             }
@@ -131,7 +133,7 @@ public final class FoesConfig {
 
     private static String words(FoeSheet sheet) {
         int level = sheet.homes().isEmpty() ? sheet.kind.fewestLevel() : sheet.homes().getFirst().fewest();
-        int[] gives = sheet.gives(level);
+        int[] gives = sheet.gives(sheet.home(), level);
         return String.format(Locale.ROOT, "%s. As it comes, at level %d: HEART %d; a blow of its, %s of the HEART of an OMORI of its level (%s on anyone else); %d EXP, %d CLAMS.",
                 sheet.id.toUpperCase(Locale.ROOT).replace('_', ' '), level, Math.round(sheet.heart(level) * (sheet.homes().isEmpty() ? 1 : sheet.homes().getFirst().times())),
                 part(sheet.kind.share()), plain(sheet.kind.minecraftDamage()), gives[0], gives[1]);
@@ -214,6 +216,47 @@ public final class FoesConfig {
         if (!same(value.get(), wanted)) {
             value.set(wanted);
         }
+    }
+
+    /** What is written means for that name, or null if it cannot be that: a number, true or false, one of its words, one or two levels. */
+    @org.jetbrains.annotations.Nullable
+    public static Object read(String name, String written) {
+        ModConfigSpec.ConfigValue<?> value = VALUES.get(name);
+        if (value == null) {
+            return null;
+        }
+        Object comes = value.getDefault(), said;
+        try {
+            said = switch (comes) {
+                case Boolean ignored -> written.equalsIgnoreCase("true") ? Boolean.TRUE : written.equalsIgnoreCase("false") ? Boolean.FALSE : null;
+                case String ignored -> written.toUpperCase(Locale.ROOT);
+                case List<?> ignored -> {
+                    List<Integer> levels = new ArrayList<>();
+                    for (String one : written.replaceAll("[\\[\\],-]", " ").strip().split("\\s+")) {
+                        if (!one.isEmpty()) levels.add(Integer.parseInt(one));
+                    }
+                    if (levels.size() == 1) levels.add(levels.getFirst());
+                    yield levels.size() > 2 ? null : levels.stream().sorted().toList();
+                }
+                case Integer ignored -> Integer.parseInt(written);
+                default -> Double.parseDouble(written);
+            };
+        } catch (NumberFormatException nothing) {
+            return null;
+        }
+        return said != null && value.getSpec().test(said) ? said : null;
+    }
+
+    /** Whether that is what it comes with. */
+    public static boolean comes(String name, Object value) {
+        return same(value, VALUES.get(name).getDefault());
+    }
+
+    /** The words it can be, if it is one of a few. */
+    public static List<String> words(String name) {
+        ModConfigSpec.ConfigValue<?> value = VALUES.get(name);
+        return value == null ? List.of() : value.getDefault() instanceof Boolean ? List.of("true", "false") : !(value.getDefault() instanceof String) ? List.of()
+                : name.endsWith(".emotion") ? EMOTIONS : MANNERS;
     }
 
     /** Whether there is anything of that name to set. */

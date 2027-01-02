@@ -1,5 +1,6 @@
 package com.omori.omorimod.stranger;
 
+import com.omori.omorimod.foe.book.StrangerSheets;
 import com.omori.omorimod.headspace.StrangerPlayer;
 import com.omori.omorimod.network.WiltedVinesPayload;
 import com.omori.omorimod.skill.OmoriDamageTypes;
@@ -78,21 +79,20 @@ public final class WiltedVines {
 
     /**
      * One vine: out of {@code from} to {@code to} the crooked way of its {@code seed} (VineShape), {@code delay} ticks
-     * after it is called its thread shows; {@code dry}: of its second phase.
+     * after it is called its thread shows, {@code telegraph} ticks the thread alone; {@code dry}: of its second phase.
      */
-    public record Vine(Vec3 from, Vec3 to, int delay, int seed, boolean dry, VineShape shape) {
+    public record Vine(Vec3 from, Vec3 to, int delay, int seed, boolean dry, int telegraph, VineShape shape) {
 
         public Vine(Vec3 from, Vec3 to, int delay, int seed) {
             this(from, to, delay, seed, false);
         }
 
         public Vine(Vec3 from, Vec3 to, int delay, int seed, boolean dry) {
-            this(from, to, delay, seed, dry, VineShape.of(from, to, seed, dry));
+            this(from, to, delay, seed, dry, dry ? TELEGRAPH_DRY : TELEGRAPH);
         }
 
-        /** Ticks the thread alone shows. */
-        public int telegraph() {
-            return dry ? TELEGRAPH_DRY : TELEGRAPH;
+        public Vine(Vec3 from, Vec3 to, int delay, int seed, boolean dry, int telegraph) {
+            this(from, to, delay, seed, dry, telegraph, VineShape.of(from, to, seed, dry));
         }
 
         /** Ticks it takes shooting out. */
@@ -205,15 +205,20 @@ public final class WiltedVines {
                     if ((struck[i] & phase) != 0 || !touches(target, vine, out)) {
                         continue;
                     }
-                    if (target.hurt(OmoriDamageTypes.wiltedVines(stranger), StrangerFight.hitOn(target, StrangerFight.VINE))) {
+                    if (target.hurt(OmoriDamageTypes.wiltedVines(stranger), StrangerFight.hitOf(StrangerSheets.VINES, target, StrangerFight.VINE))) {
                         struck[i] |= phase;
-                        StrangerFight.bleed(target, stranger);
+                        StrangerFight.bleed(target, stranger, bleeds());
                         level.playSound(null, target.getX(), target.getY() + 1, target.getZ(), SoundEvents.SWEET_BERRY_BUSH_PICK_BERRIES,
                                 SoundSource.HOSTILE, 0.8F, 0.6F);
                     }
                 }
             }
         }
+    }
+
+    /** How long one they have struck bleeds. */
+    private static int bleeds() {
+        return StrangerFight.rules().lasts(StrangerSheets.VINES, StrangerFight.BLEEDS);
     }
 
     /** A dry one breaks where it ends: its splinters into whom they are by. */
@@ -230,9 +235,9 @@ public final class WiltedVines {
             if ((struck[i] & 4) != 0 || target.getBoundingBox().distanceToSqr(tip) > SNAP_REACH * SNAP_REACH) {
                 continue;
             }
-            if (target.hurt(OmoriDamageTypes.wiltedVines(stranger), StrangerFight.hitOn(target, StrangerFight.VINE * SNAP_SHARE))) {
+            if (target.hurt(OmoriDamageTypes.wiltedVines(stranger), StrangerFight.hitOf(StrangerSheets.VINES, target, StrangerFight.VINE * SNAP_SHARE))) {
                 struck[i] |= 4;
-                StrangerFight.bleed(target, stranger);
+                StrangerFight.bleed(target, stranger, bleeds());
             }
         }
     }
@@ -257,9 +262,10 @@ public final class WiltedVines {
      * a little off, and on past it; never into the boards at {@code floor}.
      */
     public static Vine aimed(Vec3 body, Vec3 feet, Vec3 going, boolean leads, double floor, RandomSource random) {
+        int thread = StrangerFight.rules().warning(StrangerSheets.VINES, TELEGRAPH);
         Vec3 from = out(body, random);
-        Vec3 to = through(from, feet, going, leads, floor, TELEGRAPH, OFF, random);
-        return new Vine(from, to, 0, random.nextInt());
+        Vec3 to = through(from, feet, going, leads, floor, thread, OFF, random);
+        return new Vine(from, to, 0, random.nextInt(), false, thread);
     }
 
     /** A dry one: the same, or, {@code rooted}, out of the boards a few blocks about that one (the arena's ground). */
@@ -277,8 +283,9 @@ public final class WiltedVines {
         if (from == null) {
             from = out(body, random);
         }
-        Vec3 to = through(from, feet, going, leads, floor, TELEGRAPH_DRY, OFF_DRY, random);
-        return new Vine(from, to, 0, random.nextInt(), true);
+        int thread = StrangerFight.rules().warning(StrangerSheets.VINES, TELEGRAPH_DRY);
+        Vec3 to = through(from, feet, going, leads, floor, thread, OFF_DRY, random);
+        return new Vine(from, to, 0, random.nextInt(), true, thread);
     }
 
     /** A spot on STRANGER's body it comes out of. */

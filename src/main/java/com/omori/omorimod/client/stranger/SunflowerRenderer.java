@@ -79,17 +79,17 @@ public final class SunflowerRenderer extends EntityRenderer<StrangerSunflower> {
             sway += Math.sin(acting * 2.9) * 0.28 * strength;
             side += Math.cos(acting * 3.7) * 0.2 * strength;
             jitter = strength;
-        } else if (!dry && acting >= 0 && acting < StrangerSunflower.WINDUP + StrangerSunflower.PETALS * StrangerSunflower.PETAL_GAP) {
-            if (acting < StrangerSunflower.WINDUP) {
+        } else if (!dry && acting >= 0 && acting < flower.draws() + StrangerSunflower.PETALS * StrangerSunflower.PETAL_GAP) {
+            if (acting < flower.draws()) {
                 // (Its warning: drawn back, its face tipped up, its petals spread wide.)
-                float drawn = acting / StrangerSunflower.WINDUP, eased = Mth.sin(drawn * Mth.HALF_PI);
+                float drawn = acting / flower.draws(), eased = Mth.sin(drawn * Mth.HALF_PI);
                 pulled = 0.3 * eased;
                 nod = -24 * eased;
                 flare = 1 + 0.2 * eased;
                 jitter = 0.5 * drawn;
             } else {
                 // (A snap forward with each petal.)
-                float snap = 1 - (acting - StrangerSunflower.WINDUP) % StrangerSunflower.PETAL_GAP / StrangerSunflower.PETAL_GAP;
+                float snap = 1 - (acting - flower.draws()) % StrangerSunflower.PETAL_GAP / StrangerSunflower.PETAL_GAP;
                 pulled = -0.14 * snap;
                 nod = 12 * snap;
                 flare = 1 - 0.08 * snap;

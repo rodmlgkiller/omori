@@ -126,8 +126,12 @@ public class FoeScreen extends FoeRowsScreen {
                     })
                     .comes(() -> chosen().levels(name) != null, () -> choose(chosen().with(name, null))));
         }
-        rows.add(Row.header(Component.translatable(KEY + "rows.others")));
-        rows.add(manner("others.are", FoeSettings.others(sheet), sheet.others()));
+        if (sheet.others() != null || OTHERS.stream().anyMatch(sheet::has)) {
+            rows.add(Row.header(Component.translatable(KEY + "rows.others")));
+        }
+        if (sheet.others() != null) {
+            rows.add(manner("others.are", FoeSettings.others(sheet), sheet.others()));
+        }
         OTHERS.stream().filter(sheet::has).forEach(stat -> rows.add(stat(whose, stat)));
         if (sheet.creatures() != null) {
             rows.add(manner("others.creatures", FoeSettings.creatures(sheet), sheet.creatures()));
@@ -253,6 +257,10 @@ public class FoeScreen extends FoeRowsScreen {
 
     private void levels(FoeSheet.Home home, int fewest, int most) {
         int[] now = between(home);
+        if (fewest == most) {
+            // (The two of them together: no nearer each other at the end of the levels.)
+            fewest = most = Mth.clamp(fewest, OmoriLevels.MIN_LEVEL - now[0], OmoriLevels.MAX_LEVEL - now[1]);
+        }
         int a = Mth.clamp(now[0] + fewest, OmoriLevels.MIN_LEVEL, OmoriLevels.MAX_LEVEL), b = Mth.clamp(now[1] + most, OmoriLevels.MIN_LEVEL, OmoriLevels.MAX_LEVEL);
         // (One end past the other takes it along.)
         if (a > b) {
@@ -264,7 +272,7 @@ public class FoeScreen extends FoeRowsScreen {
 
     /** The two of them, the one being changed (or both) as bright as what is set. */
     private Component levels(int[] two, boolean pointed) {
-        if (two[0] == two[1] && ends == 0) {
+        if (two[0] == two[1] && (ends == 0 || !pointed)) {
             return Component.literal(String.valueOf(two[0]));
         }
         MutableComponent fewest = Component.literal(String.valueOf(two[0])), most = Component.literal(String.valueOf(two[1]));

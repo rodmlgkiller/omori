@@ -235,7 +235,7 @@ public final class OmoriCombat {
     /** None of the blows of one of OMORI's enemies, whatever they are, for whoever it is to have nothing to do with (omori-foes.toml). */
     @SubscribeEvent(priority = EventPriority.HIGHEST)
     public static void onFoeBlow(LivingIncomingDamageEvent event) {
-        if (event.getSource().getEntity() instanceof com.omori.omorimod.foe.OmoriFoe foe && foe != event.getEntity() && foe.ignores(event.getEntity())) {
+        if (event.getSource().getEntity() instanceof com.omori.omorimod.foe.OmoriFoe foe && foe != event.getEntity() && foe.spares(event.getEntity())) {
             event.setCanceled(true);
         }
     }

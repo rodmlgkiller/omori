@@ -1,5 +1,6 @@
 package com.omori.omoritest;
 
+import com.omori.omorimod.balance.Loadout;
 import com.omori.omorimod.foe.FoeKind;
 import com.omori.omorimod.foe.OmoriFoe;
 import com.omori.omorimod.item.KnifeKind;
@@ -7,9 +8,11 @@ import com.omori.omorimod.testplayer.TestPlayers;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.TicketType;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.MobSpawnType;
+import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.bus.api.EventPriority;
 import net.neoforged.neoforge.common.NeoForge;
@@ -17,6 +20,7 @@ import net.neoforged.neoforge.event.entity.living.LivingDamageEvent;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
 import org.jetbrains.annotations.Nullable;
 
+import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -40,7 +44,12 @@ final class FoeWatch {
     final OmoriFoe foe;
     final Fighter on;
     final List<Hit> hits = new ArrayList<>();
+    /** Every second, how far off them it was (-: after nobody; !: after somebody else). */
+    final StringBuilder trail = new StringBuilder();
     int ticks;
+    /** The fastest it has gone along the ground for two seconds (blocks a second). */
+    double fastest;
+    private final ArrayDeque<Vec3> way = new ArrayDeque<>();
 
     private FoeWatch(OmoriFoe foe, Fighter on) {
         this.foe = foe;
@@ -62,13 +71,36 @@ final class FoeWatch {
         });
         NeoForge.EVENT_BUS.addListener(EventPriority.LOWEST, false, ServerTickEvent.Post.class, event -> {
             for (FoeWatch one : ALL) {
-                one.ticks++;
+                if (one.ticks++ % 20 == 0) {
+                    one.trail.append(Math.round(one.foe.distanceTo(one.on))).append(one.foe.getTarget() == one.on ? " " : one.foe.getTarget() == null ? "- " : "! ");
+                    // (Either of them not living as many ticks as went by, or far from where it was a second ago.)
+                    one.odd("they", one.on, 0);
+                    one.odd("it", one.foe, 1);
+                }
+                one.way.addLast(one.foe.position());
+                if (one.way.size() > 40) {
+                    one.fastest = Math.max(one.fastest, one.foe.position().subtract(one.way.removeFirst()).horizontalDistance() / 2);
+                }
                 one.on.setHealth(one.on.getMaxHealth());
                 one.on.clearFire();
                 // (Nobody by the sun, nor for want of light.)
                 one.foe.clearFire();
             }
         });
+    }
+
+    private final int[] lived = {-1, -1};
+    private final Vec3[] stood = new Vec3[2];
+
+    private void odd(String who, Entity one, int at) {
+        int ticks = one.tickCount - lived[at];
+        if (lived[at] >= 0 && Math.abs(ticks - 20) > 2) trail.append("(").append(who).append(" ").append(ticks).append(" ticks) ");
+        if (stood[at] != null && stood[at].distanceTo(one.position()) > 5) {
+            Vec3 by = one.position().subtract(stood[at]);
+            trail.append(String.format(java.util.Locale.ROOT, "(%s moved %.0f %.0f %.0f) ", who, by.x, by.y, by.z));
+        }
+        lived[at] = one.tickCount;
+        stood[at] = one.position();
     }
 
     /** The entity of each kind there is. */
@@ -86,17 +118,37 @@ final class FoeWatch {
     }
 
     static Vec3 place(int number) {
-        return new Vec3(1600.5 + 64 * (number % 8), -60, 1600.5 + 64 * (number / 8));
+        return new Vec3(1608.5 + 64 * (number % 8), -60, 1608.5 + 64 * (number / 8));
+    }
+
+    /**
+     * Whether the ground round each of the first so many places is there and lives (asked for, if it is not). Not waited for, one
+     * that stepped onto ground still being made stood there without living, and was flung off by all that had pushed it once it did.
+     */
+    static boolean ready(ServerLevel level, int places) {
+        boolean all = true;
+        for (int i = 0; i < places; i++) {
+            ChunkPos at = new ChunkPos(BlockPos.containing(place(i)));
+            level.getChunkSource().addRegionTicket(TicketType.PORTAL, at, 4, BlockPos.containing(place(i)));
+            for (int x = -2; x <= 2; x++) {
+                for (int z = -2; z <= 2; z++) {
+                    all &= level.isPositionEntityTicking(new ChunkPos(at.x + x, at.z + z).getMiddleBlockPosition(-60));
+                }
+            }
+        }
+        return all;
     }
 
     /** One of that kind {@code away} blocks from an OMORI of its level (or a player who is none, with nothing on). */
     static FoeWatch put(ServerLevel level, int number, FoeKind kind, int omoriLevel, boolean omori, double away, @Nullable Consumer<OmoriFoe> before) {
+        return put(level, number, kind, omoriLevel, omori ? null : Loadout.NOTHING, away, before);
+    }
+
+    /** ...or with that weapon and armor (null: an OMORI). */
+    static FoeWatch put(ServerLevel level, int number, FoeKind kind, int omoriLevel, @Nullable Loadout gear, double away, @Nullable Consumer<OmoriFoe> before) {
         listen();
         Vec3 at = place(number);
-        Fighter on = omori ? Fighter.omori(level, at, 0, omoriLevel, KnifeKind.SHINY) : Fighter.player(level, at, 0, BalanceTests.LEATHER);
-        if (!omori) {
-            on.getInventory().clearContent();
-        }
+        Fighter on = gear == null ? Fighter.omori(level, at, 0, omoriLevel, KnifeKind.SHINY) : Fighter.player(level, at, 0, gear);
         on.whole();
         OmoriFoe foe = (OmoriFoe) type(level, kind).create(level);
         foe.moveTo(at.x, at.y + (foe.isNoGravity() ? 0.5 : 0), at.z + away, 180, 0);

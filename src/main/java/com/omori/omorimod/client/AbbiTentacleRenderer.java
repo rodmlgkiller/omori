@@ -116,13 +116,13 @@ public class AbbiTentacleRenderer extends LivingEntityRenderer<AbbiTentacle, Ent
         if (holding) {
             lean = 20 + 5 * Mth.sin((tentacle.tickCount + partialTick) * 0.9F);
         } else if (tentacle.act() != AbbiTentacle.Act.IDLE && !dying) {
-            float t = tentacle.actTicks() + partialTick;
-            if (t < AbbiTentacle.TELL) {
-                float k = t / AbbiTentacle.TELL;
+            float t = tentacle.actTicks() + partialTick, rears = tentacle.rearsFor();
+            if (t < rears) {
+                float k = t / rears;
                 lean = -14 * k;
                 grow = 1 + 0.08F * k;
-            } else if (t < AbbiTentacle.TELL + 6) {
-                float k = 1 - (t - AbbiTentacle.TELL) / 6;
+            } else if (t < rears + 6) {
+                float k = 1 - (t - rears) / 6;
                 lean = 10 * k;
             }
         }

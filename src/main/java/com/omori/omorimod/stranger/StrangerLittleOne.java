@@ -1,6 +1,7 @@
 package com.omori.omorimod.stranger;
 
 import com.omori.omorimod.OmoriMod;
+import com.omori.omorimod.foe.book.StrangerSheets;
 import com.omori.omorimod.headspace.StrangerPlayer;
 import com.omori.omorimod.juice.Juice;
 import com.omori.omorimod.juice.JuiceUtil;
@@ -186,11 +187,12 @@ public final class StrangerLittleOne extends PathfinderMob {
     /** Into STRANGER: it has of its HEART and JUICE back, and nothing of it is left. */
     private void absorbed() {
         ServerLevel level = (ServerLevel) level();
-        float heals = Math.min(HEART, owner.getMaxHealth() - owner.getHealth());
+        float heals = Math.min(StrangerFight.hearts(HEART) * StrangerFight.rules().power(StrangerSheets.LITTLE_ONES),
+                owner.getMaxHealth() - owner.getHealth());
         if (heals > 0) {
             // (Its healing is its own: LivingHealEvent is shut for it, StrangerFight#onHeal.)
             owner.setHealth(owner.getHealth() + heals);
-            Popups.showAround(owner, Popup.HP_HEAL, Popup.displayAmount(heals));
+            Popups.showAround(owner, Popup.HP_HEAL, Popup.displayAmount(heals * StrangerFight.heartScale()));
         }
         Juice juice = JuiceUtil.get(owner);
         JuiceUtil.setAndSync(owner, juice.withCurrent(juice.current() + JUICE));

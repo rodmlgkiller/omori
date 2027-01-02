@@ -72,7 +72,13 @@ public final class Bleeding {
      */
     public static float loses(LivingEntity entity, float has) {
         return Math.min(has * SHARE, com.omori.omorimod.stats.OmoriStatsConfig.bleedingMost() * com.omori.omorimod.stats.AsItComes.heartTimes(entity)
-                / (entity instanceof OmoriFoe foe ? foe.heartScale() : 1));
+                / heartScale(entity));
+    }
+
+    private static float heartScale(LivingEntity entity) {
+        return entity instanceof OmoriFoe foe ? foe.heartScale()
+                : entity instanceof com.omori.omorimod.twoside.MirrorOmori mirror ? mirror.heartScale()
+                : com.omori.omorimod.stranger.StrangerFight.fought(entity) ? com.omori.omorimod.stranger.StrangerFight.heartScale() : 1;
     }
 
     /** It loses {@link #loses} of the HEART it has left, now. */
@@ -94,7 +100,7 @@ public final class Bleeding {
         bled[1] = lost;
         // Seen to be hurt (red for a moment, its own cry), its number over it, heard, and its blood thrown out of it.
         level.broadcastDamageEvent(entity, entity.damageSources().generic());
-        Popups.showAround(entity, Popup.HP_DAMAGE, Popup.displayAmount(lost * (entity instanceof OmoriFoe foe ? foe.heartScale() : 1)));
+        Popups.showAround(entity, Popup.HP_DAMAGE, Popup.displayAmount(lost * heartScale(entity)));
         level.playSound(null, entity.getX(), entity.getY(), entity.getZ(), TheAbyss.sound("angry.bleed"), SoundSource.NEUTRAL, 0.85F,
                 0.9F + entity.getRandom().nextFloat() * 0.25F);
         level.playSound(null, entity.getX(), entity.getY(), entity.getZ(), TheAbyss.sound("something.se.se_droplet"), SoundSource.NEUTRAL, 0.6F,

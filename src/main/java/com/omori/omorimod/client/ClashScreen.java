@@ -269,7 +269,7 @@ final class ClashScreen extends Screen {
             pose.translate(x, Math.max(52, y - 26), 300);
             pose.scale(scale, scale, 1);
             RenderSystem.enableBlend();
-            OmoriSprites.drawPopup(SpriteSink.gui(graphics), Popup.HP_CRITICAL, StrangerDuel.FINAL_DAMAGE, 0, 0);
+            OmoriSprites.drawPopup(SpriteSink.gui(graphics), Popup.HP_CRITICAL, StrangerDuelClient.finaleTakes(), 0, 0);
             pose.popPose();
         }
         if (StrangerDuelClient.said() > 0) {

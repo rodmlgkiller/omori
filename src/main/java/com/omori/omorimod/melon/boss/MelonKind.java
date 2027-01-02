@@ -53,4 +53,9 @@ public enum MelonKind implements FoeKind {
     public int[] gives(Emotion emotion, int level) {
         return new int[]{0, 0};
     }
+
+    @Override
+    public int orbs() {
+        return this == BODY ? 60 : 0;
+    }
 }

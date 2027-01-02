@@ -6,7 +6,6 @@ import com.omori.omorimod.balance.FoeDuel;
 import com.omori.omorimod.balance.Gear;
 import com.omori.omorimod.balance.Loadout;
 import com.omori.omorimod.foe.book.FoePlace;
-import com.omori.omorimod.foe.book.FoeRules;
 import com.omori.omorimod.foe.book.FoeSettings;
 import com.omori.omorimod.foe.book.FoeSheet;
 import net.minecraft.Util;
@@ -45,7 +44,8 @@ final class FoeFights {
     };
     /** What was asked for as the last frame was drawn and is not known yet. */
     private static final Set<Asked> WANTED = new LinkedHashSet<>();
-    private static boolean busy;
+    /** One being reckoned; whether there was any that was not told yet, as a frame was last drawn. */
+    private static boolean busy, waiting;
 
     private FoeFights() {
     }
@@ -58,18 +58,12 @@ final class FoeFights {
 
     /** The level one of them is taken to be of there: the middle of those it may be of (a boss: as near the OMORI's as it may be). */
     static int level(FoeSettings settings, FoeSheet sheet, FoePlace place, int omori) {
-        FoeRules rules = new FoeRules(settings.about(sheet), sheet);
-        int[] two = rules.levels(place);
-        return sheet.boss ? rules.level(place, omori) : (two[0] + two[1] + 1) / 2;
+        return FoeDuel.met(settings, sheet, place, omori);
     }
 
     /** The level of the OMORI it is fought by: what it is meant for, as it comes, unless another is asked for. */
     static int omoriLevel(FoeSheet sheet, FoePlace place) {
-        if (omori > 0) {
-            return omori;
-        }
-        int[] two = new FoeRules(FoeSettings.AS_IT_COMES, sheet).levels(place);
-        return sheet.boss ? two[1] : (two[0] + two[1] + 1) / 2;
+        return omori > 0 ? omori : FoeDuel.meant(sheet, place);
     }
 
     /** How that one goes, or null: not reckoned yet. {@code other}: with a player who is no OMORI, wearing what the STRENGTH screen says. */
@@ -97,11 +91,12 @@ final class FoeFights {
                         if (failed != null) LOGGER.error("A fight with {} could not be reckoned", next.sheet, failed);
                     }, Minecraft.getInstance());
         }
+        waiting = busy || !WANTED.isEmpty();
         WANTED.clear();
     }
 
-    /** For tests: whether all that was asked for is told. */
+    /** For tests: whether all that was asked for, as a frame was last drawn, is told. */
     static boolean done() {
-        return !busy && WANTED.isEmpty();
+        return !waiting;
     }
 }

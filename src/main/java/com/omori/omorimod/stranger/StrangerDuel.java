@@ -5,6 +5,9 @@ import com.omori.omorimod.battle.OmoriBattle;
 import com.omori.omorimod.effect.ModParticles;
 import com.omori.omorimod.emotion.Emotion;
 import com.omori.omorimod.emotion.EmotionUtil;
+import com.omori.omorimod.foe.book.FoeRules;
+import com.omori.omorimod.foe.book.FoeStat;
+import com.omori.omorimod.foe.book.StrangerSheets;
 import com.omori.omorimod.followup.SadFollowUps;
 import com.omori.omorimod.headspace.StrangerPlayer;
 import com.omori.omorimod.popup.Popup;
@@ -128,9 +131,18 @@ public final class StrangerDuel {
         return dry ? Math.min(window(parried), windUp(parried, true)) : window(parried);
     }
 
+    /**
+     * JUICE each of its skills takes: its remedy comes as its JUICE is spent, so the longer that is set to be waited for, the
+     * less they take (but two of them, at least, before it is).
+     */
+    static int cost() {
+        int takes = Math.round(COST * rules().wait(10000) / (float) rules().wait(StrangerSheets.REMEDY, 10000));
+        return takes == COST ? COST : Mth.clamp(takes, 1, Math.max(1, StrangerConfig.juice() / 2));
+    }
+
     /** Ticks it reels, its attack turned aside. */
     public static final int REELS = 14;
-    /** JUICE each of its skills takes. */
+    /** JUICE each of its skills takes, as it comes ({@link #cost}). */
     public static final int COST = 50;
     /** Ticks: the cacti's gesture before its knees give way; going down; down, tired; getting up again. */
     public static final int GIVES = 8, FALLS = 12, TIRED = 140, RISES = 16;
@@ -220,10 +232,15 @@ public final class StrangerDuel {
     private boolean healed;
     /** Whether its remedy is the slow one of its second phase's (no HEART, its JUICE up to DRAINED_UP_TO). */
     private boolean slow;
+    /** Whether it takes it after this clash (omori-foes.toml: it may have none). */
+    private boolean eats = true;
     /** For tests: hits of its targets it turned aside; of its own its targets turned aside; what its last slash took. */
     private int parries, turns;
-    /** OMORI's parries of its attack in this fight; the ticks of the attack it is at. */
-    private int parried, windUp = STRIKE;
+    /**
+     * OMORI's parries of its attack in this fight; the ticks of the attack it is at; those it would be as it comes, and the
+     * moment to turn it aside then (omori-foes.toml: it may be seen coming for longer, or for less).
+     */
+    private int parried, windUp = STRIKE, windComes = STRIKE, windowComes = STRIKE;
     private float slashed, stabbed, finalTook;
     /** The clash's round; whether it began low in HEART; whether this remedy gives HEART back. */
     private int round;
@@ -243,8 +260,8 @@ public final class StrangerDuel {
     private UUID again;
     /** Its swing begun again after a brace, not to be blocked off again; whether this swing brings the tendril after. */
     private boolean committed, lashes;
-    /** This swing's window for the right click; its tendril's wind-up, the same as the swing's that brought it. */
-    private int swingWindow = STRIKE, lashWind = STRIKE;
+    /** Its tendril's wind-up, as it comes the same as the swing's that brought it. */
+    private int lashWind = STRIKE;
     /** The tendril's lash (ticks into it; -1: none), and whom it is at. */
     private int lash = -1;
     @Nullable
@@ -373,9 +390,25 @@ public final class StrangerDuel {
         return self.getHealth() < self.getMaxHealth() * WEAK_SHARE - 0.001F;
     }
 
-    /** The HEART its remedy gives it back up to, then. */
+    /** The HEART its remedy gives it back up to, then: so much over what it is never under before its second phase. */
     public static float healsTo(StrangerPlayer self) {
-        return Math.round(self.getMaxHealth() * HEALS_SHARE);
+        float power = rules().power(StrangerSheets.REMEDY);
+        float share = power == 1 ? HEALS_SHARE : Math.min(1, StrangerFight.FLOOR_SHARE + (HEALS_SHARE - StrangerFight.FLOOR_SHARE) * power);
+        return Math.round(self.getMaxHealth() * share);
+    }
+
+    private static FoeRules rules() {
+        return StrangerFight.rules();
+    }
+
+    /** So long down and tired before its remedy (no longer than it is seen to be: client/StrangerDuelClient). */
+    private static int tired() {
+        return Math.min(1100, rules().warning(StrangerSheets.REMEDY, TIRED));
+    }
+
+    /** A part of something seen coming for {@code comes} ticks, as it comes, and now for {@code set}. */
+    private static int part(int ticks, int comes, int set) {
+        return comes == set ? ticks : Math.max(1, Math.round(ticks * set / (float) comes));
     }
 
     // ---------------------------------------------------------------- its attack
@@ -387,13 +420,19 @@ public final class StrangerDuel {
         }
         begin(Act.STRIKE, target);
         committed = false;
-        windUp = windUp(parried, wrapped);
-        swingWindow = window(parried, wrapped);
-        lashes = wrapped && self.getRandom().nextFloat() < (lashForTests >= 0 ? lashForTests : LASH_CHANCE);
+        windComes = windUp(parried, wrapped);
+        windowComes = window(parried, wrapped);
+        windUp = Math.max(1, rules().warning(StrangerSheets.SHEARS, windComes));
+        lashes = wrapped && self.getRandom().nextFloat() < (lashForTests >= 0 ? lashForTests : lashChance()) && rules().may(StrangerSheets.TENDRIL);
         // (The client starts BASIL's attack over whom it strikes as this gets to it, as fast as its own.)
-        send(self, StrangerDuelPayload.STRIKE, target, swingWindow, windUp);
+        coming(self, StrangerDuelPayload.STRIKE, target, part(windowComes, windComes, windUp), windUp, windComes);
         sound(self, SoundEvents.SHEEP_SHEAR, 0.7F, 1.4F * STRIKE / windUp);
         return true;
+    }
+
+    /** How often its second phase's attack brings its tendril: the longer that one is to wait, the less. */
+    private static float lashChance() {
+        return LASH_CHANCE * rules().wait(1000) / rules().wait(StrangerSheets.TENDRIL, 1000);
     }
 
     private void hit(StrangerPlayer self, @Nullable ServerPlayer target) {
@@ -450,8 +489,8 @@ public final class StrangerDuel {
     private void lash(StrangerPlayer self, ServerPlayer target) {
         lash = 0;
         lashed++;
-        lashWind = windUp;
-        send(self, StrangerDuelPayload.LASH, target, swingWindow, lashWind);
+        lashWind = Math.max(1, rules().warning(StrangerSheets.TENDRIL, windComes));
+        coming(self, StrangerDuelPayload.LASH, target, part(windowComes, windComes, lashWind), lashWind, windComes);
         sound(self, "blackspace.se.se_bs_scare2", 0.35F, 1.5F);
         sound(self, SoundEvents.SLIME_BLOCK_PLACE, 0.9F, 0.5F);
     }
@@ -462,7 +501,7 @@ public final class StrangerDuel {
             return;
         }
         Vec3 to = target.position().subtract(self.position()).multiply(1, 0, 1);
-        if (to.length() > LASH_REACH || !target.hurt(OmoriDamageTypes.lash(self), StrangerFight.hitOn(target, StrangerFight.LASH))) {
+        if (to.length() > LASH_REACH || !target.hurt(OmoriDamageTypes.lash(self), StrangerFight.hitOf(StrangerSheets.TENDRIL, target, StrangerFight.LASH))) {
             return;
         }
         lashHit++;
@@ -544,13 +583,23 @@ public final class StrangerDuel {
         boolean omori = JuiceUtil.isOmori(player);
         // (On the floor: from its knees going until its JUICE is back; never in its second phase.)
         if (omori && !wrapped && (act == Act.FALL || act == Act.TIRED || act == Act.HERBAL && !healed)) {
-            clash(self, player);
-            return true;
+            if (rules().may(StrangerSheets.CLASH)) {
+                clash(self, player);
+                return true;
+            }
+            // (No clashes: what comes of the three of them, low in HEART, all the same. Else the blow gets to it.)
+            if (weak(self) && !broken) {
+                StrangerFight.cacti().sink();
+                StrangerFight.clearSkills(self.serverLevel());
+                straightToFinale(self, player);
+                return true;
+            }
+            return false;
         }
         // (Its second phase's: braced against it with both its arms, not as it is giving way, nor once it swings again.)
         boolean free = wrapped ? act == Act.NONE || act == Act.BRACE || act == Act.STRIKE && !committed
                 : act == Act.NONE || act == Act.STRIKE || act == Act.GIVE;
-        if (free && (omori || SadFollowUps.armed(player))
+        if (free && (omori || SadFollowUps.armed(player)) && rules().may(StrangerSheets.PARRY)
                 && self.getRandom().nextFloat() < (chanceForTests >= 0 ? chanceForTests : wrapped ? PARRY_CHANCE_DRY : PARRY_CHANCE)) {
             if (wrapped) {
                 brace(self, player);
@@ -604,7 +653,7 @@ public final class StrangerDuel {
         Vec3 to = target.position().subtract(self.position()).multiply(1, 0, 1);
         double far = to.length();
         if (far > LUNGE_TO) {
-            walk(self, self.position().add(to.scale(Math.min(LUNGE_STEP, far - LUNGE_TO) / far)));
+            walk(self, self.position().add(to.scale(Math.min(LUNGE_STEP * rules().times(FoeStat.SPEED), far - LUNGE_TO) / far)));
         }
     }
 
@@ -674,7 +723,7 @@ public final class StrangerDuel {
     /** Counted each tick of it (StrangerFight#think): whether that has gone on too long. */
     boolean heldTooLong(StrangerPlayer self) {
         boolean waiting = wrapped && (act == Act.NONE || act == Act.STRIKE || act == Act.REEL || act == Act.BRACE)
-                && JuiceUtil.get(self).current() < COST;
+                && JuiceUtil.get(self).current() < cost();
         spentFor = waiting ? spentFor + 1 : 0;
         return spentFor > HELD_TOO_LONG;
     }
@@ -861,7 +910,7 @@ public final class StrangerDuel {
                         lashSoon(player);
                     }
                 }
-                if (t >= windUp + LATE + Math.max(4, Math.round(RECOVERS * windUp / (float) STRIKE))) {
+                if (t >= windUp + LATE + Math.max(4, Math.round(RECOVERS * windComes / (float) STRIKE))) {
                     done();
                 }
             }
@@ -880,7 +929,7 @@ public final class StrangerDuel {
             case FALL -> {
                 if (t >= FALLS) {
                     next(Act.TIRED);
-                    send(self, StrangerDuelPayload.TIRED, null, 0, TIRED);
+                    send(self, StrangerDuelPayload.TIRED, null, 0, tired());
                     sound(self, "blackspace.se.se_bs_scare2", 0.25F, 0.6F);
                 }
             }
@@ -888,7 +937,13 @@ public final class StrangerDuel {
                 if (t % 24 == 8) {
                     sound(self, SoundEvents.PLAYER_BREATH, 0.9F, 0.55F + self.getRandom().nextFloat() * 0.05F);
                 }
-                if (t >= TIRED) {
+                if (t >= tired()) {
+                    if (!rules().may(StrangerSheets.REMEDY)) {
+                        withoutRemedy(self);
+                        next(Act.RISE);
+                        send(self, StrangerDuelPayload.RISE, null, 0, 0);
+                        return;
+                    }
                     next(Act.HERBAL);
                     healed = false;
                     heals = weak(self);
@@ -1081,7 +1136,7 @@ public final class StrangerDuel {
             place(player);
         }
         if (t == PLUNGE_AT) {
-            stabbed = player.getMaxHealth() * STAB_SHARE;
+            stabbed = stabs(player);
             player.invulnerableTime = 0;
             sound(self, "battle.knife_hit", 1, 0.8F);
             sound(self, "sad.cut", 1, 0.7F);
@@ -1094,16 +1149,32 @@ public final class StrangerDuel {
             }
         }
         if (t == PIN_REMEDY) {
-            remedy(self, StrangerDuelPayload.STANDING);
+            remedyStanding(self);
         }
-        if (t > PIN_REMEDY) {
+        if (t > PIN_REMEDY && eats) {
             remedies(self, t - PIN_REMEDY);
         }
         if (t == PIN_RELEASE) {
             release(player, self);
         }
-        if (t >= PIN_OVER) {
+        if (t >= (eats ? PIN_OVER : PIN_RELEASE)) {
             done();
+        }
+    }
+
+    /** What its stab takes of {@code player}: that share of their HEART, whatever their DEFENSE. */
+    private static float stabs(ServerPlayer player) {
+        return player.getMaxHealth() * STAB_SHARE * rules().power(StrangerSheets.CLASH) * StrangerFight.harder(player);
+    }
+
+    /** Its clash won: its remedy on its feet, or, if it has none, on its feet as ever. */
+    private void remedyStanding(StrangerPlayer self) {
+        eats = rules().may(StrangerSheets.REMEDY);
+        if (eats) {
+            remedy(self, StrangerDuelPayload.STANDING);
+        } else {
+            withoutRemedy(self);
+            send(self, StrangerDuelPayload.STANDS, null, 0, 0);
         }
     }
 
@@ -1118,7 +1189,7 @@ public final class StrangerDuel {
         if (!EmotionUtil.setAndSync(player, Emotion.FURIOUS)) {
             EmotionUtil.forceAndSync(player, Emotion.FURIOUS);
         }
-        send(self, StrangerDuelPayload.FINALE, player, 0, 0);
+        send(self, StrangerDuelPayload.FINALE, player, 0, Math.round(FINAL_DAMAGE * rules().times(FoeStat.HEART)));
         sound(player, SoundEvents.PLAYER_ATTACK_CRIT, 1.4F, 0.5F);
     }
 
@@ -1134,8 +1205,8 @@ public final class StrangerDuel {
             place(player);
         }
         if (t == STRIKE_AT) {
-            // (143, whatever its DEFENSE, but never its last HEART: the fight goes on.)
-            finalTook = Math.max(0, Math.min(FINAL_DAMAGE, self.getHealth() - 1));
+            // (143 (of the HEART it comes with), whatever its DEFENSE, but never its last HEART: the fight goes on.)
+            finalTook = Math.max(0, Math.min(StrangerFight.hearts(FINAL_DAMAGE), self.getHealth() - 1));
             self.setHealth(self.getHealth() - finalTook);
             self.serverLevel().broadcastDamageEvent(self, self.damageSources().playerAttack(player));
             sound(self, "battle.knife_hit", 1.2F, 0.7F);
@@ -1252,6 +1323,12 @@ public final class StrangerDuel {
             }
         }
         if (t == WIN_REMEDY) {
+            if (!rules().may(StrangerSheets.REMEDY)) {
+                withoutRemedy(self);
+                next(Act.RISE);
+                send(self, StrangerDuelPayload.RISE, null, 0, 0);
+                return;
+            }
             remedy(self, StrangerDuelPayload.RISING);
         }
         if (t > WIN_REMEDY) {
@@ -1293,7 +1370,7 @@ public final class StrangerDuel {
             place(player);
         }
         if (t == STAB_AT) {
-            stabbed = player.getMaxHealth() * STAB_SHARE;
+            stabbed = stabs(player);
             player.invulnerableTime = 0;
             sound(self, "battle.knife_hit", 1, 0.9F);
             sound(self, "sad.cut", 0.9F, 0.8F);
@@ -1311,15 +1388,15 @@ public final class StrangerDuel {
             sound(self, SoundEvents.PLAYER_ATTACK_CRIT, 1, 0.7F);
         }
         if (t == LOSE_REMEDY) {
-            remedy(self, StrangerDuelPayload.STANDING);
+            remedyStanding(self);
         }
-        if (t > LOSE_REMEDY) {
+        if (t > LOSE_REMEDY && eats) {
             remedies(self, t - LOSE_REMEDY);
         }
         if (t == LOSE_RELEASE) {
             release(player, self);
         }
-        if (t >= LOSE_OVER) {
+        if (t >= (eats ? LOSE_OVER : LOSE_RELEASE)) {
             done();
         }
     }
@@ -1358,7 +1435,12 @@ public final class StrangerDuel {
 
     /** Its LITTLE ONES gone: up again, with its slow remedy first if they did not give it back enough of its JUICE. */
     private void recovers(StrangerPlayer self) {
-        if (JuiceUtil.get(self).current() < DRAINED_UP_TO) {
+        if (!rules().may(StrangerSheets.REMEDY)) {
+            slow = true;
+            withoutRemedy(self);
+            slow = false;
+        }
+        if (JuiceUtil.get(self).current() < DRAINED_UP_TO && rules().may(StrangerSheets.REMEDY)) {
             next(Act.HERBAL);
             healed = heals = false;
             slow = true;
@@ -1393,16 +1475,26 @@ public final class StrangerDuel {
         if (since == paced(RESTORES)) {
             healed = true;
             sound(self, "mari.heart_heal", 1, 0.8F * pitch());
-            Juice juice = JuiceUtil.get(self);
-            JuiceUtil.setAndSync(self, juice.withCurrent(slow ? Math.max(juice.current(), Math.min(DRAINED_UP_TO, StrangerConfig.juice()))
-                    : StrangerConfig.juice()));
+            juiceBack(self);
             // (Low in HEART: back up to 550 of 999. Its healing is its own: LivingHealEvent is shut.)
             float to = healsTo(self);
             if (heals && self.getHealth() < to) {
-                Popups.showAround(self, Popup.HP_HEAL, Popup.displayAmount(to - self.getHealth()));
+                Popups.showAround(self, Popup.HP_HEAL, Popup.displayAmount((to - self.getHealth()) * StrangerFight.heartScale()));
                 self.setHealth(to);
             }
         }
+    }
+
+    private void juiceBack(StrangerPlayer self) {
+        Juice juice = JuiceUtil.get(self);
+        JuiceUtil.setAndSync(self, juice.withCurrent(slow ? Math.max(juice.current(), Math.min(DRAINED_UP_TO, StrangerConfig.juice()))
+                : StrangerConfig.juice()));
+    }
+
+    /** It has no remedy (omori-foes.toml): none of its HEART back; its JUICE, all the same, or it would never get up. */
+    private void withoutRemedy(StrangerPlayer self) {
+        healed = true;
+        juiceBack(self);
     }
 
     // ---------------------------------------------------------------- over and out
@@ -1448,6 +1540,11 @@ public final class StrangerDuel {
 
     /** For tests: its finale at {@code player} now, where the two of them stand. */
     void finaleForTests(StrangerPlayer self, ServerPlayer player) {
+        straightToFinale(self, player);
+    }
+
+    /** Its finale at {@code player}, where the two of them stand, with no clash before it. */
+    private void straightToFinale(StrangerPlayer self, ServerPlayer player) {
         quiet();
         begin(Act.CLASH, player);
         round = 3;
@@ -1503,6 +1600,14 @@ public final class StrangerDuel {
     /** The game's yaw looking along {@code way}. */
     private static float yawOf(Vec3 way) {
         return (float) Math.toDegrees(Math.atan2(-way.x, way.z));
+    }
+
+    /**
+     * Something of its coming at {@code target}, its blow in {@code set} ticks, turned aside in the last {@code window} of
+     * them; as it comes it would be seen for {@code comes}: drawn so much slower, or faster.
+     */
+    private static void coming(StrangerPlayer self, int kind, ServerPlayer target, int window, int set, int comes) {
+        PacketDistributor.sendToPlayersTrackingEntity(self, new StrangerDuelPayload(kind, self.getId(), target.getId(), window, set, comes, 0, 0));
     }
 
     private static void send(Entity self, int kind, @Nullable ServerPlayer with, float value, int next) {

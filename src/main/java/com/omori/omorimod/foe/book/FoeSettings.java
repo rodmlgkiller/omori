@@ -2,9 +2,13 @@ package com.omori.omorimod.foe.book;
 
 import com.omori.omorimod.emotion.Emotion;
 
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
+import java.util.Set;
 import java.util.TreeMap;
+import java.util.stream.Stream;
 
 /**
  * What is set of OMORI's enemies, and only that: whatever is not in it is as it comes. By the same names as in omori-foes.toml
@@ -77,7 +81,7 @@ public final class FoeSettings {
 
     /** How it is with the players who are no OMORI. */
     public Others withOthers(FoeSheet sheet) {
-        return set.get(others(sheet)) instanceof String word ? Others.valueOf(word) : sheet.others();
+        return set.get(others(sheet)) instanceof String word ? Others.valueOf(word) : sheet.others() == null ? Others.ATTACKS : sheet.others();
     }
 
     /** ...and with whatever else is alive. */
@@ -94,7 +98,8 @@ public final class FoeSettings {
     /** {the fewest, the most}, or null: as it comes. */
     @org.jetbrains.annotations.Nullable
     public int[] levels(String name) {
-        return set.get(name) instanceof List<?> two && two.size() == 2 ? new int[]{((Number) two.get(0)).intValue(), ((Number) two.get(1)).intValue()} : null;
+        // (One alone: that one and no other.)
+        return set.get(name) instanceof List<?> two && !two.isEmpty() ? new int[]{((Number) two.getFirst()).intValue(), ((Number) two.getLast()).intValue()} : null;
     }
 
     public Map<String, Object> all() {
@@ -129,11 +134,13 @@ public final class FoeSettings {
         return with(knob(sheet, skill, knob), within == 1 ? null : (Object) within);
     }
 
-    /** Only what bears on that one (and on those it is fought together with): its own, and what is for all of its group. */
+    /** Only what bears on that one (and on those it is fought together with, or sets on one): its own, and what is for all of its group. */
     public FoeSettings about(FoeSheet sheet) {
+        Set<String> whose = new HashSet<>();
+        Stream.concat(Stream.of(sheet), Stream.concat(sheet.with().stream(), sheet.skills().stream().map(FoeSkill::by)).map(FoeBook::of).filter(Objects::nonNull))
+                .forEach(one -> whose.addAll(List.of(of(one) + ".", group(one.boss) + ".")));
         Map<String, Object> now = new TreeMap<>(set);
-        now.keySet().removeIf(name -> !name.startsWith(of(sheet) + ".") && !name.startsWith(group(sheet.boss) + ".")
-                && sheet.with().stream().noneMatch(other -> name.startsWith("foes." + other + ".")));
+        now.keySet().removeIf(name -> whose.stream().noneMatch(name::startsWith));
         return new FoeSettings(now);
     }
 

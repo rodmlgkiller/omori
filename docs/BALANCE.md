@@ -131,7 +131,12 @@ Comprobado midiendo unas dieciséis mil cosas (cada golpe de cada enemigo a OMOR
 contra cada enemigo, todas las SKILLS, los juguetes, los doce follow-ups, las golosinas, el BLEEDING, STRANGER y OMORI?) con cinco juegos de
 estadísticas: las de siempre, las de netherite, las de piedra y cuero, unas puestas del revés y unas mucho más fuertes. Salen iguales.
 
+Si lo que se quiere es que **ellos** cuesten más o menos (su HEART, su daño, sus niveles, sus tiempos, lo que hace cada uno), hay una pantalla
+aparte para eso: [`FOES.md`](FOES.md).
+
 ### Cuánto cuesta cada uno, según el nivel con que se vaya
+
+Tal como vienen:
 
 Cada casilla: **golpes de cuchillo para vencerlo / golpes suyos que aguanta OMORI**, con el SHINY KNIFE, sin CHARM y sin emoción (solo golpes normales, sin SKILLS ni
 follow-ups). Los enemigos que salen con varios niveles están con el más bajo y el más alto.

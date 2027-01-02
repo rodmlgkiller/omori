@@ -168,7 +168,7 @@ public class KingCrawler extends GlitchingFoe {
         super(type, level);
         noPhysics = true;
         setNoGravity(true);
-        xpReward = 80;
+        xpReward = CrawlerKind.KING.orbs();
         bossBar = level.isClientSide ? null : new ServerBossEvent(getDisplayName(), BossEvent.BossBarColor.PURPLE, BossEvent.BossBarOverlay.NOTCHED_12);
     }
 

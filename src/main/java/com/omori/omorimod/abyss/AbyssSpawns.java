@@ -4,6 +4,7 @@ import com.omori.omorimod.OmoriMod;
 import com.omori.omorimod.foe.OmoriFoe;
 import com.omori.omorimod.foe.book.FoePlace;
 import com.omori.omorimod.foe.book.FoeRules;
+import com.omori.omorimod.foe.book.FoeStat;
 import com.omori.omorimod.glitch.GlitchEntities;
 import com.omori.omorimod.glitch.GlitchKind;
 import com.omori.omorimod.glitch.GlitchMob;
@@ -50,7 +51,7 @@ public final class AbyssSpawns {
     /** A creature beaten, one faded away: back after this long (ticks). */
     private static final int CREATURE_BACK = 20 * 60 * 4, LITTLE_ONE_BACK = 20 * 60 * 20;
     /** THE ABYSS's SOMETHINGS' levels (as the DEEP WELL's ABYSS ones: OMORI's level down there). */
-    private static final int FEWEST = 33, MOST = 38;
+    public static final int FEWEST = 33, MOST = 38;
     /** A creature this far off its place (blocks): back there. */
     private static final double LEASH = 12;
     private static final String TAG = OmoriMod.MOD_ID + "_abyss:";
@@ -216,7 +217,7 @@ public final class AbyssSpawns {
                 AbbiEntity her = AbyssEntities.ABBI.get().create(level);
                 if (her != null) {
                     her.moveTo(ABBI.x, ABBI.y, ABBI.z, 90, 0);
-                    her.setOmoriLevel(AbyssFoeKind.ABBI.fewestLevel());
+                    her.setOmoriLevel(her.rules().levels(com.omori.omorimod.foe.book.FoePlace.THE_ABYSS)[0]);
                     her.addTag(tag("abbi"));
                     her.finalizeSpawn(level, level.getCurrentDifficultyAt(BlockPos.containing(ABBI)), MobSpawnType.STRUCTURE, null);
                     level.addFreshEntity(her);
@@ -303,17 +304,19 @@ public final class AbyssSpawns {
         try {
             GlitchKind glitch = GlitchKind.valueOf(kind.toUpperCase(Locale.ROOT));
             GlitchMob g = GlitchEntities.type(glitch).create(level);
-            if (g == null) {
+            // (Set never to come out: its place empty.)
+            if (g == null || FoeRules.of(glitch).times(FoeStat.OFTEN) <= 0) {
                 return;
             }
             g.setOmoriLevel(FoeRules.of(glitch).level(FoePlace.THE_ABYSS, level.random));
             mob = g;
         } catch (IllegalArgumentException notGlitch) {
-            SomethingMob s = SomethingEntities.type(SomethingKind.valueOf(kind.toUpperCase(Locale.ROOT))).create(level);
-            if (s == null) {
+            SomethingKind something = SomethingKind.valueOf(kind.toUpperCase(Locale.ROOT));
+            SomethingMob s = SomethingEntities.type(something).create(level);
+            if (s == null || FoeRules.of(something).times(FoeStat.OFTEN) <= 0) {
                 return;
             }
-            s.setOmoriLevel(FEWEST + level.random.nextInt(MOST - FEWEST + 1));
+            s.setOmoriLevel(FoeRules.of(something).level(FoePlace.THE_ABYSS, level.random));
             s.markSummoned();
             mob = s;
         }
