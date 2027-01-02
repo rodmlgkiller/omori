@@ -11,6 +11,7 @@ import net.minecraft.sounds.SoundSource;
 import net.minecraft.tags.DamageTypeTags;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
 
@@ -105,6 +106,10 @@ public class MelonArm extends GlitchingFoe {
         boolean hurt = super.hurt(source, amount);
         if (hurt && !level().isClientSide) {
             MelonMimic.juice(this, 8, 0.5);
+            if (source.getEntity() instanceof LivingEntity by) {
+                // (Its body's: as if it were the body that was hit.)
+                body.provoked(by);
+            }
         }
         return hurt;
     }

@@ -90,10 +90,10 @@ public class FacelessMob extends GlitchingFoe {
     private static final EntityDimensions HALF = EntityDimensions.scalable(0.95F, 1.2F);
 
     /** One shaken off KING CRAWLER: before its first dive (ticks). */
-    private static final int SHAKEN_DIVES = 70;
+    public static final int SHAKEN_DIVES = 70;
     private static final double SHAKEN_NEAREST = 1;
     /** And between a dive of its and the next. */
-    private static final int SHAKEN_AGAIN = 110;
+    public static final int SHAKEN_AGAIN = 110;
 
     private int stateTicks, hitIn, diveIn, trembles = 60;
     private final Pace goes = new Pace();

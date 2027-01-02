@@ -271,7 +271,8 @@ final class FoesTests {
                         wrong.add(sheet + "'s " + skill);
                     }
                 }
-                if (rules.others() != sheet.others() || rules.emotion() != null || rules.exp(1234) != 1234 || rules.clams(1234) != 1234) wrong.add(sheet.id);
+                // (A part of another has no manner of its own: nothing it spares by itself.)
+                if (rules.others() != (sheet.others() == null ? Others.ATTACKS : sheet.others()) || rules.emotion() != null || rules.exp(1234) != 1234 || rules.clams(1234) != 1234) wrong.add(sheet.id);
             }
             return all(wrong, "what each does", of);
         });

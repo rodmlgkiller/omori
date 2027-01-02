@@ -115,6 +115,9 @@ public class MelonMimic extends GlitchingFoe {
     private Act before = Act.WAIT;
     private final Pace pace = new Pace();
     private final Turns turns = new Turns();
+    /** Where whoever it is after is, and how tall they are (nobody to go after any more: as they last were). */
+    private Vec3 prey = Vec3.ZERO;
+    private float tall;
     /** How long it has been kept guarding itself (ticks); how far each arm has grown (ticks of GROWS). */
     private float stunned;
     private final float[] grows = new float[2];
@@ -326,13 +329,18 @@ public class MelonMimic extends GlitchingFoe {
         }
         leaks(this, getHealth() / getMaxHealth(), 2);
         grow();
-        if (target == null) {
+        if (target == null && (act() == Act.WAIT || MelonFight.fighters((ServerLevel) level()).isEmpty())) {
             actTicks++;
         } else {
+            // (Those there none of them to go after, as set: what it is at done with all the same.)
+            if (target != null) {
+                prey = target.position();
+                tall = target.getBbHeight();
+            }
             Act was = act();
             for (int n = pace.steps(actTicks, blowAt(was), entityData.get(WARNS)); n > 0 && act() == was; n--) {
                 actTicks++;
-                does(target);
+                does(prey);
             }
             touches();
         }
@@ -343,7 +351,7 @@ public class MelonMimic extends GlitchingFoe {
         }
     }
 
-    private void does(LivingEntity target) {
+    private void does(Vec3 target) {
         switch (act()) {
             case WAIT -> waits(target);
             case DRAG -> drags();
@@ -517,19 +525,19 @@ public class MelonMimic extends GlitchingFoe {
         return 1 - getHealth() / getMaxHealth();
     }
 
-    private void faces(LivingEntity target, float most) {
-        float yaw = (float) Math.toDegrees(Math.atan2(getX() - target.getX(), target.getZ() - getZ()));
+    private void faces(Vec3 target, float most) {
+        float yaw = (float) Math.toDegrees(Math.atan2(getX() - target.x, target.z - getZ()));
         turn(getYRot() + Mth.clamp(Mth.wrapDegrees(yaw - getYRot()), -most, most));
     }
 
-    private void waits(LivingEntity target) {
+    private void waits(Vec3 target) {
         faces(target, 6);
         ease(0, rest(0), 0.3);
         ease(1, rest(1), 0.3);
         if (actTicks < waits && forced == null || holdForTests && forced == null) {
             return;
         }
-        double far = target.position().subtract(position()).horizontalDistance();
+        double far = target.subtract(position()).horizontalDistance();
         Act next = forced != null ? forced : next(far);
         forced = null;
         if (next == null) {
@@ -544,13 +552,14 @@ public class MelonMimic extends GlitchingFoe {
         }
         side = next == Act.DRAG ? 1 - side : aside(target);
         if (arms[side] == null && arms[1 - side] != null) {
+            // (Not guarding itself, as set: with the one it has left.)
             side = 1 - side;
         }
         handFrom = hands[side];
         spits = rules().many(BlackSpaceSheets.MELON_SPIT, SPIT_MANY + Math.round(3 * angry()));
         ringed.clear();
         if (next == Act.DRAG) {
-            Vec3 to = target.position().subtract(position()).multiply(1, 0, 1), way = to.normalize();
+            Vec3 to = target.subtract(position()).multiply(1, 0, 1), way = to.normalize();
             dragFrom = position();
             dragTo = MelonFight.within(position().add(way.scale(Math.min(DRAG * (1 + 0.35 * angry()) * rules().times(FoeStat.SPEED), Math.max(0, to.length() - 3.4)))), 2.2);
             Vec3 left = new Vec3(way.z, 0, -way.x);
@@ -566,7 +575,7 @@ public class MelonMimic extends GlitchingFoe {
     @Nullable
     private Act next(double far) {
         boolean goes = far > 15 || far > 6.5 && drags < 3 && random.nextFloat() < 0.72F;
-        if (goes && can(Act.DRAG)) {
+        if ((goes || far > 6.5 && turns.due(rules(), BlackSpaceSheets.MELON_DRAG, tickCount)) && can(Act.DRAG)) {
             return Act.DRAG;
         }
         float r = random.nextFloat();
@@ -588,9 +597,19 @@ public class MelonMimic extends GlitchingFoe {
         return others.stream().filter(one -> one != before).findFirst().orElse(!others.isEmpty() ? others.getFirst() : far > 6.5 && can(Act.DRAG) ? Act.DRAG : null);
     }
 
-    /** Whether it can do that now: it does it at all, the wait of its own it may have is over, and it has the arms for it. */
+    /** For tests: what it would do next, so far from whom it is after. */
+    @Nullable
+    public Act nextForTests(double far) {
+        return next(far);
+    }
+
+    /**
+     * Whether it can do that now: it does it at all, the wait of its own it may have is over; and, set not to guard itself till
+     * its arms have grown again, it has those it takes. (As it comes it is never asked: back after a defeat, it goes at whoever
+     * is there with its arms still to grow.)
+     */
     private boolean can(Act act) {
-        int has = (arms[0] == null ? 0 : 1) + (arms[1] == null ? 0 : 1);
+        int has = rules().may(BlackSpaceSheets.MELON_GUARD) ? 2 : (arms[0] == null ? 0 : 1) + (arms[1] == null ? 0 : 1);
         boolean able = switch (act) {
             case BOTH -> has == 2;
             case SLAM, DRAG -> has > 0;
@@ -601,8 +620,8 @@ public class MelonMimic extends GlitchingFoe {
     }
 
     /** Which of its hands is on that side (its left 0, its right 1). */
-    private int aside(LivingEntity target) {
-        Vec3 way = way(), to = target.position().subtract(position());
+    private int aside(Vec3 target) {
+        Vec3 way = way(), to = target.subtract(position());
         return way.z * to.x - way.x * to.z > 0 ? 0 : 1;
     }
 
@@ -638,13 +657,13 @@ public class MelonMimic extends GlitchingFoe {
     }
 
     /** Where a hand can come down on {@code target}: no further than its arm goes. */
-    private Vec3 reach(LivingEntity target, double most) {
-        Vec3 to = target.position().subtract(position()).multiply(1, 0, 1);
+    private Vec3 reach(Vec3 target, double most) {
+        Vec3 to = target.subtract(position()).multiply(1, 0, 1);
         double far = Mth.clamp(to.length(), 2.6, most);
         return MelonFight.within(position().add(to.normalize().scale(far)), 0.8);
     }
 
-    private void slams(LivingEntity target) {
+    private void slams(Vec3 target) {
         if (actTicks <= SET) {
             faces(target, 7);
             mark(reach(target, 9));
@@ -689,7 +708,7 @@ public class MelonMimic extends GlitchingFoe {
         }
     }
 
-    private void both(LivingEntity target) {
+    private void both(Vec3 target) {
         if (actTicks < 12) {
             faces(target, 7);
         }
@@ -738,7 +757,7 @@ public class MelonMimic extends GlitchingFoe {
         return Mth.lerp(ticks / RING, RING_FROM, RING_TO);
     }
 
-    private void spits(LivingEntity target) {
+    private void spits(Vec3 target) {
         faces(target, 4);
         ease(0, rest(0), 0.3);
         ease(1, rest(1), 0.3);
@@ -750,7 +769,7 @@ public class MelonMimic extends GlitchingFoe {
             // (The first where OMORI is, the others about it, further and further.)
             int n = since / SPITS_EVERY;
             double off = n == 0 ? 0 : 1.6 + random.nextDouble() * 4.6, turn = random.nextDouble() * Math.PI * 2;
-            Vec3 lands = MelonFight.within(target.position().add(Math.cos(turn) * off, 0, Math.sin(turn) * off), 0.7);
+            Vec3 lands = MelonFight.within(target.add(Math.cos(turn) * off, 0, Math.sin(turn) * off), 0.7);
             MelonShot.whole(this, by(0, 0, 0.5, 3.6), lands, SPIT_FLIES + random.nextInt(8), rules());
             playSe("blackspace.se.gen_jump", 1.2F, 0.5F + random.nextFloat() * 0.15F);
             juice(this, 8, 0.8);
@@ -760,7 +779,7 @@ public class MelonMimic extends GlitchingFoe {
         }
     }
 
-    private void seeds(LivingEntity target) {
+    private void seeds(Vec3 target) {
         faces(target, actTicks < SEEDS_FROM ? 8 : 2.2F);
         ease(0, rest(0), 0.3);
         ease(1, rest(1), 0.3);
@@ -768,7 +787,7 @@ public class MelonMimic extends GlitchingFoe {
             playSe("blackspace.se.se_bs_scare2", 0.9F, 0.7F);
         }
         if (actTicks >= SEEDS_FROM && actTicks < SEEDS_TO) {
-            Vec3 mouth = mouth(), to = target.position().add(0, target.getBbHeight() * 0.5, 0).subtract(mouth);
+            Vec3 mouth = mouth(), to = target.add(0, tall * 0.5, 0).subtract(mouth);
             // (One each tick, as it comes; as many more or fewer, between them, as set.)
             int ticks = SEEDS_TO - SEEDS_FROM, many = rules().many(BlackSpaceSheets.MELON_SEEDS, ticks), now = actTicks - SEEDS_FROM;
             for (int i = now * many / ticks, next = (now + 1) * many / ticks, first = i; i < next; i++) {
@@ -787,9 +806,9 @@ public class MelonMimic extends GlitchingFoe {
     }
 
     /** What is left of its arms before it, while the other grows. */
-    private void guards(LivingEntity target) {
+    private void guards(Vec3 target) {
         faces(target, 5);
-        Vec3 to = target.position().subtract(position()).multiply(1, 0, 1).normalize();
+        Vec3 to = target.subtract(position()).multiply(1, 0, 1).normalize();
         for (int i = 0; i < 2; i++) {
             if (arms[i] != null) {
                 ease(i, position().add(to.scale(2.75)).add(0, 0.75 + 0.06 * Mth.sin(tickCount * 0.5F), 0), 0.22);
