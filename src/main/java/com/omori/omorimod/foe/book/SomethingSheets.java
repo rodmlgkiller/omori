@@ -154,7 +154,8 @@ public final class SomethingSheets {
             sheet.at(FoePlace.PYREFLY_FOREST, levels[0], levels[1], ForestSomethings.HEART_TIMES, ForestSomethings.SHARE_MOST)
                     .gives(ForestSomethings.TIMES * ForestSomethings.gives()[0], ForestSomethings.TIMES * ForestSomethings.gives()[1]);
         } else {
-            sheet.without(FoeStat.EXP, FoeStat.CLAMS);
+            // (Out of an egg it is worth CLAMS, as anything beaten: clams/ClamsUtil#worth.)
+            sheet.without(FoeStat.EXP);
         }
         if (kind == SomethingKind.LILLI || kind == SomethingKind.MERCI) {
             sheet.at(FoePlace.DEEP_WELL, DeepWellSpawner.ABYSS_FEWEST, DeepWellSpawner.ABYSS_MOST, DeepWellSpawner.ABYSS_HEART_TIMES, 0);

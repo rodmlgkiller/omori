@@ -180,8 +180,8 @@ final class FoesTests {
             return all(eachOfTheBook(player.server.overworld(), (sheet, foe) -> {
                 float[] was = came.get(sheet.id);
                 if (Math.abs(foe.expGiven() - 2 * was[6]) > 2 || Math.abs(foe.clamsGiven() - 3 * was[7]) > 3) return "gives " + foe.expGiven() + ", " + foe.clamsGiven();
-                if (Math.abs(com.omori.omorimod.clams.ClamsUtil.worth(foe) - 3 * was[8]) > 3) return "worth " + com.omori.omorimod.clams.ClamsUtil.worth(foe);
-                if (foe.getExperienceReward(player.server.overworld(), null) != Math.round(4 * was[9])) return "xp " + foe.getExperienceReward(player.server.overworld(), null);
+                if (Math.abs(com.omori.omorimod.clams.ClamsUtil.worth(foe) - (sheet.has(FoeStat.CLAMS) ? 3 : 1) * was[8]) > 3) return "worth " + com.omori.omorimod.clams.ClamsUtil.worth(foe);
+                if (foe.getExperienceReward(player.server.overworld(), null) != Math.round((sheet.has(FoeStat.OTHERS_XP) ? 4 : 1) * was[9])) return "xp " + foe.getExperienceReward(player.server.overworld(), null);
                 return foe.felt(with[0]) == 0.5F && foe.felt(with[1]) == 0.25F && foe.felt(null) == 0.5F ? null : "felt " + foe.felt(with[0]) + ", " + foe.felt(with[1]);
             }), "what each gives and feels", came.size());
         });

@@ -44,7 +44,7 @@ public final class SequenceSomethings {
     public static final int LEVEL = 40;
     /** Against their kind's: HEART (two or three hits: here four to six), the most of its HEART a hit takes from anyone. */
     public static final float HEART_TIMES = 2, SHARE_MOST = 0.08F;
-    private static final SomethingKind[] KINDS = {SomethingKind.ANGI, SomethingKind.SALLI, SomethingKind.MERCI, SomethingKind.CINDI,
+    public static final SomethingKind[] KINDS = {SomethingKind.ANGI, SomethingKind.SALLI, SomethingKind.MERCI, SomethingKind.CINDI,
             SomethingKind.DOROTHI, SomethingKind.LILLI, SomethingKind.NANCI};
     private static final String TAG = OmoriMod.MOD_ID + ":sequence_something";
     /** How far from OMORI they come (blocks): in its sight; behind it; at most; how far they are gone from; apart from one another. */
@@ -165,7 +165,7 @@ public final class SequenceSomethings {
 
     /** One of them there, whichever, each as often as it is set to come out (null: none of them ever does, or it is not there). */
     @Nullable
-    private static SomethingMob comeAny(ServerLevel level, Vec3 at) {
+    public static SomethingMob comeAny(ServerLevel level, Vec3 at) {
         SomethingKind kind = FoeRules.which(KINDS, level.random);
         return kind == null ? null : come(level, kind, at);
     }
