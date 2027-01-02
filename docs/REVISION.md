@@ -4475,6 +4475,9 @@ sus timings cooldowns etc, experiencia y mas datos que consideres convenientes".
   1.12 (its second phase), OMORI? 0.96 to 1.23 by its level against one who only stands there; against one who strikes back at every tick it can, 0.7 to 1.4 at levels 15 and 30, and about
   twice what it takes at 50 (less than a hundredth of its HEART a second either way: it hardly gets a hit in). What of a hit never gets to STRANGER (its shears turn most of them aside)
   makes its fight told of so much longer, and not harder: in one of four minutes there is time to eat, and nobody does in these.
+  The common ones (two minutes each, an OMORI and a player in diamond, four times over): 0.9 to 1.1 of it, but a SPROUT MOLE, which bursts only once.
+- **Two changes within a second** (a button pressed twice, two commands): FML reads a file again on its own, in another thread, half a second after it is written, and what it had begun to read
+  before the second of them put the first back, for a moment or for good. `FoesConfig.choose` looks at what is loaded once it has saved, and sets it again if it is not that (`foes.quick`).
 - **Found on the way, and mended:** "Mari?" left behind by an OMORI up on KITE KID's island before it had beaten him (nothing awake any more where she was) came up there beside it; she is by
   its ladder's foot, as everywhere else she is put with OMORI up there (`MariStory.catchUpUnloaded`).
 - Guide, in Spanish: `docs/FOES.md`.

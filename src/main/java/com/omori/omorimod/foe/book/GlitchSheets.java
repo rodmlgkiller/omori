@@ -34,17 +34,17 @@ public final class GlitchSheets {
                     .at(FoePlace.PYREFLY_FOREST, GlitchKind.BUG_BUNNY.fewestLevel, GlitchKind.BUG_BUNNY.mostLevel)
                     // (Shaken off KING CRAWLER.)
                     .at(FoePlace.CALLED, CrawlerKind.THEIRS, CrawlerKind.THEIRS),
-            of(GlitchKind.FOREST_BUNNY, BITE.reaches(0.45F), SKIP).at(FoePlace.VAST_FOREST).at(FoePlace.OLD_SHOE),
-            of(GlitchKind.DUST_BUNNY, BITE.reaches(0.6F), SKIP).at(FoePlace.OLD_SHOE),
+            of(GlitchKind.FOREST_BUNNY, BITE.reaches(0.68F), SKIP).at(FoePlace.VAST_FOREST).at(FoePlace.OLD_SHOE),
+            of(GlitchKind.DUST_BUNNY, BITE.reaches(0.77F), SKIP).at(FoePlace.OLD_SHOE),
             of(GlitchKind.GINGERDEAD_MAN, HUNGRY_HIT, SKIP).at(FoePlace.LADDER_RIFTS),
             of(GlitchKind.BUG_BUNNY, BITE, VENOM, SKIP).at(FoePlace.PYREFLY_FOREST),
             of(GlitchKind.POTTED_PLANT, POISON_ARROW, SKIP).at(FoePlace.PYREFLY_FOREST),
             of(GlitchKind.GHOST_BUNNY, GHOST_DASH, SKIP).at(FoePlace.LOST_FOREST),
-            of(GlitchKind.FISH_BUNNY, BITE.reaches(0.65F), SKIP).at(FoePlace.SEA_RIFTS).at(FoePlace.DEEP_WELL),
-            of(GlitchKind.REVERSE_MERMAID, BLOW.reaches(0.65F), SKIP).at(FoePlace.SEA_RIFTS).at(FoePlace.DEEP_WELL).at(FoePlace.THE_ABYSS),
-            of(GlitchKind.MUSSEL, BLOW.reaches(0.6F), SKIP).at(FoePlace.SEA_RIFTS).at(FoePlace.DEEP_WELL),
+            of(GlitchKind.FISH_BUNNY, BITE.reaches(0.94F), SKIP).at(FoePlace.SEA_RIFTS).at(FoePlace.DEEP_WELL),
+            of(GlitchKind.REVERSE_MERMAID, BLOW.reaches(0.95F), SKIP).at(FoePlace.SEA_RIFTS).at(FoePlace.DEEP_WELL).at(FoePlace.THE_ABYSS),
+            of(GlitchKind.MUSSEL, BLOW.reaches(0.92F), SKIP).at(FoePlace.SEA_RIFTS).at(FoePlace.DEEP_WELL),
             // (It swims on past whoever it has bitten, and comes round again.)
-            of(GlitchKind.SHARK_FIN, BITE.busy(28).reaches(0.7F), RUSH, SKIP).at(FoePlace.SEA_RIFTS).at(FoePlace.DEEP_WELL).at(FoePlace.THE_ABYSS),
+            of(GlitchKind.SHARK_FIN, BITE.busy(28).reaches(0.93F), RUSH, SKIP).at(FoePlace.SEA_RIFTS).at(FoePlace.DEEP_WELL).at(FoePlace.THE_ABYSS),
             of(GlitchKind.SNALEY, BITE, INK).at(FoePlace.SEA_RIFTS).at(FoePlace.DEEP_WELL),
             // (Out of an egg alone: nowhere to come out more often, or never.)
             of(GlitchKind.SQUIZZARD, HEX, SKIP).at(FoePlace.EGG).without(FoeStat.OFTEN),

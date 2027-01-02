@@ -203,19 +203,34 @@ public final class FoesConfig {
         return one instanceof Number a && other instanceof Number b ? a.doubleValue() == b.doubleValue() : one.equals(other);
     }
 
-    /** These from now on, written in the file. */
-    public static void choose(FoeSettings settings) {
-        VALUES.forEach((name, value) -> set(value, settings.all().get(name)));
-        SPEC.save();
+    /**
+     * These from now on, written in the file. (FML reads a file again on its own, in another thread, half a second after it is
+     * written. What it had begun to read before this takes the place of what is set here, or of part of it: then it is set again.)
+     */
+    public static synchronized void choose(FoeSettings settings) {
+        int times = 0;
+        do {
+            VALUES.forEach((name, value) -> set(value, settings.all().get(name)));
+            SPEC.save();
+        } while (!holds(settings) && ++times < 4);
         FoeRules.use(read());
     }
 
-    @SuppressWarnings("unchecked")
+    /** Whether what is loaded now is that, all of it. */
+    private static boolean holds(FoeSettings settings) {
+        return VALUES.entrySet().stream().allMatch(each -> same(each.getValue().getRaw(), wanted(each.getValue(), settings.all().get(each.getKey()))));
+    }
+
     private static <T> void set(ModConfigSpec.ConfigValue<T> value, @org.jetbrains.annotations.Nullable Object to) {
-        T wanted = to == null ? value.getDefault() : (T) to;
-        if (!same(value.get(), wanted)) {
+        T wanted = wanted(value, to);
+        if (!same(value.getRaw(), wanted)) {
             value.set(wanted);
         }
+    }
+
+    @SuppressWarnings("unchecked")
+    private static <T> T wanted(ModConfigSpec.ConfigValue<T> value, @org.jetbrains.annotations.Nullable Object to) {
+        return to == null ? value.getDefault() : (T) to;
     }
 
     /** What is written means for that name, or null if it cannot be that: a number, true or false, one of its words, one or two levels. */

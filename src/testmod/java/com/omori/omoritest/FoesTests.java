@@ -72,6 +72,12 @@ final class FoesTests {
         FoesConfig.choose(FoeSettings.AS_IT_COMES);
     }
 
+    /** (KEL?'s HEART and FOREST RABBIT?'s damage set to that, and nothing else.) */
+    private static boolean both(double times) {
+        FoeSettings now = FoeRules.settings();
+        return now.all().size() == 2 && now.number("foes.kel.heart", 1) == times && now.number("foes.rabbit.damage", 1) == times;
+    }
+
     private static boolean close(double a, double b) {
         return Math.abs(a - b) <= 1e-4 + Math.abs(b) * 1e-3;
     }
@@ -557,6 +563,27 @@ final class FoesTests {
             return so && FoeRules.settings().all().isEmpty();
         });
 
+        // ---------------------------------------------------------------- one change on the heels of another
+
+        section("foes.quick");
+        // (Once written, the file is read again on its own half a second later, in another thread: what is set right then is not to be lost, nor put back.)
+        for (int ticks = 9; ticks <= 16; ticks++) {
+            double times = 1 + ticks / 10.0;
+            serverCheck(40, "(one thing set)", player -> {
+                set(all -> all.with("foes.kel", FoeStat.HEART, times));
+                return FoeRules.settings().all().size() == 1;
+            });
+            serverCheck(ticks, "another " + ticks + " ticks later: both of them, at once", player -> {
+                FoesConfig.choose(FoeRules.settings().with("foes.rabbit", FoeStat.DAMAGE, times));
+                return both(times);
+            });
+            serverCheck(40, "...and with the file read again", player -> both(times));
+        }
+        serverCheck(1, "(as they come again)", player -> {
+            asTheyCome();
+            return FoeRules.settings().all().isEmpty();
+        });
+
         // ---------------------------------------------------------------- left to fight
 
         section("foes.loose");
@@ -564,7 +591,8 @@ final class FoesTests {
         serverUntil(1200, "(where each of them will be: there already)", player -> FoeWatch.ready(player.server.overworld(), GlitchKind.values().length));
         Map<FoeKind, double[]> asItCame = new HashMap<>();
         Map<FoeKind, Double> inTheGame = new HashMap<>();
-        watched("as they come", all -> all, true, 1200, watch -> {
+        // (For long enough: a WATERMELON MIMIC's shots go round about, and some of them for a good while.)
+        watched("as they come", all -> all, true, 2400, watch -> {
             asItCame.put(watch.foe.foeKind(), new double[]{watch.hits.size(), watch.each(), watch.apart(), watch.between()});
             inTheGame.put(watch.foe.foeKind(), watch.took() / watch.ticks * 20);
             // (Each of them gets to whoever is there, and hits.)
