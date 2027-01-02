@@ -248,7 +248,7 @@ public class FlyingKiteRenderer extends MobRenderer<FlyingKite, EntityModel<Flyi
         boolean set = entity.move() != FlyingKite.Move.SHADOW;
         float radius = (float) FlyingKite.SLAM_RADIUS;
         // (Growing as it comes down nearer while it follows.)
-        float size = set ? radius : radius * (0.6F + 0.4F * Math.min(1, age / 40F));
+        float size = set ? radius : radius * (0.6F + 0.4F * entity.shadowSet(partialTick));
         VertexConsumer out = buffers.getBuffer(RenderType.entityTranslucent(KiteKidRenderer.MARKS));
         PoseStack.Pose last = pose.last();
         Matrix4f m = last.pose();

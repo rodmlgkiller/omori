@@ -148,14 +148,14 @@ public class KiteKidRenderer extends MobRenderer<KiteKidEntity, EntityModel<Kite
         float ticks = entity.tickCount + partialTick;
         int frame = moved > 0.02 ? WALK[(int) (ticks / (moved > 0.3 ? 2.2F : 4.5F)) % 4] : 1;
         KiteKidEntity.Action action = entity.action();
-        float actionAge = entity.actionAge() + partialTick;
+        float actionAge = entity.actionAge(partialTick);
         // What he is about to do, showing.
         float r = 1, g = 1, b = 1, alpha = 1, shake = 0, squash = 1, lean = 0;
         switch (action) {
             case SWIPE -> {
                 float p = 0.5F + 0.5F * Mth.sin(actionAge * 1.2F);
                 g = b = 0.45F + 0.4F * p;
-                frame = actionAge < (entity.worse() ? 7 : 10) ? 0 : 2;
+                frame = actionAge < entity.comes() ? 0 : 2;
                 shake = 0.02F;
             }
             case RUSH_AIM -> {
@@ -342,7 +342,7 @@ public class KiteKidRenderer extends MobRenderer<KiteKidEntity, EntityModel<Kite
 
     /** His RUSH's way, on the ground ahead of him: red, faint while he turns after them, bright once it is set. */
     private void drawRushLine(KiteKidEntity entity, PoseStack pose, MultiBufferSource buffers, float partialTick) {
-        float age = entity.actionAge() + partialTick;
+        float age = entity.actionAge(partialTick);
         boolean set = entity.aimSet();
         float alpha = set ? 0.5F + 0.3F * Mth.sin(age * 2.2F) : 0.18F + 0.1F * Mth.sin(age * 0.8F);
         float yaw = entity.aim() * Mth.DEG_TO_RAD;
