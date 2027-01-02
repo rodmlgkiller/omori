@@ -54,7 +54,7 @@ public record BlackSpaceEffectPayload(Effect effect, Vec3 at) implements CustomP
         FACELESS,
         /** WATERMELON's last melon, a mimic, comes together ({@code at}: its entity id, from how far on; client/melon/MelonClient). */
         MELON,
-        /** A piece of its melons in OMORI's eyes: red over the screen. */
+        /** A piece of its melons in OMORI's eyes: red over the screen ({@code at}: how long, in ticks). */
         MELON_SPLAT,
         /** TWOSIDE's last mirror broken ({@code at}: its tile): OMORI? comes out of it (client/twoside/BrokenMirrors). */
         MIRROR_COMES,
@@ -62,7 +62,7 @@ public record BlackSpaceEffectPayload(Effect effect, Vec3 at) implements CustomP
         MIRROR_SHATTERS,
         /** INCUBATION CHAMBER's KING CRAWLER comes up under its key ({@code at}: its entity id; client/crawler/CrawlerClient). */
         CRAWLER,
-        /** It has eaten one of the bodies lying there ({@code at}: which, how long ago in ticks). */
+        /** It has eaten one of the bodies lying there ({@code at}: which, how long ago and how long it is gone in ticks). */
         BODY_EATEN
     }
 

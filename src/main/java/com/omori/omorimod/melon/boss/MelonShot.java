@@ -1,5 +1,7 @@
 package com.omori.omorimod.melon.boss;
 
+import com.omori.omorimod.foe.book.BlackSpaceSheets;
+import com.omori.omorimod.foe.book.FoeRules;
 import com.omori.omorimod.network.BlackSpaceEffectPayload;
 import com.omori.omorimod.sound.ModSounds;
 import net.minecraft.core.particles.DustParticleOptions;
@@ -39,27 +41,36 @@ public class MelonShot extends Entity {
     private static final double FALLS = 0.055, PIECE_FALLS = 0.05;
     /** A whole one breaking hits this far round (blocks); what each takes of HEART; its pieces, how many. */
     public static final double BREAKS = 1.9;
-    private static final float WHOLE_SHARE = 0.10F, PIECE_SHARE = 0.04F, SEED_SHARE = 0.03F;
+    public static final float WHOLE_SHARE = 0.10F, PIECE_SHARE = 0.04F, SEED_SHARE = 0.03F;
     public static final int PIECES = 7;
+    /** Its red in the eyes of whoever it hits, so long (ticks). */
+    public static final int BLINDS = 68;
     /** Broken, it lies there so long (ticks), fading at the end. */
     public static final int LIES = 80, FADES = 20;
     private static final int LONGEST = 200;
+    /** However soon it is set to come down, it is on its way at least so long. */
+    private static final int SHORTEST = 4;
 
     @Nullable
     private MelonMimic by;
     private int brokenAt;
+    /** How much faster it falls each tick. */
+    private double falls = FALLS;
 
     public MelonShot(EntityType<? extends MelonShot> type, Level level) {
         super(type, level);
         noPhysics = true;
     }
 
-    static void whole(MelonMimic by, Vec3 from, Vec3 lands, int ticks) {
+    /** Up into the sky and down there, so long on its way as it comes (ticks): as set, as high, the faster the less it is. */
+    static void whole(MelonMimic by, Vec3 from, Vec3 lands, int comes, FoeRules rules) {
+        int ticks = Math.max(SHORTEST, rules.warning(BlackSpaceSheets.MELON_SPIT, comes));
         MelonShot shot = make(by, Kind.WHOLE, from);
         shot.entityData.set(LANDS, lands.toVector3f());
         shot.entityData.set(FLIES, ticks);
+        shot.falls = ticks == comes ? FALLS : FALLS * comes * comes / (ticks * ticks);
         Vec3 way = lands.subtract(from);
-        shot.setDeltaMovement(way.x / ticks, way.y / ticks + FALLS * (ticks - 1) / 2, way.z / ticks);
+        shot.setDeltaMovement(way.x / ticks, way.y / ticks + shot.falls * (ticks - 1) / 2, way.z / ticks);
         by.level().addFreshEntity(shot);
     }
 
@@ -122,7 +133,7 @@ public class MelonShot extends Entity {
             // (Where the server has it: Entity#lerpTo.)
             return;
         }
-        if (by == null || by.isRemoved() && !broken() || tickCount > LONGEST) {
+        if (by == null || by.isRemoved() && !broken() || tickCount > LONGEST + entityData.get(FLIES)) {
             discard();
             return;
         }
@@ -137,7 +148,7 @@ public class MelonShot extends Entity {
         double floor = by.floor();
         switch (kind()) {
             case WHOLE -> {
-                setDeltaMovement(goes.add(0, -FALLS, 0));
+                setDeltaMovement(goes.add(0, -falls, 0));
                 if (tickCount >= entityData.get(FLIES)) {
                     breaks();
                 }
@@ -147,13 +158,13 @@ public class MelonShot extends Entity {
                 if (level() instanceof ServerLevel level) {
                     level.sendParticles(new DustParticleOptions(MelonMimic.FLESH, 0.9F), getX(), getY() + 0.1, getZ(), 1, 0.05, 0.05, 0.05, 0);
                 }
-                hits(0.45, PIECE_SHARE, true);
+                hits(0.45, PIECE_SHARE * by.rules().power(BlackSpaceSheets.MELON_SPIT), true);
                 if (getY() < floor + 0.05) {
                     discard();
                 }
             }
             case SEED -> {
-                hits(0.4, SEED_SHARE, false);
+                hits(0.4, by.rules().share(BlackSpaceSheets.MELON_SEEDS), false);
                 if (getY() < floor + 0.02 || tickCount > 40) {
                     discard();
                 }
@@ -163,7 +174,7 @@ public class MelonShot extends Entity {
 
     private void hits(double wide, float share, boolean blinds) {
         for (ServerPlayer player : MelonFight.fighters((ServerLevel) level())) {
-            if (!isRemoved() && player.getBoundingBox().inflate(wide * 0.5).contains(position().add(0, 0.2, 0))) {
+            if (!isRemoved() && by.strikes(player) && player.getBoundingBox().inflate(wide * 0.5).contains(position().add(0, 0.2, 0))) {
                 if (player.hurt(damageSources().mobProjectile(this, by), by.damageTo(player, share)) && blinds) {
                     blind(player);
                 }
@@ -173,8 +184,11 @@ public class MelonShot extends Entity {
     }
 
     /** Its red all over what that player sees. */
-    static void blind(ServerPlayer player) {
-        PacketDistributor.sendToPlayer(player, new BlackSpaceEffectPayload(BlackSpaceEffectPayload.Effect.MELON_SPLAT, Vec3.ZERO));
+    private void blind(ServerPlayer player) {
+        int ticks = by.rules().lasts(BlackSpaceSheets.MELON_SPIT, BLINDS);
+        if (ticks > 0) {
+            PacketDistributor.sendToPlayer(player, new BlackSpaceEffectPayload(BlackSpaceEffectPayload.Effect.MELON_SPLAT, new Vec3(ticks, 0, 0)));
+        }
     }
 
     /** On the ground: broken, its pieces thrown all round. */
@@ -187,8 +201,8 @@ public class MelonShot extends Entity {
         level().playSound(null, at.x, at.y, at.z, ModSounds.WATERMELON_SMASH.get(), SoundSource.HOSTILE, 1.6F, 0.85F + random.nextFloat() * 0.3F);
         MelonMimic.juice(this, 34, 0.7);
         for (ServerPlayer player : MelonFight.fighters((ServerLevel) level())) {
-            if (player.position().subtract(at).horizontalDistance() < BREAKS && player.getY() - at.y < 2) {
-                if (player.hurt(damageSources().mobProjectile(this, by), by.damageTo(player, WHOLE_SHARE))) {
+            if (by.strikes(player) && player.position().subtract(at).horizontalDistance() < BREAKS && player.getY() - at.y < 2) {
+                if (player.hurt(damageSources().mobProjectile(this, by), by.damageTo(player, by.rules().share(BlackSpaceSheets.MELON_SPIT)))) {
                     blind(player);
                 }
             }

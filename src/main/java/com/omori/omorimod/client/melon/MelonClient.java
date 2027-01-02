@@ -118,7 +118,7 @@ public final class MelonClient {
                     CameraShake.shake(1900, 45, 1.6F, true);
                 } else if (mimic.act() == MelonMimic.Act.FORM && now == MelonMimic.FUSES - 4) {
                     CameraShake.shake(750, 60, 2.2F, true);
-                } else if (mimic.act() == MelonMimic.Act.SLAM && now == MelonMimic.DOWN || mimic.act() == MelonMimic.Act.BOTH && now == MelonMimic.BOTH_DOWN) {
+                } else if (mimic.act() == MelonMimic.Act.SLAM && mimic.reaches(MelonMimic.DOWN) || mimic.act() == MelonMimic.Act.BOTH && mimic.reaches(MelonMimic.BOTH_DOWN)) {
                     float far = (float) mimic.mark().distanceTo(mc.player.position());
                     CameraShake.shake(300, 45, Mth.clamp(1.6F - far * 0.08F, 0.2F, 1.6F), true);
                 }
@@ -295,15 +295,20 @@ public final class MelonClient {
     // ---------------------------------------------------------------- over the eyes
 
     /** Its red over the screen: since when, and how it lies. */
-    private record Splat(long since, long seed) {
+    private record Splat(long since, long seed, long lasts) {
     }
 
     private static final List<Splat> splats = new ArrayList<>();
-    /** How long (ms), the last of it fading. */
-    private static final long BLINDS = 3400, FADES = 900;
+    /** The last of it fading (ms). */
+    private static final long FADES = 900;
 
     public static void splat() {
-        splats.add(new Splat(Util.getMillis(), Util.getNanos()));
+        splat(MelonShot.BLINDS);
+    }
+
+    /** For so long (ticks). */
+    public static void splat(int ticks) {
+        splats.add(new Splat(Util.getMillis(), Util.getNanos(), ticks * 50L));
         if (splats.size() > 3) {
             splats.remove(0);
         }
@@ -329,12 +334,12 @@ public final class MelonClient {
     /** Big square drops of it, running down; seeds in it. */
     private static void draw(GuiGraphics graphics) {
         long now = Util.getMillis();
-        splats.removeIf(s -> now - s.since > BLINDS);
+        splats.removeIf(s -> now - s.since > s.lasts);
         int w = graphics.guiWidth(), h = graphics.guiHeight(), px = Math.max(3, h / 54);
         for (Splat splat : splats) {
             RandomSource random = RandomSource.create(splat.seed);
             random.nextInt();
-            float gone = (now - splat.since) / (float) BLINDS, left = Mth.clamp((BLINDS - (now - splat.since)) / (float) FADES, 0, 1);
+            float gone = (now - splat.since) / (float) splat.lasts, left = Mth.clamp((splat.lasts - (now - splat.since)) / (float) FADES, 0, 1);
             int alpha = Math.round(232 * left) << 24;
             for (int blob = 0; blob < 9; blob++) {
                 // (About the middle, where it is looked at.)

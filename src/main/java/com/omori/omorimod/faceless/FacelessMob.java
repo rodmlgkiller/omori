@@ -3,6 +3,11 @@ package com.omori.omorimod.faceless;
 import com.omori.omorimod.crawler.CrawlerFight;
 import com.omori.omorimod.foe.FoeKind;
 import com.omori.omorimod.foe.GlitchingFoe;
+import com.omori.omorimod.foe.book.BlackSpaceSheets;
+import com.omori.omorimod.foe.book.FoeRules;
+import com.omori.omorimod.foe.book.FoeSkill;
+import com.omori.omorimod.foe.book.FoeStat;
+import com.omori.omorimod.foe.book.Pace;
 import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.EntityDataSerializers;
 import net.minecraft.network.syncher.SynchedEntityData;
@@ -59,10 +64,11 @@ public class FacelessMob extends GlitchingFoe {
     private static final EntityDataAccessor<Integer> WHO = SynchedEntityData.defineId(FacelessMob.class, EntityDataSerializers.INT);
 
     private static final EntityDataAccessor<Boolean> RUNS = SynchedEntityData.defineId(FacelessMob.class, EntityDataSerializers.BOOLEAN);
+    /** What it is doing seen coming for so long, as set (ticks; {@link #blowAt}: as it comes). */
+    private static final EntityDataAccessor<Integer> WARNS = SynchedEntityData.defineId(FacelessMob.class, EntityDataSerializers.INT);
 
-    /** Up to half out of its hole (ticks); how long it falls; the blow: when it lands, when it is over, the wait after it. */
-    public static final int RISES = 14, FALLS = 26, HITS = 5, HIT_TICKS = 12;
-    private static final int HIT_WAIT = 26;
+    /** Up to half out of its hole (ticks); how long it falls; the blow: when it lands, when it is over, the wait after it (and up to HIT_MORE). */
+    public static final int RISES = 14, FALLS = 26, HITS = 5, HIT_TICKS = 12, HIT_WAIT = 26, HIT_MORE = 10;
     private static final double REACH = 1.7;
     /** Out of its hole: how fast forward and up (blocks a tick). */
     private static final double JUMP_ALONG = 0.2, JUMP_UP = 0.4;
@@ -80,7 +86,7 @@ public class FacelessMob extends GlitchingFoe {
     public static final int CROUCHES = 9, DIVES = 11, MISSES = 22;
     /** On top of OMORI: how far from its middle and how high (blocks); how often it hits it (ticks). */
     private static final double ON_AWAY = 0.72, ON_UP = 0.32;
-    private static final int PIN_HITS = 30;
+    public static final int PIN_HITS = 30;
     private static final EntityDimensions HALF = EntityDimensions.scalable(0.95F, 1.2F);
 
     /** One shaken off KING CRAWLER: before its first dive (ticks). */
@@ -90,6 +96,7 @@ public class FacelessMob extends GlitchingFoe {
     private static final int SHAKEN_AGAIN = 110;
 
     private int stateTicks, hitIn, diveIn, trembles = 60;
+    private final Pace goes = new Pace();
     private boolean shaken;
     /** Whom it holds, or dives at; which way it dives. */
     @Nullable
@@ -114,10 +121,13 @@ public class FacelessMob extends GlitchingFoe {
                 .add(Attributes.FOLLOW_RANGE, 64).add(Attributes.STEP_HEIGHT, 1.1);
     }
 
-    /** Who it is, and how long it trembles (ticks) before it jumps out. */
+    /** Who it is, and how long it trembles (ticks) before it jumps out (as it comes: those that are watched always so). */
     void of(Who who, int trembles) {
         entityData.set(WHO, who.ordinal());
-        this.trembles = trembles;
+        FoeRules rules = rules();
+        boolean comes = opening(), climbs = rules.may(BlackSpaceSheets.FACELESS_CLIMB);
+        this.trembles = comes ? trembles : climbs ? rules.warning(BlackSpaceSheets.FACELESS_CLIMB, trembles) : 0;
+        entityData.set(WARNS, comes ? RISES : climbs ? rules.warning(BlackSpaceSheets.FACELESS_CLIMB, RISES) : 0);
         getAttribute(Attributes.MOVEMENT_SPEED).setBaseValue((0.21 + random.nextDouble() * 0.05) * SPEED);
     }
 
@@ -132,6 +142,8 @@ public class FacelessMob extends GlitchingFoe {
         builder.define(STATE, 0);
         builder.define(WHO, 0);
         builder.define(RUNS, false);
+        // (Climbing out: what it is at from the start.)
+        builder.define(WARNS, RISES);
     }
 
     public State state() {
@@ -152,8 +164,32 @@ public class FacelessMob extends GlitchingFoe {
     }
 
     private void setState(State state) {
+        FoeSkill skill = skillOf(state);
+        entityData.set(WARNS, skill == null ? 0 : rules().warning(skill, blowAt(state)));
         entityData.set(STATE, state.ordinal());
         stateTicks = 0;
+        goes.begins();
+    }
+
+    /** What of its (foe/book/BlackSpaceSheets) it is at, being so; null: nothing that is seen coming. */
+    @Nullable
+    private static FoeSkill skillOf(State state) {
+        return switch (state) {
+            case CLIMB -> BlackSpaceSheets.FACELESS_CLIMB;
+            case HIT -> BlackSpaceSheets.FACELESS_BLOW;
+            case CROUCH -> BlackSpaceSheets.FACELESS_DIVE;
+            default -> null;
+        };
+    }
+
+    /** So far into it as it comes (ticks) is what it is at seen coming (0: nothing of it). */
+    private static int blowAt(State state) {
+        return switch (state) {
+            case CLIMB -> RISES;
+            case HIT -> HITS;
+            case CROUCH -> CROUCHES;
+            default -> 0;
+        };
     }
 
     /** Climbing out of its hole, or falling down it. */
@@ -188,9 +224,11 @@ public class FacelessMob extends GlitchingFoe {
     public void shaken(Who who) {
         shaken = true;
         of(who, 0);
-        learn();
+        if (rules().may(BlackSpaceSheets.FACELESS_RUN)) {
+            learn();
+        }
         setState(State.JUMP);
-        diveIn = SHAKEN_DIVES;
+        diveIn = rules().wait(BlackSpaceSheets.FACELESS_DIVE, SHAKEN_DIVES);
     }
 
     boolean isShaken() {
@@ -219,15 +257,21 @@ public class FacelessMob extends GlitchingFoe {
     /** For tests: one that runs, there for long. */
     public void learnForTests() {
         learn();
-        tickCount = DIVES_FROM;
+        tickCount = rules().wait(BlackSpaceSheets.FACELESS_DIVE, DIVES_FROM);
     }
 
     double pace() {
-        return PACE * (runs() ? RUNNING : 1);
+        double times = rules().times(FoeStat.SPEED);
+        return PACE * (runs() ? RUNNING : 1) * times * times;
     }
 
     private int divesAgain() {
-        return shaken ? SHAKEN_AGAIN : DIVES_FROM;
+        return rules().wait(BlackSpaceSheets.FACELESS_DIVE, shaken ? SHAKEN_AGAIN : DIVES_FROM);
+    }
+
+    /** How fast it goes, diving (blocks a tick). */
+    private double diveAlong() {
+        return DIVE_ALONG * Math.max(0.05, rules().times(FoeStat.SPEED));
     }
 
     /** Holding OMORI (Grip). */
@@ -271,9 +315,14 @@ public class FacelessMob extends GlitchingFoe {
         }
     }
 
-    /** Client: ticks since its state last changed. */
+    /** Client: how far into what it is at it is (ticks). */
     public int stateAge() {
-        return tickCount - stateSince;
+        return (int) stateAge(0);
+    }
+
+    /** ...to draw it: its blow when it lands, for however long it is seen coming. */
+    public float stateAge(float partialTick) {
+        return Pace.age(tickCount - stateSince + partialTick, blowAt(state()), entityData.get(WARNS));
     }
 
     @Override
@@ -305,35 +354,42 @@ public class FacelessMob extends GlitchingFoe {
 
         @Override
         public void tick() {
-            LivingEntity target = shaken ? CrawlerFight.nearest((ServerLevel) level(), position()) : MeatRoom.nearest(FacelessMob.this);
+            LivingEntity target = shaken ? CrawlerFight.nearest((ServerLevel) level(), position(), FacelessMob.this::after) : MeatRoom.nearest(FacelessMob.this);
             setTarget(state() == State.WALK || state() == State.HIT ? target : null);
-            stateTicks++;
             hitIn--;
             diveIn--;
-            switch (state()) {
-                case CLIMB -> climb(target);
-                case FALL -> {
-                    if (stateTicks >= FALLS) {
-                        discard();
-                    }
-                }
-                case JUMP -> {
-                    if (stateTicks > 3 && onGround() || stateTicks > 40) {
-                        setState(State.WALK);
-                    }
-                }
-                case WALK -> walk(target);
-                case HIT -> hit(target);
-                case GRAB -> setDeltaMovement(Vec3.ZERO);
-                case CROUCH -> crouch();
-                case DIVE -> dive();
-                case MISS -> {
-                    if (stateTicks >= MISSES) {
-                        setState(State.WALK);
-                    }
-                }
-                case PIN -> pin();
+            State was = state();
+            for (int n = goes.steps(stateTicks, blowAt(was), entityData.get(WARNS)); n > 0 && state() == was; n--) {
+                stateTicks++;
+                does(target);
             }
+        }
+    }
+
+    private void does(@Nullable LivingEntity target) {
+        switch (state()) {
+            case CLIMB -> climb(target);
+            case FALL -> {
+                if (stateTicks >= FALLS) {
+                    discard();
+                }
+            }
+            case JUMP -> {
+                if (stateTicks > 3 && onGround() || stateTicks > 40) {
+                    setState(State.WALK);
+                }
+            }
+            case WALK -> walk(target);
+            case HIT -> hit(target);
+            case GRAB -> setDeltaMovement(Vec3.ZERO);
+            case CROUCH -> crouch();
+            case DIVE -> dive();
+            case MISS -> {
+                if (stateTicks >= MISSES) {
+                    setState(State.WALK);
+                }
+            }
+            case PIN -> pin();
         }
     }
 
@@ -371,7 +427,7 @@ public class FacelessMob extends GlitchingFoe {
         }
         // (OMORI running past it: the blow begun before it is there, to land as it is.)
         boolean near = near(target, REACH - 0.25)
-                || hitIn <= 0 && near(target, 3.2) && soon(target, HITS).subtract(position()).horizontalDistance() < REACH - 0.25;
+                || hitIn <= 0 && near(target, 3.2) && soon(target, rules().warning(BlackSpaceSheets.FACELESS_BLOW)).subtract(position()).horizontalDistance() < REACH - 0.25;
         if (!near && post != null) {
             if (post.subtract(position()).horizontalDistance() < 0.7) {
                 getNavigation().stop();
@@ -401,12 +457,14 @@ public class FacelessMob extends GlitchingFoe {
 
     /** Whether it dives at that one now: running, there long enough, at the right distance, no other at it. */
     private boolean diving(LivingEntity target) {
-        if (!runs() || diveIn > 0 || tickCount < DIVES_FROM && !shaken || !onGround() || !(target instanceof ServerPlayer player) || !divedAt(player)) {
+        FoeSkill dive = BlackSpaceSheets.FACELESS_DIVE;
+        if (!rules().may(dive) || !runs() && !shaken || diveIn > 0 || tickCount < rules().wait(dive, DIVES_FROM) && !shaken || !onGround()
+                || !(target instanceof ServerPlayer player) || !divedAt(player)) {
             return false;
         }
-        double far = player.position().subtract(position()).horizontalDistance();
+        double far = player.position().subtract(position()).horizontalDistance(), gets = Math.min(1, diveAlong() / DIVE_ALONG);
         // (One of KING CRAWLER's dives from right beside OMORI too: standing still there is no way out of it.)
-        return far > (shaken ? SHAKEN_NEAREST : DIVE_NEAREST) && far < DIVE_FURTHEST && Math.abs(player.getY() - getY()) < 1.5;
+        return far > (shaken ? SHAKEN_NEAREST : DIVE_NEAREST) * gets && far < DIVE_FURTHEST * gets && Math.abs(player.getY() - getY()) < 1.5;
     }
 
     private void crouch() {
@@ -416,13 +474,13 @@ public class FacelessMob extends GlitchingFoe {
             return;
         }
         // (Where OMORI will be as it gets there, going on as it goes.)
-        double far = caught.position().subtract(position()).horizontalDistance();
-        Vec3 to = soon(caught, CROUCHES - stateTicks + (int) Math.round(far / DIVE_ALONG)).subtract(position()).multiply(1, 0, 1);
+        double far = caught.position().subtract(position()).horizontalDistance(), along = diveAlong();
+        Vec3 to = soon(caught, (CROUCHES - stateTicks) * entityData.get(WARNS) / CROUCHES + (int) Math.round(far / along)).subtract(position()).multiply(1, 0, 1);
         face(position().add(to));
         if (stateTicks >= CROUCHES) {
             dive = to.lengthSqr() < 1e-4 ? Vec3.directionFromRotation(0, getYRot()) : to.normalize();
             setState(State.DIVE);
-            setDeltaMovement(dive.x * DIVE_ALONG, DIVE_UP, dive.z * DIVE_ALONG);
+            setDeltaMovement(dive.x * along, DIVE_UP, dive.z * along);
             hasImpulse = true;
             setOnGround(false);
             playSe("blackspace.se.gen_swish", 0.9F, 0.8F + random.nextFloat() * 0.15F);
@@ -445,7 +503,7 @@ public class FacelessMob extends GlitchingFoe {
             playSe("blackspace.se.se_impact2", 0.5F, 1.1F);
             return;
         }
-        setDeltaMovement(dive.x * DIVE_ALONG, getDeltaMovement().y, dive.z * DIVE_ALONG);
+        setDeltaMovement(dive.x * diveAlong(), getDeltaMovement().y, dive.z * diveAlong());
         hasImpulse = true;
     }
 
@@ -453,10 +511,17 @@ public class FacelessMob extends GlitchingFoe {
     private void hit(ServerPlayer player, Vec3 way) {
         playSe("blackspace.se.se_bs_shocking", 1.2F, 1.15F);
         playSe("blackspace.se.se_impact2", 0.9F, 0.9F);
-        doHurtTarget(player);
+        hurtTarget(player, damageTo(player, rules().share(BlackSpaceSheets.FACELESS_DIVE)));
         if (!there(player)) {
             // (Its last.)
             caught = null;
+            setState(State.MISS);
+            return;
+        }
+        if (!rules().may(BlackSpaceSheets.FACELESS_PIN)) {
+            // (It holds nobody down.)
+            caught = null;
+            diveIn = divesAgain();
             setState(State.MISS);
             return;
         }
@@ -481,10 +546,10 @@ public class FacelessMob extends GlitchingFoe {
             return;
         }
         ontop();
-        if (stateTicks % PIN_HITS == 0) {
+        if (stateTicks % rules().wait(BlackSpaceSheets.FACELESS_PIN, PIN_HITS) == 0) {
             playSe("something.se.ba_basic_attack_soft", 0.7F, 0.85F + random.nextFloat() * 0.2F);
             swing(net.minecraft.world.InteractionHand.MAIN_HAND);
-            doHurtTarget(caught);
+            hurtTarget(caught, damageTo(caught, rules().share(BlackSpaceSheets.FACELESS_PIN)));
         }
     }
 
@@ -499,7 +564,7 @@ public class FacelessMob extends GlitchingFoe {
             }
         }
         if (stateTicks >= HIT_TICKS) {
-            hitIn = HIT_WAIT + random.nextInt(10);
+            hitIn = rules().waitBasic(HIT_WAIT + random.nextInt(HIT_MORE));
             setState(State.WALK);
         }
     }
