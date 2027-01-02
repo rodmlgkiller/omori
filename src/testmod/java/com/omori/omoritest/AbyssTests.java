@@ -1579,7 +1579,8 @@ final class AbyssTests {
         // unseen wall, fourteen blocks of her: picked wherever along her OMORI looks, seen through that wall; the hand, the
         // skill's own animation and her damage's props over what of her is before OMORI's eyes.
         step(1, () -> SceneScreen.speed = 1);
-        commands(1, "class @s omori", "gamemode survival", "difficulty normal", "effect clear @s", "emotion @s neutral");
+        // (Its least knife: with another, its STAB alone makes her guard herself, and no more of it for a while once that guard is gone.)
+        commands(1, "class @s omori", "omoriknife set shiny_knife", "gamemode survival", "difficulty normal", "effect clear @s", "emotion @s neutral");
         double skX = com.omori.omorimod.abyss.AbyssLayout.ABBI_X, skZ = com.omori.omorimod.abyss.AbyssLayout.ABBI_Z;
         int skZ1 = com.omori.omorimod.abyss.AbyssLayout.LAIR_Z1;
         serverCheck(1, "(OMORI of level 43, STAB and HACK AWAY at hand; ABBI there, as before she was ever fought)", player -> {
@@ -1852,6 +1853,11 @@ final class AbyssTests {
             com.omori.omorimod.abyss.TheAbyss.revive(player.server);
             com.omori.omorimod.abyss.TheAbyss.sendTo(player, new Vec3(reviveX - 18, floorF.y + 1, reviveZ), -90);
             return true;
+        });
+        // (She may have been fighting, left so by whatever was looked at before: as new first.)
+        serverUntil(200, "(ABBI as new: no longer fighting)", player -> {
+            var abbi = abbiOf(player);
+            return abbi != null && abbi.state() != com.omori.omorimod.abyss.AbbiEntity.State.FIGHT;
         });
         // (Each way she may be left, and brought back, more than once: not forgiven, forgiven, beaten and nothing said yet.)
         String[] ways = {"no", "no", "yes", "yes", "beaten", "no"};

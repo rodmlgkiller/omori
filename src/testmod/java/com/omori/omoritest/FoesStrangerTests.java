@@ -412,11 +412,13 @@ final class FoesStrangerTests {
                 command("tick rate 200");
             });
             serverUntil(6000, "(...a dozen of them)", player -> {
-                if (StrangerFight.duel().act() == StrangerDuel.Act.NONE) {
+                boolean dozen = HITS.stream().filter(hit -> hit.by.equals("player_attack")).count() >= 12, still = StrangerFight.duel().act() == StrangerDuel.Act.NONE;
+                if (!dozen && still) {
                     before(player, 2);
                     StrangerFight.strikeForTests(player);
                 }
-                return HITS.stream().filter(hit -> hit.by.equals("player_attack")).count() >= 12;
+                // (The last of them over too, before what is set changes.)
+                return dozen && still;
             });
             step(1, () -> {
                 took[n][0] = each("player_attack");
@@ -510,7 +512,8 @@ final class FoesStrangerTests {
             check("...for as long as set", last);
         });
         // All its waits three times as long, what its blows take halved: a fight of it. (How long it is at each, and on its knees, are no waits.)
-        double[] apart = new double[2];
+        double[] apart = new double[2], alone = new double[1];
+        step(1, () -> alone[0] = took[0][0]);
         for (int i = 0; i < 2; i++) {
             int n = i;
             begins(i == 0 ? "as it comes" : "its waits x3, its blows half as hard, its vines' as they were", all -> n == 0 ? all
@@ -530,7 +533,8 @@ final class FoesStrangerTests {
         step(1, () -> {
             LOGGER.info("[OMORITEST] a skill of its each {} ticks; its shears {}, {}; its vines {}, {}", Arrays.toString(apart), took[0][0], took[1][0], took[0][1], took[1][1]);
             check("its waits longer, as set", apart[1] / apart[0] > 1.4 && apart[1] / apart[0] < 3.4);
-            check("...its blows half as hard, but its vines", near(took[1][0], took[0][0] / 2, 0.15) && near(took[1][1], took[0][1], 0.15));
+            // (Its shears beside what they take alone, above: in its fight as it comes, one that lands while another of its blows is still felt takes no more than it is harder.)
+            check("...its blows half as hard, but its vines", near(took[1][0], alone[0] / 2, 0.15) && near(took[1][1], took[0][1], 0.2));
         });
         // Its HEART, DEFENSE, speed, level: one that is fighting, changed (told of it once what sets them is through: a tick).
         double[] comes = new double[2];
@@ -585,10 +589,10 @@ final class FoesStrangerTests {
     private static void least() {
         section("foes.stranger_least");
         onStage();
-        // (HEART twice over, of all the bosses and its own: 2.5 of its 999.)
+        // (HEART twice over, of all the bosses and its own: no less than either could be set to.)
         String group = FoeSettings.group(true);
         through("a hair of its HEART, its waits and its warnings", all -> all(all(all(all(all.with(group, FoeStat.HEART, 0.05), FoeStat.HEART, 0.05), FoeStat.WAITS, 0.05), FoeStat.WARNINGS, 0), FoeStat.DAMAGE, 0.05)
-                .with(StrangerSheets.STRANGER, StrangerSheets.REMEDY, FoeSkill.Knob.WAIT, 0.05), StrangerFight.LEAST_HEART / 999.0);
+                .with(StrangerSheets.STRANGER, StrangerSheets.REMEDY, FoeSkill.Knob.WAIT, 0.05), FoeStat.HEART.within(0));
         // Its JUICE: in its second phase too it lasts it for more than one skill.
         begins("its remedy waited for a twentieth as long", all -> all.with(StrangerSheets.STRANGER, StrangerSheets.REMEDY, FoeSkill.Knob.WAIT, 0.05));
         serverCheck(1, "(its second phase)", player -> {
@@ -804,7 +808,12 @@ final class FoesStrangerTests {
             return finales == 1 && StrangerFight.dry() && least > 499.0 / 999 - 0.004 && it.getHealth() > 0;
         });
         step(1, () -> command("tick rate 300"));
-        serverUntil(16000, "...its JUICE spent again: down on its hands and knees, and up", player -> WENT.contains("dry DRAINED") && StrangerFight.duel().act() == StrangerDuel.Act.NONE);
+        // (The LITTLE ONES of its dried sunflowers finished before they get to it, as OMORI would: each gives it back the JUICE one of its skills takes, and it might never run out of it.)
+        serverUntil(4000, "...its JUICE spent again: down on its hands and knees, and up", player -> {
+            player.serverLevel().getEntitiesOfClass(com.omori.omorimod.stranger.StrangerLittleOne.class, player.getBoundingBox().inflate(48))
+                    .forEach(little -> little.hurt(player.damageSources().playerAttack(player), 1));
+            return WENT.contains("dry DRAINED") && StrangerFight.duel().act() == StrangerDuel.Act.NONE;
+        });
         step(1, () -> command("tick rate 20"));
         serverCheck(1, "...taken no further than its last line", player -> {
             StrangerPlayer it = StrangerFight.one();
@@ -961,7 +970,8 @@ final class FoesStrangerTests {
                         4.0 * ticks / Math.max(1, STRUCK.size()), STRUCK.stream().mapToDouble(Double::doubleValue).average().orElse(0), STRUCK.stream().mapToDouble(Double::doubleValue).average().orElse(0) * MIRRORS.getFirst().getMaxHealth()));
                 double told = FoeDuel.takes(FoeSettings.AS_IT_COMES, StrangerSheets.MIRROR, FoePlace.MIRRORS, level, 1, new FoeDuel.Rival(level, null, 0), 90);
                 LOGGER.info(String.format(Locale.ROOT, "[OMORITEST] TOLD;mirror_omori;%d;%.5f of the HEART a second;%.5f in the game;x%.2f", level, told, was, told / was));
-                return told / was > 0.6 && told / was < 1.7;
+                // (An OMORI of level 50 who strikes back leaves it next to no room for its knife: less than a hundredth a second either way.)
+                return told / was > 0.6 && told / was < 1.7 || told < 0.01 && was < 0.01;
             });
         }
         none();

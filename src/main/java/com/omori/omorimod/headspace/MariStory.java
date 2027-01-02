@@ -830,7 +830,8 @@ public final class MariStory {
 
     /**
      * Following OMORI but left behind where nothing ticks (OMORI teleported far, its old place unloaded): there again,
-     * next to it, with her glitch. (Her copy left behind won't come back: she is a new one now.)
+     * next to it (up KITE KID's island before it has beaten him, at its ladder's foot), with her glitch. (Her copy left
+     * behind won't come back: she is a new one now.)
      */
     private static void catchUpUnloaded(MinecraftServer server) {
         Data data = data(server);
@@ -860,9 +861,17 @@ public final class MariStory {
             if (ticking || old.level() == omori.level() && old.distanceToSqr(omori) < 32 * 32) {
                 return;
             }
+        }
+        Vec3 wait = LadderStory.islandWaitingSpot(omori);
+        if (wait != null && (old == null ? !omori.serverLevel().isPositionEntityTicking(net.minecraft.core.BlockPos.containing(wait))
+                : old.level() == omori.level() && old.position().distanceToSqr(wait) < 4 * 4)) {
+            // (At the ladder's foot already; or nothing awake down there, where she may be: looked for again once there is.)
+            return;
+        }
+        if (old != null) {
             old.forget();
         }
-        Vec3 at = safeSpot(omori.serverLevel(), omori.position());
+        Vec3 at = wait != null ? wait : safeSpot(omori.serverLevel(), omori.position());
         MariEntity mari = spawn(omori.serverLevel(), at, yawTo(at, omori.position()));
         if (mari != null) {
             mari.setOwner(omori.getUUID());

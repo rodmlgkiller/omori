@@ -10072,8 +10072,12 @@ final class BlackSpaceFoesTests {
         section("omori_breath");
         // OMORI under water loses no breath (a player who isn't does); DROWNING takes that away, and out of breath it
         // drowns for a tenth of its HEART at a time.
-        commands(1, "class @s omori", "gamemode survival", "effect clear @s", "emotion @s neutral",
+        // (Nobody else in that water, and no fear of it: in the overworld it takes an OMORI under water for long to its arena. None of
+        // the pool another section leaves there, either.)
+        step(1, () -> com.omori.omorimod.fear.WorldFears.holdForTests = true);
+        commands(1, "class @s omori", "gamemode survival", "effect clear @s", "emotion @s neutral", "gamerule doMobSpawning false",
                 "execute in minecraft:overworld run tp @s 1000.5 -60 1000.5 0 0",
+                "fill 996 -60 1000 1016 -46 1016 air", "kill @e[type=!minecraft:player,distance=..60]",
                 "fill 1009 -60 1009 1015 -55 1015 glass hollow", "fill 1010 -60 1010 1014 -56 1014 water");
         commands(5, "tp @s 1012.5 -60 1012.5 0 0");
         serverCheck(1, "(OMORI under water, full breath)", player -> {
@@ -10127,7 +10131,8 @@ final class BlackSpaceFoesTests {
             LOGGER.info("[OMORITEST] the other player's breath after 5 s: {}", player.getAirSupply());
             return player.getAirSupply() < player.getMaxAirSupply() - 80;
         });
-        commands(1, "fill 1009 -60 1009 1015 -55 1015 air", "tp @s 1000.5 -60 1000.5 0 0", "gamemode creative");
+        commands(1, "fill 1009 -60 1009 1015 -55 1015 air", "tp @s 1000.5 -60 1000.5 0 0", "gamemode creative", "gamerule doMobSpawning true");
+        step(1, () -> com.omori.omorimod.fear.WorldFears.holdForTests = false);
 
         sectionsFour(mc, startingGuiScale);
 

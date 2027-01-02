@@ -698,7 +698,8 @@ final class FoesTests {
                     double was = pace.get(kind), so = watch.fastest / Math.max(0.01, was);
                     LOGGER.info(String.format(Locale.ROOT, "[OMORITEST] PACE;%s;x%s;%.2f blocks a second;x%.2f of %.2f;%.1f off;%s", kind, times, watch.fastest, so, was, watch.nearest, watch.trail));
                     if (kind == GlitchKind.WATERMELON_MIMIC) continue;
-                    if (watch.fastest < 0.3 || so < times * (times > 2 ? 0.45 : 0.7) || so > times * 1.4) wrong.add(kind + ": x" + so);
+                    // (Seen for a moment only, the fastest: of one that hops, its hop, and none of its rest before the next.)
+                    if (watch.fastest < 0.3 || so < times * (times > 2 ? 0.45 : 0.7) || so > times * (times > 2 ? 1.8 : 1.4)) wrong.add(kind + ": x" + so);
                     if (times > 1 && watch.nearest > near.get(kind) + 3) wrong.add(kind + " no nearer than " + watch.nearest + ": as it comes, " + near.get(kind));
                 }
                 return all(wrong, "x" + times + " as fast", FoeWatch.all().size());

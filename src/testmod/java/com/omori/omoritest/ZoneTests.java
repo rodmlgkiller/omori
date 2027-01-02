@@ -279,10 +279,11 @@ final class ZoneTests {
             int map = com.omori.omorimod.blackspace.BlackSpaceSequence.ALL.get(sequence - 1).map();
             enter(sequence);
             SomethingMob[] one = {null};
-            serverUntil(40, "some there already in the sequence " + sequence, player -> {
+            // (Two or more; down the fourteenth's corridor, three tiles wide, there is room for a second one only now and then.)
+            serverUntil(400, "some there already in the sequence " + sequence, player -> {
                 var about = SequenceSomethings.about(player.serverLevel(), player.position());
                 about.stream().findFirst().ifPresent(m -> one[0] = m);
-                return about.size() >= 2;
+                return about.size() >= (sequence == 14 ? 1 : 2);
             });
             serverCheck(1, "...of level 40, taking some hits, on the ground, away from OMORI", player -> {
                 SomethingMob m = one[0];

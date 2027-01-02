@@ -241,15 +241,18 @@ final class FacelessTests {
         });
         serverUntil(60, "...on its feet", player -> ((FacelessMob) player.level().getEntity(one[0])).state() == FacelessMob.State.WALK);
         Vec3[] last = {null};
-        int[] n0 = {0};
+        int[] n0 = {0, 0};
         serverUntil(60, "...timed", player -> {
             FacelessMob mob = (FacelessMob) player.level().getEntity(one[0]);
             int t = n0[0]++;
             mob.getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.MOVEMENT_SPEED).setBaseValue(0.235 * (t < 24 ? 1 : Math.sqrt(FacelessMob.QUICKER)));
-            if (last[0] != null && t % 24 > 10) {
-                (t < 24 ? before : now).add(mob.position().subtract(last[0]).horizontalDistance());
+            // (By its own ticks: a server that was behind gives two of them between one look and the next.)
+            int ticks = mob.tickCount - n0[1];
+            if (last[0] != null && t % 24 > 10 && ticks > 0) {
+                (t < 24 ? before : now).add(mob.position().subtract(last[0]).horizontalDistance() / ticks);
             }
             last[0] = mob.position();
+            n0[1] = mob.tickCount;
             return t >= 46;
         });
         serverCheck(1, "...half as fast again", player -> {
