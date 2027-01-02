@@ -196,4 +196,9 @@ public enum SomethingKind implements FoeKind {
     public int[] gives(Emotion emotion, int level) {
         return new int[]{exp, clams};
     }
+
+    @Override
+    public int orbs() {
+        return fear() ? 60 : this == BABY_SPIDER ? 3 : 20;
+    }
 }

@@ -61,7 +61,7 @@ public class GlitchSnaley extends GlitchSwimmer {
         server.sendParticles(ParticleTypes.SQUID_INK, getX(), getY(0.5), getZ(), 40, 1.0, 0.8, 1.0, 0.03);
         for (Player player : server.getEntitiesOfClass(Player.class, getBoundingBox().inflate(INK_REACH))) {
             int blind = rules().lasts(GlitchSheets.INK, INK_BLIND);
-            if (!player.isCreative() && !player.isSpectator() && !ignores(player) && blind > 0) {
+            if (!player.isCreative() && !player.isSpectator() && !spares(player) && blind > 0) {
                 player.addEffect(new MobEffectInstance(MobEffects.BLINDNESS, blind, 0, false, true), this);
             }
         }

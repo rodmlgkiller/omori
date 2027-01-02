@@ -68,4 +68,9 @@ public enum KiteKidKind implements FoeKind {
     public int[] gives(Emotion emotion, int level) {
         return new int[]{exp, clams};
     }
+
+    @Override
+    public int orbs() {
+        return this == KITE_KID ? 30 : 0;
+    }
 }

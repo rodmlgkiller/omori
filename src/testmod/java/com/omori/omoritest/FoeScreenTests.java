@@ -238,7 +238,7 @@ final class FoeScreenTests {
     /** One of a few, to be looked at: a boss of several, one of those met by the dozen, whoever there is of the rest. */
     private static List<FoeSheet> some() {
         List<FoeSheet> some = new ArrayList<>();
-        for (String id : new String[]{"sprout_mole", "kel", "stranger", "abbi", "king_crawler", "something"}) {
+        for (String id : new String[]{"sprout_mole", "kel", "stranger", "abbi", "king_crawler", "something", "something_in_the_walls", "kite_kid", "melon_mimic", "mirror_omori"}) {
             if (FoeBook.of(id) != null) some.add(FoeBook.of(id));
         }
         return some;

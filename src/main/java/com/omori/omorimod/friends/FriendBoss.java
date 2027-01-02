@@ -81,7 +81,7 @@ public abstract class FriendBoss extends GlitchingFoe {
         super(type, level);
         this.friend = friend;
         getAttribute(Attributes.KNOCKBACK_RESISTANCE).setBaseValue(1);
-        xpReward = 30;
+        xpReward = friend.orbs();
         // (A fear's bar, by its colour and notches: SomethingMob#isFearBar.)
         bossBar = level.isClientSide ? null : new ServerBossEvent(getDisplayName(), BossEvent.BossBarColor.PURPLE, BossEvent.BossBarOverlay.NOTCHED_12);
     }

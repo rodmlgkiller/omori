@@ -132,11 +132,12 @@ public final class GlitchSpawner {
             if (player.isSpectator() || random.nextInt(GlitchConfig.everySeconds()) != 0) {
                 continue;
             }
-            if (level.getEntitiesOfClass(GlitchMob.class, player.getBoundingBox().inflate(40)).size() >= GlitchConfig.mostAround()) {
+            int room = GlitchConfig.mostAround() - level.getEntitiesOfClass(GlitchMob.class, player.getBoundingBox().inflate(40)).size();
+            if (room <= 0) {
                 continue;
             }
-            // (One of them; more or none, as often as they are set to come out.)
-            for (int n = FoeRules.coming(at(Headspace.mapAt(player.getX(), player.getY(), player.getZ())), random); n > 0; n--) {
+            // (One of them; more or none, as often as they are set to come out: never more about than there may be.)
+            for (int n = Math.min(room, FoeRules.coming(at(Headspace.mapAt(player.getX(), player.getY(), player.getZ())), random)); n > 0; n--) {
                 spawnNear(level, player, random);
             }
         }

@@ -66,7 +66,7 @@ public final class BlackSpaceSheets {
 
     static final List<FoeSheet> ALL = List.of(
             FoeSheet.common("faceless", "faceless", FacelessKind.ONE).at(FoePlace.MEAT_ROOM).at(FoePlace.CALLED, CrawlerKind.THEIRS, CrawlerKind.THEIRS)
-                    .gives(FacelessKind.EXP, FacelessKind.CLAMS).creatures(null).without(FoeStat.SIGHT, FoeStat.OFTEN, FoeStat.OTHERS_XP)
+                    .gives(FacelessKind.EXP, FacelessKind.CLAMS).givesAt(FoePlace.CALLED, 0).creatures(null).without(FoeStat.SIGHT, FoeStat.OFTEN, FoeStat.OTHERS_XP)
                     .does(FACELESS_BLOW, FACELESS_DIVE, FACELESS_PIN, FACELESS_RUN, FACELESS_CLIMB, FACELESS_GRAB, FACELESS_HORDE, FACELESS_CORDON, FACELESS_SURVIVAL),
             // (Nothing is given for them: SmallSpider#givesNothing. In the overworld, of the level of whoever fears them.)
             FoeSheet.common("small_spider", "small_spider", SmallSpiderKind.ONE).at(FoePlace.SPIDERS).at(FoePlace.OVERWORLD, OmoriLevels.MIN_LEVEL, OmoriLevels.MAX_LEVEL)

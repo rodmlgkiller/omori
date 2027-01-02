@@ -41,4 +41,5 @@ resume, de UN PASEO a BRUTAL (gana menos de cinco de cada cien) o INVENCIBLE (no
 
 Son 240 peleas calculadas golpe a golpe (`balance/FoeDuel`): hace una cosa cada vez, con sus esperas y sus avisos; el otro ataca en cuanto puede, usa sus SKILLS si es OMORI, y esquiva
 parte de los golpes que se ven venir (la mitad, si no se dice otra cosa: GOLPES ESQUIVADOS). También se puede decir de qué nivel es el OMORI, cuántos enemigos hay a la vez y dónde.
-Nadie huye, come ni recibe ayuda: sirve para saber lo difícil que es uno al lado de otro, y cuánto más o menos lo es como se ha dejado, no para adivinar quién ganará.
+Quien pelea con él no huye, ni come, ni se cubre, ni recibe ayuda: sirve para saber lo difícil que es uno al lado de otro, y cuánto más o menos lo es como se ha dejado, no para adivinar
+quién ganará.

@@ -4,6 +4,7 @@ import com.omori.omorimod.abyss.AbbiEntity;
 import com.omori.omorimod.abyss.AbbiTentacle;
 import com.omori.omorimod.abyss.AbyssFoeKind;
 import com.omori.omorimod.effect.StatDowns;
+import com.omori.omorimod.emotion.Emotion;
 
 import java.util.List;
 
@@ -43,6 +44,7 @@ public final class AbyssSheets {
     static final List<FoeSheet> ALL = List.of(
             // (Her body lies across her lair, never out of reach: but one has to keep out of the way of all of it, and hit her where she is not guarded.)
             FoeSheet.boss("abbi", "abbi", AbyssFoeKind.ABBI).at(FoePlace.THE_ABYSS).brings("abbi_tentacle", ABBI_TENTACLES).within(0.65F).without(FoeStat.SPEED)
+                    .gives(AbyssFoeKind.ABBI.gives(Emotion.NEUTRAL, 1)[0], AbyssFoeKind.ABBI.gives(Emotion.NEUTRAL, 1)[1])
                     .does(ABBI_ATTACK, ABBI_SEIZE, ABBI_ERUPT, ABBI_LUNGE, ABBI_ORDER, ABBI_TENTACLES, ABBI_REVIVE, ABBI_GUARD, ABBI_CAGE),
             FoeSheet.common("abbi_tentacle", "abbi_tentacle", AbyssFoeKind.TENTACLE).at(FoePlace.THE_ABYSS).within(0.9F).creatures(null)
                     .without(FoeStat.SPEED, FoeStat.SIGHT, FoeStat.OFTEN, FoeStat.EXP, FoeStat.CLAMS, FoeStat.OTHERS_XP)

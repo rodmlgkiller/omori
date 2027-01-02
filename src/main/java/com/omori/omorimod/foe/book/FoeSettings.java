@@ -94,7 +94,8 @@ public final class FoeSettings {
     /** {the fewest, the most}, or null: as it comes. */
     @org.jetbrains.annotations.Nullable
     public int[] levels(String name) {
-        return set.get(name) instanceof List<?> two && two.size() == 2 ? new int[]{((Number) two.get(0)).intValue(), ((Number) two.get(1)).intValue()} : null;
+        // (One alone: that one and no other.)
+        return set.get(name) instanceof List<?> two && !two.isEmpty() ? new int[]{((Number) two.getFirst()).intValue(), ((Number) two.getLast()).intValue()} : null;
     }
 
     public Map<String, Object> all() {

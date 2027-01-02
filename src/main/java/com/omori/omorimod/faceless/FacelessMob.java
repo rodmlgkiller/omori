@@ -261,8 +261,7 @@ public class FacelessMob extends GlitchingFoe {
     }
 
     double pace() {
-        double times = rules().times(FoeStat.SPEED);
-        return PACE * (runs() ? RUNNING : 1) * times * times;
+        return PACE * (runs() ? RUNNING : 1) * rules().times(FoeStat.SPEED);
     }
 
     private int divesAgain() {

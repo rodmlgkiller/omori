@@ -35,13 +35,15 @@ public class FoeMeleeGoal extends MeleeAttackGoal {
         next = foe.tickCount + every();
     }
 
+    // (As often as it comes: as Minecraft counts it, which stops while the mob is held still.)
+
     @Override
     protected boolean isTimeToAttack() {
-        return foe.tickCount >= next;
+        return every() == EVERY ? super.isTimeToAttack() : foe.tickCount >= next;
     }
 
     @Override
     protected int getTicksUntilNextAttack() {
-        return Math.max(0, next - foe.tickCount);
+        return every() == EVERY ? super.getTicksUntilNextAttack() : Math.max(0, next - foe.tickCount);
     }
 }

@@ -46,4 +46,9 @@ public enum CrawlerKind implements FoeKind {
     public int[] gives(Emotion emotion, int level) {
         return new int[]{0, 0};
     }
+
+    @Override
+    public int orbs() {
+        return 80;
+    }
 }

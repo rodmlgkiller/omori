@@ -21,6 +21,7 @@ import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.tick.LevelTickEvent;
 
+import java.util.function.BiFunction;
 import javax.annotation.Nullable;
 
 /**
@@ -56,15 +57,22 @@ public final class DeepWellSpawner {
             if (player.isSpectator() || random.nextInt(GlitchConfig.everySeconds()) != 0) {
                 continue;
             }
-            if (level.getEntitiesOfClass(GlitchMob.class, player.getBoundingBox().inflate(40)).size() >= GlitchConfig.mostAround()) {
+            int room = GlitchConfig.mostAround() - level.getEntitiesOfClass(GlitchMob.class, player.getBoundingBox().inflate(40)).size();
+            if (room <= 0) {
                 continue;
             }
             if (random.nextFloat() * ABYSS_ONE_IN < (often(com.omori.omorimod.something.SomethingKind.LILLI) + often(com.omori.omorimod.something.SomethingKind.MERCI)) / 2
                     && abyssNear(level, player, random) != null) {
                 continue;
             }
-            for (int n = FoeRules.coming(KINDS, random); n > 0; n--) {
-                spawnNear(level, player, random);
+            // (One of them; more or none, as often as they are set to come out: never more about than there may be. Or SNALEY
+            // instead of one: looked at once, whatever the rest are set to.)
+            int coming = Math.min(room, FoeRules.coming(KINDS, random));
+            if (snaley(random) && near(level, player, random, (x, z) -> alone(level, x, z) ? GlitchKind.SNALEY : null) != null) {
+                coming--;
+            }
+            for (int n = coming; n > 0; n--) {
+                near(level, player, random, (x, z) -> FoeRules.which(KINDS, random));
             }
         }
     }
@@ -109,13 +117,19 @@ public final class DeepWellSpawner {
     /** One glitch a little way off a player (out of the ship's ground); null if nowhere fit. */
     @Nullable
     public static GlitchMob spawnNear(ServerLevel level, ServerPlayer player, RandomSource random) {
+        return near(level, player, random, (x, z) -> pick(level, x, z, random));
+    }
+
+    /** ...of the kind that comes out there (none: nowhere). */
+    @Nullable
+    private static GlitchMob near(ServerLevel level, ServerPlayer player, RandomSource random, BiFunction<Double, Double, GlitchKind> which) {
         for (int i = 0; i < 8; i++) {
             float angle = random.nextFloat() * Mth.TWO_PI, distance = 14 + random.nextFloat() * 14;
             double x = player.getX() + Mth.cos(angle) * distance, z = player.getZ() + Mth.sin(angle) * distance;
             if (x * x + z * z < SAFE * SAFE) {
                 continue;
             }
-            GlitchKind kind = pick(level, x, z, random);
+            GlitchKind kind = which.apply(x, z);
             GlitchMob glitch = kind == null ? null : spawn(level, kind, x, z, player.getY(), random);
             if (glitch != null) {
                 return glitch;
@@ -149,11 +163,17 @@ public final class DeepWellSpawner {
     /** Which comes out there (null: none ever does, as they are set). */
     @Nullable
     public static GlitchKind pick(ServerLevel level, double x, double z, RandomSource random) {
-        if (random.nextFloat() * SNALEY_ONE_IN < FoeRules.of(GlitchKind.SNALEY).times(FoeStat.OFTEN) && level.getEntitiesOfClass(GlitchSnaley.class,
-                new AABB(x - SNALEY_ALONE, -64, z - SNALEY_ALONE, x + SNALEY_ALONE, 320, z + SNALEY_ALONE)).isEmpty()) {
-            return GlitchKind.SNALEY;
-        }
-        return FoeRules.which(KINDS, random);
+        return snaley(random) && alone(level, x, z) ? GlitchKind.SNALEY : FoeRules.which(KINDS, random);
+    }
+
+    /** Whether it is SNALEY's turn. */
+    private static boolean snaley(RandomSource random) {
+        return random.nextFloat() * SNALEY_ONE_IN < FoeRules.of(GlitchKind.SNALEY).times(FoeStat.OFTEN);
+    }
+
+    /** Whether there is no other SNALEY anywhere near. */
+    private static boolean alone(ServerLevel level, double x, double z) {
+        return level.getEntitiesOfClass(GlitchSnaley.class, new AABB(x - SNALEY_ALONE, -64, z - SNALEY_ALONE, x + SNALEY_ALONE, 320, z + SNALEY_ALONE)).isEmpty();
     }
 
     /**

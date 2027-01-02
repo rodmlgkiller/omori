@@ -131,7 +131,7 @@ public final class FoesConfig {
 
     private static String words(FoeSheet sheet) {
         int level = sheet.homes().isEmpty() ? sheet.kind.fewestLevel() : sheet.homes().getFirst().fewest();
-        int[] gives = sheet.gives(level);
+        int[] gives = sheet.gives(sheet.home(), level);
         return String.format(Locale.ROOT, "%s. As it comes, at level %d: HEART %d; a blow of its, %s of the HEART of an OMORI of its level (%s on anyone else); %d EXP, %d CLAMS.",
                 sheet.id.toUpperCase(Locale.ROOT).replace('_', ' '), level, Math.round(sheet.heart(level) * (sheet.homes().isEmpty() ? 1 : sheet.homes().getFirst().times())),
                 part(sheet.kind.share()), plain(sheet.kind.minecraftDamage()), gives[0], gives[1]);
