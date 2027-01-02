@@ -91,6 +91,8 @@ public class KingCrawler extends GlitchingFoe {
     private static final double OVER = 4.4, RISES = 5.4, BEHIND = 5;
     /** A bite: back; at it; whoever is before it bitten; over; not again for so long. */
     public static final int BITES = 11, BITTEN = 16, BITE_LANDS = 14, BITE_OVER = 26, BITE_AGAIN = 13;
+    /** Along the ground before anything else it does (ticks; and up to so many more). */
+    public static final int WAIT = 46, WAIT_MORE = 24;
     /** A charge: marked; going (at most); how fast (blocks a tick), how far (blocks); all of it, about. */
     public static final int CHARGES = 26, CHARGED = 46;
     private static final double CHARGE_SPEED = 1.15, CHARGE_FAR = 24;
@@ -105,8 +107,8 @@ public class KingCrawler extends GlitchingFoe {
     public static final int SHAKES = 44;
     /** A body eaten gives it so much HEART (the user's: "haz que cada cuerpo del suelo le cure 75 de vida"); hurt so much of it on its way to one, it lets it be. */
     public static final float EATEN = 75;
-    /** ...the part of its HEART that is, of level 44. */
-    public static final float EATEN_PART = 0.045F;
+    /** ...the part of its HEART that is, of level 44 (719). */
+    public static final float EATEN_PART = 0.104F;
     private static final float LETS_BE = 0.045F;
     /**
      * Each so much of its HEART lost, it shakes (the user's: "cuando baje de ese segmento [...] otra vez genere mas enemigos", and
@@ -206,7 +208,7 @@ public class KingCrawler extends GlitchingFoe {
         from = position();
         heartFrom = getHealth();
         if (act == Act.CRAWL) {
-            waits = rules().wait(Math.round((46 + random.nextInt(24)) * (1 - 0.45F * angry())));
+            waits = rules().wait(Math.round((WAIT + random.nextInt(WAIT_MORE)) * (1 - 0.45F * angry())));
         }
     }
 

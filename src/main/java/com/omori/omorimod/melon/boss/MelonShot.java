@@ -39,9 +39,12 @@ public class MelonShot extends Entity {
     private static final EntityDataAccessor<Boolean> BROKEN = SynchedEntityData.defineId(MelonShot.class, EntityDataSerializers.BOOLEAN);
 
     private static final double FALLS = 0.055, PIECE_FALLS = 0.05;
-    /** A whole one breaking hits this far round (blocks); what each takes of HEART; its pieces, how many. */
+    /**
+     * A whole one breaking hits this far round (blocks); what each takes of HEART (the same, all of them: as a hit from afar of any
+     * of OMORI's enemies, glitch/GlitchProjectiles); its pieces, how many.
+     */
     public static final double BREAKS = 1.9;
-    public static final float WHOLE_SHARE = 0.10F, PIECE_SHARE = 0.04F, SEED_SHARE = 0.03F;
+    public static final float WHOLE_SHARE = 0.10F, PIECE_SHARE = 0.10F, SEED_SHARE = 0.10F;
     public static final int PIECES = 7;
     /** Its red in the eyes of whoever it hits, so long (ticks). */
     public static final int BLINDS = 68;
