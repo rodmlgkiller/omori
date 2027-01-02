@@ -79,12 +79,17 @@ public final class MirrorBrain {
     public static final int SKILL_EVERY = 55, SKILL_MORE = 45;
     /** ...and a follow-up and the next, whatever ENERGY it has; after it has eaten, after a toy, before it looks in its POCKET again. */
     public static final int FOLLOW_UP_EVERY = 50, FOLLOW_UP_MORE = 60, EATEN = 60, PLAYED = 40;
+    /**
+     * From one of each to the next as it comes, in a fight (ticks, measured at level 30): what holds it back is not the above
+     * but its JUICE, its ENERGY, how low in HEART it is. Set to wait longer, it waits as many times this ({@link #again}).
+     */
+    public static final int SKILLS_APART = 135, FOLLOW_UPS_APART = 1000, SNACKS_APART = 400, TOYS_APART = 1500;
 
     private final MirrorOmori self;
     private final ArrayDeque<Vec3> seen = new ArrayDeque<>();
     @Nullable
     private ServerPlayer foe;
-    private int ticks, side = 1, sideFor, nextSkill, nextFollowUp, nextItem, flees, dodges, stuck, detour, detours, driven, word;
+    private int ticks, side = 1, sideFor, nextSkill, nextFollowUp, nextItem, nextSnack, nextToy, flees, dodges, stuck, detour, detours, driven, word;
     /** Until when (ticks) a blow may still be its toy's. */
     private int toyed = -1;
     private int inReach, reacts, plan = -1, planFor = PATIENCE, wordIn;
@@ -119,6 +124,12 @@ public final class MirrorBrain {
         nextSkill = rules().wait(StrangerSheets.MIRROR_SKILLS, 40);
         nextFollowUp = rules().wait(StrangerSheets.MIRROR_FOLLOW_UPS, 60);
         nextItem = rules().wait(30);
+    }
+
+    /** How long till it may do that again, {@code comes} as it comes: set to wait longer, as many times what there is from one to the next then. */
+    private static int again(FoeSkill skill, int comes, int apart) {
+        int set = rules().wait(skill, comes);
+        return set <= comes ? set : Math.max(set, rules().wait(skill, apart));
     }
 
     private static FoeRules rules() {
@@ -178,6 +189,8 @@ public final class MirrorBrain {
         nextSkill--;
         nextFollowUp--;
         nextItem--;
+        nextSnack--;
+        nextToy--;
         double far = apart();
         if (!items(far) && !followUp(far)) {
             skill(far);
@@ -363,7 +376,7 @@ public final class MirrorBrain {
             }
         }
         float juice = JuiceUtil.get(self).current() / (float) Math.max(1, JuiceUtil.get(self).max());
-        boolean snack = !PocketUtil.onSnackCooldown(self) && rules().may(StrangerSheets.MIRROR_SNACKS), low = health() < 0.42F, dry = juice < 0.2F;
+        boolean snack = !PocketUtil.onSnackCooldown(self) && nextSnack <= 0 && rules().may(StrangerSheets.MIRROR_SNACKS), low = health() < 0.42F, dry = juice < 0.2F;
         if (snack && (low && eats != null || dry && drinks != null)) {
             // (Not under its knife: off first, unless there is hardly any HEART left to go off with.)
             if (far > 5 || health() < 0.15F || flees == 1) {
@@ -371,7 +384,8 @@ public final class MirrorBrain {
                     self.swing(InteractionHand.OFF_HAND, true);
                     did(Did.EAT);
                     flees = 0;
-                    nextItem = rules().wait(StrangerSheets.MIRROR_SNACKS, EATEN);
+                    nextSnack = again(StrangerSheets.MIRROR_SNACKS, EATEN, SNACKS_APART);
+                    nextItem = Math.min(EATEN, nextSnack);
                     return true;
                 }
             } else if (flees <= 0) {
@@ -380,7 +394,7 @@ public final class MirrorBrain {
             }
             return false;
         }
-        if (far < 16 && random().nextFloat() < 0.02F && !PocketUtil.onCooldown(self, PocketItem.Category.TOYS) && rules().may(StrangerSheets.MIRROR_TOYS)) {
+        if (far < 16 && random().nextFloat() < 0.02F && !PocketUtil.onCooldown(self, PocketItem.Category.TOYS) && nextToy <= 0 && rules().may(StrangerSheets.MIRROR_TOYS)) {
             if (hurts != null && health() < 0.85F && use(hurts, foe)) {
                 return true;
             }
@@ -401,7 +415,8 @@ public final class MirrorBrain {
         if (ToyUtil.use(self, toy, true, List.of(on))) {
             self.swing(InteractionHand.OFF_HAND, true);
             did(Did.TOY);
-            nextItem = rules().wait(StrangerSheets.MIRROR_TOYS, PLAYED);
+            nextToy = again(StrangerSheets.MIRROR_TOYS, PLAYED, TOYS_APART);
+            nextItem = Math.min(PLAYED, nextToy);
             toyed = ticks + toy.effectDelayTicks() + 1;
             return true;
         }
@@ -440,10 +455,16 @@ public final class MirrorBrain {
         nextSkill = 6;
         if (best != null) {
             ServerPlayer on = best == Skill.SAD_POEM && gain(Emotion.SAD, EmotionUtil.get(foe)) > gain(EmotionUtil.get(self), Emotion.SAD) ? self : foe;
+            int had = JuiceUtil.get(self).current();
             if (SkillUtil.cast(self, best, List.of(on))) {
                 self.swing(InteractionHand.MAIN_HAND, true);
                 did(Did.SKILL);
-                nextSkill = best.durationTicks() + rules().wait(StrangerSheets.MIRROR_SKILLS, SKILL_EVERY / 2 + random().nextInt(SKILL_MORE));
+                nextSkill = best.durationTicks() + again(StrangerSheets.MIRROR_SKILLS, SKILL_EVERY / 2 + random().nextInt(SKILL_MORE), SKILLS_APART);
+                // (Set to wait less, it takes as much less of its JUICE: it is that it waits for.)
+                int took = had - JuiceUtil.get(self).current(), less = took - rules().wait(StrangerSheets.MIRROR_SKILLS, took);
+                if (less > 0) {
+                    JuiceUtil.setAndSync(self, JuiceUtil.get(self).withCurrent(JuiceUtil.get(self).current() + less));
+                }
             }
         }
     }
@@ -536,7 +557,7 @@ public final class MirrorBrain {
         usedForTests.add(what);
         tiersForTests.add(plan);
         plan = -1;
-        nextFollowUp = rules().wait(StrangerSheets.MIRROR_FOLLOW_UPS, FOLLOW_UP_EVERY + random().nextInt(FOLLOW_UP_MORE));
+        nextFollowUp = again(StrangerSheets.MIRROR_FOLLOW_UPS, FOLLOW_UP_EVERY + random().nextInt(FOLLOW_UP_MORE), FOLLOW_UPS_APART);
         return true;
     }
 

@@ -16,10 +16,10 @@ public enum MirrorKind implements FoeKind {
     public static final int TOLD_AT = 30;
     /**
      * What it takes of an OMORI of its own level, feeling nothing, as seen in the game (the tests measure it): a cut of its
-     * knife (the least there is of one, 3: stats.basicLeast); a skill (each of its blows); a follow-up (each of its three); its
-     * big rubber band. And what a snack gives it back.
+     * knife (the least there is of one, 3: stats.basicLeast); each blow of a skill, and of a follow-up; its big rubber band. And
+     * what a snack gives it back.
      */
-    public static final float KNIFE = 3 / 205F, SKILL = 0.005F, FOLLOW_UP = 0.01F, TOY = 0.05F, SNACK = 0.5F;
+    public static final float KNIFE = 3 / 205F, SKILL = 0.0045F, FOLLOW_UP = 0.04F, TOY = 0.137F, SNACK = 0.5F;
     /** What a cut of its knife takes of anyone else (an OMORI's hit, with its SHINY KNIFE, of that level). */
     private static final float HIT = 9.9F;
 

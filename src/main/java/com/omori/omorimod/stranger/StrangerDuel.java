@@ -133,11 +133,12 @@ public final class StrangerDuel {
 
     /**
      * JUICE each of its skills takes: its remedy comes as its JUICE is spent, so the longer that is set to be waited for, the
-     * less they take (but two of them, at least, before it is).
+     * less they take (but two of them, at least, before it is; of what it gets back in its second phase too).
      */
     static int cost() {
         int takes = Math.round(COST * rules().wait(10000) / (float) rules().wait(StrangerSheets.REMEDY, 10000));
-        return takes == COST ? COST : Mth.clamp(takes, 1, Math.max(1, StrangerConfig.juice() / 2));
+        int has = StrangerFight.dry() ? Math.min(DRAINED_UP_TO, StrangerConfig.juice()) : StrangerConfig.juice();
+        return takes == COST ? COST : Mth.clamp(takes, 1, Math.max(1, has / 2));
     }
 
     /** Ticks it reels, its attack turned aside. */
@@ -401,9 +402,12 @@ public final class StrangerDuel {
         return StrangerFight.rules();
     }
 
+    /** Ticks down and tired at the least, however soon its remedy is set to come: the clashes begin there. */
+    public static final int LEAST_TIRED = 40;
+
     /** So long down and tired before its remedy (no longer than it is seen to be: client/StrangerDuelClient). */
     private static int tired() {
-        return Math.min(1100, rules().warning(StrangerSheets.REMEDY, TIRED));
+        return Mth.clamp(rules().warning(StrangerSheets.REMEDY, TIRED), LEAST_TIRED, 1100);
     }
 
     /** A part of something seen coming for {@code comes} ticks, as it comes, and now for {@code set}. */
@@ -1189,7 +1193,7 @@ public final class StrangerDuel {
         if (!EmotionUtil.setAndSync(player, Emotion.FURIOUS)) {
             EmotionUtil.forceAndSync(player, Emotion.FURIOUS);
         }
-        send(self, StrangerDuelPayload.FINALE, player, 0, Math.round(FINAL_DAMAGE * rules().times(FoeStat.HEART)));
+        send(self, StrangerDuelPayload.FINALE, player, 0, Math.round(StrangerFight.hearts(FINAL_DAMAGE) * StrangerFight.heartScale()));
         sound(player, SoundEvents.PLAYER_ATTACK_CRIT, 1.4F, 0.5F);
     }
 
@@ -1550,8 +1554,11 @@ public final class StrangerDuel {
         round = 3;
         Vec3 to = player.position().subtract(self.position()).multiply(1, 0, 1);
         axis = to.lengthSqr() < 1e-4 ? Vec3.directionFromRotation(0, self.getYRot()) : to.normalize();
-        lie = player.position();
-        astride = StrangerFight.arena().toward(lie, lie.add(axis.scale(0.5)));
+        // (On the floor: its player may have been in the air.)
+        StrangerArena arena = StrangerFight.arena();
+        double floor = arena.ground(player.getX(), player.getZ(), player.getY());
+        lie = new Vec3(player.getX(), Double.isNaN(floor) ? self.getY() : floor, player.getZ());
+        astride = arena.toward(lie, lie.add(axis.scale(0.5)));
         // (As from its third clash: both held, its screen up.)
         send(self, StrangerDuelPayload.FACE, player, yawOf(axis), Float.floatToIntBits(yawOf(axis.scale(-1))));
         send(self, StrangerDuelPayload.CLASH, player, 1, round);

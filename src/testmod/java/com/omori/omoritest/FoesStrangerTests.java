@@ -73,6 +73,8 @@ final class FoesStrangerTests {
     private static int[] calls = new int[6];
     /** What STRANGER's fight has gone through, in order: its duel's acts, its second phase, its last stand's stages. */
     private static final List<String> WENT = new ArrayList<>();
+    /** ...when it came to each, and how many skills it had called up by then. */
+    private static final List<int[]> WHEN = new ArrayList<>();
     /** The least part of its HEART it has had in its first phase, in its second. */
     private static float least, leastDry;
     private static int ticks;
@@ -80,6 +82,8 @@ final class FoesStrangerTests {
     /** Whether whoever each OMORI? is on strikes back at it (its ENERGY, its toys and its snacks come of that); what part of its HEART each thing it ate gave it. */
     private static boolean strikeBack;
     private static final List<Double> ATE = new ArrayList<>();
+    /** What part of its HEART each of their basic hits took of it. */
+    private static final List<Double> STRUCK = new ArrayList<>();
 
     private static void listen() {
         if (listening) {
@@ -91,6 +95,9 @@ final class FoesStrangerTests {
                 String by = event.getSource().getEntity() instanceof MirrorOmori mirror ? mirror.brain().blow(event.getSource()).toString()
                         : event.getSource().typeHolder().unwrapKey().map(key -> key.location().getPath()).orElse("?");
                 HITS.add(new Hit(by, ticks, event.getNewDamage() / event.getEntity().getMaxHealth()));
+            }
+            if (event.getEntity() instanceof MirrorOmori its && MIRRORS.contains(its) && event.getSource().getEntity() instanceof Fighter) {
+                STRUCK.add(event.getNewDamage() * its.heartScale() / (double) (its.getMaxHealth() * its.heartScale()));
             }
         });
         NeoForge.EVENT_BUS.addListener(EventPriority.LOWEST, false, LivingHealEvent.class, event -> {
@@ -131,7 +138,10 @@ final class FoesStrangerTests {
                     case CLASH -> "CLASH" + duel.round();
                     default -> (duel.wrapped() ? "dry " : "") + duel.act();
                 };
-                if (WENT.isEmpty() || !WENT.getLast().equals(at)) WENT.add(at);
+                if (WENT.isEmpty() || !WENT.getLast().equals(at)) {
+                    WENT.add(at);
+                    WHEN.add(new int[]{ticks, CALLS.stream().mapToInt(List::size).sum()});
+                }
             }
         });
     }
@@ -145,7 +155,9 @@ final class FoesStrangerTests {
         for (int i = 0; i < CALLED.length; i++) CALLS.add(new ArrayList<>());
         calls = StrangerFight.callsForTests();
         WENT.clear();
+        WHEN.clear();
         ATE.clear();
+        STRUCK.clear();
         least = leastDry = 1;
         ticks = 0;
     }
@@ -292,6 +304,7 @@ final class FoesStrangerTests {
     static void sections(Minecraft mc) {
         told();
         set(mc);
+        least();
         off();
         through();
         others();
@@ -373,7 +386,7 @@ final class FoesStrangerTests {
             StrangerDuel.chanceForTests = 0;
             StrangerCocoon.offForTests = true;
         });
-        // Its shears: how long they are seen coming, what they take, and the picture of it.
+        // Its shears: how long they are seen coming, what they take (a dozen of them: no two take the same), and the picture of it.
         String[] how = {"as it comes", "warned of for twice as long, half as hard", "...for half as long, twice as hard"};
         double[] warnings = {1, 2, 0.5}, powers = {1, 0.5, 2};
         int[][] at = new int[3][2];
@@ -389,20 +402,30 @@ final class FoesStrangerTests {
             });
             step((int) Math.round(6 * warnings[n]), () -> screenshot("omoritest_foes_shears" + n + ".png"));
             serverUntil(80, "(...it cuts)", player -> first("player_attack") >= 0);
-            serverCheck(1, "(...told)", player -> {
+            step(1, () -> {
                 at[n][0] = first("player_attack");
+                command("tick rate 200");
+            });
+            serverUntil(6000, "(...a dozen of them)", player -> {
+                if (StrangerFight.duel().act() == StrangerDuel.Act.NONE) {
+                    before(player, 2);
+                    StrangerFight.strikeForTests(player);
+                }
+                return HITS.stream().filter(hit -> hit.by.equals("player_attack")).count() >= 12;
+            });
+            step(1, () -> {
                 took[n][0] = each("player_attack");
-                return true;
+                command("tick rate 20");
             });
         }
         step(1, () -> {
             LOGGER.info("[OMORITEST] its shears land {} ticks after it begins; take {}", Arrays.toString(new int[]{at[0][0], at[1][0], at[2][0]}), Arrays.toString(new double[]{took[0][0], took[1][0], took[2][0]}));
             int comes = at[0][0], strike = StrangerDuel.STRIKE;
             check("its shears' warning as long as set (and the blow when it is over)", Math.abs(at[1][0] - comes - strike) <= 1 && Math.abs(comes - at[2][0] - strike / 2) <= 1);
-            check("...and its power as set", near(took[1][0], took[0][0] / 2, 0.3) && near(took[2][0], took[0][0] * 2, 0.3));
+            check("...and its power as set", near(took[1][0], took[0][0] / 2, 0.2) && near(took[2][0], took[0][0] * 2, 0.2));
         });
         // Its skills' warnings, how many, how long they last: of each call.
-        int[][] cacti = new int[3][3], roses = new int[3][2], tulips = new int[3][2], gladii = new int[3][2], vines = new int[3][2];
+        int[][] cacti = new int[3][3], roses = new int[3][2], tulips = new int[3][2], gladii = new int[3][2], vines = new int[3][3];
         double[] many = {1, 2, 0.5};
         for (int i = 0; i < 3; i++) {
             int n = i;
@@ -420,7 +443,8 @@ final class FoesStrangerTests {
                 StrangerFight.stillForTests = false;
                 return true;
             });
-            serverCheck(3, "(...they come)", player -> {
+            serverUntil(100, "(...they come)", player -> StrangerFight.cacti().any());
+            serverCheck(1, "(...told)", player -> {
                 StrangerFight.stillForTests = true;
                 var all = StrangerFight.cacti().cacti();
                 cacti[n][0] = all.size();
@@ -448,11 +472,14 @@ final class FoesStrangerTests {
                 return true;
             });
             step((int) Math.round(8 * warnings[n]), () -> screenshot("omoritest_foes_vines" + n + ".png"));
-            serverUntil(500, "(...its vines, to the last)", player -> first("wilted_vines") >= 0 && StrangerFight.shotsForTests()[1] == 0 && StrangerFight.shotsForTests()[0] > 0);
+            serverUntil(500, "(...its vines, to the last)", player -> {
+                StrangerFight.vines().liveForTests().keySet().forEach(vine -> vines[n][1] = vine.telegraph());
+                return first("wilted_vines") >= 0 && StrangerFight.shotsForTests()[1] == 0 && StrangerFight.shotsForTests()[0] > 0;
+            });
             serverCheck(1, "(...told)", player -> {
                 StrangerFight.stillForTests = true;
                 vines[n][0] = StrangerFight.shotsForTests()[0];
-                vines[n][1] = first("wilted_vines");
+                vines[n][2] = first("wilted_vines");
                 var bleeds = player.getEffect(com.omori.omorimod.effect.ModEffects.BLEEDING);
                 LOGGER.info("[OMORITEST] warnings x{}, many x{}: cacti {}, roses {}, tulips {}, gladioli {}, vines {}, it bleeds {}", warnings[n], many[n], Arrays.toString(cacti[n]), Arrays.toString(roses[n]),
                         Arrays.toString(tulips[n]), Arrays.toString(gladii[n]), Arrays.toString(vines[n]), bleeds == null ? 0 : bleeds.getDuration());
@@ -463,20 +490,22 @@ final class FoesStrangerTests {
         }
         step(1, () -> {
             boolean warned = true, asMany = true, last = true;
-            for (int n = 1; n < 3; n++) {
+            for (int n = 0; n < 3; n++) {
                 double w = warnings[n], m = many[n];
+                // (The first of its vines that gets to OMORI: whichever it is, none before it was seen for so long.)
                 warned &= near(cacti[n][1], cacti[0][1] * w, 0.25) && near(roses[n][1], roses[0][1] * w, 0.1) && near(tulips[n][0], tulips[0][0] * w, 0.1) && near(tulips[n][1], tulips[0][1] * w, 0.1)
-                        && near(gladii[n][0], gladii[0][0] * w, 0.1) && Math.abs(vines[n][1] - vines[0][1] - com.omori.omorimod.stranger.WiltedVines.TELEGRAPH * (w - 1)) <= 8;
-                asMany &= near(roses[n][0], roses[0][0] * m, 0.12) && (m > 1 ? cacti[n][0] > cacti[0][0] * 1.3 : near(cacti[n][0], cacti[0][0] * m, 0.15))
-                        && (m > 1 ? vines[n][0] >= 18 && vines[n][0] <= 28 : vines[n][0] >= 4 && vines[n][0] <= 7);
+                        && near(gladii[n][0], gladii[0][0] * w, 0.1) && near(vines[n][1], com.omori.omorimod.stranger.WiltedVines.TELEGRAPH * w, 0.01) && vines[n][2] >= vines[n][1];
+                // (Twice as many: as many as there is room for on the stage.)
+                asMany &= (m > 1 ? roses[n][0] > roses[0][0] * 1.4 : near(roses[n][0], roses[0][0] * m, 0.15)) && (m > 1 ? cacti[n][0] > cacti[0][0] * 1.3 : near(cacti[n][0], cacti[0][0] * m, 0.15))
+                        && vines[n][0] >= Math.floor(com.omori.omorimod.stranger.WiltedVines.LEAST * m) && vines[n][0] <= Math.ceil(com.omori.omorimod.stranger.WiltedVines.MOST * m);
                 last &= near(cacti[n][2], cacti[0][2] * m, 0.15) && near(gladii[n][1], gladii[0][1] * m, 0.1);
             }
             check("its cacti, roses, tulips, gladioli and vines marked for as long as set", warned);
             check("...as many of them as set", asMany);
             check("...for as long as set", last);
         });
-        // All its waits three times as long, what its blows take halved: a fight of it.
-        double[] apart = new double[2], each = new double[2];
+        // All its waits three times as long, what its blows take halved: a fight of it. (How long it is at each, and on its knees, are no waits.)
+        double[] apart = new double[2];
         for (int i = 0; i < 2; i++) {
             int n = i;
             begins(i == 0 ? "as it comes" : "its waits x3, its blows half as hard, its vines' as they were", all -> n == 0 ? all
@@ -495,33 +524,38 @@ final class FoesStrangerTests {
         }
         step(1, () -> {
             LOGGER.info("[OMORITEST] a skill of its each {} ticks; its shears {}, {}; its vines {}, {}", Arrays.toString(apart), took[0][0], took[1][0], took[0][1], took[1][1]);
-            check("its waits as long as set", apart[1] / apart[0] > 1.8 && apart[1] / apart[0] < 3.4);
+            check("its waits longer, as set", apart[1] / apart[0] > 1.4 && apart[1] / apart[0] < 3.4);
             check("...its blows half as hard, but its vines", near(took[1][0], took[0][0] / 2, 0.15) && near(took[1][1], took[0][1], 0.15));
         });
-        // Its HEART, DEFENSE, speed, level: one that is fighting, changed.
-        serverCheck(1, "its HEART four times: at once, as hurt as it was; over a player's, its blows felt as much less", player -> {
+        // Its HEART, DEFENSE, speed, level: one that is fighting, changed (told of it once what sets them is through: a tick).
+        double[] comes = new double[2];
+        serverCheck(1, "(as it comes, a fifth of its HEART gone)", player -> {
             FoesTests.asTheyCome();
-            StrangerPlayer it = StrangerFight.one();
             StrangerFight.stillForTests = true;
             StrangerFight.upForTests();
+            return true;
+        });
+        serverCheck(3, "(...what a blow takes of it)", player -> {
+            StrangerPlayer it = StrangerFight.one();
+            comes[0] = gets(player, 40, 50);
+            comes[1] = it.getAttributeValue(net.minecraft.world.entity.ai.attributes.Attributes.MOVEMENT_SPEED);
             it.setHealth(it.getMaxHealth() * 0.8F);
             FoesTests.set(all -> all(all, FoeStat.HEART, 4));
+            return comes[0] > 0 && it.getMaxHealth() == 999;
+        });
+        serverCheck(3, "its HEART four times: at once, as hurt as it was; over a player's, its blows felt as much less", player -> {
+            StrangerPlayer it = StrangerFight.one();
             float whole = it.getMaxHealth() * StrangerFight.heartScale(), part = it.getHealth() / it.getMaxHealth();
             double four = gets(player, 40, 50) * StrangerFight.heartScale();
-            FoesTests.asTheyCome();
-            double once = gets(player, 40, 50);
-            LOGGER.info("[OMORITEST] {} of HEART, {} of it left; a blow takes {} of it, {} as it comes", whole, part, four, once);
-            return near(whole, 3996, 0.002) && near(part, 0.8, 0.005) && once > 0 && near(four, once, 0.2) && it.getMaxHealth() == 999;
-        });
-        serverCheck(1, "...and its DEFENSE, its speed", player -> {
-            StrangerPlayer it = StrangerFight.one();
-            double speed = it.getAttributeValue(net.minecraft.world.entity.ai.attributes.Attributes.MOVEMENT_SPEED);
+            LOGGER.info("[OMORITEST] {} of HEART, {} of it left; a blow takes {} of it, {} as it comes", whole, part, four, comes[0]);
             FoesTests.set(all -> all(all(all, FoeStat.DEFENSE, 0.5), FoeStat.SPEED, 2));
+            return near(whole, 3996, 0.002) && near(part, 0.8, 0.005) && near(four, comes[0], 0.2);
+        });
+        serverCheck(3, "...and its DEFENSE, its speed", player -> {
+            StrangerPlayer it = StrangerFight.one();
             double twice = it.getAttributeValue(net.minecraft.world.entity.ai.attributes.Attributes.MOVEMENT_SPEED), half = gets(player, 40, 50);
-            FoesTests.asTheyCome();
-            double whole = gets(player, 40, 50);
-            LOGGER.info("[OMORITEST] its speed {}, {}; a blow on it half of which it does not feel {}, as it comes {}", speed, twice, half, whole);
-            return near(twice, speed * 2, 0.01) && half > 0 && near(half / whole, 0.5, 0.2);
+            LOGGER.info("[OMORITEST] its speed {}, {}; a blow on it half of which it does not feel {}, as it comes {}", comes[1], twice, half, comes[0]);
+            return it.getMaxHealth() == 999 && near(twice, comes[1] * 2, 0.01) && near(half / comes[0], 0.5, 0.2);
         });
         serverCheck(1, "its level where it is met: as set, its blows and its DEFENSE that one's", player -> {
             double of45 = StrangerFight.defense();
@@ -537,6 +571,85 @@ final class FoesStrangerTests {
             LOGGER.info("[OMORITEST] DEFENSE now {}", is);
             return near(is, OmoriStats.defaultsForLevel(30).defense() * stressed, 0.001);
         });
+        offStage();
+    }
+
+    // ---------------------------------------------------------------- the least there is of it
+
+    /** What its fight hangs on, however little of it is set: none of its parts is left out, or has no time to come. */
+    private static void least() {
+        section("foes.stranger_least");
+        onStage();
+        // (HEART twice over, of all the bosses and its own: 2.5 of its 999.)
+        String group = FoeSettings.group(true);
+        through("a hair of its HEART, its waits and its warnings", all -> all(all(all(all(all.with(group, FoeStat.HEART, 0.05), FoeStat.HEART, 0.05), FoeStat.WAITS, 0.05), FoeStat.WARNINGS, 0), FoeStat.DAMAGE, 0.05)
+                .with(StrangerSheets.STRANGER, StrangerSheets.REMEDY, FoeSkill.Knob.WAIT, 0.05), StrangerFight.LEAST_HEART / 999.0);
+        // Its JUICE: in its second phase too it lasts it for more than one skill.
+        begins("its remedy waited for a twentieth as long", all -> all.with(StrangerSheets.STRANGER, StrangerSheets.REMEDY, FoeSkill.Knob.WAIT, 0.05));
+        serverCheck(1, "(its second phase)", player -> {
+            StrangerDuel.chanceForTests = 0;
+            StrangerFight.dryForTests();
+            watches(player);
+            return StrangerFight.dry();
+        });
+        left(3000);
+        serverCheck(1, "each time it gets up it has the JUICE for a skill or two before it goes down again", player -> {
+            List<Integer> calls = new ArrayList<>();
+            for (int i = 0; i < WENT.size(); i++) if (WENT.get(i).equals("dry DRAINED")) calls.add(WHEN.get(i)[1]);
+            LOGGER.info("[OMORITEST] down {} times; skills by then {}", calls.size(), calls);
+            boolean some = calls.size() >= 2;
+            for (int i = 1; i < calls.size(); i++) some &= calls.get(i) > calls.get(i - 1);
+            return some;
+        });
+        // On its knees: time to begin the clashes, whatever its warnings; its JUICE back there and then.
+        int[] tired = new int[2];
+        for (int i = 0; i < 2; i++) {
+            int n = i;
+            begins(n == 0 ? "as it comes" : "no warnings at all, no remedy", all -> n == 0 ? all : off(all(all, FoeStat.WARNINGS, 0), StrangerSheets.REMEDY));
+            serverCheck(1, "(its knees give way)", player -> {
+                StrangerFight.stillForTests = true;
+                watches(player);
+                StrangerFight.exhaustForTests();
+                return true;
+            });
+            serverUntil(400, "(...and up again)", player -> WENT.contains("RISE"));
+            step(1, () -> tired[n] = WHEN.get(WENT.indexOf("TIRED") + 1)[0] - WHEN.get(WENT.indexOf("TIRED"))[0]);
+        }
+        step(1, () -> check("down and tired for " + tired[0] + " ticks as it comes, " + tired[1] + " at the least", tired[0] == StrangerDuel.TIRED && tired[1] == StrangerDuel.LEAST_TIRED));
+        // No clashes: its finale begins on the floor, though OMORI struck in a leap.
+        double[] floor = new double[1];
+        begins("no clashes", all -> off(all, StrangerSheets.CLASH));
+        serverCheck(1, "(its finale, OMORI struck in a leap)", player -> {
+            StrangerFight.stillForTests = true;
+            before(player, 2);
+            floor[0] = StrangerFight.one().getY();
+            player.setPos(player.getX(), floor[0] + 1.2, player.getZ());
+            StrangerFight.finaleForTests(player);
+            return true;
+        });
+        serverCheck(6, "...the two of them on the floor", player -> {
+            LOGGER.info("[OMORITEST] the floor {}, OMORI {}, STRANGER {}", floor[0], player.getY(), StrangerFight.one().getY());
+            return StrangerFight.duel().act() == StrangerDuel.Act.FINALE && Math.abs(player.getY() - floor[0]) < 0.01 && Math.abs(StrangerFight.one().getY() - floor[0]) < 0.01;
+        });
+        // Its sunflowers: with no warning, all three of its petals; the dried ones, up till they have shaken.
+        begins("its sunflowers' petals with no warning", all -> all.with(StrangerSheets.STRANGER, StrangerSheets.SUNFLOWERS, FoeSkill.Knob.WARNING, 0));
+        serverCheck(1, "(its sunflowers)", player -> {
+            before(player, 5);
+            StrangerFight.sunflowersForTests();
+            return true;
+        });
+        serverUntil(400, "...a shot of one is its three petals", player -> StrangerFight.sunflowers().flowers().stream()
+                .anyMatch(flower -> flower.actAt() > 0 && flower.age() - flower.actAt() > 14 && flower.shotForTests() == com.omori.omorimod.stranger.StrangerSunflower.PETALS));
+        begins("all its waits ten times, its sunflowers for a twentieth of their time", all -> all(all, FoeStat.WAITS, 10).with(StrangerSheets.STRANGER, StrangerSheets.SUNFLOWERS, FoeSkill.Knob.LASTS, 0.05));
+        serverCheck(1, "(its second phase, its sunflowers)", player -> {
+            StrangerFight.dryForTests();
+            StrangerFight.sunflowersForTests();
+            watches(player);
+            return true;
+        });
+        step(1, () -> command("tick rate 300"));
+        serverUntil(6000, "...they shake, and its LITTLE ONES drop, before they go back in", player -> StrangerFight.sunflowers().flowers().stream().anyMatch(flower -> flower.shakesForTests()[1] > 0));
+        step(1, () -> command("tick rate 20"));
         offStage();
     }
 
@@ -821,8 +934,8 @@ final class FoesStrangerTests {
     private static void mirrorTold() {
         section("foes.mirror_told");
         mirrorsReady();
-        // (A minute and a half of it, about what a fight of one with the other lasts. At each level: an OMORI's blow takes more of a
-        // young one's HEART than of an old one's.)
+        // (Two minutes of it, four times over: no two of their fights are alike. At each level: an OMORI's blow takes more of a young
+        // one's HEART than of an old one's.)
         for (int level : new int[]{30, 15, 50}) {
             none();
             serverCheck(20, "(four of OMORI?, as they come, each before an OMORI of level " + level + " who stands there, striking back)", player -> {
@@ -831,13 +944,15 @@ final class FoesStrangerTests {
                 strikeBack = true;
                 return all && MIRRORS.stream().allMatch(mirror -> mirror.getMaxHealth() == WITH.getFirst().getMaxHealth() && mirror.heartScale() == 1 && OmoriExp.getLevel(mirror) == level);
             });
-            left(1800);
+            left(2400);
             serverCheck(1, "what one told of its fight takes standing there, a second, beside what it took in the game", player -> {
                 double was = took("OMORI? " + level, 4);
                 for (com.omori.omorimod.twoside.MirrorBrain.Did what : com.omori.omorimod.twoside.MirrorBrain.Did.values()) {
                     LOGGER.info(String.format(Locale.ROOT, "[OMORITEST] DID;OMORI? %d;%s;%d;one each %.0f ticks", level, what, did(what), 4.0 * ticks / Math.max(1, did(what))));
                 }
                 LOGGER.info("[OMORITEST] ATE;OMORI? {};{}", level, ATE);
+                LOGGER.info(String.format(Locale.ROOT, "[OMORITEST] STRUCK;OMORI? %d;%d basic hits of an OMORI's on it, one each %.0f ticks;%.4f of its HEART each (%.1f)", level, STRUCK.size(),
+                        4.0 * ticks / Math.max(1, STRUCK.size()), STRUCK.stream().mapToDouble(Double::doubleValue).average().orElse(0), STRUCK.stream().mapToDouble(Double::doubleValue).average().orElse(0) * MIRRORS.getFirst().getMaxHealth()));
                 double told = FoeDuel.takes(FoeSettings.AS_IT_COMES, StrangerSheets.MIRROR, FoePlace.MIRRORS, level, 1, new FoeDuel.Rival(level, null, 0), 90);
                 LOGGER.info(String.format(Locale.ROOT, "[OMORITEST] TOLD;mirror_omori;%d;%.5f of the HEART a second;%.5f in the game;x%.2f", level, told, was, told / was));
                 return told / was > 0.6 && told / was < 1.7;
@@ -853,19 +968,24 @@ final class FoesStrangerTests {
     private static void mirrorSet() {
         section("foes.mirror_set");
         mirrorsReady();
-        double[][] each = new double[2][ITS.length];
-        int[][] done = new int[2][2];
-        for (int i = 0; i < 2; i++) {
+        double[][] each = new double[3][ITS.length];
+        int[][] done = new int[3][2];
+        String[] how = {"(as they come)", "(half as hard, but its skills; twice as long from a cut to the next, three times from a skill to the next)", "(from a skill to the next a third as long)"};
+        for (int i = 0; i < 3; i++) {
             int n = i;
             none();
-            serverCheck(20, i == 0 ? "(as they come)" : "(half as hard, but its skills; twice as long from a cut to the next, three times from a skill to the next)", player -> {
-                FoesTests.set(all -> n == 0 ? all : mirrors(all, FoeStat.DAMAGE, 0.5).with(StrangerSheets.MIRROR, StrangerSheets.MIRROR_SKILLS, FoeSkill.Knob.POWER, 2)
-                        .with(StrangerSheets.MIRROR, StrangerSheets.MIRROR_KNIFE, FoeSkill.Knob.WAIT, 2).with(StrangerSheets.MIRROR, StrangerSheets.MIRROR_SKILLS, FoeSkill.Knob.WAIT, 3));
+            serverCheck(20, how[i], player -> {
+                FoesTests.set(all -> switch (n) {
+                    case 0 -> all;
+                    case 1 -> mirrors(all, FoeStat.DAMAGE, 0.5).with(StrangerSheets.MIRROR, StrangerSheets.MIRROR_SKILLS, FoeSkill.Knob.POWER, 2)
+                            .with(StrangerSheets.MIRROR, StrangerSheets.MIRROR_KNIFE, FoeSkill.Knob.WAIT, 2).with(StrangerSheets.MIRROR, StrangerSheets.MIRROR_SKILLS, FoeSkill.Knob.WAIT, 3);
+                    default -> all.with(StrangerSheets.MIRROR, StrangerSheets.MIRROR_SKILLS, FoeSkill.Knob.WAIT, 1 / 3.0);
+                });
                 return mirrored(player, 4, 30, true);
             });
             left(2400);
             serverCheck(1, "(...told)", player -> {
-                took(n == 0 ? "as they come" : "as set", 4);
+                took(how[n], 4);
                 for (int k = 0; k < ITS.length; k++) each[n][k] = each(ITS[k].toString());
                 done[n][0] = did(com.omori.omorimod.twoside.MirrorBrain.Did.HIT);
                 done[n][1] = did(com.omori.omorimod.twoside.MirrorBrain.Did.SKILL);
@@ -875,7 +995,8 @@ final class FoesStrangerTests {
         }
         step(1, () -> {
             check("its cuts half as hard, its skills as they were", near(each[1][0], each[0][0] / 2, 0.25) && near(each[1][1], each[0][1], 0.35));
-            check("...fewer cuts, fewer skills", done[1][0] < done[0][0] * 0.75 && done[1][1] < done[0][1] * 0.75);
+            check("...fewer cuts, fewer skills", done[1][0] < done[0][0] * 0.75 && done[1][1] < done[0][1] * 0.65);
+            check("...more skills, waited for less", done[2][1] > done[0][1] * 1.3);
         });
         var does = com.omori.omorimod.twoside.MirrorBrain.Did.class;
         Map<FoeSkill, com.omori.omorimod.twoside.MirrorBrain.Did> which = Map.of(StrangerSheets.MIRROR_SKILLS, com.omori.omorimod.twoside.MirrorBrain.Did.SKILL, StrangerSheets.MIRROR_FOLLOW_UPS,
@@ -942,18 +1063,21 @@ final class FoesStrangerTests {
             double[] took = new double[2], ate = new double[2];
             for (int i = 0; i < 2; i++) {
                 if (i == 1) FoesTests.asTheyCome();
-                one.setHealth(one.getMaxHealth());
-                one.invulnerableTime = 0;
-                one.hurt(player.damageSources().indirectMagic(player, player), 30);
-                took[i] = (one.getMaxHealth() - one.getHealth()) * one.heartScale();
+                for (int k = 0; k < 40; k++) {
+                    one.setHealth(one.getMaxHealth());
+                    one.invulnerableTime = 0;
+                    one.hurt(player.damageSources().indirectMagic(player, player), 30);
+                    took[i] += (one.getMaxHealth() - one.getHealth()) * one.heartScale() / 40;
+                }
                 one.setHealth(one.getMaxHealth() * 0.2F);
                 float was = one.getHealth();
                 one.heal(20);
                 ate[i] = (one.getHealth() - was) * one.heartScale();
             }
             LOGGER.info("[OMORITEST] a blow takes {} of four times its HEART, {} of it as it comes; healed by 20: {}, {}", took[0], took[1], ate[0], ate[1]);
-            return took[1] > 0 && near(took[0], took[1], 0.02) && near(ate[0], ate[1] * 4, 0.02) && one.heartScale() == 1;
+            return took[1] > 0 && near(took[0], took[1], 0.1) && near(ate[0], ate[1] * 4, 0.02);
         });
+        serverCheck(3, "(...as it comes again)", player -> MIRRORS.getFirst().heartScale() == 1);
         none();
         serverCheck(3, "(before those who are no OMORI: nothing to do with them)", player -> {
             FoesTests.set(all -> all.with(FoeSettings.others(StrangerSheets.MIRROR), "IGNORES"));

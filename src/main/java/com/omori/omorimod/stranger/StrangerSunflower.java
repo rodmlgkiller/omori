@@ -115,11 +115,13 @@ public final class StrangerSunflower extends Entity {
         flower.owner = owner;
         flower.entityData.set(DRY, dry);
         flower.entityData.set(BORN, level.getGameTime());
-        flower.entityData.set(SINKS_AT, RISES + rules.lasts(StrangerSheets.SUNFLOWERS, STANDS));
         flower.entityData.set(LOOK_YAW, yaw);
         flower.entityData.set(LOOK_PITCH, dry ? 35F : 0F);
         flower.wakes = dry ? Math.max(RISES, rules.wait(DRY_WAKES)) : RISES;
         flower.nextAct = dry ? flower.wakes + level.random.nextInt(20) : RISES + rules.wait(FIRST_SHOT + level.random.nextInt(30));
+        // (Dried, it stands at least till it has shaken once: its LITTLE ONES come of that.)
+        int sinks = RISES + rules.lasts(StrangerSheets.SUNFLOWERS, STANDS);
+        flower.entityData.set(SINKS_AT, dry ? Math.max(sinks, flower.nextAct + SHAKE) : sinks);
         flower.moveTo(at.x, at.y, at.z, yaw, 0);
         level.addFreshEntity(flower);
         return flower;
@@ -295,7 +297,8 @@ public final class StrangerSunflower extends Entity {
         if (age >= nextAct && since > draws() + PETALS * PETAL_GAP) {
             FoeRules rules = StrangerFight.rules();
             entityData.set(ACT_AT, age);
-            entityData.set(DRAWS, rules.warning(StrangerSheets.SUNFLOWERS, WINDUP));
+            // (A tick of it at the least: its petals are counted from the next one on.)
+            entityData.set(DRAWS, Math.max(1, rules.warning(StrangerSheets.SUNFLOWERS, WINDUP)));
             nextAct = age + rules.wait(SHOOTS_EVERY + random.nextInt(SHOOTS_MORE));
             sound(level, SoundEvents.BAMBOO_WOOD_HIT, 0.9F, 0.6F);
             sound(level, "blackspace.se.se_tree_rustle", 0.45F, 1.8F);
