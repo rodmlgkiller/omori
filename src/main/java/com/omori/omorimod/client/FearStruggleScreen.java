@@ -39,6 +39,8 @@ public class FearStruggleScreen extends Screen {
     private static final ResourceLocation POINTER = OmoriSprites.rl("textures/menu/hand.png");
     /** How long a wrong key shakes the window (ticks). */
     private static final int WRONG_TICKS = 10;
+    /** As many keys as there is room for in a row (as it comes, all of them): with more, a row at a time, and which of how many. */
+    private static final int ROW = 10;
 
     private final String keys;
     private int done;
@@ -142,7 +144,7 @@ public class FearStruggleScreen extends Screen {
         double pixels = fit >= 1 ? Math.floor(fit) : fit;
         float scale = (float) (pixels / guiScale);
         int rowW = 0;
-        for (int i = 0; i < keys.length(); i++) {
+        for (int i = 0; i < Math.min(ROW, keys.length()); i++) {
             rowW += (keys.charAt(i) == ' ' ? SPACE_W : KEY_W) + (i > 0 ? GAP : 0);
         }
         int boxW = Math.max(rowW, 260) + PAD * 2, boxH = 124;
@@ -179,7 +181,12 @@ public class FearStruggleScreen extends Screen {
         // The keys.
         int kx = x + (boxW - rowW) / 2, ky = y + 48;
         float pointerX = -1;
-        for (int i = 0; i < keys.length(); i++) {
+        int row = Math.min(done, keys.length() - 1) / ROW, rows = (keys.length() + ROW - 1) / ROW;
+        if (rows > 1) {
+            Component which = OmoriMenuScreen.text(Component.literal(row + 1 + "/" + rows));
+            drawText(graphics, which, x + boxW - PAD - font.width(which) * TEXT_SCALE, y + 17, GREY);
+        }
+        for (int i = row * ROW; i < Math.min(keys.length(), (row + 1) * ROW); i++) {
             char c = keys.charAt(i);
             int kw = c == ' ' ? SPACE_W : KEY_W;
             boolean pressed = i < done, next = i == done;

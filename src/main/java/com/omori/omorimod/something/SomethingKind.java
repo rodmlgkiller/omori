@@ -3,6 +3,9 @@ package com.omori.omorimod.something;
 import com.omori.omorimod.emotion.Emotion;
 import com.omori.omorimod.foe.FoeKind;
 
+import java.util.ArrayList;
+import java.util.List;
+
 import static com.omori.omorimod.something.SomethingSkill.*;
 
 /**
@@ -61,6 +64,9 @@ public enum SomethingKind implements FoeKind {
     /** Its ATTACK's animation (Animations.json). */
     public final int attackAnimation;
     private final Object[] turn;
+    private final List<SomethingSkill> does = new ArrayList<>();
+    /** What it does on a turn with none of them. */
+    private final SomethingSkill idle;
 
     SomethingKind(String id, int fewestLevel, int mostLevel, float hits, float share, float minecraftDamage, int exp, int clams,
                   float reach, float speed, int attackAnimation, Object[] turn) {
@@ -76,16 +82,56 @@ public enum SomethingKind implements FoeKind {
         this.speed = speed;
         this.attackAnimation = attackAnimation;
         this.turn = turn;
-    }
-
-    /** What it does on a turn: each of its skills tried in turn, with its chance (its AI's "Random N%"). */
-    public SomethingSkill pick(net.minecraft.util.RandomSource random) {
+        SomethingSkill none = NOTHING;
         for (int i = 0; i < turn.length; i += 2) {
-            if (random.nextFloat() < (Float) turn[i + 1]) {
-                return (SomethingSkill) turn[i];
+            SomethingSkill skill = (SomethingSkill) turn[i];
+            if (skill.idle()) {
+                none = skill;
+            } else {
+                does.add(skill);
             }
         }
-        return NOTHING;
+        idle = none;
+    }
+
+    /** What it may do on a turn, in the order its AI tries it (SomethingMob picks; the settings have a say: foe/book/SomethingSheets). */
+    public List<SomethingSkill> does() {
+        return does;
+    }
+
+    /** ...and what it does with none of them: nothing. */
+    public SomethingSkill idle() {
+        return idle;
+    }
+
+    /** How many of its turns are that one, as it comes: each of its skills tried in turn, with its chance (its AI's "Random N%"). */
+    public float chanceOf(SomethingSkill skill) {
+        float left = 1;
+        for (int i = 0; i < turn.length; i += 2) {
+            float chance = left * (Float) turn[i + 1];
+            if (turn[i] == skill) {
+                return chance;
+            }
+            left -= chance;
+        }
+        return 0;
+    }
+
+    /** So long from one time it does that to the next, as it comes (ticks; on the whole). */
+    public int every(SomethingSkill skill) {
+        return Math.round(TURN_TICKS / chanceOf(skill));
+    }
+
+    /** So long from the start of that one's animation to its blow (ticks). */
+    public int strikesAt(SomethingSkill skill) {
+        return SomethingSkill.ticks(skill != ATTACK ? skill.strikeFrame : switch (attackAnimation) {
+            // (Its ATTACK's: the screen's shake in OMORI.)
+            case 140, 287 -> 3;
+            case 127 -> 1;
+            case 144 -> 11;
+            case 129 -> 2;
+            default -> 0;
+        });
     }
 
     /**

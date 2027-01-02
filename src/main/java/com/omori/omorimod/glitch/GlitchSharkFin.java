@@ -88,7 +88,8 @@ public class GlitchSharkFin extends GlitchSwimmer {
     protected void hit(LivingEntity target) {
         playSound(SoundEvents.DOLPHIN_ATTACK, 1, getVoicePitch() * 0.7F);
         rushing = 0;
-        backing = BACKING_TICKS;
+        // (Made to wait longer or less: off for so much longer or less.)
+        backing = Math.max(1, BACKING_TICKS + rules().waitBasic(HIT_EVERY) - HIT_EVERY);
     }
 
     @Override

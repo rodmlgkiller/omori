@@ -127,8 +127,7 @@ public class AbbiRenderer extends LivingEntityRenderer<AbbiEntity, EntityModel<A
         int frame = (int) (net.minecraft.Util.getMillis() / 170 % FRAMES);
         float tall = WIDE * CELL_H / CELL_W;
         // (Her ATTACK's shudder; not forgiven, sinking.)
-        float shudder = abbi.act() == AbbiEntity.Act.ATTACK && abbi.actTicks() < AbbiEntity.TELL
-                ? Mth.sin((abbi.tickCount + partialTick) * 2.6F) * 0.12F : 0;
+        float shudder = abbi.shudders() ? Mth.sin((abbi.tickCount + partialTick) * 2.6F) * 0.12F : 0;
         float sink = state == AbbiEntity.State.DYING ? tall * 0.6F * Mth.clamp(stateT / AbbiEntity.DIE, 0, 1) : 0;
         pose.pushPose();
         // Across her lair, facing west: the picture's own plane, whoever looks from wherever.
@@ -138,11 +137,9 @@ public class AbbiRenderer extends LivingEntityRenderer<AbbiEntity, EntityModel<A
         sprite(buffers.getBuffer(RenderType.entityTranslucent(SHEET)), pose, -WIDE / 2, 0, WIDE / 2, tall, u0, v0, u1, v1, (int) (255 * alpha));
         pose.popPose();
         if (abbi.act() == AbbiEntity.Act.ERUPT) {
-            float t = abbi.actTicks() + partialTick;
-            eruption(abbi, abbi.aim(), t - AbbiEntity.ERUPT_TELL, partialTick, pose, buffers);
-            Vec3 second = abbi.secondRow();
-            if (second != null) {
-                eruption(abbi, second, t - AbbiEntity.ERUPT_TELL - AbbiEntity.ERUPT_AGAIN, partialTick, pose, buffers);
+            float now = (int) abbi.level().getGameTime() + partialTick;
+            for (AbbiEntity.Row of : abbi.rows()) {
+                eruption(abbi, of.at(), now - of.bursts(), partialTick, pose, buffers);
             }
         }
         lunges(abbi, partialTick, pose, buffers);
@@ -218,18 +215,19 @@ public class AbbiRenderer extends LivingEntityRenderer<AbbiEntity, EntityModel<A
         Vec3 at = abbi.getPosition(partialTick);
         Vec3 camera = Minecraft.getInstance().gameRenderer.getMainCamera().getPosition().subtract(at);
         float now = (int) abbi.level().getGameTime() + partialTick;
-        int out = AbbiEntity.LUNGE_OUT, stays = AbbiEntity.LUNGE_STAYS, back = AbbiEntity.LUNGE_BACK, tell = AbbiEntity.LUNGE_TELL;
+        int out = AbbiEntity.LUNGE_OUT, stays = AbbiEntity.LUNGE_STAYS, back = AbbiEntity.LUNGE_BACK;
         int emotion = emotionRow(abbi);
         int index = 0;
         for (AbbiEntity.Lunge lunge : all) {
             index++;
+            int tell = lunge.tell();
             float t = now - lunge.lit();
             if (t < 0 || t > tell + out + stays + back) {
                 continue;
             }
             Vec3 from = lunge.from().subtract(at);
             // Its spot alight.
-            float grow = Math.min(1, t / (tell * 0.5F));
+            float grow = t < tell * 0.5F ? t / (tell * 0.5F) : 1;
             float radius = (float) AbbiEntity.LUNGE_SPOT * (0.35F + 0.65F * grow);
             float strength = t < tell ? 0.3F + 0.7F * t / tell : 1 - (t - tell) / (out + stays + back);
             strength *= 0.8F + 0.2F * Mth.sin(t * 1.3F);

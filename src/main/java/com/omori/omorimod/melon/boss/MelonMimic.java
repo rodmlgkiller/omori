@@ -2,6 +2,13 @@ package com.omori.omorimod.melon.boss;
 
 import com.omori.omorimod.foe.FoeKind;
 import com.omori.omorimod.foe.GlitchingFoe;
+import com.omori.omorimod.foe.book.BlackSpaceSheets;
+import com.omori.omorimod.foe.book.FoePlace;
+import com.omori.omorimod.foe.book.FoeRules;
+import com.omori.omorimod.foe.book.FoeSkill;
+import com.omori.omorimod.foe.book.FoeStat;
+import com.omori.omorimod.foe.book.Pace;
+import com.omori.omorimod.foe.book.Turns;
 import com.omori.omorimod.sound.ModSounds;
 import net.minecraft.core.particles.DustParticleOptions;
 import net.minecraft.core.particles.ParticleTypes;
@@ -43,7 +50,8 @@ import java.util.List;
  *     <li>GUARD: an arm broken, it holds the other before it, and does nothing else till that arm has grown again (GROWS; the
  *     longer it has been kept at that, the sooner: growing()).</li>
  * </ul>
- * The less HEART it has, the more it trembles and leaks, and the sooner it is at it again. The server moves all of it.
+ * The less HEART it has, the more it trembles and leaks, and the sooner it is at it again. The server moves all of it. Each of
+ * those as the settings say (omori-foes.toml: foe/book/BlackSpaceSheets), but how it comes together, which is watched.
  */
 public class MelonMimic extends GlitchingFoe {
 
@@ -61,6 +69,8 @@ public class MelonMimic extends GlitchingFoe {
     /** How far each arm that is gone has grown again (ticks). */
     private static final EntityDataAccessor<Integer> LEFT_GROWS = SynchedEntityData.defineId(MelonMimic.class, EntityDataSerializers.INT);
     private static final EntityDataAccessor<Integer> RIGHT_GROWS = SynchedEntityData.defineId(MelonMimic.class, EntityDataSerializers.INT);
+    /** What it does now seen coming for so long, as set (ticks; {@link #blowAt}: as it comes). */
+    private static final EntityDataAccessor<Integer> WARNS = SynchedEntityData.defineId(MelonMimic.class, EntityDataSerializers.INT);
 
     /** Coming together (ticks): the one melon glitching till then; more and more of them; cut, it is there; its roar; done. */
     public static final int DOUBLES = 34, FUSES = 104, ROARS = 134, FORMED = 186;
@@ -78,15 +88,17 @@ public class MelonMimic extends GlitchingFoe {
     /** Both hands': up, down; the ring going out from there (ticks, blocks), over. */
     public static final int BOTH_DOWN = 28, RING = 26, BOTH_OVER = 66;
     public static final double RING_FROM = 1.5, RING_TO = 13, RING_WIDE = 0.75;
-    /** Spitting: the first; every so many; over so long after the last. */
-    public static final int SPITS = 16, SPITS_EVERY = 5, SPIT_FLIES = 44;
+    /** Spitting: the first; every so many; over so long after the last; so long in the sky; how many (and up to three more, hurt). */
+    public static final int SPITS = 16, SPITS_EVERY = 5, SPIT_OVER = 16, SPIT_FLIES = 44, SPIT_MANY = 5;
     public static final int SEEDS_FROM = 16, SEEDS_TO = 44, SEEDS_OVER = 58;
     /** Dragging itself: its hand out, its body after it, over (ticks); how far (blocks). */
-    private static final int REACHES = 8, DRAGS = 20;
+    public static final int REACHES = 8, DRAGS = 20;
     private static final double DRAG = 3.4;
+    /** From one thing it does to the next (ticks; and up to WAIT_MORE). */
+    public static final int WAIT = 12, WAIT_MORE = 12;
     /** Beaten: it trembles so long (ticks), and bursts. */
     public static final int DIES = 60;
-    private static final float SLAM_SHARE = 0.16F, BOTH_SHARE = 0.17F, RING_SHARE = 0.10F, TOUCH_SHARE = 0.06F;
+    public static final float SLAM_SHARE = 0.16F, BOTH_SHARE = 0.17F, RING_SHARE = 0.10F, TOUCH_SHARE = 0.06F;
     private static final double BAR_RANGE = 90, CLEAR = 7.5;
 
     public static final Vector3f FLESH = new Vector3f(1, 0.24F, 0.22F), RIND = new Vector3f(0.45F, 0.78F, 0.3F);
@@ -101,6 +113,8 @@ public class MelonMimic extends GlitchingFoe {
     private Vec3 handFrom = Vec3.ZERO, handTo = Vec3.ZERO, dragFrom = Vec3.ZERO, dragTo = Vec3.ZERO, ringAt = Vec3.ZERO;
     private int actTicks, side, waits = 20, spits, drags;
     private Act before = Act.WAIT;
+    private final Pace pace = new Pace();
+    private final Turns turns = new Turns();
     /** How long it has been kept guarding itself (ticks); how far each arm has grown (ticks of GROWS). */
     private float stunned;
     private final float[] grows = new float[2];
@@ -138,6 +152,7 @@ public class MelonMimic extends GlitchingFoe {
         builder.define(RIGHT, -1);
         builder.define(LEFT_GROWS, 0);
         builder.define(RIGHT_GROWS, 0);
+        builder.define(WARNS, 0);
     }
 
     public Act act() {
@@ -145,13 +160,50 @@ public class MelonMimic extends GlitchingFoe {
     }
 
     private void setAct(Act act) {
+        FoeSkill skill = skillOf(act);
+        entityData.set(WARNS, skill == null ? 0 : rules().warning(skill, blowAt(act)));
         entityData.set(ACT, act.ordinal());
         actTicks = 0;
+        pace.begins();
     }
 
-    /** Client: ticks since what it does last changed (coming together: from where it began). */
+    /** What of its (foe/book/BlackSpaceSheets) that is; null: none. */
+    @Nullable
+    private static FoeSkill skillOf(Act act) {
+        return switch (act) {
+            case DRAG -> BlackSpaceSheets.MELON_DRAG;
+            case SLAM -> BlackSpaceSheets.MELON_SLAM;
+            case BOTH -> BlackSpaceSheets.MELON_BOTH;
+            case SPIT -> BlackSpaceSheets.MELON_SPIT;
+            case SEEDS -> BlackSpaceSheets.MELON_SEEDS;
+            case GUARD -> BlackSpaceSheets.MELON_GUARD;
+            default -> null;
+        };
+    }
+
+    /** So far into it as it comes (ticks) its blow is (0: none that is seen coming). */
+    private static int blowAt(Act act) {
+        return switch (act) {
+            case DRAG -> REACHES;
+            case SLAM -> DOWN;
+            case BOTH -> BOTH_DOWN;
+            case SPIT -> SPITS;
+            case SEEDS -> SEEDS_FROM;
+            default -> 0;
+        };
+    }
+
+    /**
+     * Client: how far into what it does it is (ticks; coming together: from where it began): its blow when it lands, for however
+     * long it is seen coming.
+     */
     public float actAge(float partialTick) {
-        return tickCount - actSince + partialTick + (act() == Act.FORM ? entityData.get(FROM) : 0);
+        return Pace.age(tickCount - actSince + partialTick, blowAt(act()), entityData.get(WARNS)) + (act() == Act.FORM ? entityData.get(FROM) : 0);
+    }
+
+    /** Client: whether it gets to that tick of what it does in this one of the game's. */
+    public boolean reaches(int tick) {
+        return actAge(0) >= tick && (tickCount == actSince || actAge(-1) < tick);
     }
 
     @Override
@@ -266,31 +318,41 @@ public class MelonMimic extends GlitchingFoe {
         if (!isAlive()) {
             return;
         }
-        actTicks++;
-        LivingEntity target = MelonFight.fighters((ServerLevel) level()).stream().min(Comparator.comparingDouble(this::distanceToSqr)).orElse(null);
+        LivingEntity target = MelonFight.fighters((ServerLevel) level()).stream().filter(this::after).min(Comparator.comparingDouble(this::distanceToSqr)).orElse(null);
         if (act() == Act.FORM) {
+            actTicks++;
             form();
             return;
         }
         leaks(this, getHealth() / getMaxHealth(), 2);
         grow();
-        if (target != null) {
-            switch (act()) {
-                case WAIT -> waits(target);
-                case DRAG -> drags();
-                case SLAM -> slams(target);
-                case BOTH -> both(target);
-                case SPIT -> spits(target);
-                case SEEDS -> seeds(target);
-                case GUARD -> guards(target);
-                default -> {
-                }
+        if (target == null) {
+            actTicks++;
+        } else {
+            Act was = act();
+            for (int n = pace.steps(actTicks, blowAt(was), entityData.get(WARNS)); n > 0 && act() == was; n--) {
+                actTicks++;
+                does(target);
             }
             touches();
         }
         for (int i = 0; i < 2; i++) {
             if (arms[i] != null) {
                 arms[i].moveTo(hands[i].x, hands[i].y, hands[i].z, getYRot(), 0);
+            }
+        }
+    }
+
+    private void does(LivingEntity target) {
+        switch (act()) {
+            case WAIT -> waits(target);
+            case DRAG -> drags();
+            case SLAM -> slams(target);
+            case BOTH -> both(target);
+            case SPIT -> spits(target);
+            case SEEDS -> seeds(target);
+            case GUARD -> guards(target);
+            default -> {
             }
         }
     }
@@ -344,7 +406,7 @@ public class MelonMimic extends GlitchingFoe {
             roar();
         }
         if (age >= FORMED) {
-            waits = 14;
+            waits = rules().wait(14);
             setAct(Act.WAIT);
         }
     }
@@ -383,7 +445,7 @@ public class MelonMimic extends GlitchingFoe {
         hands[side] = rest(side);
         arm.moveTo(hands[side].x, hands[side].y, hands[side].z, getYRot(), 0);
         arm.finalizeSpawn(level, level.getCurrentDifficultyAt(blockPosition()), MobSpawnType.EVENT, null);
-        arm.setOmoriLevel(MelonKind.LEVEL);
+        arm.setOmoriLevel(arm.rules().level(FoePlace.WATERMELON, FoeRules.strongest(MelonFight.fighters(level))));
         arm.setHealth(arm.getMaxHealth());
         level.addFreshEntity(arm);
         arms[side] = arm;
@@ -391,7 +453,7 @@ public class MelonMimic extends GlitchingFoe {
         entityData.set(side == 0 ? LEFT_GROWS : RIGHT_GROWS, GROWS);
     }
 
-    /** One of its arms is broken: it guards itself till it has another. */
+    /** One of its arms is broken: it guards itself till it has another (set not to: it goes on with what it has left). */
     void lost(MelonArm arm) {
         int side = arm.side();
         if (arms[side] != arm) {
@@ -403,7 +465,11 @@ public class MelonMimic extends GlitchingFoe {
         grows[side] = 0;
         if (isAlive()) {
             playSe("blackspace.se.se_bs_creature", 2, 1.1F);
-            setAct(Act.GUARD);
+            if (rules().may(BlackSpaceSheets.MELON_GUARD)) {
+                setAct(Act.GUARD);
+            } else if (act() == Act.BOTH || (act() == Act.SLAM || act() == Act.DRAG) && this.side == side) {
+                over();
+            }
         }
     }
 
@@ -412,17 +478,22 @@ public class MelonMimic extends GlitchingFoe {
         return arms[left ? 0 : 1];
     }
 
+    /** How long an arm takes to grow again (ticks), as set. */
+    private int grows() {
+        return rules().lasts(BlackSpaceSheets.MELON_GUARD, GROWS);
+    }
+
     /** How many times as fast as at first its arms grow now. */
     public float growing() {
-        return Mth.clamp(1 + (stunned - GROWS) / SOONER_EACH, 1, SOONER_MOST);
+        return Mth.clamp(1 + (stunned - grows()) / SOONER_EACH, 1, SOONER_MOST);
     }
 
     private void grow() {
         stunned = act() == Act.GUARD ? stunned + 1 : Math.max(0, stunned - 1F / FORGETS);
         for (int i = 0; i < 2; i++) {
             if (arms[i] == null) {
-                int was = (int) grows[i];
-                grows[i] = Math.min(GROWS, grows[i] + growing());
+                int was = (int) grows[i], lasts = grows();
+                grows[i] = lasts <= 0 ? GROWS : Math.min(GROWS, grows[i] + (lasts == GROWS ? growing() : growing() * GROWS / lasts));
                 int now = (int) grows[i];
                 entityData.set(i == 0 ? LEFT_GROWS : RIGHT_GROWS, now);
                 if ((now + 10) / 20 != (was + 10) / 20) {
@@ -459,34 +530,74 @@ public class MelonMimic extends GlitchingFoe {
             return;
         }
         double far = target.position().subtract(position()).horizontalDistance();
-        Act next;
-        if (forced != null) {
-            next = forced;
-            forced = null;
-        } else if (far > 15 || far > 6.5 && drags < 3 && random.nextFloat() < 0.72F) {
-            next = Act.DRAG;
-        } else {
-            float r = random.nextFloat();
-            next = far < 8.5 ? r < 0.52F ? Act.SLAM : r < 0.76F ? Act.BOTH : r < 0.9F ? Act.SPIT : Act.SEEDS : r < 0.6F ? Act.SPIT : Act.SEEDS;
-            if (next == before && next != Act.SLAM) {
-                next = far < 8.5 ? Act.SLAM : next == Act.SPIT ? Act.SEEDS : Act.SPIT;
-            }
+        Act next = forced != null ? forced : next(far);
+        forced = null;
+        if (next == null) {
+            // (Nothing it does that it could from there: a while more.)
+            waits = actTicks + WAIT;
+            return;
         }
         drags = next == Act.DRAG ? drags + 1 : 0;
         before = next;
+        if (skillOf(next) != null) {
+            turns.done(skillOf(next), tickCount);
+        }
         side = next == Act.DRAG ? 1 - side : aside(target);
+        if (arms[side] == null && arms[1 - side] != null) {
+            side = 1 - side;
+        }
         handFrom = hands[side];
-        spits = 5 + Math.round(3 * angry());
+        spits = rules().many(BlackSpaceSheets.MELON_SPIT, SPIT_MANY + Math.round(3 * angry()));
         ringed.clear();
         if (next == Act.DRAG) {
             Vec3 to = target.position().subtract(position()).multiply(1, 0, 1), way = to.normalize();
             dragFrom = position();
-            dragTo = MelonFight.within(position().add(way.scale(Math.min(DRAG * (1 + 0.35 * angry()), Math.max(0, to.length() - 3.4)))), 2.2);
+            dragTo = MelonFight.within(position().add(way.scale(Math.min(DRAG * (1 + 0.35 * angry()) * rules().times(FoeStat.SPEED), Math.max(0, to.length() - 3.4)))), 2.2);
             Vec3 left = new Vec3(way.z, 0, -way.x);
             handTo = dragTo.add(way.scale(2)).add(left.scale(side == 0 ? 1.9 : -1.9));
             faces(target, 25);
         }
         setAct(next);
+    }
+
+    private static final List<Act> NEAR = List.of(Act.SLAM, Act.BOTH, Act.SPIT, Act.SEEDS), AFAR = List.of(Act.SPIT, Act.SEEDS);
+
+    /** What is next, so far from whom it is after; null: none of what it does. */
+    @Nullable
+    private Act next(double far) {
+        boolean goes = far > 15 || far > 6.5 && drags < 3 && random.nextFloat() < 0.72F;
+        if (goes && can(Act.DRAG)) {
+            return Act.DRAG;
+        }
+        float r = random.nextFloat();
+        Act next = far < 8.5 ? r < 0.52F ? Act.SLAM : r < 0.76F ? Act.BOTH : r < 0.9F ? Act.SPIT : Act.SEEDS : r < 0.6F ? Act.SPIT : Act.SEEDS;
+        if (next == before && next != Act.SLAM) {
+            next = far < 8.5 ? Act.SLAM : next == Act.SPIT ? Act.SEEDS : Act.SPIT;
+        }
+        // (One whose own wait is set: Turns. One it does not do, or cannot: another of them.)
+        List<Act> some = far < 8.5 ? NEAR : AFAR;
+        for (Act one : some) {
+            if ((one != before || one == Act.SLAM) && can(one) && turns.due(rules(), skillOf(one), tickCount)) {
+                return one;
+            }
+        }
+        if (can(next)) {
+            return next;
+        }
+        List<Act> others = some.stream().filter(this::can).toList();
+        return others.stream().filter(one -> one != before).findFirst().orElse(!others.isEmpty() ? others.getFirst() : far > 6.5 && can(Act.DRAG) ? Act.DRAG : null);
+    }
+
+    /** Whether it can do that now: it does it at all, the wait of its own it may have is over, and it has the arms for it. */
+    private boolean can(Act act) {
+        int has = (arms[0] == null ? 0 : 1) + (arms[1] == null ? 0 : 1);
+        boolean able = switch (act) {
+            case BOTH -> has == 2;
+            case SLAM, DRAG -> has > 0;
+            case SPIT, SEEDS -> rules().many(skillOf(act)) > 0;
+            default -> true;
+        };
+        return able && turns.may(rules(), skillOf(act), tickCount);
     }
 
     /** Which of its hands is on that side (its left 0, its right 1). */
@@ -496,7 +607,7 @@ public class MelonMimic extends GlitchingFoe {
     }
 
     private void over() {
-        waits = Math.round((12 + random.nextInt(12)) * (1 - 0.6F * angry()));
+        waits = rules().wait(Math.round((WAIT + random.nextInt(WAIT_MORE)) * (1 - 0.6F * angry())));
         setAct(Act.WAIT);
     }
 
@@ -521,7 +632,7 @@ public class MelonMimic extends GlitchingFoe {
             playSe("blackspace.se.se_bed_shuffle", 0.8F, 0.5F);
         }
         if (actTicks >= DRAGS) {
-            waits = Math.round(5 * (1 - angry()));
+            waits = rules().wait(Math.round(5 * (1 - angry())));
             setAct(Act.WAIT);
         }
     }
@@ -552,7 +663,7 @@ public class MelonMimic extends GlitchingFoe {
             playSe("blackspace.se.se_bs_strange_movement", 1.2F, 0.7F);
         }
         if (actTicks == DOWN) {
-            lands(mark(), SLAM_HALF, SLAM_SHARE);
+            lands(mark(), SLAM_HALF, rules().share(BlackSpaceSheets.MELON_SLAM));
         }
         if (actTicks >= SLAM_OVER - Math.round(10 * angry())) {
             over();
@@ -569,7 +680,7 @@ public class MelonMimic extends GlitchingFoe {
         }
         for (ServerPlayer player : MelonFight.fighters((ServerLevel) level())) {
             Vec3 to = player.position().subtract(at);
-            if (Math.abs(to.x) < half + 0.3 && Math.abs(to.z) < half + 0.3 && to.y < 2.2
+            if (strikes(player) && Math.abs(to.x) < half + 0.3 && Math.abs(to.z) < half + 0.3 && to.y < 2.2
                     && player.hurt(damageSources().mobAttack(this), damageTo(player, share))) {
                 Vec3 off = to.multiply(1, 0, 1).lengthSqr() < 1e-3 ? way() : to.multiply(1, 0, 1).normalize();
                 player.setDeltaMovement(off.x * 0.7, 0.5, off.z * 0.7);
@@ -604,14 +715,14 @@ public class MelonMimic extends GlitchingFoe {
             }
         }
         if (actTicks == BOTH_DOWN) {
-            lands(at, 2.4, BOTH_SHARE);
+            lands(at, 2.4, rules().share(BlackSpaceSheets.MELON_BOTH));
             playSe("whitespace.rumble", 1.4F, 0.9F);
         }
         if (actTicks > BOTH_DOWN && actTicks <= BOTH_DOWN + RING) {
             double ring = ring(actTicks - BOTH_DOWN);
             for (ServerPlayer player : MelonFight.fighters((ServerLevel) level())) {
-                if (Math.abs(player.position().subtract(at).horizontalDistance() - ring) < RING_WIDE && player.getY() - at.y < 0.45 && ringed.add(player.getUUID())
-                        && player.hurt(damageSources().mobAttack(this), damageTo(player, RING_SHARE))) {
+                if (strikes(player) && Math.abs(player.position().subtract(at).horizontalDistance() - ring) < RING_WIDE && player.getY() - at.y < 0.45 && ringed.add(player.getUUID())
+                        && player.hurt(damageSources().mobAttack(this), damageTo(player, RING_SHARE * rules().power(BlackSpaceSheets.MELON_BOTH)))) {
                     player.setDeltaMovement(player.getDeltaMovement().add(0, 0.55, 0));
                     player.hurtMarked = true;
                 }
@@ -640,11 +751,11 @@ public class MelonMimic extends GlitchingFoe {
             int n = since / SPITS_EVERY;
             double off = n == 0 ? 0 : 1.6 + random.nextDouble() * 4.6, turn = random.nextDouble() * Math.PI * 2;
             Vec3 lands = MelonFight.within(target.position().add(Math.cos(turn) * off, 0, Math.sin(turn) * off), 0.7);
-            MelonShot.whole(this, by(0, 0, 0.5, 3.6), lands, SPIT_FLIES + random.nextInt(8));
+            MelonShot.whole(this, by(0, 0, 0.5, 3.6), lands, SPIT_FLIES + random.nextInt(8), rules());
             playSe("blackspace.se.gen_jump", 1.2F, 0.5F + random.nextFloat() * 0.15F);
             juice(this, 8, 0.8);
         }
-        if (since > spits * SPITS_EVERY + 16) {
+        if (since > spits * SPITS_EVERY + SPIT_OVER) {
             over();
         }
     }
@@ -658,10 +769,14 @@ public class MelonMimic extends GlitchingFoe {
         }
         if (actTicks >= SEEDS_FROM && actTicks < SEEDS_TO) {
             Vec3 mouth = mouth(), to = target.position().add(0, target.getBbHeight() * 0.5, 0).subtract(mouth);
-            float sweep = 26 * Mth.sin((actTicks - SEEDS_FROM) * 0.42F);
-            Vec3 way = way().yRot(sweep * Mth.DEG_TO_RAD);
-            double far = Math.max(2, to.horizontalDistance());
-            MelonShot.seed(this, mouth, new Vec3(way.x, to.y / far, way.z).normalize().scale(0.85));
+            // (One each tick, as it comes; as many more or fewer, between them, as set.)
+            int ticks = SEEDS_TO - SEEDS_FROM, many = rules().many(BlackSpaceSheets.MELON_SEEDS, ticks), now = actTicks - SEEDS_FROM;
+            for (int i = now * many / ticks, next = (now + 1) * many / ticks, first = i; i < next; i++) {
+                float sweep = 26 * Mth.sin((now + (i - first) / (float) (next - first)) * 0.42F);
+                Vec3 way = way().yRot(sweep * Mth.DEG_TO_RAD);
+                double far = Math.max(2, to.horizontalDistance());
+                MelonShot.seed(this, mouth, new Vec3(way.x, to.y / far, way.z).normalize().scale(0.85));
+            }
             if (actTicks % 2 == 0) {
                 playSe("something.se.se_bs_popping", 0.7F, 1.5F + random.nextFloat() * 0.4F);
             }
@@ -680,7 +795,7 @@ public class MelonMimic extends GlitchingFoe {
                 ease(i, position().add(to.scale(2.75)).add(0, 0.75 + 0.06 * Mth.sin(tickCount * 0.5F), 0), 0.22);
             }
         }
-        if (arms[0] != null && arms[1] != null) {
+        if (arms[0] != null && arms[1] != null || !rules().may(BlackSpaceSheets.MELON_GUARD)) {
             over();
         }
     }
@@ -689,9 +804,9 @@ public class MelonMimic extends GlitchingFoe {
     private void touches() {
         for (ServerPlayer player : MelonFight.fighters((ServerLevel) level())) {
             Vec3 to = player.position().subtract(position()).multiply(1, 0, 1);
-            if (to.length() < 1.75 && player.getY() - getY() < 3.5) {
+            if (strikes(player) && to.length() < 1.75 && player.getY() - getY() < 3.5) {
                 Vec3 off = to.lengthSqr() < 1e-3 ? way() : to.normalize();
-                if (act() == Act.DRAG && player.hurt(damageSources().mobAttack(this), damageTo(player, TOUCH_SHARE)) || tickCount % 4 == 0) {
+                if (act() == Act.DRAG && player.hurt(damageSources().mobAttack(this), damageTo(player, rules().share(BlackSpaceSheets.MELON_DRAG))) || tickCount % 4 == 0) {
                     player.setDeltaMovement(off.x * 0.45, 0.12, off.z * 0.45);
                     player.hurtMarked = true;
                 }

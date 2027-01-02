@@ -34,7 +34,7 @@ import java.util.EnumSet;
 public abstract class GlitchSwimmer extends GlitchMob {
 
     /** Ticks between its hits. */
-    private static final int HIT_EVERY = 20;
+    protected static final int HIT_EVERY = 20;
     @Nullable
     private BlockPos home;
     private int hitIn;

@@ -85,7 +85,7 @@ public class SmallSpiderRenderer extends MobRenderer<SmallSpider, EntityModel<Sm
 
     private static void draw(SmallSpider entity, float partialTick, PoseStack pose, MultiBufferSource buffers) {
         SmallSpider.State state = entity.state();
-        float age = entity.stateAge() + partialTick, ticks = entity.tickCount + partialTick;
+        float age = entity.stateAge(partialTick), ticks = entity.tickCount + partialTick;
         float out = 1, tip = 0, shake = 0, up = 0;
         int every = 4;
         switch (state) {

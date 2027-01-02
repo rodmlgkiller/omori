@@ -264,7 +264,7 @@ public class FoeScreen extends FoeRowsScreen {
 
     /** The two of them, the one being changed (or both) as bright as what is set. */
     private Component levels(int[] two, boolean pointed) {
-        if (two[0] == two[1] && ends == 0) {
+        if (two[0] == two[1] && (ends == 0 || !pointed)) {
             return Component.literal(String.valueOf(two[0]));
         }
         MutableComponent fewest = Component.literal(String.valueOf(two[0])), most = Component.literal(String.valueOf(two[1]));

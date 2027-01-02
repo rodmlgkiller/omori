@@ -7,6 +7,10 @@ import com.omori.omorimod.charm.CharmEffect;
 import com.omori.omorimod.charm.CharmUtil;
 import com.omori.omorimod.clams.ClamsUtil;
 import com.omori.omorimod.exp.OmoriExp;
+import com.omori.omorimod.foe.book.FoePlace;
+import com.omori.omorimod.foe.book.FoeRules;
+import com.omori.omorimod.foe.book.KiteSheets;
+import com.omori.omorimod.foe.book.Others;
 import com.omori.omorimod.headspace.ForestSegments;
 import com.omori.omorimod.headspace.Headspace;
 import com.omori.omorimod.headspace.HsWorld;
@@ -64,6 +68,8 @@ import java.util.UUID;
  *     him yet gets what OMORI's gave (1000 EXP; his CLAMS, 350 and as any foe; charms as ClamsUtil has them) and a LOST
  *     DATA, straight into its inventory (item/KeptItems), all told at once as he goes.</li>
  * </ul>
+ * As the settings have him with the players who are no OMORI (omori-foes.toml), what is here of an OMORI is of them too: as
+ * he comes, they are nothing to him.
  */
 @EventBusSubscriber(modid = OmoriMod.MOD_ID)
 public final class KiteKidFight {
@@ -74,6 +80,8 @@ public final class KiteKidFight {
     public static final double REVEAL_RANGE = 11, SHOWN_RANGE = 60, FIGHT_RANGE = 40;
     /** How many glitched kites at once, at most. */
     public static final int MAX_GLITCHED = 4;
+    /** KID'S KITE, mended: that part of its HEART back; made again: with that part of it. */
+    public static final float REPAIRED = 0.25F, REMADE = 0.5F;
     /** Nobody in the fight this long (ticks): over. Nobody about this long while he waits: he goes (back when someone comes). */
     private static final int AWAY_TICKS = 60, ALONE_TICKS = 100;
     private static final Vector3f PINK = new Vector3f(1, 0.43F, 0.78F), CYAN = new Vector3f(0.17F, 0.96F, 1);
@@ -81,7 +89,7 @@ public final class KiteKidFight {
     @Nullable
     private static UUID kid, kidsKite;
     private static final Set<UUID> glitched = new HashSet<>();
-    /** Every OMORI that has been in this fight (what they get when he is beaten). */
+    /** Everyone who has been in this fight (what an OMORI gets when he is beaten). */
     private static final Set<UUID> fought = new HashSet<>();
     private static int away, alone;
     /** Glitched kites about to come out (KiteKidEntity's call): where the air tears, until they do. */
@@ -116,8 +124,13 @@ public final class KiteKidFight {
 
     // ---------------------------------------------------------------- who
 
-    private static boolean ableOmori(ServerPlayer player) {
-        return JuiceUtil.isOmori(player) && player.isAlive() && !player.isSpectator() && !OmoriDefeat.active(player);
+    private static boolean able(ServerPlayer player) {
+        return player.isAlive() && !player.isSpectator() && !OmoriDefeat.active(player);
+    }
+
+    /** Someone he may go after: an OMORI; anyone else, as set. */
+    private static boolean hisToFight(ServerPlayer player) {
+        return able(player) && (JuiceUtil.isOmori(player) || FoeRules.of(KiteKidKind.KITE_KID).others() != Others.IGNORES);
     }
 
     private static double across(Entity entity, Vec3 at) {
@@ -125,10 +138,11 @@ public final class KiteKidFight {
         return Math.sqrt(dx * dx + dz * dz);
     }
 
-    /** Everyone OMORI in his fight: on the island near his spot (FIGHT_RANGE across), up there with him. */
+    /** Everyone in his fight (the OMORIS; whoever else he goes after): on the island near his spot (FIGHT_RANGE across), up there with him. */
     public static List<ServerPlayer> fighters(ServerLevel level) {
         Vec3 spot = spot();
-        return level.players().stream().filter(p -> ableOmori(p) && across(p, spot) < FIGHT_RANGE
+        KiteKidEntity him = kid(level);
+        return level.players().stream().filter(p -> able(p) && (him == null ? JuiceUtil.isOmori(p) : him.after(p)) && across(p, spot) < FIGHT_RANGE
                 && p.getY() > spot.y - 6 && p.getY() < spot.y + 24).toList();
     }
 
@@ -202,7 +216,7 @@ public final class KiteKidFight {
                     return;
                 }
                 alone = 0;
-                ServerPlayer seer = level.players().stream().filter(p -> ableOmori(p) && !beatenBy(p) && across(p, him.position()) < REVEAL_RANGE
+                ServerPlayer seer = level.players().stream().filter(p -> able(p) && him.after(p) && !beatenBy(p) && across(p, him.position()) < REVEAL_RANGE
                         && Math.abs(p.getY() - him.getY()) < 4).findFirst().orElse(null);
                 if (seer != null) {
                     reveal(level, him, seer);
@@ -225,9 +239,9 @@ public final class KiteKidFight {
         }
     }
 
-    /** An OMORI that hasn't beaten him about the island. */
+    /** Someone he may go after that hasn't beaten him about the island. */
     private static boolean someoneUnbeaten(ServerLevel level, Vec3 spot, double range) {
-        return level.players().stream().anyMatch(p -> ableOmori(p) && !beatenBy(p) && across(p, spot) < range && p.getY() > spot.y - 12);
+        return level.players().stream().anyMatch(p -> hisToFight(p) && !beatenBy(p) && across(p, spot) < range && p.getY() > spot.y - 12);
     }
 
     /** Him at the edge, KID'S KITE out over the drop on its string. */
@@ -238,7 +252,7 @@ public final class KiteKidFight {
         }
         him.moveTo(spot.x, spot.y, spot.z, 180, 0);
         him.finalizeSpawn(level, level.getCurrentDifficultyAt(BlockPos.containing(spot)), MobSpawnType.EVENT, null);
-        him.setOmoriLevel(KiteKidKind.KITE_KID.fewestLevel());
+        him.setOmoriLevel(him.rules().levels(FoePlace.KITE_ISLAND)[0]);
         him.standAt(spot);
         level.addFreshEntity(him);
         kid = him.getUUID();
@@ -261,20 +275,24 @@ public final class KiteKidFight {
             level.addFreshEntity(kite);
             kidsKite = kite.getUUID();
         }
-        kite.setOmoriLevel(him.omoriLevel());
+        asHeIs(him, kite);
         kite.setHealth(kite.getMaxHealth());
         kite.tie(him, kiteOut());
     }
 
+    /** As strong as he is (where its own levels are set, the nearest of them). */
+    private static void asHeIs(KiteKidEntity him, FlyingKite kite) {
+        kite.setOmoriLevel(kite.rules().levelWith(FoePlace.KITE_ISLAND, him.omoriLevel()));
+    }
+
     /** He turns round to {@code seer}: as strong as the strongest OMORI about (within his levels). */
     private static void reveal(ServerLevel level, KiteKidEntity him, ServerPlayer seer) {
-        List<ServerPlayer> watching = level.players().stream().filter(p -> ableOmori(p) && across(p, him.position()) < FIGHT_RANGE).toList();
-        int strongest = watching.stream().mapToInt(OmoriExp::getLevel).max().orElse(0);
-        him.setOmoriLevel(Mth.clamp(strongest, KiteKidKind.KITE_KID.fewestLevel(), KiteKidKind.KITE_KID.mostLevel()));
+        List<ServerPlayer> watching = level.players().stream().filter(p -> able(p) && him.after(p) && across(p, him.position()) < FIGHT_RANGE).toList();
+        him.setOmoriLevel(him.rules().level(FoePlace.KITE_ISLAND, FoeRules.strongest(watching)));
         him.setHealth(him.getMaxHealth());
         FlyingKite kite = kidsKite(level);
         if (kite != null) {
-            kite.setOmoriLevel(him.omoriLevel());
+            asHeIs(him, kite);
             kite.setHealth(kite.getMaxHealth());
         }
         fought.clear();
@@ -324,11 +342,16 @@ public final class KiteKidFight {
         }
     }
 
+    /** How many glitched kites at once, at most, as set. */
+    static int mostGlitched(KiteKidEntity him) {
+        return him.rules().many(KiteSheets.KITE_KID_CALL, MAX_GLITCHED);
+    }
+
     /** The air tearing where {@code count} glitched kites will come out, about {@code target} (KiteKidEntity's call). */
     static void openTears(KiteKidEntity him, LivingEntity target, int count) {
         tears.clear();
         ServerLevel level = (ServerLevel) him.level();
-        int room = MAX_GLITCHED - glitchedKites(level).size();
+        int room = mostGlitched(him) - glitchedKites(level).size();
         for (int i = 0; i < Math.min(count, room); i++) {
             double angle = him.getRandom().nextDouble() * Mth.TWO_PI, radius = 3.5 + him.getRandom().nextDouble() * 2;
             tears.add(target.position().add(Math.cos(angle) * radius, 2.5 + him.getRandom().nextDouble() * 1.5, Math.sin(angle) * radius));
@@ -347,7 +370,7 @@ public final class KiteKidFight {
     static void callKites(KiteKidEntity him) {
         ServerLevel level = (ServerLevel) him.level();
         for (Vec3 at : tears) {
-            if (glitchedKites(level).size() >= MAX_GLITCHED) {
+            if (glitchedKites(level).size() >= mostGlitched(him)) {
                 break;
             }
             FlyingKite kite = KiteKidEntities.GLITCHED_KITE.get().create(level);
@@ -356,7 +379,7 @@ public final class KiteKidFight {
             }
             kite.moveTo(at.x, at.y, at.z, him.getRandom().nextFloat() * 360, 0);
             kite.finalizeSpawn(level, level.getCurrentDifficultyAt(BlockPos.containing(at)), MobSpawnType.MOB_SUMMONED, null);
-            kite.setOmoriLevel(him.omoriLevel());
+            asHeIs(him, kite);
             level.addFreshEntity(kite);
             glitched.add(kite.getUUID());
             level.sendParticles(ParticleTypes.POOF, at.x, at.y, at.z, 8, 0.3, 0.3, 0.3, 0.02);
@@ -373,16 +396,17 @@ public final class KiteKidFight {
         ServerLevel level = (ServerLevel) him.level();
         FlyingKite kite = kidsKite(level);
         if (kite != null) {
-            kite.heal(kite.getMaxHealth() * 0.25F);
+            kite.heal(kite.getMaxHealth() * him.rules().heals(KiteSheets.KITE_KID_REPAIR));
         } else {
-            kite = KiteKidEntities.KIDS_KITE.get().create(level);
+            float whole = Math.min(1, REMADE * him.rules().power(KiteSheets.KITE_KID_REPAIR));
+            kite = whole <= 0 ? null : KiteKidEntities.KIDS_KITE.get().create(level);
             if (kite == null) {
                 return;
             }
             kite.moveTo(him.getX(), him.getY() + 1.8, him.getZ(), him.getYRot(), 0);
             kite.finalizeSpawn(level, level.getCurrentDifficultyAt(him.blockPosition()), MobSpawnType.MOB_SUMMONED, null);
-            kite.setOmoriLevel(him.omoriLevel());
-            kite.setHealth(kite.getMaxHealth() * 0.5F);
+            asHeIs(him, kite);
+            kite.setHealth(kite.getMaxHealth() * whole);
             level.addFreshEntity(kite);
             kidsKite = kite.getUUID();
         }
@@ -416,6 +440,10 @@ public final class KiteKidFight {
         List<int[]> got = new ArrayList<>();
         for (UUID id : fought) {
             ServerPlayer player = level.getServer().getPlayerList().getPlayer(id);
+            if (player != null && !JuiceUtil.isOmori(player) && him.rules().others() != Others.IGNORES) {
+                // (No OMORI: beaten by them too, and what he leaves of Minecraft's experience is all there is for them.)
+                setBeaten(player, true);
+            }
             if (player == null || !JuiceUtil.isOmori(player) || beatenBy(player)) {
                 continue;
             }

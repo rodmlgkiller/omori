@@ -53,13 +53,13 @@ final class FriendsTests {
         return new Vec3(at.blockX(0) + 2 * tx, at.y() + 1, at.blockZ(0) + 2 * ty);
     }
 
-    private static void put(ServerPlayer player, double tx, double ty, float yaw) {
+    static void put(ServerPlayer player, double tx, double ty, float yaw) {
         Vec3 to = at(tx, ty);
         player.setDeltaMovement(Vec3.ZERO);
         player.connection.teleport(to.x, to.y, to.z, yaw, 5);
     }
 
-    private static boolean whole(ServerPlayer player) {
+    static boolean whole(ServerPlayer player) {
         player.setHealth(player.getMaxHealth());
         player.invulnerableTime = 0;
         return true;

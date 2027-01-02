@@ -6,6 +6,9 @@ import com.omori.omorimod.blackspace.BlackSpace;
 import com.omori.omorimod.blackspace.BlackSpaceSequence;
 import com.omori.omorimod.blackspace.DroppedKeys;
 import com.omori.omorimod.foe.FightRewards;
+import com.omori.omorimod.foe.book.BlackSpaceSheets;
+import com.omori.omorimod.foe.book.FoePlace;
+import com.omori.omorimod.foe.book.FoeRules;
 import com.omori.omorimod.headspace.Headspace;
 import com.omori.omorimod.headspace.HsMap;
 import com.omori.omorimod.headspace.HsWorld;
@@ -15,6 +18,7 @@ import net.minecraft.core.particles.DustParticleOptions;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.util.Mth;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.MobSpawnType;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.bus.api.SubscribeEvent;
@@ -30,6 +34,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
+import java.util.function.Predicate;
 
 /**
  * INCUBATION CHAMBER's end (map 506, BLACK SPACE's seventeenth sequence; the user, 2026-12-24): its BLACK KEY lies at the far end
@@ -56,8 +61,8 @@ public final class CrawlerFight {
     private static KingCrawler boss;
     private static final Set<UUID> fought = new HashSet<>();
     private static int away;
-    /** Each body's: ticks since it was eaten, or -1: there. */
-    private static int[] eaten = new int[0];
+    /** Each body's: ticks since it was eaten, or -1: there; and how long it is gone (as set as it was eaten). */
+    private static int[] eaten = new int[0], back = new int[0];
 
     private CrawlerFight() {
     }
@@ -75,9 +80,10 @@ public final class CrawlerFight {
         return level.players().stream().filter(CrawlerFight::there).toList();
     }
 
+    /** ...of those that one of them goes after. */
     @Nullable
-    public static ServerPlayer nearest(ServerLevel level, Vec3 to) {
-        return fighters(level).stream().min(Comparator.comparingDouble(p -> p.distanceToSqr(to))).orElse(null);
+    public static ServerPlayer nearest(ServerLevel level, Vec3 to, Predicate<LivingEntity> after) {
+        return fighters(level).stream().filter(after).min(Comparator.comparingDouble(p -> p.distanceToSqr(to))).orElse(null);
     }
 
     @Nullable
@@ -141,13 +147,15 @@ public final class CrawlerFight {
         if (eaten.length == 0) {
             eaten = new int[bodies().size()];
             java.util.Arrays.fill(eaten, -1);
+            back = new int[eaten.length];
         }
         eaten[body] = 0;
+        back[body] = FoeRules.of(CrawlerKind.KING).lasts(BlackSpaceSheets.CRAWLER_EAT, BODY_BACK);
         level.players().forEach(p -> tell(p, body));
     }
 
     private static void tell(ServerPlayer player, int body) {
-        PacketDistributor.sendToPlayer(player, new BlackSpaceEffectPayload(BlackSpaceEffectPayload.Effect.BODY_EATEN, new Vec3(body, eaten[body], 0)));
+        PacketDistributor.sendToPlayer(player, new BlackSpaceEffectPayload(BlackSpaceEffectPayload.Effect.BODY_EATEN, new Vec3(body, eaten[body], back[body])));
     }
 
     private static void bodiesBack(ServerLevel level) {
@@ -156,15 +164,15 @@ public final class CrawlerFight {
                 continue;
             }
             eaten[i]++;
-            if (eaten[i] >= BODY_BACK) {
+            if (eaten[i] >= back[i]) {
                 Vec3 at = bodies().get(i);
                 if (eaten[i] % 3 == 0) {
                     level.sendParticles(new DustParticleOptions(KingCrawler.GORE, 1.3F), at.x, at.y + 0.1, at.z, 5, 0.6, 0.05, 0.25, 0);
                 }
-                if (eaten[i] == BODY_BACK) {
+                if (eaten[i] == back[i]) {
                     level.playSound(null, at.x, at.y, at.z, KingCrawler.sound("something.se.se_bs_popping"), net.minecraft.sounds.SoundSource.HOSTILE, 0.9F, 0.6F);
                 }
-                if (eaten[i] >= BODY_BACK + BODY_RISES) {
+                if (eaten[i] >= back[i] + BODY_RISES) {
                     eaten[i] = -1;
                 }
             }
@@ -191,7 +199,7 @@ public final class CrawlerFight {
         Vec3 at = keyAt();
         one.moveTo(at.x, at.y - KingCrawler.UNDER, at.z, 0, 0);
         one.finalizeSpawn(level, level.getCurrentDifficultyAt(BlockPos.containing(at)), MobSpawnType.EVENT, null);
-        one.setOmoriLevel(CrawlerKind.LEVEL);
+        one.setOmoriLevel(one.rules().level(FoePlace.CRAWLER, FoeRules.strongest(fighters(level))));
         one.setHealth(one.getMaxHealth());
         one.comes(at, near);
         level.addFreshEntity(one);
@@ -247,7 +255,7 @@ public final class CrawlerFight {
             if (!BlackSpace.progress(player).keyFound(sequence().index())) {
                 DroppedKeys.drop(player, MAP, at);
             }
-            FightRewards.give(player, CrawlerKind.EXP, CrawlerKind.CLAMS);
+            FightRewards.give(player, one.rules().exp(CrawlerKind.EXP), one.rules().clams(CrawlerKind.CLAMS));
         }
         one.playSe("whitespace.knife_drop", 1, 1.3F);
         fought.clear();

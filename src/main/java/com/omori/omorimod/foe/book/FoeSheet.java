@@ -10,7 +10,9 @@ import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.EnumSet;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
 /**
@@ -37,6 +39,8 @@ public final class FoeSheet {
     private final List<FoeSkill> skills = new ArrayList<>();
     private final Set<FoeStat> stats = EnumSet.allOf(FoeStat.class);
     private final List<String> with = new ArrayList<>();
+    /** Those of them it brings with it, and what it does that says how many there are (null: one). */
+    private final Map<String, FoeSkill> brought = new HashMap<>();
     private Others others = Others.ATTACKS, creatures;
     /** What it gives as a fight of its own gives it (-1: its kind's). */
     private int exp = -1, clams = -1;
@@ -46,9 +50,11 @@ public final class FoeSheet {
     private int toldAt;
     /** The part of the time it can be got at (foe/book/FoeSheet#within). */
     private float within = 1;
-    /** The part of each hit on it that gets to it ({@link #feels}). */
-    private float felt = 1;
+    /** The part that gets to it of an OMORI's basic hits, and of any other blow ({@link #feels}). */
+    private float cuts = 1, rest = 1;
     private String family = "";
+    /** Whether it can feel anything; whether it can be beaten. */
+    private boolean feels = true, falls = true;
 
     private FoeSheet(String id, String name, FoeKind kind, boolean boss) {
         this.id = id;
@@ -147,6 +153,16 @@ public final class FoeSheet {
     }
 
     /**
+     * It brings that one with it (its sheet's id), as many as {@code as} of what it does says (null: one): fought by its side,
+     * and gone as it falls.
+     */
+    public FoeSheet brings(String other, @Nullable FoeSkill as) {
+        with.add(other);
+        brought.put(other, as);
+        return this;
+    }
+
+    /**
      * The part of a fight with it that one who knows what they are about has it within reach of a knife, and open to it: less of
      * one that keeps off, flies or shuts itself up. What the fights with it are reckoned by (balance/FoeDuel).
      */
@@ -156,17 +172,31 @@ public final class FoeSheet {
     }
 
     /**
-     * The part of an OMORI's hits that gets to it: less of one with an OMORI's DEFENSE, or that turns them aside. Reckoned
-     * with as {@link #within} is.
+     * The part of them that gets to it, as it comes: of an OMORI's basic hits ({@code cuts}: STRANGER feels a share of each, and
+     * turns many aside) and of everything else ({@code rest}: an OMORI's skills, the blows of whoever is none, past the DEFENSE it
+     * has). Reckoned with as {@link #within} is. (One that is an OMORI as any, {@link #asOmori}, has an OMORI's DEFENSE already.)
      */
-    public FoeSheet feels(float part) {
-        this.felt = part;
+    public FoeSheet feels(float cuts, float rest) {
+        this.cuts = cuts;
+        this.rest = rest;
         return this;
     }
 
     /** One of several of a kind, next to each other where they are listed. */
     public FoeSheet family(String family) {
         this.family = family;
+        return this;
+    }
+
+    /** It feels nothing: NEUTRAL always, no emotion to come with. */
+    public FoeSheet feelsNothing() {
+        feels = false;
+        return this;
+    }
+
+    /** It is not to be beaten, whatever is done to it. */
+    public FoeSheet neverFalls() {
+        falls = false;
         return this;
     }
 
@@ -202,19 +232,35 @@ public final class FoeSheet {
 
     /** Whether the emotion it comes with can be set: one of those that come with any. */
     public boolean anyEmotion() {
-        return !boss;
+        return !boss && feels;
+    }
+
+    /** Whether it can be beaten at all. */
+    public boolean falls() {
+        return falls;
     }
 
     public List<String> with() {
         return with;
     }
 
+    /** How many of that one of them there are in a fight with it, as set. */
+    public int with(String other, FoeRules rules) {
+        FoeSkill as = brought.get(other);
+        return as == null ? 1 : rules.may(as) ? rules.many(as) : 0;
+    }
+
+    /** Whether those it is fought with are there for it, and gone with it. */
+    public boolean leads() {
+        return !brought.isEmpty();
+    }
+
     public float within() {
         return within;
     }
 
-    public float felt() {
-        return felt;
+    public float felt(boolean cut) {
+        return cut ? cuts : rest;
     }
 
     public String family() {
@@ -224,6 +270,11 @@ public final class FoeSheet {
     /** Its HEART, at that level (its kind's: a home may have it otherwise). */
     public float heart(int level) {
         return heart > 0 ? heart : toldAt > 0 ? OmoriStats.defaultsForLevel(level).heart() : kind.hits() * OmoriFoe.omoriHit(OmoriStats.defaultsForLevel(level));
+    }
+
+    /** Whether it is an OMORI as any of its level ({@link #asOmori}): what an OMORI's DEFENSE makes of a blow it makes of one on it. */
+    public boolean isOmori() {
+        return toldAt > 0;
     }
 
     /** How many times what its blows are said to take of the HEART of an OMORI of its level they take at that one (1, but for an OMORI as any). */

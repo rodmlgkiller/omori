@@ -6,6 +6,8 @@ import com.omori.omorimod.blackspace.BlackSpace;
 import com.omori.omorimod.blackspace.BlackSpaceSequence;
 import com.omori.omorimod.blackspace.DroppedKeys;
 import com.omori.omorimod.foe.FightRewards;
+import com.omori.omorimod.foe.book.FoePlace;
+import com.omori.omorimod.foe.book.FoeRules;
 import com.omori.omorimod.headspace.Headspace;
 import com.omori.omorimod.headspace.HsMap;
 import com.omori.omorimod.headspace.HsWorld;
@@ -107,7 +109,7 @@ public final class MelonFight {
         float yaw = near == null ? 0 : (float) Math.toDegrees(Math.atan2(stands.x - near.getX(), near.getZ() - stands.z));
         one.moveTo(stands.x, stands.y, stands.z, yaw, 0);
         one.finalizeSpawn(level, level.getCurrentDifficultyAt(BlockPos.containing(stands)), MobSpawnType.EVENT, null);
-        one.setOmoriLevel(MelonKind.LEVEL);
+        one.setOmoriLevel(one.rules().level(FoePlace.WATERMELON, FoeRules.strongest(fighters(level))));
         one.setHealth(one.getMaxHealth());
         one.forms(from, yaw);
         level.addFreshEntity(one);
@@ -160,7 +162,7 @@ public final class MelonFight {
             if (!BlackSpace.progress(player).keyFound(sequence().index())) {
                 DroppedKeys.drop(player, MAP, at);
             }
-            FightRewards.give(player, MelonKind.EXP, MelonKind.CLAMS);
+            FightRewards.give(player, one.rules().exp(MelonKind.EXP), one.rules().clams(MelonKind.CLAMS));
         }
         one.playSe("whitespace.knife_drop", 1, 1.3F);
         for (int i = 0; i < JUICES; i++) {

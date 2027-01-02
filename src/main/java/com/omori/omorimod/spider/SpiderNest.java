@@ -3,6 +3,10 @@ package com.omori.omorimod.spider;
 import com.omori.omorimod.OmoriMod;
 import com.omori.omorimod.battle.OmoriDefeat;
 import com.omori.omorimod.effect.ModEffects;
+import com.omori.omorimod.foe.book.BlackSpaceSheets;
+import com.omori.omorimod.foe.book.FoePlace;
+import com.omori.omorimod.foe.book.FoeRules;
+import com.omori.omorimod.foe.book.FoeSkill;
 import com.omori.omorimod.headspace.Headspace;
 import com.omori.omorimod.headspace.HsMap;
 import com.omori.omorimod.headspace.HsWorld;
@@ -29,11 +33,13 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.function.ToIntFunction;
 
 /**
  * SPIDER (map 459, BLACK SPACE's ninth sequence) full of small spiders (the user, 2026-12-24: "apareceran una gran cantidad de
  * something arañas pequeñas escarbando y saliendo del suelo constantemente"): from a few seconds after OMORI comes in, always
- * more of them out of the ground about it, its key had or not, till it goes; those it leaves far behind go back.
+ * more of them out of the ground about it, its key had or not, till it goes; those it leaves far behind go back. How often and
+ * how many: as the settings say (omori-foes.toml: foe/book/BlackSpaceSheets); those in the overworld, by the fears' own.
  */
 @EventBusSubscriber(modid = OmoriMod.MOD_ID)
 public final class SpiderNest {
@@ -60,6 +66,11 @@ public final class SpiderNest {
     private SpiderNest() {
     }
 
+    /** What is set of them. */
+    private static FoeRules rules() {
+        return FoeRules.of(SmallSpiderKind.ONE);
+    }
+
     static boolean there(ServerPlayer player) {
         // (Or in the overworld, afraid of them: fear/WorldFears.)
         return player.isAlive() && !player.isRemoved() && !player.isSpectator() && !OmoriDefeat.active(player)
@@ -69,7 +80,7 @@ public final class SpiderNest {
 
     @Nullable
     static ServerPlayer nearest(SmallSpider one) {
-        return ((ServerLevel) one.level()).players().stream().filter(p -> there(p) && !p.isCreative()).min(Comparator.comparingDouble(one::distanceToSqr)).orElse(null);
+        return ((ServerLevel) one.level()).players().stream().filter(p -> there(p) && !p.isCreative() && one.after(p)).min(Comparator.comparingDouble(one::distanceToSqr)).orElse(null);
     }
 
     public static List<SmallSpider> ones() {
@@ -80,7 +91,7 @@ public final class SpiderNest {
 
     /** Whether there is room on it for one more. */
     static boolean free(ServerPlayer player) {
-        return allOn(player).size() < MOST_ON && player.connection != null;
+        return allOn(player).size() < rules().many(BlackSpaceSheets.SPIDER_CLIMB, MOST_ON) && player.connection != null;
     }
 
     static void on(ServerPlayer player, SmallSpider spider) {
@@ -161,15 +172,16 @@ public final class SpiderNest {
         if (now % SLOWS_AGAIN == 0) {
             there.stream().filter(p -> !allOn(p).isEmpty()).forEach(SpiderNest::slow);
         }
-        if (holdForTests || level.getDifficulty() == Difficulty.PEACEFUL) {
+        FoeSkill nest = BlackSpaceSheets.SPIDER_NEST;
+        if (holdForTests || level.getDifficulty() == Difficulty.PEACEFUL || !rules().may(nest)) {
             return;
         }
         for (ServerPlayer player : there) {
-            if (now < NEXT.computeIfAbsent(player.getUUID(), u -> now + WAITS)) {
+            if (now < NEXT.computeIfAbsent(player.getUUID(), u -> now + rules().wait(nest, WAITS))) {
                 continue;
             }
-            NEXT.put(player.getUUID(), now + OFTEN + level.random.nextInt(OFTEN_MORE));
-            if (ones.stream().filter(o -> o.isAlive() && o.distanceToSqr(player) < LEFT * LEFT).count() < MOST) {
+            NEXT.put(player.getUUID(), now + rules().wait(nest, OFTEN + level.random.nextInt(OFTEN_MORE)));
+            if (ones.stream().filter(o -> o.isAlive() && o.distanceToSqr(player) < LEFT * LEFT).count() < rules().many(nest, MOST)) {
                 Vec3 at = place(level, player);
                 if (at != null) {
                     come(level, at);
@@ -202,24 +214,30 @@ public final class SpiderNest {
     /** One of them out of the ground there. */
     @Nullable
     public static SmallSpider come(ServerLevel level, Vec3 at) {
-        SmallSpider one = oneMore(level, at, SmallSpiderKind.LEVEL);
+        SmallSpider one = out(level, at, o -> o.rules().level(FoePlace.SPIDERS, o.getRandom()));
         if (one != null) {
             ones.add(one);
         }
         return one;
     }
 
-    /** One of them out of the ground there, of that level, not one of the nest's (the overworld's: fear/WorldFears). */
+    /** One of them out of the ground there, for an OMORI of that level, not one of the nest's (the overworld's: fear/WorldFears). */
     @Nullable
     public static SmallSpider oneMore(ServerLevel level, Vec3 at, int omoriLevel) {
+        return out(level, at, o -> o.rules().level(FoePlace.OVERWORLD, omoriLevel));
+    }
+
+    @Nullable
+    private static SmallSpider out(ServerLevel level, Vec3 at, ToIntFunction<SmallSpider> omoriLevel) {
         SmallSpider one = SpiderEntities.SMALL.get().create(level);
         if (one == null) {
             return null;
         }
         one.moveTo(at.x, at.y, at.z, level.random.nextFloat() * 360, 0);
         one.finalizeSpawn(level, level.getCurrentDifficultyAt(BlockPos.containing(at)), MobSpawnType.EVENT, null);
-        one.setOmoriLevel(omoriLevel);
+        one.setOmoriLevel(omoriLevel.applyAsInt(one));
         one.setHealth(one.getMaxHealth());
+        one.digs();
         level.addFreshEntity(one);
         return one;
     }

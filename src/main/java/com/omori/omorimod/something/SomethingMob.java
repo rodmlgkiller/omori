@@ -7,11 +7,16 @@ import com.omori.omorimod.emotion.Emotion;
 import com.omori.omorimod.emotion.EmotionUtil;
 import com.omori.omorimod.foe.FoeKind;
 import com.omori.omorimod.foe.OmoriFoe;
+import com.omori.omorimod.foe.book.FoeRules;
+import com.omori.omorimod.foe.book.FoeSkill;
+import com.omori.omorimod.foe.book.FoeStat;
+import com.omori.omorimod.foe.book.SomethingSheets;
 import com.omori.omorimod.network.SkillAnimationPayload;
 import com.omori.omorimod.popup.Popup;
 import com.omori.omorimod.popup.Popups;
 import com.omori.omorimod.sound.ModSounds;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Holder;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerBossEvent;
 import net.minecraft.server.level.ServerLevel;
@@ -21,6 +26,7 @@ import net.minecraft.tags.DamageTypeTags;
 import net.minecraft.util.Mth;
 import net.minecraft.world.BossEvent;
 import net.minecraft.world.damagesource.DamageSource;
+import net.minecraft.world.effect.MobEffect;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.EntityType;
@@ -135,7 +141,11 @@ public class SomethingMob extends OmoriFoe {
      */
     public static final int SOMETHING_HEART = 143, SOMETHING_DEFENSE = 143;
     /** How long DRAG DOWN and WHIRLPOOL leave their targets drowning (ModEffects.DROWNING). */
-    static final int DRAGGED_TICKS = 10 * 20, WHIRLED_TICKS = 4 * 20;
+    public static final int DRAGGED_TICKS = 10 * 20, WHIRLED_TICKS = 4 * 20;
+    /** How long ENGULF leaves its target in the dark, SPIN WEB its cobwebs, SPEED UP SALLI running. */
+    public static final int ENGULFED_TICKS = 4 * 20, WEBS_TICKS = 10 * 20, FASTER_TICKS = 10 * 20;
+    /** SOMETHING IN THE WALLS out of its room: so many BABY SPIDERS every so long (ticks), while there are fewer than so many about. */
+    private static final int CALLS = 2, CALLS_EVERY = 300, CALLS_UNDER = 4;
     /** A blow that takes anything (/kill, the void): even SOMETHING then. */
     private boolean mortalBlow;
 
@@ -214,11 +224,52 @@ public class SomethingMob extends OmoriFoe {
             }
             getLookControl().setLookAt(target, 30, 30);
             if (--turnIn <= 0 && near && sees) {
-                turnIn = SomethingKind.TURN_TICKS;
-                act(kind.pick(random), target);
+                turnIn = takeTurn(target);
             }
         }
     }
+
+    /** What it does on a turn, and how long till its next (ticks). */
+    public record Turn(SomethingSkill does, int next) {
+    }
+
+    private int takeTurn(LivingEntity target) {
+        Turn turn = nextTurn();
+        act(turn.does(), target);
+        return turn.next();
+    }
+
+    /**
+     * What it does on its next turn: one of the things it does, each as often as its AI picks it (SomethingKind#chanceOf), or as
+     * the settings say (foe/book/SomethingSheets), or nothing. Another turn sooner, if it is to do more than it has turns for.
+     */
+    public Turn nextTurn() {
+        int turn = rules().wait(SomethingKind.TURN_TICKS);
+        List<SomethingSkill> does = kind.does();
+        double[] often = new double[does.size()];
+        double all = 0;
+        for (int i = 0; i < often.length; i++) {
+            FoeSkill its = SomethingSheets.of(kind, does.get(i));
+            if (rules().may(its)) {
+                // (Its chance each so many ticks; with its wait so many times as long, as many times fewer.)
+                often[i] = kind.chanceOf(does.get(i)) * turn / (double) SomethingKind.TURN_TICKS * LONG / rules().wait(its, LONG);
+                all += often[i];
+            }
+        }
+        SomethingSkill picked = kind.idle();
+        double at = random.nextDouble() * Math.max(1, all);
+        for (int i = 0; i < often.length; i++) {
+            at -= often[i];
+            if (at < 0) {
+                picked = does.get(i);
+                break;
+            }
+        }
+        return new Turn(picked, all > 1 ? Math.max(1, (int) Math.round(turn / all)) : turn);
+    }
+
+    /** (So long a wait that what the settings make of it is not rounded.) */
+    private static final int LONG = 10_000;
 
     /** Whether {@code target} is within its reach (and {@code more} blocks), edge to edge (in its well: anywhere in it). */
     private boolean near(LivingEntity target, float more) {
@@ -229,24 +280,48 @@ public class SomethingMob extends OmoriFoe {
         return gap <= kind.reach + more;
     }
 
-    /** A turn: its animation and sounds now, what it does on the animation's striking frame. */
+    /** A turn: its animation and sounds now, what it does on the animation's striking frame (that frame sooner or later, as the settings say). */
     public void act(SomethingSkill skill, LivingEntity target) {
         boolean attack = skill == SomethingSkill.ATTACK;
         int animation = attack ? kind.attackAnimation : skill.animation;
         Object[] sounds = attack ? attackSounds(kind.attackAnimation) : skill.sounds;
-        int strike = attack ? attackStrike(kind.attackAnimation) : skill.strikeFrame;
+        FoeSkill its = SomethingSheets.of(kind, skill);
+        int comes = kind.strikesAt(skill), set = its == null ? comes : rules().warning(its, comes);
         LivingEntity on = switch (skill) {
             case DEFENCE_UP, SPEED_UP, DODGE -> this;
             default -> target;
         };
         if (animation >= 0) {
-            showAnimation(on, animation);
+            showAnimation(on, animation, comes, set);
         }
         for (int i = 0; i + 1 < sounds.length; i += 2) {
             String name = (String) sounds[i + 1];
-            later(SomethingSkill.ticks((Integer) sounds[i]), () -> playSe(name));
+            later(when(SomethingSkill.ticks((Integer) sounds[i]), comes, set), () -> playSe(name));
         }
-        later(SomethingSkill.ticks(strike), () -> perform(skill, target));
+        later(set, () -> perform(skill, target));
+    }
+
+    /** When what comes at its tick {@code at} does, its blow at {@code set} and not at {@code comes} (what foe/book/Pace#age is the other way round). */
+    private static int when(int at, int comes, int set) {
+        return comes == set ? at : at >= comes ? at - comes + set : Math.round(at * set / (float) comes);
+    }
+
+    /** What a blow of that takes: a share of HEART (SomethingKind#shareOf), as the settings say. */
+    private float share(SomethingSkill skill) {
+        FoeSkill its = SomethingSheets.of(kind, skill);
+        return its == null ? kind.shareOf(skill) : rules().share(its) * bites;
+    }
+
+    /** How long what that leaves lasts, as the settings say. */
+    private int lasts(SomethingSkill skill, int ticks) {
+        FoeSkill its = SomethingSheets.of(kind, skill);
+        return its == null ? ticks : rules().lasts(its, ticks);
+    }
+
+    private void leave(LivingEntity on, Holder<MobEffect> effect, int ticks) {
+        if (ticks > 0) {
+            on.addEffect(new MobEffectInstance(effect, ticks), this);
+        }
     }
 
     /** Its ATTACK's sounds (frame, name...), by its animation. */
@@ -261,41 +336,30 @@ public class SomethingMob extends OmoriFoe {
         };
     }
 
-    /** The frame its ATTACK strikes on (the screen's shake in OMORI). */
-    private static int attackStrike(int animation) {
-        return switch (animation) {
-            case 140, 287 -> 3;
-            case 127 -> 1;
-            case 144 -> 11;
-            case 129 -> 2;
-            default -> 0;
-        };
-    }
-
     private void perform(SomethingSkill skill, LivingEntity target) {
         if (!isAlive()) {
             return;
         }
-        boolean there = target.isAlive() && near(target, 2);
+        boolean there = target.isAlive() && !ignores(target) && near(target, 2);
         switch (skill) {
             case ATTACK, SLAM, CRUNCH -> {
                 if (there) {
-                    hit(target, kind.shareOf(skill));
+                    hit(target, share(skill));
                 }
             }
             case ATTACK_TWICE -> {
                 if (there) {
-                    hit(target, kind.shareOf(skill));
+                    hit(target, share(skill));
                     later(8, () -> {
                         if (target.isAlive() && near(target, 2)) {
-                            hit(target, kind.shareOf(skill));
+                            hit(target, share(skill));
                         }
                     });
                 }
             }
             case SHOVE -> {
                 // (ATTACK, as is: DEFENSE takes nothing from it.)
-                if (there && hurtTarget(target, damageTo(target, kind.shareOf(skill), true))) {
+                if (there && hurtTarget(target, damageTo(target, share(skill), true))) {
                     target.knockback(2.5, getX() - target.getX(), getZ() - target.getZ());
                     target.hurtMarked = true;
                     EmotionUtil.setAndSync(target, Emotion.AFRAID);
@@ -303,46 +367,47 @@ public class SomethingMob extends OmoriFoe {
             }
             case SCREAM -> {
                 // (ATTACK x 2, DEFENSE takes nothing from it.)
-                if (there && target.hurt(damageSources().mobAttack(this), damageTo(target, kind.shareOf(skill), true))) {
+                if (there && target.hurt(damageSources().mobAttack(this), damageTo(target, share(skill), true))) {
                     EmotionUtil.setAndSync(target, Emotion.AFRAID);
                 }
             }
             case ATTACK_ALL -> {
                 for (LivingEntity each : around(kind.reach + 3)) {
-                    each.hurt(damageSources().mobAttack(this), damageTo(each, kind.shareOf(skill)));
+                    each.hurt(damageSources().mobAttack(this), damageTo(each, share(skill)));
                 }
             }
             case ENGULF -> {
-                if (there && trueHit(target, target.getMaxHealth() * 0.3F)) {
-                    target.addEffect(new MobEffectInstance(MobEffects.DARKNESS, 80), this);
+                // (Of all the HEART whoever it is can have, and not of an OMORI's of its level.)
+                if (there && trueHit(target, asSet(target, target.getMaxHealth() * share(skill)))) {
+                    leave(target, MobEffects.DARKNESS, lasts(skill, ENGULFED_TICKS));
                 }
             }
             case WATER_ATTACK -> {
                 if (there) {
-                    trueHit(target, damageTo(target, kind.shareOf(skill), true));
+                    trueHit(target, damageTo(target, share(skill), true));
                 }
             }
             case DRAG_DOWN -> {
-                if (there && trueHit(target, damageTo(target, kind.shareOf(skill), true))) {
+                if (there && trueHit(target, damageTo(target, share(skill), true))) {
                     pull(target, 0.8);
                     if (!inItsWell()) {
                         // Dragged under: half its breath gone, and drowning for real for a while (OMORI too, see Breath).
                         // (In its well the fight takes the breath itself, FearArena.)
                         target.setAirSupply(Math.max(0, target.getAirSupply() - 150));
-                        target.addEffect(new MobEffectInstance(ModEffects.DROWNING, DRAGGED_TICKS), this);
+                        leave(target, ModEffects.DROWNING, lasts(skill, DRAGGED_TICKS));
                     }
-                    StatDowns.lower(target, ModEffects.SPEED_DOWN, 1, this);
+                    StatDowns.lower(target, ModEffects.SPEED_DOWN, 1, this, true, lasts(skill, StatDowns.TICKS));
                 }
             }
             case WHIRLPOOL -> {
                 boolean first = true;
                 for (LivingEntity each : around(8)) {
-                    if (trueHit(each, damageTo(each, kind.shareOf(skill), true))) {
+                    if (trueHit(each, damageTo(each, share(skill), true))) {
                         pull(each, 0.6);
                         if (!inItsWell()) {
-                            each.addEffect(new MobEffectInstance(ModEffects.DROWNING, WHIRLED_TICKS), this);
+                            leave(each, ModEffects.DROWNING, lasts(skill, WHIRLED_TICKS));
                         }
-                        StatDowns.lower(each, ModEffects.SPEED_DOWN, 1, this, first);
+                        StatDowns.lower(each, ModEffects.SPEED_DOWN, 1, this, first, lasts(skill, StatDowns.TICKS));
                         first = false;
                     }
                 }
@@ -350,29 +415,34 @@ public class SomethingMob extends OmoriFoe {
             case REDUCE_ATTACK_ALL -> {
                 boolean first = true;
                 for (LivingEntity each : around(10)) {
-                    StatDowns.lower(each, ModEffects.ATTACK_DOWN, 1, this, first);
+                    StatDowns.lower(each, ModEffects.ATTACK_DOWN, 1, this, first, lasts(skill, StatDowns.TICKS));
                     first = false;
                 }
             }
             case DEFENCE_UP -> {
-                StatDowns.raise(this, ModEffects.DEFENSE_UP, 1);
+                StatDowns.raise(this, ModEffects.DEFENSE_UP, 1, lasts(skill, StatDowns.TICKS));
                 // "The fear grows larger."
                 getAttribute(Attributes.SCALE).setBaseValue(Math.min(1.4, getAttributeBaseValue(Attributes.SCALE) + 0.08));
             }
             case SPIN_WEB -> {
-                if (target.isAlive()) {
-                    StatDowns.lower(target, ModEffects.SPEED_DOWN, 1, this);
-                    spinWebs(target);
+                if (target.isAlive() && !ignores(target)) {
+                    StatDowns.lower(target, ModEffects.SPEED_DOWN, 1, this, true, lasts(skill, StatDowns.TICKS));
+                    spinWebs(target, lasts(skill, WEBS_TICKS));
                 }
             }
             case SPEED_UP -> {
-                StatDowns.raise(this, ModEffects.SPEED_UP, 1);
-                addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SPEED, 200, 1));
+                StatDowns.raise(this, ModEffects.SPEED_UP, 1, lasts(skill, StatDowns.TICKS));
+                if (lasts(skill, FASTER_TICKS) > 0) {
+                    addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SPEED, lasts(skill, FASTER_TICKS), 1));
+                }
             }
-            case DODGE -> dodges = 1;
+            case DODGE -> {
+                FoeSkill its = SomethingSheets.of(kind, skill);
+                dodges = its == null ? 1 : rules().many(its);
+            }
             case SAD_EYES -> {
                 if (there) {
-                    StatDowns.lower(target, ModEffects.ATTACK_DOWN, 1, this);
+                    StatDowns.lower(target, ModEffects.ATTACK_DOWN, 1, this, true, lasts(skill, StatDowns.TICKS));
                 }
             }
             case MELODY -> {
@@ -444,6 +514,16 @@ public class SomethingMob extends OmoriFoe {
         return summoned;
     }
 
+    /** One of those SOMETHING IN THE WALLS brings: how many times what its bites take they do (as the settings say of its bringing them). */
+    private float bites = 1;
+
+    /** Brought by {@code walls} (out of the walls about it; out of the dark of its room, fear/FearArena): of its level. It gives nothing. */
+    public void broughtBy(SomethingMob walls) {
+        bites = walls.rules().power(SomethingSheets.WALLS_SPIDERS);
+        setOmoriLevel(SomethingSheets.brought(walls.omoriLevel()));
+        markSummoned();
+    }
+
     /** What it gives beaten, if not what its kind gives (PYREFLY FOREST's common ones: ForestSomethings); -1: its kind's. */
     private int givesExp = -1, givesClams = -1;
 
@@ -454,12 +534,12 @@ public class SomethingMob extends OmoriFoe {
 
     @Override
     public int expGiven() {
-        return givesExp >= 0 ? givesExp : super.expGiven();
+        return givesExp >= 0 ? rules().exp(givesExp) : super.expGiven();
     }
 
     @Override
     public int clamsGiven() {
-        return givesClams >= 0 ? givesClams : super.clamsGiven();
+        return givesClams >= 0 ? rules().clams(givesClams) : super.clamsGiven();
     }
 
     /** "Mari?" stays by an OMORI fighting the common ones (the six "???"). */
@@ -472,6 +552,9 @@ public class SomethingMob extends OmoriFoe {
     public void addAdditionalSaveData(net.minecraft.nbt.CompoundTag tag) {
         super.addAdditionalSaveData(tag);
         tag.putBoolean("Summoned", summoned);
+        if (bites != 1) {
+            tag.putFloat("Bites", bites);
+        }
         if (givesExp >= 0) {
             tag.putInt("GivesExp", givesExp);
             tag.putInt("GivesClams", givesClams);
@@ -484,6 +567,7 @@ public class SomethingMob extends OmoriFoe {
         if (tag.getBoolean("Summoned")) {
             markSummoned();
         }
+        bites = tag.contains("Bites") ? tag.getFloat("Bites") : 1;
         if (tag.contains("GivesExp")) {
             setGives(tag.getInt("GivesExp"), tag.getInt("GivesClams"));
         }
@@ -521,17 +605,17 @@ public class SomethingMob extends OmoriFoe {
         return now == first ? second : now == second || now == third ? third : first;
     }
 
-    /** Cobwebs about the target's feet (in air only), gone after 10 seconds. */
-    private void spinWebs(LivingEntity target) {
+    /** Cobwebs about the target's feet (in air only), gone after so long (ticks; 10 seconds as it comes). */
+    private void spinWebs(LivingEntity target, int ticks) {
         BlockPos at = target.blockPosition();
-        for (int i = 0; i < 8 && webs.size() < 12; i++) {
+        for (int i = 0; i < 8 && webs.size() < 12 && ticks > 0; i++) {
             BlockPos p = at.offset(random.nextInt(3) - 1, random.nextInt(2), random.nextInt(3) - 1);
             if (level().getBlockState(p).isAir()) {
                 level().setBlockAndUpdate(p, Blocks.COBWEB.defaultBlockState());
                 webs.add(p);
             }
         }
-        websGoAt = tickCount + 200;
+        websGoAt = tickCount + ticks;
     }
 
     private void clearWebs() {
@@ -544,11 +628,17 @@ public class SomethingMob extends OmoriFoe {
     }
 
     private void showAnimation(LivingEntity on, int animation) {
+        showAnimation(on, animation, 0, 0);
+    }
+
+    /** ...its blow's frame, that comes at its tick {@code comes}, seen at {@code set} (client SkillAnimations#paced). */
+    private void showAnimation(LivingEntity on, int animation, int comes, int set) {
         if (!(level() instanceof ServerLevel)) {
             return;
         }
         // (Played on whom it is on: whoever sees them sees it.)
-        PacketDistributor.sendToPlayersTrackingEntityAndSelf(on, new SkillAnimationPayload(getId(), on.getId(), "something:" + animation, 0));
+        PacketDistributor.sendToPlayersTrackingEntityAndSelf(on, new SkillAnimationPayload(getId(), on.getId(),
+                "something:" + animation + (comes == set ? "" : ":" + comes + ":" + set), 0));
     }
 
     private void playSe(String name) {
@@ -590,9 +680,12 @@ public class SomethingMob extends OmoriFoe {
         if (!webs.isEmpty() && tickCount >= websGoAt) {
             clearWebs();
         }
-        if (kind == SomethingKind.SOMETHING_IN_THE_WALLS && getTarget() != null && tickCount % 300 == 150 && !onItsCord()) {
+        if (kind == SomethingKind.SOMETHING_IN_THE_WALLS && getTarget() != null && !onItsCord() && rules().may(SomethingSheets.WALLS_SPIDERS)) {
             // (In its room its spiders come down out of the dark instead, FearArena.)
-            callSpiders();
+            int every = rules().wait(SomethingSheets.WALLS_SPIDERS, CALLS_EVERY);
+            if (tickCount % every == every / 2) {
+                callSpiders();
+            }
         }
         if (bossBar != null) {
             bossBar.setProgress(getHealth() / getMaxHealth());
@@ -649,7 +742,7 @@ public class SomethingMob extends OmoriFoe {
     protected void applyLevel() {
         super.applyLevel();
         if (kind == SomethingKind.SOMETHING) {
-            setHeart(SOMETHING_HEART);
+            setHeart(SOMETHING_HEART * rules().times(FoeStat.HEART));
             getAttribute(Attributes.ARMOR).setBaseValue(SOMETHING_DEFENSE);
         }
     }
@@ -665,21 +758,21 @@ public class SomethingMob extends OmoriFoe {
         super.setHealth(kind == SomethingKind.SOMETHING && !mortalBlow ? Math.max(1, health) : health);
     }
 
-    /** A pair of BABY SPIDERS out of the walls about it (at most four about). */
+    /** A pair of BABY SPIDERS out of the walls about it (at most four about); as many as the settings say. */
     private void callSpiders() {
-        if (!(level() instanceof ServerLevel level)
-                || level.getEntitiesOfClass(SomethingMob.class, getBoundingBox().inflate(16), m -> m.kind == SomethingKind.BABY_SPIDER).size() >= 4) {
+        FoeRules rules = rules();
+        if (!(level() instanceof ServerLevel level) || level.getEntitiesOfClass(SomethingMob.class, getBoundingBox().inflate(16),
+                m -> m.kind == SomethingKind.BABY_SPIDER).size() >= rules.many(SomethingSheets.WALLS_SPIDERS, CALLS_UNDER)) {
             return;
         }
-        for (int i = 0; i < 2; i++) {
+        for (int i = 0; i < rules.many(SomethingSheets.WALLS_SPIDERS, CALLS); i++) {
             SomethingMob spider = SomethingEntities.type(SomethingKind.BABY_SPIDER).create(level);
             if (spider == null) {
                 continue;
             }
             spider.moveTo(getX() + random.nextGaussian() * 1.5, getY(), getZ() + random.nextGaussian() * 1.5, random.nextFloat() * 360, 0);
-            spider.setOmoriLevel(omoriLevel());
+            spider.broughtBy(this);
             spider.finalizeSpawn(level, level.getCurrentDifficultyAt(blockPosition()), net.minecraft.world.entity.MobSpawnType.MOB_SUMMONED, null);
-            spider.markSummoned();
             spider.setTarget(getTarget());
             level.addFreshEntity(spider);
         }

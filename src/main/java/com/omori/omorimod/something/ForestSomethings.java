@@ -2,6 +2,10 @@ package com.omori.omorimod.something;
 
 import com.omori.omorimod.OmoriMod;
 import com.omori.omorimod.emotion.Emotion;
+import com.omori.omorimod.foe.book.FoePlace;
+import com.omori.omorimod.foe.book.FoeRules;
+import com.omori.omorimod.foe.book.FoeStat;
+import com.omori.omorimod.foe.book.SomethingSheets;
 import com.omori.omorimod.glitch.GlitchKind;
 import com.omori.omorimod.headspace.ForestSegments;
 import com.omori.omorimod.headspace.ForestStory;
@@ -82,6 +86,17 @@ public final class ForestSomethings {
     private ForestSomethings() {
     }
 
+    /** {the fewest, the most}: the levels those of that kind are of, as they come (foe/book/SomethingSheets). */
+    public static int[] levels(SomethingKind kind) {
+        java.util.IntSummaryStatistics its = SPOTS.stream().filter(spot -> spot.kind() == kind).mapToInt(Spot::level).summaryStatistics();
+        return new int[]{its.getMin(), its.getMax()};
+    }
+
+    /** {EXP, CLAMS}: what each gives, {@link #TIMES} times. */
+    public static int[] gives() {
+        return GIVES.clone();
+    }
+
     /** Where one is: its tile's middle, on the ground. */
     public static Vec3 spot(Spot spot) {
         HsWorld.Placement at = HsWorld.placement(spot.map());
@@ -110,7 +125,8 @@ public final class ForestSomethings {
         }
         Data d = data(level.getServer());
         for (Spot spot : SPOTS) {
-            if (d.beaten.contains(spot.id())) continue;
+            // (One beaten, or that never comes out, as set.)
+            if (d.beaten.contains(spot.id()) || FoeRules.of(spot.kind()).times(FoeStat.OFTEN) <= 0) continue;
             Vec3 at = spot(spot);
             ServerPlayer near = null;
             for (ServerPlayer player : level.players()) {
@@ -138,7 +154,7 @@ public final class ForestSomethings {
         }
         something.moveTo(at.x, at.y, at.z, level.getRandom().nextFloat() * 360, 0);
         tougher(something);
-        something.setOmoriLevel(spot.level());
+        something.setOmoriLevel(SomethingSheets.level(spot.kind(), FoePlace.PYREFLY_FOREST, spot.level()));
         something.finalizeSpawn(level, level.getCurrentDifficultyAt(pos), MobSpawnType.NATURAL, null);
         something.setGives(GIVES[0], GIVES[1]);
         something.setRewardTimes(TIMES);

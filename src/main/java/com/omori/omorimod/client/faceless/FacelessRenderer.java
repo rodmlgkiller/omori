@@ -83,7 +83,7 @@ public class FacelessRenderer extends MobRenderer<FacelessMob, EntityModel<Facel
 
     private static void draw(FacelessMob entity, float partialTick, PoseStack pose, MultiBufferSource buffers) {
         Vec3 camera = Minecraft.getInstance().gameRenderer.getMainCamera().getPosition(), at = entity.getPosition(partialTick);
-        float age = entity.stateAge() + partialTick, ticks = entity.tickCount + partialTick;
+        float age = entity.stateAge(partialTick), ticks = entity.tickCount + partialTick;
         Vec3 way = Vec3.directionFromRotation(0, Mth.rotLerp(partialTick, entity.yBodyRotO, entity.yBodyRot));
         // How far to the edge of its hole it faces, along its way.
         double edge = 1 / Math.sqrt(way.x * way.x / (HOLE_X * HOLE_X) + way.z * way.z / (HOLE_Z * HOLE_Z)) - IN;
