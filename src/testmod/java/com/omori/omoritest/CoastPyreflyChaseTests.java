@@ -1028,6 +1028,7 @@ final class CoastPyreflyChaseTests {
         FoesTests.sectionsFoes(mc);
         FoesStrangerTests.sections(mc);
         FoeScreenTests.sectionsFoeScreen(mc);
+        FoesAbbiKiteTests.sectionsAbbiKite(mc);
         FoesSomethingTests.sections(mc);
         ForestEntryTests.sectionsForestEntry(mc);
         ByYourSideTests.sectionsByYourSide(mc);
