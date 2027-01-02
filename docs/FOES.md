@@ -37,7 +37,7 @@ Lo de uno se multiplica por lo de todos: DIFÍCIL (daño x1,3) y el DAÑO de KEL
 
 Debajo de las cifras hay dos peleas: **contra un OMORI** (con el cuchillo que tiene a ese nivel) y **contra cualquier otro jugador** (con el arma y la armadura elegidas en la
 pantalla FUERZA DE OMORI), cada una como viene y como está ajustada. La parte blanca de la barra son las peleas que gana quien pelea con él; la roja, las que gana él. Una palabra lo
-resume, de UN PASEO a IMPOSIBLE, y al lado, lo que dura.
+resume, de UN PASEO a BRUTAL (gana menos de cinco de cada cien), y al lado, lo que dura.
 
 Son 240 peleas calculadas golpe a golpe (`balance/FoeDuel`): hace una cosa cada vez, con sus esperas y sus avisos; el otro ataca en cuanto puede, usa sus SKILLS si es OMORI, y esquiva
 parte de los golpes que se ven venir (la mitad, si no se dice otra cosa: GOLPES ESQUIVADOS). También se puede decir de qué nivel es el OMORI, cuántos enemigos hay a la vez y dónde.

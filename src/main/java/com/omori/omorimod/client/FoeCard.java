@@ -18,6 +18,7 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import org.jetbrains.annotations.Nullable;
 
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -37,7 +38,6 @@ import static com.omori.omorimod.client.FoeRowsScreen.TOP;
 import static com.omori.omorimod.foe.book.FoeWords.blow;
 import static com.omori.omorimod.foe.book.FoeWords.blowOnOthers;
 import static com.omori.omorimod.foe.book.FoeWords.heart;
-import static com.omori.omorimod.foe.book.FoeWords.hearts;
 import static com.omori.omorimod.foe.book.FoeWords.levels;
 import static com.omori.omorimod.foe.book.FoeWords.number;
 import static com.omori.omorimod.foe.book.FoeWords.part;
@@ -57,7 +57,11 @@ final class FoeCard {
     private static final int PICTURE = 64;
     private static final int LEFT = PANEL_X + 14, RIGHT = PANEL_X + PANEL_W - 14, COMES_X = PANEL_X + 178, SET_X = PANEL_X + 262;
     /** What each word for a fight is written in: nothing to it, easy, fair, hard, very hard, out of reach. */
-    private static final int[] HARD = {GREEN, GREEN, WHITE, 0xFFFFB347, RED, 0xFFB00020};
+    private static final int[] HARD = {GREEN, GREEN, WHITE, 0xFFFFB347, 0xFFFF6A4D, 0xFFE0102E};
+    /** Minecraft's own heart, beside what is taken of whoever is no OMORI. */
+    private static final ResourceLocation HEART = ResourceLocation.withDefaultNamespace("hud/heart/full");
+    /** From the figures' first line to the fights. */
+    private static final int FIGURES_H = 92;
 
     private FoeCard() {
     }
@@ -86,11 +90,10 @@ final class FoeCard {
         int y = TOP + 64;
         on.centred(graphics, Component.translatable(KEY + "card.comes"), COMES_X, y, GREY, 1);
         on.centred(graphics, Component.translatable(KEY + "card.set"), SET_X, y, YELLOW, 1);
-        y += 15;
-        if (skill == null) {
-            figures(on, graphics, sheet, place, settings, comes, set, y);
-        } else {
-            figures(on, graphics, skill, comes, set, y);
+        List<Figure> figures = skill == null ? figures(sheet, place, settings, comes, set) : figures(skill);
+        int step = Math.min(15, FIGURES_H / Math.max(1, figures.size()));
+        for (int i = 0; i < figures.size(); i++) {
+            both(on, graphics, figures.get(i), y + 15 + step * i, comes, set);
         }
         y = TOP + 172;
         graphics.fill(LEFT, y, RIGHT, y + 1, GREY);
@@ -111,58 +114,79 @@ final class FoeCard {
         fight(on, graphics, sheet, place, settings, true, y + 25);
     }
 
+    /** One line of figures: its name (foes.omori.card.), what it says by some rules, whether it is Minecraft's hearts. */
+    private record Figure(String name, Function<FoeRules, Component> what, boolean hearts) {
+
+        Figure(String name, Function<FoeRules, Component> what) {
+            this(name, what, false);
+        }
+    }
+
     /** Its figures: what it has, what its blows take and how often, what it gives. */
-    private static void figures(CanvasScreen on, GuiGraphics graphics, FoeSheet sheet, FoePlace place, FoeSettings settings, FoeRules comes, FoeRules set, int y) {
+    private static List<Figure> figures(FoeSheet sheet, FoePlace place, FoeSettings settings, FoeRules comes, FoeRules set) {
         int omori = FoeFights.omoriLevel(sheet, place), was = FoeFights.level(FoeSettings.AS_IT_COMES, sheet, place, omori), is = FoeFights.level(settings, sheet, place, omori);
         FoeSkill blow = usual(sheet);
-        y = both(on, graphics, "heart", y, rules -> number(heart(rules, place, rules == set ? is : was)), comes, set);
+        List<Figure> figures = new ArrayList<>();
+        figures.add(new Figure("heart", rules -> number(heart(rules, place, rules == set ? is : was))));
         if (blow != null) {
-            y = both(on, graphics, "blow", y, rules -> part(blow(rules, blow)), comes, set);
-            y = both(on, graphics, "blow.others", y, rules -> hearts(blowOnOthers(rules, blow)), comes, set);
-            y = both(on, graphics, "every", y, rules -> blow.isLast() ? Component.translatable(KEY + "card.once") : seconds(rules.wait(blow, blow.least()), rules.wait(blow, blow.most())),
-                    comes, set);
+            figures.add(new Figure("blow", rules -> part(blow(rules, blow))));
+            figures.add(new Figure("blow.others", rules -> halves(blowOnOthers(rules, blow)), true));
+            figures.add(new Figure("every", rules -> blow.isLast() ? Component.translatable(KEY + "card.once") : seconds(rules.wait(blow, blow.least()), rules.wait(blow, blow.most()))));
         }
         int[] gave = sheet.gives(was), gives = sheet.gives(is);
-        y = both(on, graphics, "exp", y, rules -> number(rules.exp((rules == set ? gives : gave)[0])), comes, set);
-        both(on, graphics, "clams", y, rules -> number(rules.clams((rules == set ? gives : gave)[1])), comes, set);
+        figures.add(new Figure("exp", rules -> number(rules.exp((rules == set ? gives : gave)[0]))));
+        figures.add(new Figure("clams", rules -> number(rules.clams((rules == set ? gives : gave)[1]))));
+        return figures;
     }
 
     /** ...and those of one thing it does. */
-    private static void figures(CanvasScreen on, GuiGraphics graphics, FoeSkill skill, FoeRules comes, FoeRules set, int y) {
-        y = both(on, graphics, "does", y, rules -> Component.translatable(KEY + (rules.may(skill) ? "yes" : "no")), comes, set);
+    private static List<Figure> figures(FoeSkill skill) {
+        List<Figure> figures = new ArrayList<>();
+        if (!skill.always()) {
+            figures.add(new Figure("does", rules -> Component.translatable(KEY + (rules.may(skill) ? "yes" : "no"))));
+        }
         if (skill.share() > 0) {
-            y = both(on, graphics, "takes", y, rules -> part(blow(rules, skill)), comes, set);
+            figures.add(new Figure("takes", rules -> part(blow(rules, skill))));
+            figures.add(new Figure("blow.others", rules -> halves(blowOnOthers(rules, skill)), true));
         } else if (skill.heals() > 0) {
-            y = both(on, graphics, "heals", y, rules -> part(rules.heals(skill)), comes, set);
+            figures.add(new Figure("heals", rules -> part(rules.heals(skill))));
         }
         if (skill.brings() > 0) {
-            y = both(on, graphics, "many", y, rules -> number(rules.many(skill)), comes, set);
+            figures.add(new Figure("many", rules -> number(rules.many(skill))));
         } else if (skill.blows() > 1) {
-            y = both(on, graphics, "blows", y, rules -> number(skill.blows()), comes, set);
+            figures.add(new Figure("blows", rules -> number(skill.blows())));
         }
         if (skill.most() > 0) {
-            y = both(on, graphics, "every", y, rules -> seconds(rules.wait(skill, skill.least()), rules.wait(skill, skill.most())), comes, set);
+            figures.add(new Figure("every", rules -> seconds(rules.wait(skill, skill.least()), rules.wait(skill, skill.most()))));
         }
         if (skill.warning() > 0) {
-            y = both(on, graphics, "warning", y, rules -> seconds(rules.warning(skill), rules.warning(skill)), comes, set);
+            figures.add(new Figure("warning", rules -> seconds(rules.warning(skill), rules.warning(skill))));
         }
         if (skill.lasts() > 0) {
-            both(on, graphics, "lasts", y, rules -> seconds(rules.lasts(skill, skill.lasts()), rules.lasts(skill, skill.lasts())), comes, set);
+            figures.add(new Figure("lasts", rules -> seconds(rules.lasts(skill, skill.lasts()), rules.lasts(skill, skill.lasts()))));
+        }
+        return figures;
+    }
+
+    /** What is told of it as it comes and as it is set. */
+    private static void both(CanvasScreen on, GuiGraphics graphics, Figure figure, int y, FoeRules comes, FoeRules set) {
+        Component was = figure.what.apply(comes), is = figure.what.apply(set);
+        on.fitted(graphics, Component.translatable(KEY + "card." + figure.name), LEFT, y, COMES_X - 40 - LEFT, GREY, 1.1F);
+        within(on, graphics, was, COMES_X, y, WHITE, figure.hearts);
+        within(on, graphics, is, SET_X, y, was.getString().equals(is.getString()) ? WHITE : YELLOW, figure.hearts);
+    }
+
+    private static void within(CanvasScreen on, GuiGraphics graphics, Component what, int middle, int y, int color, boolean hearts) {
+        float size = Math.min(1.15F, 80F / Math.max(1, on.width(what, 1)));
+        on.centred(graphics, what, middle - (hearts ? 6 : 0), y, color, size);
+        if (hearts) {
+            graphics.blitSprite(HEART, middle - 4 + Math.round(on.width(what, size) / 2F), y, 9, 9);
         }
     }
 
-    /** What is told of it as it comes and as it is set; the next line. */
-    private static int both(CanvasScreen on, GuiGraphics graphics, String name, int y, Function<FoeRules, Component> what, FoeRules comes, FoeRules set) {
-        Component was = what.apply(comes), is = what.apply(set);
-        on.fitted(graphics, Component.translatable(KEY + "card." + name), LEFT, y, COMES_X - 40 - LEFT, GREY, 1.1F);
-        within(on, graphics, was, COMES_X, y, WHITE);
-        within(on, graphics, is, SET_X, y, was.getString().equals(is.getString()) ? WHITE : YELLOW);
-        return y + 15;
-    }
-
-    private static void within(CanvasScreen on, GuiGraphics graphics, Component what, int middle, int y, int color) {
-        float size = Math.min(1.15F, 80F / Math.max(1, on.width(what, 1)));
-        on.centred(graphics, what, middle, y, color, size);
+    /** That damage in Minecraft's hearts. */
+    private static Component halves(double damage) {
+        return number(damage / 2);
     }
 
     // ---------------------------------------------------------------- how a fight with it goes

@@ -97,25 +97,43 @@ final class FoesTests {
     private static final double[] LOST = {0};
     private static int stood;
     private static ServerPlayer standing;
+    private static net.minecraft.world.phys.Vec3 where;
+    /** Of whoever stands there, by what it was that hit them: {how many times, what it took}; and how often they were brought back. */
+    private static final Map<String, double[]> BY = new java.util.TreeMap<>();
+    private static int brought;
     private static boolean counting;
 
-    /** That one stands there from now on, whole again each tick, and what is taken of them counted ({@code null}: no more). */
+    /** That one stands there from now on (back there, if thrown off), whole again each tick, and what is taken of them counted ({@code null}: no more). */
     static void stands(@org.jetbrains.annotations.Nullable ServerPlayer player) {
         if (!counting) {
             counting = true;
             net.neoforged.neoforge.common.NeoForge.EVENT_BUS.addListener(net.neoforged.bus.api.EventPriority.LOWEST, false, net.neoforged.neoforge.event.entity.living.LivingDamageEvent.Post.class, event -> {
-                if (standing != null && event.getEntity() == standing) LOST[0] += event.getNewDamage() / standing.getMaxHealth();
+                if (standing != null && event.getEntity() == standing) {
+                    double took = event.getNewDamage() / standing.getMaxHealth();
+                    LOST[0] += took;
+                    net.minecraft.world.entity.Entity by = event.getSource().getEntity();
+                    double[] its = BY.computeIfAbsent(event.getSource().type().msgId() + " of " + (by == null ? "nobody" : net.minecraft.world.entity.EntityType.getKey(by.getType()).getPath()), name -> new double[2]);
+                    its[0]++;
+                    its[1] += took;
+                }
             });
             net.neoforged.neoforge.common.NeoForge.EVENT_BUS.addListener(net.neoforged.bus.api.EventPriority.LOWEST, false, net.neoforged.neoforge.event.tick.ServerTickEvent.Post.class, event -> {
                 if (standing != null) {
                     stood++;
                     standing.setHealth(standing.getMaxHealth());
+                    if (stood % 20 == 0 && standing.position().distanceTo(where) > 2.5) {
+                        standing.teleportTo(where.x, where.y, where.z);
+                        brought++;
+                    }
                 }
             });
         }
         standing = player;
+        where = player == null ? null : player.position();
         LOST[0] = 0;
         stood = 0;
+        brought = 0;
+        BY.clear();
     }
 
     static int stood() {
@@ -126,6 +144,8 @@ final class FoesTests {
     static boolean toldAsItIs(FoeSheet sheet, FoePlace place, int level) {
         double took = LOST[0] / stood * 20, told = FoeDuel.takes(FoeSettings.AS_IT_COMES, sheet, place, level, 1, new FoeDuel.Rival(level, null, 0), 60);
         LOGGER.info(String.format(Locale.ROOT, "[OMORITEST] TOLD;%s;%d;%.4f of the HEART a second;%.4f in the game;x%.2f", sheet.id, level, told, took, told / took));
+        BY.forEach((what, its) -> LOGGER.info(String.format(Locale.ROOT, "[OMORITEST] ...%s: %d times, %.3f each", what, (int) its[0], its[1] / its[0])));
+        LOGGER.info("[OMORITEST] ...brought back {} times in {} ticks", brought, stood);
         return told / took > 0.6 && told / took < 1.7;
     }
 
@@ -348,7 +368,9 @@ final class FoesTests {
             FoeSkill basic = FoeBook.of(watch.foe.foeKind()).basic();
             double wait = (basic.least() + basic.most()) / 2.0, longer = (3 * wait + basic.busy()) / Math.max(1, wait + basic.busy());
             LOGGER.info(String.format(Locale.ROOT, "[OMORITEST] WAITS;%s;%d hits;%d it was;x%.2f told;x%.2f so", watch.foe.foeKind(), watch.hits.size(), (int) was[0], longer, was[0] / Math.max(1, watch.hits.size())));
-            return watch.foe.foeKind() == GlitchKind.SPROUT_MOLE || watch.hits.size() <= was[0] / (1 + (longer - 1) / 2) + 1 ? null : watch.hits.size() + " hits, it was " + was[0];
+            // (...or no more often than that wait: one that hops about hits as soon as it may.)
+            double most = Math.max(was[0] / (1 + (longer - 1) / 2), watch.ticks / (3 * wait + basic.busy()));
+            return watch.foe.foeKind() == GlitchKind.SPROUT_MOLE || watch.hits.size() <= most + 1 ? null : watch.hits.size() + " hits, it was " + was[0];
         });
         watched("nothing to do with those who are no OMORI until hurt", all -> {
             for (FoeSheet sheet : FoeBook.all()) all = all.with(FoeSettings.others(sheet), "DEFENDS");

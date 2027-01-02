@@ -211,7 +211,7 @@ public final class FoeDuel {
         for (int i = 0; i < FIGHTS; i++) {
             SplittableRandom chance = new SplittableRandom(CHANCE + i);
             foes.forEach(foe -> foe.begins(chance));
-            double[] end = omori != null ? omoris(omori, skills, foes, sheet.within(), chance) : players(rival.gear, foes, sheet.within(), chance);
+            double[] end = omori != null ? omoris(omori, skills, foes, chance) : players(rival.gear, foes, chance);
             ticks += end[0];
             if (end[1] > 0) {
                 won++;
@@ -283,7 +283,7 @@ public final class FoeDuel {
     }
 
     /** One of them, by an OMORI: {how long, what part of its HEART it is left with (0: it lost)}. */
-    private static double[] omoris(Duel.Omori omori, List<Duel.Cast> skills, List<Foe> foes, double within, SplittableRandom chance) {
+    private static double[] omoris(Duel.Omori omori, List<Duel.Cast> skills, List<Foe> foes, SplittableRandom chance) {
         double heart = omori.heart(), last = omori.last(), hitLast = 0;
         int juice = omori.juice(), flashing = 0, safe = -1, mine = Duel.every(omori.swings()), next = chance.nextInt(LATE + 1),
                 nextSkill = mine / 2 + chance.nextInt(Duel.SKILL_MORE), skill = 0;
@@ -299,7 +299,7 @@ public final class FoeDuel {
             }
             if (tick >= next) {
                 next = tick + mine + chance.nextInt(LATE + 1);
-                if (chance.nextDouble() < within && chance.nextDouble() * 100 < omori.lands()) {
+                if (chance.nextDouble() < at.rules.sheet.within() && chance.nextDouble() * 100 < omori.lands()) {
                     boolean critical = chance.nextDouble() * 100 < omori.luck();
                     double blow = omori.hit() * (critical ? CRITICAL : 1) * varies(chance) + (critical ? omori.critical() : 0);
                     at.heart -= Math.max(blow, omori.least()) * at.guard;
@@ -356,7 +356,7 @@ public final class FoeDuel {
     }
 
     /** ...by a player who is no OMORI. */
-    private static double[] players(Gear gear, List<Foe> foes, double within, SplittableRandom chance) {
+    private static double[] players(Gear gear, List<Foe> foes, SplittableRandom chance) {
         Duel.Body body = new Duel.Body(gear, 1, true);
         int mine = Math.max(10, Duel.every(gear.swings())), next = chance.nextInt(LATE + 1);
         for (int tick = 0; tick < LONGEST; tick++) {
@@ -367,7 +367,7 @@ public final class FoeDuel {
             }
             if (tick >= next) {
                 next = tick + mine + chance.nextInt(LATE + 1);
-                if (chance.nextDouble() < within) {
+                if (chance.nextDouble() < at.rules.sheet.within()) {
                     at.heart -= (gear.damage() + gear.sharpness()) * at.guard;
                     if (standing(foes) == null) {
                         return new double[]{tick, Math.max(1e-6, body.left())};
