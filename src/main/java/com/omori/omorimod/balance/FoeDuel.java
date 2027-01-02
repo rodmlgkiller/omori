@@ -43,9 +43,9 @@ public final class FoeDuel {
      */
     public record Told(double wins, double seconds, double left, double foeLeft, double blows, double foeBlows) {
 
-        /** A word for it, by what is in it for whoever fights: 0 nothing to it, 1 easy, 2 a fair fight, 3 hard, 4 very hard, 5 out of reach. */
+        /** A word for it, by what is in it for whoever fights: 0 nothing to it, 1 easy, 2 a fair fight, 3 hard, 4 very hard, 5 next to nobody does; 6 nothing brings it down. */
         public int hard() {
-            return wins >= 99 && left >= 0.75 ? 0 : wins >= 95 && left >= 0.4 ? 1 : wins >= 70 ? 2 : wins >= 35 ? 3 : wins >= 5 ? 4 : 5;
+            return blows > NEVER ? 6 : wins >= 99 && left >= 0.75 ? 0 : wins >= 95 && left >= 0.4 ? 1 : wins >= 70 ? 2 : wins >= 35 ? 3 : wins >= 5 ? 4 : 5;
         }
     }
 
@@ -53,6 +53,8 @@ public final class FoeDuel {
     private static final long CHANCE = 20270102L;
     private static final double VARIANCE = 0.2, CRITICAL = 1.5;
     private static final int LATE = 3, PLOT_ARMOR = 40;
+    /** So many blows to bring one down are as good as none (there is time for some 1800 in the longest of these fights). */
+    private static final double NEVER = 1e4;
     /** One seen coming for so long, or less, is seen too late; for so long, or more, in good time. */
     private static final int TOO_LATE = 4, IN_TIME = 20;
     /** Of those nothing tells of beforehand (a bite), this part as often: by keeping off. */

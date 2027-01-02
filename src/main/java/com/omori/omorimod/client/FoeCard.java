@@ -56,8 +56,8 @@ final class FoeCard {
     /** How big a picture is, and its file. */
     private static final int PICTURE = 64;
     private static final int LEFT = PANEL_X + 14, RIGHT = PANEL_X + PANEL_W - 14, COMES_X = PANEL_X + 178, SET_X = PANEL_X + 262;
-    /** What each word for a fight is written in: nothing to it, easy, fair, hard, very hard, out of reach. */
-    private static final int[] HARD = {GREEN, GREEN, WHITE, 0xFFFFB347, 0xFFFF6A4D, 0xFFE0102E};
+    /** What each word for a fight is written in: nothing to it, easy, fair, hard, very hard, next to nobody; not to be beaten. */
+    private static final int[] HARD = {GREEN, GREEN, WHITE, 0xFFFFB347, 0xFFFF6A4D, 0xFFE0102E, 0xFFC77DFF};
     /** Minecraft's own heart, beside what is taken of whoever is no OMORI. */
     private static final ResourceLocation HEART = ResourceLocation.withDefaultNamespace("hud/heart/full");
     /** From the figures' first line to the fights. */
