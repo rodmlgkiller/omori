@@ -47,8 +47,9 @@ final class FoeWatch {
     /** Every second, how far off them it was (-: after nobody; !: after somebody else). */
     final StringBuilder trail = new StringBuilder();
     int ticks;
-    /** The fastest it has gone along the ground for two seconds (blocks a second). */
-    double fastest;
+    /** The fastest it has gone along the ground for {@link #over} ticks (blocks a second), and the nearest it has come. */
+    double fastest, nearest = 1e9;
+    int over = 40;
     private final ArrayDeque<Vec3> way = new ArrayDeque<>();
 
     private FoeWatch(OmoriFoe foe, Fighter on) {
@@ -78,9 +79,10 @@ final class FoeWatch {
                     one.odd("it", one.foe, 1);
                 }
                 one.way.addLast(one.foe.position());
-                if (one.way.size() > 40) {
-                    one.fastest = Math.max(one.fastest, one.foe.position().subtract(one.way.removeFirst()).horizontalDistance() / 2);
+                if (one.way.size() > one.over) {
+                    one.fastest = Math.max(one.fastest, one.foe.position().subtract(one.way.removeFirst()).horizontalDistance() * 20 / one.over);
                 }
+                one.nearest = Math.min(one.nearest, one.foe.distanceTo(one.on));
                 one.on.setHealth(one.on.getMaxHealth());
                 one.on.clearFire();
                 // (Nobody by the sun, nor for want of light.)
