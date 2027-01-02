@@ -2010,6 +2010,8 @@ final class AbyssTests {
         // "Mari?" following OMORI doesn't go down into THE ABYSS: back at her picnic, waiting, without a word; nor does she
         // come back to an OMORI that joins the game down there, till it is out (as WHITE SPACE and BLACK SPACE).
         commands(1, "class @s omori", "gamemode creative", "execute in minecraft:overworld run tp @s 1000.5 -60 1000.5 0 0");
+        // (Back beside OMORI after a fight she says how blurry it all went: none going on, whatever was looked at before.)
+        serverUntil(600, "(no fight of OMORI's going on)", player -> !com.omori.omorimod.battle.OmoriBattle.get(player).inCombat());
         serverCheck(20, "(\"Mari?\" following; her picnic's chunk loaded, to see her there)", player -> {
             forcePicnicChunk(player, true);
             return com.omori.omorimod.headspace.MariStory.summonFor(player) != null;

@@ -55,4 +55,5 @@ Quien pelea con él no huye, ni come, ni se cubre, ni recibe ayuda: sirve para s
 quién ganará.
 
 **STRANGER** es aparte: solo un OMORI puede vencerlo (a los demás no les deja pasar de su primera fase, y ahí pone INVENCIBLE), y como para con sus tijeras la mayoría de los golpes, su
-pelea es la más larga: unos cuatro minutos.
+pelea es la más larga: unos cuatro minutos. Con sus ESPERAS mucho más cortas, sus girasoles secos salen más a menudo: si nadie acaba con sus LITTLE ONES, el JUICE que le devuelven puede no
+dejarlo nunca sin él.

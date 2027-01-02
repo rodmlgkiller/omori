@@ -4472,8 +4472,11 @@ sus timings cooldowns etc, experiencia y mas datos que consideres convenientes".
 - **Told beside what the game does** (how much of its HEART an OMORI who stands there loses a second, told ÷ measured): SOMETHING 0.99, THE DARK 0.80, THE WALLS 0.88, BABY SPIDER 1.03,
   the fear of water 0.79, CINDI 0.97, DOROTHI 0.96, LILLI 0.97, MERCI 0.88, NANCI 1.01, SALLI 0.98, ANGI 0.83, the fear of heights 0.96, of spiders 1.46, ABBI 0.83 (0.95 right before
   her), her TENTACLE 1.34, KITE KID 0.99, KID'S KITE 1.15, GLITCHED KITE 1.35, KEL? 0.97, the faceless 0.98, small spider 0.95, KING CRAWLER 1.22, MELON MIMIC 1.11, STRANGER 1.00 and
-  1.12 (its second phase), OMORI? 0.96 to 1.23 by its level. What of a hit never gets to STRANGER (its shears turn most of them aside) makes its fight told of so much longer, and not
-  harder: in one of four minutes there is time to eat, and nobody does in these.
+  1.12 (its second phase), OMORI? 0.96 to 1.23 by its level against one who only stands there; against one who strikes back at every tick it can, 0.7 to 1.4 at levels 15 and 30, and about
+  twice what it takes at 50 (less than a hundredth of its HEART a second either way: it hardly gets a hit in). What of a hit never gets to STRANGER (its shears turn most of them aside)
+  makes its fight told of so much longer, and not harder: in one of four minutes there is time to eat, and nobody does in these.
+- **Found on the way, and mended:** "Mari?" left behind by an OMORI up on KITE KID's island before it had beaten him (nothing awake any more where she was) came up there beside it; she is by
+  its ladder's foot, as everywhere else she is put with OMORI up there (`MariStory.catchUpUnloaded`).
 - Guide, in Spanish: `docs/FOES.md`.
 
 And: "quiza seria recomendable una pequeña skill para que me assesoraras cuando estoy creando los dialogos de los personajes": the skill
