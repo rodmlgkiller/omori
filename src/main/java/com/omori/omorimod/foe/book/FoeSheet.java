@@ -65,6 +65,8 @@ public final class FoeSheet {
     private String family = "";
     /** Whether it can feel anything; whether it can be beaten. */
     private boolean feels = true, falls = true;
+    /** Whether only an OMORI can beat it. */
+    private boolean onlyOmori;
 
     private FoeSheet(String id, String name, FoeKind kind, boolean boss) {
         this.id = id;
@@ -221,6 +223,12 @@ public final class FoeSheet {
         return this;
     }
 
+    /** Nobody but an OMORI brings it down: to whoever is none it never falls. */
+    public FoeSheet fallsToOmori() {
+        onlyOmori = true;
+        return this;
+    }
+
     /** It is not to be beaten, whatever is done to it. */
     public FoeSheet neverFalls() {
         falls = false;
@@ -283,9 +291,9 @@ public final class FoeSheet {
         return !boss && feels;
     }
 
-    /** Whether it can be beaten at all. */
-    public boolean falls() {
-        return falls;
+    /** Whether it can be beaten at all ({@code other}: by one who is no OMORI). */
+    public boolean falls(boolean other) {
+        return falls && !(other && onlyOmori);
     }
 
     public List<String> with() {
@@ -307,6 +315,7 @@ public final class FoeSheet {
         return within;
     }
 
+    /** What part gets to it of an OMORI's basic hits ({@code cut}), or of any other blow: {@link #feels}. */
     public float felt(boolean cut) {
         return cut ? cuts : rest;
     }
@@ -332,6 +341,15 @@ public final class FoeSheet {
      */
     public float grown(int level) {
         return toldAt <= 0 || toldAt == level ? 1 : (float) Math.pow(OmoriStats.defaultsForLevel(toldAt).heart() / (double) OmoriStats.defaultsForLevel(level).heart(), 1.8);
+    }
+
+    /**
+     * How many times what is said of its blows on whoever is no OMORI, so much of that share ({@link #grown}), they are at that level
+     * (1, but for an OMORI as any: on them they grow as its ATTACK does).
+     */
+    public float harder(int level) {
+        return toldAt <= 0 || toldAt == level ? 1
+                : OmoriFoe.omoriHit(OmoriStats.defaultsForLevel(level)) / OmoriFoe.omoriHit(OmoriStats.defaultsForLevel(toldAt)) / grown(level);
     }
 
     /** Whether that number of its can be set. */

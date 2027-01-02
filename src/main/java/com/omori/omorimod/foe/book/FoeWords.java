@@ -59,7 +59,7 @@ public final class FoeWords {
 
     /** ...and of whoever is no OMORI, with nothing on: in Minecraft's damage. */
     public static double blowOnOthers(FoeRules rules, FoeSkill skill, FoePlace place, int level) {
-        return (skill.isOfTheirs() ? MOST : rules.minecraft(skill)) * rules.share(skill, place, level) * rules.damage(skill, true);
+        return (skill.isOfTheirs() ? MOST : rules.minecraft(skill, level)) * rules.share(skill, place, level) * rules.damage(skill, true);
     }
 
     /** What its usual blow is there: what it does if nothing else; or, of one that does nothing between one thing and the next, the first that takes anything. */

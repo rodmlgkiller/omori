@@ -212,7 +212,9 @@ final class FoeCard {
         }
         on.text(graphics, Component.literal(Math.round(told.wins()) + "%"), left + 88, y + 2, WHITE, 1.15F);
         on.fitted(graphics, Component.translatable(KEY + "hard." + told.hard()), left + 122, y + 2, RIGHT - 30 - left - 122, HARD[told.hard()], 1.1F);
-        Component lasts = Component.translatable(KEY + "card.seconds", Math.round(told.seconds()));
+        long seconds = Math.round(told.seconds());
+        Component lasts = seconds < 90 ? Component.translatable(KEY + "card.seconds", seconds)
+                : Component.translatable(KEY + "card.minutes", seconds / 60, String.format(java.util.Locale.ROOT, "%02d", seconds % 60));
         on.text(graphics, lasts, RIGHT - on.width(lasts, 1), y + 3, GREY, 1);
     }
 
@@ -235,6 +237,10 @@ final class FoeCard {
         }
         Component blows = Component.literal(told.blows() > 9999 ? "-" : String.valueOf((int) Math.ceil(told.blows() - 1e-6))),
                 theirs = Component.literal(told.foeBlows() > 9999 ? "-" : String.valueOf((int) Math.ceil(told.foeBlows() - 1e-6)));
+        if (told.hard() == 6) {
+            // (Nothing does; or, before one who is no OMORI, nobody but an OMORI.)
+            return Component.translatable(KEY + "fight.never" + (sheet.falls(false) && !sheet.falls(other) ? ".other" : ""), theirs);
+        }
         return Component.translatable(KEY + "fight." + (told.left() >= 0 ? "won" : "lost"), blows, theirs, Math.round(100 * (told.left() >= 0 ? told.left() : Math.max(0, told.foeLeft()))));
     }
 

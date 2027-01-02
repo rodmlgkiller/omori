@@ -257,10 +257,10 @@ public final class FoeRules {
         return by.times(FoeStat.DAMAGE) * (other ? by.times(FoeStat.OTHERS_DAMAGE) : 1);
     }
 
-    /** What a blow of its that took all the HEART of an OMORI of its level would do to one who is none, before their armor. */
-    public double minecraft(FoeSkill skill) {
+    /** What a blow of its that took all the HEART of an OMORI of its level, that one, would do to one who is none, before their armor. */
+    public double minecraft(FoeSkill skill, int level) {
         com.omori.omorimod.foe.FoeKind kind = by(skill).sheet.kind;
-        return kind.minecraftDamage() / Math.max(0.01, kind.share());
+        return (skill.onOthers() > 0 ? skill.onOthers() / skill.share() : kind.minecraftDamage() / Math.max(0.01, kind.share())) * sheet.harder(level);
     }
 
     /** How many blows there are of it each time, if all of them land. */

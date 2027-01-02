@@ -1664,14 +1664,21 @@ final class AbyssTests {
         // A part of her guarded: a skill cast at it lands on her guard.
         serverCheck(1, "(her middle hit till she guards it)", player -> {
             var abbi = abbiOf(player);
-            for (int i = 0; i < 12 && abbi.guardOf(1) == null; i++) {
+            LOGGER.info("[OMORITEST] ...{}, {} HEART, her guards {}; OMORI looks at {}", abbi.state(), abbi.getHealth(),
+                    abbi.guards().stream().map(t -> t.slot() + ": " + t.getHealth() + " at " + t.tickCount).toList(), abbi.aimedAt(player.getEyePosition(), player.getLookAngle()));
+            int hits = 0;
+            for (; hits < 12 && abbi.guardOf(1) == null; hits++) {
                 abbi.invulnerableTime = 0;
                 abbi.hurt(com.omori.omorimod.skill.OmoriDamageTypes.source(player, com.omori.omorimod.skill.OmoriDamageTypes.SKILL_FIXED_CERTAIN), abbi.getMaxHealth() * 0.02F);
             }
+            LOGGER.info("[OMORITEST] ...{} hits more: {}, {} HEART, her guards {}", hits, abbi.state(), abbi.getHealth(), abbi.guards().stream().map(com.omori.omorimod.abyss.AbbiTentacle::slot).toList());
             return abbi.guardOf(1) != null;
         });
         serverCheck(com.omori.omorimod.abyss.AbbiTentacle.QUICK_RISE + 4, "(her guard up)", player -> {
             var abbi = abbiOf(player);
+            if (abbi.guardOf(1) == null) {
+                return false;
+            }
             skHeart[0] = abbi.getHealth();
             skHeart[1] = abbi.guardOf(1).getHealth();
             return !abbi.guardOf(1).rising() && SkillUtil.canReach(player, abbi.guardOf(1));

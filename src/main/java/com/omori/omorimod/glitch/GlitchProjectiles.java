@@ -31,8 +31,8 @@ public final class GlitchProjectiles {
             event.setCanceled(true);
             return;
         }
-        // (MELON MIMIC's are reckoned one by one: what each takes is set by itself.)
-        if (!(direct instanceof com.omori.omorimod.melon.boss.MelonShot)) {
+        // (MELON MIMIC's and KEL?'s are reckoned one by one: what each takes is set by itself.)
+        if (!(direct instanceof com.omori.omorimod.melon.boss.MelonShot || direct instanceof com.omori.omorimod.friends.KelBall)) {
             event.setAmount(glitch.damageTo(hit));
         }
     }

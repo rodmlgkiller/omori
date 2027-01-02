@@ -280,7 +280,7 @@ final class FoesTests {
             int[] of = {0};
             return all(eachOfTheBook(player.server.overworld(), (sheet, foe) -> {
                 // (A dust slime's are of it and all its pieces; those whose fight gives it all: their own tests.)
-                if (foe.givesNothing() && sheet.kind != KiteKidKind.KITE_KID || sheet.kind == GlitchKind.DUST_BUNNY || !sheet.falls()) return null;
+                if (foe.givesNothing() && sheet.kind != KiteKidKind.KITE_KID || sheet.kind == GlitchKind.DUST_BUNNY || !sheet.falls(false)) return null;
                 of[0]++;
                 FoePlace place = sheet.kind == KiteKidKind.KITE_KID ? FoePlace.KITE_ISLAND : FoePlace.EGG;
                 int[] told = sheet.gives(place, foe.omoriLevel());

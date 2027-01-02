@@ -777,7 +777,8 @@ final class BlackSpaceFoesTests {
             player.setData(ModAttachments.STRANGER_BEATEN, true);
             return true;
         });
-        commands(1, "blackspace @s reset");
+        // (A moment for it to see that there is nobody left for it to fight.)
+        commands(5, "blackspace @s reset");
         serverCheck(5, "/blackspace @s reset: the zone too, to happen and be fought again, STRANGER whole", player -> {
             var stranger = ChurchStranger.standing();
             return !ChurchStranger.done(player) && !StrangerFight.beaten(player)

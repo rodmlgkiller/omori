@@ -71,12 +71,13 @@ public final class StrangerSheets {
             LAST_STAND = FoeSkill.of("stranger_last_stand").takes(StrangerLastStand.SHARE_ONE * ATTACK).reaches(0);
 
     /**
-     * (Nothing for beating it but what comes after: the story's. A fight with it is told as if all of OMORI's got to it, and nobody
-     * ate or parried in it: only a fifth of a basic hit does in its first phase, and three of each four are turned aside, so it
-     * goes on for some five or six times as long.)
+     * (Nothing for beating it but what comes after: the story's. What gets to it of OMORI's: of a basic hit a fifth, three of each
+     * four turned aside, and in its second phase two fifths, rather more than half of them turned aside; with what the clashes it
+     * loses take, and its half-way one, told as so much more of each. Of all else, what the DEFENSE of an OMORI of its level leaves.
+     * Whoever is no OMORI never gets it out of its first phase: what ends that is between it and an OMORI.)
      */
     public static final FoeSheet STRANGER = FoeSheet.named("stranger", StrangerKind.STRANGER, true).at(FoePlace.CHURCH).at(FoePlace.EGG)
-            .heart((float) StrangerConfig.HEART_DEFAULT).gives(0, 0).without(FoeStat.EXP, FoeStat.CLAMS, FoeStat.OTHERS_XP).within(0.4F)
+            .heart((float) StrangerConfig.HEART_DEFAULT).gives(0, 0).without(FoeStat.EXP, FoeStat.CLAMS, FoeStat.OTHERS_XP).within(0.4F).feels(0.165F, 0.05F).fallsToOmori()
             .does(SHEARS, PARRY, TENDRIL, VINES, GLADIUS, ROSES, TULIPS, SUNFLOWERS, CACTI, REMEDY, COCOON, CLASH, LITTLE_ONES, SOMETHINGS, LAST_STAND);
 
     /**
@@ -86,11 +87,12 @@ public final class StrangerSheets {
      * count few, which tip an even one: whoever fights it has theirs too, and those are not told of.)
      */
     public static final FoeSkill MIRROR_KNIFE = FoeSkill.basic("mirror_knife").takes(MirrorKind.KNIFE).warns(MirrorBrain.REACTS).fromOne(24, 44),
-            MIRROR_SKILLS = FoeSkill.of("mirror_skills").takes(MirrorKind.SKILL, 3).busy(24)
+            MIRROR_SKILLS = FoeSkill.of("mirror_skills").takes(MirrorKind.SKILL, 3).onOthers(MirrorKind.SKILL_HIT).busy(24)
                     .every(MirrorBrain.SKILLS_APART * 2 / 3, MirrorBrain.SKILLS_APART * 4 / 3),
             MIRROR_FOLLOW_UPS = FoeSkill.of("mirror_follow_ups").takes(MirrorKind.FOLLOW_UP, 6).busy(60)
                     .every(MirrorBrain.FOLLOW_UPS_APART * 3 / 5, MirrorBrain.FOLLOW_UPS_APART * 7 / 5),
-            MIRROR_TOYS = FoeSkill.of("mirror_toys").takes(MirrorKind.TOY).brings(1).every(MirrorBrain.TOYS_APART * 4 / 5, MirrorBrain.TOYS_APART * 6 / 5),
+            MIRROR_TOYS = FoeSkill.of("mirror_toys").takes(MirrorKind.TOY).onOthers(MirrorKind.TOY_HIT).brings(1)
+                    .every(MirrorBrain.TOYS_APART * 4 / 5, MirrorBrain.TOYS_APART * 6 / 5),
             MIRROR_SNACKS = FoeSkill.of("mirror_snacks").heals(MirrorKind.SNACK).brings(MirrorOmori.EATS).every(MirrorBrain.SNACKS_APART, MirrorBrain.SNACKS_APART * 2)
                     .reaches(0.15F),
             MIRROR_DODGES = FoeSkill.of("mirror_dodges");

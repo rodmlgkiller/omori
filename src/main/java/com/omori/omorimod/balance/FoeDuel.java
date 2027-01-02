@@ -121,6 +121,8 @@ public final class FoeDuel {
         @Nullable
         final Duel.Omori as;
         double heart;
+        /** What the blows on it have taken in all these fights, and what of that would have got to it (FoeSheet#feels). */
+        double taken, got;
         boolean armor;
         int safe;
         @Nullable
@@ -136,7 +138,7 @@ public final class FoeDuel {
             most = sheet.heart(level) * (home == null ? 1 : home.times()) * rules.times(FoeStat.HEART);
             as = sheet.isOmori() ? asItComes(level) : null;
             boolean other = rival.gear != null;
-            guard = sheet.falls() ? (1 - rules.times(FoeStat.DEFENSE)) * (other ? rules.times(FoeStat.OTHERS_HITS) : 1) : 0;
+            guard = sheet.falls(other) ? (1 - rules.times(FoeStat.DEFENSE)) * (other ? rules.times(FoeStat.OTHERS_HITS) : 1) : 0;
             // (One that leaves whoever is no OMORI alone does nothing to them.)
             for (FoeSkill skill : other && rules.others() == Others.IGNORES ? List.<FoeSkill>of() : sheet.skills(place)) {
                 double share = rules.share(skill, place, level), times = rules.damage(skill, other);
@@ -147,22 +149,23 @@ public final class FoeDuel {
                     continue;
                 }
                 int warning = rules.warning(skill);
-                acts.add(new Act(skill, share, times, rules.minecraft(skill), blows, rules.heals(skill), skill.chance(), rules.wait(waited, waited.least()),
+                acts.add(new Act(skill, share, times, rules.minecraft(skill, level), blows, rules.heals(skill), skill.chance(), rules.wait(waited, waited.least()),
                         rules.wait(waited, waited.most()), warning, rules.busy(skill), skill.reaches() * (1 - rival.dodges / 100.0 * seen(warning))));
             }
             ready = new int[acts.size()];
         }
 
-        /**
-         * What a blow of that much takes of it, whatever it has not been set to feel of it aside; {@code least} of it at the least;
-         * {@code cut}: whether it is a basic hit of an OMORI's (FoeSheet#feels).
-         */
-        private double takes(double damage, double least, boolean cut) {
-            return Math.max(as == null ? damage : as.takes(damage), least) * guard * rules.sheet.felt(cut);
+        /** What a blow of that much takes of it, whatever it has not been set to feel of it aside; {@code least} of it at the least. */
+        private double takes(double damage, double least) {
+            return Math.max(as == null ? damage : as.takes(damage), least) * guard;
         }
 
+        /** ({@code cut}: whether it is a basic hit of an OMORI's. All of it, whatever of such a one gets to it: {@link #longer}.) */
         void struck(double damage, double least, boolean cut, int tick) {
-            heart -= takes(damage, least, cut);
+            double takes = takes(damage, least);
+            taken += takes;
+            got += takes * rules.sheet.felt(cut);
+            heart -= takes;
             if (as != null && heart < as.last()) {
                 if (tick >= safe && armor) {
                     armor = false;
@@ -174,7 +177,7 @@ public final class FoeDuel {
 
         /** How many blows of that much it takes. */
         double blows(double damage, double least, boolean cut) {
-            return most / Math.max(1e-9, takes(damage, least, cut));
+            return most / Math.max(1e-9, takes(damage, least) * rules.sheet.felt(cut));
         }
 
         void begins(SplittableRandom chance) {
@@ -300,8 +303,17 @@ public final class FoeDuel {
         double hit = omori != null ? omori.hit() : rival.gear.damage() + rival.gear.sharpness(), least = omori != null ? omori.least() : 0;
         double takes = first.acts.stream().filter(act -> act.skill.always()).findFirst()
                 .map(act -> omori != null ? act.on(omori, first.stats) / omori.heart() : rival.gear.takes(act.onOthers()) / rival.gear.health()).orElse(0.0);
-        return new Told(100.0 * won / FIGHTS, ticks / FIGHTS / 20, won == 0 ? -1 : left / won, lost == 0 ? -1 : foeLeft / lost,
+        return new Told(100.0 * won / FIGHTS, ticks / FIGHTS / 20 * longer(foes), won == 0 ? -1 : left / won, lost == 0 ? -1 : foeLeft / lost,
                 brought.stream().mapToDouble(foe -> foe.blows(hit, least, omori != null)).sum(), takes <= 0 ? Double.POSITIVE_INFINITY : 1 / takes);
+    }
+
+    /**
+     * How many times as long such a fight goes on, for what does not get to them of the blows on them (STRANGER parries most). It is
+     * told as the same fight, only longer: in one so long there is time to eat, and nobody does in these.
+     */
+    private static double longer(List<Foe> foes) {
+        double taken = foes.stream().mapToDouble(foe -> foe.taken).sum(), got = foes.stream().mapToDouble(foe -> foe.got).sum();
+        return got <= 0 ? 1 : taken / got;
     }
 
     private static List<Foe> foes(FoeSettings settings, FoeSheet sheet, FoePlace place, int level, int many, Rival rival) {

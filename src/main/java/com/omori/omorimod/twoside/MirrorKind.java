@@ -20,8 +20,9 @@ public enum MirrorKind implements FoeKind {
      * what a snack gives it back.
      */
     public static final float KNIFE = 3 / 205F, SKILL = 0.0045F, FOLLOW_UP = 0.04F, TOY = 0.137F, SNACK = 0.5F;
-    /** What a cut of its knife takes of anyone else (an OMORI's hit, with its SHINY KNIFE, of that level). */
+    /** What a cut of its knife takes of anyone else (an OMORI's hit, with its SHINY KNIFE, of that level); each blow of a skill, and its toy. */
     private static final float HIT = 9.9F;
+    public static final float SKILL_HIT = 15, TOY_HIT = 28;
 
     @Override
     public int fewestLevel() {

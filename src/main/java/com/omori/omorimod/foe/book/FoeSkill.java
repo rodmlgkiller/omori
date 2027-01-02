@@ -53,7 +53,7 @@ public final class FoeSkill {
     private final String id;
     /** Whether it is what it does if nothing else: it cannot be taken from it. */
     private final boolean always;
-    private float share, heals, chance = 1, reaches = 1;
+    private float share, heals, chance = 1, reaches = 1, onOthers;
     private int blows = 1, many, least, most, warning, lasts, busy;
     private boolean running, last;
     /** Whose HEART it gives back (its sheet's id), or "": whoever of them needs it most. */
@@ -89,6 +89,7 @@ public final class FoeSkill {
         other.heals = heals;
         other.chance = chance;
         other.reaches = reaches;
+        other.onOthers = onOthers;
         other.blows = blows;
         other.many = many;
         other.least = least;
@@ -121,6 +122,14 @@ public final class FoeSkill {
             one.share = share;
             one.blows = blows;
         });
+    }
+
+    /**
+     * ...and that much of whoever is no OMORI (Minecraft's damage, before their armor), if not as much more or less than its usual
+     * blow as that share is.
+     */
+    public FoeSkill onOthers(float damage) {
+        return but(one -> one.onOthers = damage);
     }
 
     /** ...one blow every so many ticks of all it lasts ({@link #lasts}: to be told before this), none as it begins nor as it ends. */
@@ -289,6 +298,11 @@ public final class FoeSkill {
 
     public float reaches() {
         return reaches;
+    }
+
+    /** What a blow of it does to whoever is no OMORI, or 0: as its share says. */
+    public float onOthers() {
+        return onOthers;
     }
 
     /** (0: nothing that can be set.) */
