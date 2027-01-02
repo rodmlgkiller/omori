@@ -460,7 +460,7 @@ final class FoesSomethingTests {
             double part = watch.took() / asItCame.get((SomethingKind) watch.foe.foeKind())[1];
             return part > 0.3 && part < 0.72 ? null : "took " + part + " of what it did";
         });
-        watched("their blows half as hard, they twice as fast", all -> away(all).with(FoeSettings.group(true), FoeStat.DAMAGE, 0.5).with(FoeSettings.group(false), FoeStat.DAMAGE, 0.5), true, long_, watch -> {
+        watched("their blows half as hard", all -> away(all).with(FoeSettings.group(true), FoeStat.DAMAGE, 0.5).with(FoeSettings.group(false), FoeStat.DAMAGE, 0.5), true, long_, watch -> {
             double part = watch.took() / asItCame.get((SomethingKind) watch.foe.foeKind())[1];
             return part > 0.33 && part < 0.72 ? null : "took " + part + " of what it did";
         });
