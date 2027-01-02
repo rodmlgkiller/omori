@@ -187,6 +187,11 @@ final class FoesStrangerTests {
         return HITS.stream().filter(hit -> hit.by.equals(by)).mapToDouble(Hit::took).average().orElse(Double.NaN);
     }
 
+    /** The most one of them took (one that came as another's was still felt takes what it is harder: Minecraft's). */
+    private static double most(String by) {
+        return HITS.stream().filter(hit -> hit.by.equals(by)).mapToDouble(Hit::took).max().orElse(Double.NaN);
+    }
+
     /** Ticks from one of its calls of that skill to the next, as a whole (NaN: not two of them). */
     private static double apart(int skill) {
         List<Integer> at = CALLS.get(skill);
@@ -766,7 +771,8 @@ final class FoesStrangerTests {
             }
             return act == StrangerDuel.Act.CLASH || act == StrangerDuel.Act.FINALE;
         });
-        step(1, () -> command("tick rate 30"));
+        // (At the game's own pace: a client never ticks faster, and it is there that the keys are pressed.)
+        step(1, () -> command("tick rate 20"));
         int[] at = {0, -1, 0};
         until(3000, "...through its clashes and its lines to its second phase", () -> {
             var duel = StrangerFight.duel();
@@ -851,7 +857,7 @@ final class FoesStrangerTests {
             left(900);
             serverCheck(1, "(...told)", player -> {
                 took(n == 0 ? "on no OMORI" : "on no OMORI x3", 1);
-                each[n] = each("player_attack");
+                each[n] = most("player_attack");
                 return !Double.isNaN(each[n]);
             });
         }
