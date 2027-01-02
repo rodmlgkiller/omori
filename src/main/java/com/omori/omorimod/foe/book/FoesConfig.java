@@ -71,7 +71,9 @@ public final class FoesConfig {
             if (sheet.anyEmotion()) {
                 put(FoeSettings.emotion(sheet), word(builder, "emotion", ANY, EMOTIONS));
             }
-            put(FoeSettings.others(sheet), word(builder, "others.are", sheet.others().name(), MANNERS));
+            if (sheet.others() != null) {
+                put(FoeSettings.others(sheet), word(builder, "others.are", sheet.others().name(), MANNERS));
+            }
             if (sheet.creatures() != null) {
                 put(FoeSettings.creatures(sheet), word(builder, "others.creatures", sheet.creatures().name(), MANNERS));
             }

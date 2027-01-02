@@ -159,7 +159,9 @@ public final class OmoriFoesCommand {
             if (skill.warning() > 0) does.append(" ").append(Component.translatable(KEY + "show.warning", FoeWords.seconds(rules.warning(skill), rules.warning(skill))));
             lines.add(Component.translatable(KEY + (rules.may(skill) ? "show.skill" : "show.skill.not"), skill.title(), skill.about(), does));
         }
-        lines.add(Component.translatable(KEY + "show.others", rules.others().title()));
+        if (sheet.others() != null) {
+            lines.add(Component.translatable(KEY + "show.others", rules.others().title()));
+        }
         FoeRules.settings().all().forEach((name, value) -> {
             if (name.startsWith(FoeSettings.of(sheet) + ".")) lines.add(Component.translatable(KEY + "show.set", name, String.valueOf(value)));
         });

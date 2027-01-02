@@ -326,6 +326,26 @@ final class FoesTests {
             if (!close(FoeWords.blowOnOthers(dark1, SomethingSheets.DARK_FALL, FoePlace.FEARS, 45), 5)) wrong.add("a fall, of one who is none: " + FoeWords.blowOnOthers(dark1, SomethingSheets.DARK_FALL, FoePlace.FEARS, 45));
             return all(wrong, "what is told of a blow there", 10);
         });
+        serverCheck(1, "so many levels more than each of them is of, wherever it is met", player -> {
+            List<String> wrong = new ArrayList<>();
+            int of = 0;
+            for (FoeSheet sheet : FoeBook.all()) {
+                for (FoeSheet.Home home : sheet.homes()) {
+                    FoeRules comes = new FoeRules(FoeSettings.AS_IT_COMES, sheet), more = new FoeRules(FoeSettings.AS_IT_COMES.with(FoeSettings.levels(sheet.boss), 5), sheet),
+                            fewer = new FoeRules(FoeSettings.AS_IT_COMES.with(FoeSettings.levels(sheet.boss), -5), sheet);
+                    for (int omori : new int[]{1, 10, 23, 50}) {
+                        int as = comes.level(home.place(), omori);
+                        if (as != net.minecraft.util.Mth.clamp(omori, home.fewest(), home.most())) wrong.add(sheet.id + " " + home.place() + " as it comes: " + as + " for " + omori);
+                        if (more.level(home.place(), omori) != Math.min(50, as + 5)) wrong.add(sheet.id + " " + home.place() + " +5: " + more.level(home.place(), omori) + " for " + omori);
+                        if (fewer.level(home.place(), omori) != Math.max(1, as - 5)) wrong.add(sheet.id + " " + home.place() + " -5: " + fewer.level(home.place(), omori) + " for " + omori);
+                        int its = more.level(home.place(), omori);
+                        if (more.within(home.place(), its) != its) wrong.add(sheet.id + " " + home.place() + ": not of its levels once there");
+                        of += 4;
+                    }
+                }
+            }
+            return all(wrong, "levels more and fewer", of);
+        });
         serverCheck(1, "those it brings as hard as they are set; as many blows as it lasts", player -> {
             FoeSheet walls = FoeBook.of("something_in_the_walls"), baby = FoeBook.of("baby_spider"), abbi = FoeBook.of("abbi");
             List<String> wrong = new ArrayList<>();

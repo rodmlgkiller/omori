@@ -144,7 +144,7 @@ public final class FoeSheet {
     }
 
     /** How it is, as it comes, with a player who is no OMORI. */
-    public FoeSheet others(Others others) {
+    public FoeSheet others(@Nullable Others others) {
         this.others = others;
         return this;
     }
@@ -261,6 +261,8 @@ public final class FoeSheet {
         return homes.stream().filter(home -> home.place == place).findFirst().orElse(null);
     }
 
+    /** How it is with the players who are no OMORI, as it comes; null: it does nothing to anybody itself (a part of another). */
+    @Nullable
     public Others others() {
         return others;
     }
