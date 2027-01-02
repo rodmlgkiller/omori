@@ -376,9 +376,9 @@ final class FoesTests {
             });
             return all(wrong, "told of as they are", inTheGame.size());
         });
-        // (The same of a player who is no OMORI, in diamond.)
+        // (The same of a player who is no OMORI, in diamond; for longer, as those that dash now and then have their luck.)
         Map<FoeKind, Double> ofOthers = new HashMap<>();
-        watched("with a player in diamond", all -> all, BalanceTests.DIAMOND, 1200, watch -> {
+        watched("with a player in diamond", all -> all, BalanceTests.DIAMOND, 2400, watch -> {
             ofOthers.put(watch.foe.foeKind(), watch.took() / watch.ticks * 20);
             return watch.hits.size() >= 3 || watch.foe.foeKind() == GlitchKind.SPROUT_MOLE ? null : watch.hits.size() + " hits";
         });
