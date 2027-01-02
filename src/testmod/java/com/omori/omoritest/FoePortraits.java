@@ -1,26 +1,37 @@
 package com.omori.omoritest;
 
+import com.mojang.authlib.GameProfile;
 import com.mojang.blaze3d.pipeline.RenderTarget;
 import com.mojang.blaze3d.pipeline.TextureTarget;
 import com.mojang.blaze3d.platform.NativeImage;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexSorting;
+import com.omori.omorimod.ModAttachments;
 import com.omori.omorimod.OmoriMod;
+import com.omori.omorimod.classes.ClassData;
 import com.omori.omorimod.foe.book.FoeBook;
 import com.omori.omorimod.foe.book.FoeSheet;
+import com.omori.omorimod.foe.book.StrangerSheets;
 import com.omori.omorimod.glitch.GlitchDustBunny;
 import com.omori.omorimod.glitch.GlitchMob;
+import com.omori.omorimod.headspace.StrangerPlayer;
+import com.omori.omorimod.item.KnifeKind;
+import com.omori.omorimod.item.ModItems;
+import com.omori.omorimod.twoside.MirrorOmori;
 import net.minecraft.client.Camera;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.player.RemotePlayer;
 import net.minecraft.client.renderer.LightTexture;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.entity.EntityRenderDispatcher;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.contents.TranslatableContents;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Matrix4f;
 import org.joml.Quaternionf;
@@ -30,6 +41,7 @@ import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.UUID;
 
 import static com.omori.omoritest.OmoriTestMod.LOGGER;
 
@@ -48,8 +60,28 @@ final class FoePortraits {
     private FoePortraits() {
     }
 
+    /** A player's body made for the client alone, all its skin to be seen: the client draws each with its own, by whose it is. */
+    private static final class Body extends RemotePlayer {
+        Body(Minecraft mc, UUID id, String name, ItemStack holds) {
+            super(mc.level, new GameProfile(id, name));
+            getEntityData().set(DATA_PLAYER_MODE_CUSTOMISATION, (byte) 0x7F);
+            setItemInHand(InteractionHand.MAIN_HAND, holds);
+        }
+    }
+
     /** The entity that one is, made for the client alone, or null: it is none. */
     static Entity entity(Minecraft mc, FoeSheet sheet) {
+        // (The two that have a player's body.)
+        if (sheet == StrangerSheets.STRANGER) {
+            return new Body(mc, StrangerPlayer.ID, StrangerPlayer.NAME, new ItemStack(ModItems.GARDEN_SHEARS.get()));
+        }
+        if (sheet == StrangerSheets.MIRROR) {
+            Body body = new Body(mc, MirrorOmori.ID, MirrorOmori.NAME, new ItemStack(KnifeKind.SHINY.item()));
+            ClassData omori = new ClassData();
+            omori.setIdentifier("omori");
+            body.setData(ModAttachments.PLAYER_CLASS, omori);
+            return body;
+        }
         String name = sheet.title().getContents() instanceof TranslatableContents text ? text.getKey() : "", of = "entity." + OmoriMod.MOD_ID + ".";
         return !name.startsWith(of) ? null : BuiltInRegistries.ENTITY_TYPE.getOptional(ResourceLocation.fromNamespaceAndPath(OmoriMod.MOD_ID, name.substring(of.length())))
                 .map(type -> type.create(mc.level)).orElse(null);
@@ -131,11 +163,15 @@ final class FoePortraits {
         EntityRenderDispatcher dispatcher = mc.getEntityRenderDispatcher();
         dispatcher.prepare(mc.level, camera, mc.player);
         dispatcher.setRenderShadow(false);
+        // (Nobody's name over it.)
+        boolean hides = mc.options.hideGui;
+        mc.options.hideGui = true;
         MultiBufferSource.BufferSource buffers = mc.renderBuffers().bufferSource();
         try {
             dispatcher.render(entity, at.x - from.x, at.y - from.y, at.z - from.z, facing, 1, new PoseStack(), buffers, LightTexture.FULL_BRIGHT);
             buffers.endBatch();
         } finally {
+            mc.options.hideGui = hides;
             dispatcher.setRenderShadow(true);
             RenderSystem.getModelViewStack().popMatrix();
             RenderSystem.applyModelViewMatrix();
