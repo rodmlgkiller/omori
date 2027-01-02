@@ -133,7 +133,7 @@ public final class FoeDuel {
             if (doing == null) {
                 int next = -1;
                 for (int i = 0; i < ready.length; i++) {
-                    if (ready[i] <= tick && (next < 0 || acts.get(i).least > acts.get(next).least) && (acts.get(i).heals <= 0 || hurt(friends) != null)) {
+                    if (ready[i] <= tick && (next < 0 || acts.get(i).least > acts.get(next).least) && (acts.get(i).heals <= 0 || hurt(friends, acts.get(i)) != null)) {
                         next = i;
                     }
                 }
@@ -157,7 +157,7 @@ public final class FoeDuel {
             if (landed < Math.max(1, act.blows) && tick - since >= act.warning + landed * apart) {
                 landed++;
                 if (act.heals > 0) {
-                    Foe one = hurt(friends);
+                    Foe one = hurt(friends, act);
                     if (one != null) one.heart = Math.min(one.most, one.heart + one.most * act.heals);
                 }
                 if (act.share > 0 && chance.nextDouble() < act.lands) {
@@ -173,11 +173,12 @@ public final class FoeDuel {
             return lands;
         }
 
-        /** Of them, the one that needs mending most, or null. */
+        /** Of those that act mends, the one that needs it most, or null. */
         @Nullable
-        private static Foe hurt(List<Foe> friends) {
+        private static Foe hurt(List<Foe> friends, Act act) {
             Foe most = null;
             for (Foe one : friends) {
+                if (!act.skill.mends().isEmpty() && !act.skill.mends().equals(one.rules.sheet.id)) continue;
                 if (one.heart > 0 && one.heart < one.most * 0.8 && (most == null || one.heart / one.most < most.heart / most.most)) most = one;
             }
             return most;
@@ -204,8 +205,12 @@ public final class FoeDuel {
     public static Told reckon(FoeSettings settings, FoeSheet sheet, FoePlace place, int level, int many, Rival rival) {
         List<Foe> foes = foes(settings, sheet, place, level, many, rival);
         Foe first = foes.getFirst();
-        // (Of those fought together, the one whose blows are the worst brought down first: the same fight whichever is asked about.)
-        foes.sort(Comparator.comparingDouble((Foe foe) -> -foe.worst()).thenComparing(foe -> foe.rules.sheet.id));
+        // (Of those fought together, the one whose blows are the worst brought down first: the same fight whichever is asked about.
+        // But one that brings the rest with it: that one.)
+        if (!sheet.leads()) {
+            foes.sort(Comparator.comparingDouble((Foe foe) -> -foe.worst()).thenComparing(foe -> foe.rules.sheet.id));
+        }
+        List<Foe> brought = sheet.leads() ? List.of(first) : foes;
         Duel.Omori omori = omori(rival);
         List<Duel.Cast> skills = Duel.skills(rival.level);
         int won = 0, lost = 0;
@@ -220,10 +225,10 @@ public final class FoeDuel {
                 left += end[1];
             } else {
                 lost++;
-                foeLeft += foes.stream().mapToDouble(foe -> Math.max(0, foe.heart)).sum() / foes.stream().mapToDouble(foe -> foe.most).sum();
+                foeLeft += brought.stream().mapToDouble(foe -> Math.max(0, foe.heart)).sum() / brought.stream().mapToDouble(foe -> foe.most).sum();
             }
         }
-        double whole = foes.stream().mapToDouble(foe -> foe.most / Math.max(1e-6, foe.guard)).sum();
+        double whole = brought.stream().mapToDouble(foe -> foe.most / Math.max(1e-6, foe.guard)).sum();
         double basic = first.acts.stream().filter(act -> act.skill.always()).mapToDouble(act -> act.share).findFirst().orElse(0);
         double takes = omori != null ? onOmori(omori, first, basic) / omori.heart() : rival.gear.takes(first.minecraft * basic) / rival.gear.health();
         return new Told(100.0 * won / FIGHTS, ticks / FIGHTS / 20, won == 0 ? -1 : left / won, lost == 0 ? -1 : foeLeft / lost,
@@ -235,9 +240,12 @@ public final class FoeDuel {
         for (int i = 0; i < (sheet.with().isEmpty() ? Math.max(1, many) : 1); i++) {
             foes.add(new Foe(new FoeRules(settings, sheet), place, level, rival));
         }
+        FoeRules first = foes.getFirst().rules;
         for (String other : sheet.with()) {
             FoeSheet its = FoeBook.of(other);
-            if (its != null) foes.add(new Foe(new FoeRules(settings, its), place, level, rival));
+            for (int n = its == null ? 0 : sheet.with(other, first); n > 0; n--) {
+                foes.add(new Foe(new FoeRules(settings, its), place, level, rival));
+            }
         }
         return foes;
     }
@@ -277,9 +285,12 @@ public final class FoeDuel {
         return share <= 0 || times <= 0 ? 0 : OmoriFoe.through((float) (share / times * foe.stats.heart()), (float) foe.stats.defense(), (float) omori.defense()) * times;
     }
 
+    /** Whoever of them is fought: the first that stands. Null: none does (or those left were there for the one that fell). */
+    @Nullable
     private static Foe standing(List<Foe> foes) {
         for (Foe foe : foes) {
             if (foe.heart > 0) return foe;
+            if (foe.rules.sheet.leads()) return null;
         }
         return null;
     }

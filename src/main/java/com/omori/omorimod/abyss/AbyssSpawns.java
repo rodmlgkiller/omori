@@ -216,7 +216,7 @@ public final class AbyssSpawns {
                 AbbiEntity her = AbyssEntities.ABBI.get().create(level);
                 if (her != null) {
                     her.moveTo(ABBI.x, ABBI.y, ABBI.z, 90, 0);
-                    her.setOmoriLevel(AbyssFoeKind.ABBI.fewestLevel());
+                    her.setOmoriLevel(her.rules().levels(com.omori.omorimod.foe.book.FoePlace.THE_ABYSS)[0]);
                     her.addTag(tag("abbi"));
                     her.finalizeSpawn(level, level.getCurrentDifficultyAt(BlockPos.containing(ABBI)), MobSpawnType.STRUCTURE, null);
                     level.addFreshEntity(her);
