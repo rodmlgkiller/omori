@@ -509,7 +509,13 @@ public class AbbiEntity extends OmoriFoe implements SkillSight {
 
     /** One of OMORI's animations (client/SkillAnimations' "something:" ones) played over {@code on}, for whoever sees it. */
     static void animate(Entity from, Entity on, int animation) {
-        PacketDistributor.sendToPlayersTrackingEntityAndSelf(on, new SkillAnimationPayload(from.getId(), on.getId(), "something:" + animation, 0));
+        animate(from, on, animation, 0, 0);
+    }
+
+    /** ...its blow's frame, that comes at its tick {@code comes}, seen at {@code set} (client SkillAnimations#paced). */
+    static void animate(Entity from, Entity on, int animation, int comes, int set) {
+        PacketDistributor.sendToPlayersTrackingEntityAndSelf(on, new SkillAnimationPayload(from.getId(), on.getId(),
+                "something:" + animation + (comes == set ? "" : ":" + comes + ":" + set), 0));
     }
 
     /** A hit's shake of the screen (OMORI's "doShake"), for whoever was hit. */
@@ -950,7 +956,8 @@ public class AbbiEntity extends OmoriFoe implements SkillSight {
             case ATTACK -> {
                 int tell = entityData.get(SHUDDERS);
                 if (t == tell) {
-                    showAttack(level);
+                    // (Seen coming for less than OMORI's animation takes to its blow: that much faster up to it.)
+                    showAttack(level, Math.max(tell, warns) - tell);
                 }
                 if (t == Math.max(tell, warns)) {
                     strike(level);
@@ -1291,14 +1298,14 @@ public class AbbiEntity extends OmoriFoe implements SkillSight {
         return dx * dx + dz * dz <= DODGE * DODGE ? target : null;
     }
 
-    /** Her ATTACK after her shudder: OMORI's animation 144 over whoever she picked (got away already: a swish, missed). */
-    private void showAttack(ServerLevel level) {
+    /** Her ATTACK after her shudder: OMORI's animation 144 over whoever she picked, its blow so many ticks on (got away already: a swish, missed). */
+    private void showAttack(ServerLevel level, int strikes) {
         ServerPlayer target = attackedStill(level);
         if (target == null) {
             level.playSound(null, getX(), getY() + 3, getZ(), TheAbyss.sound("blackspace.se.gen_swish"), SoundSource.HOSTILE, 1, 0.7F);
             return;
         }
-        animate(this, target, 144);
+        animate(this, target, 144, ATTACK_STRIKE, Math.min(ATTACK_STRIKE, strikes));
         level.playSound(null, target.getX(), target.getY(), target.getZ(), TheAbyss.sound("something.se.se_bs_creature"), SoundSource.HOSTILE, 1.2F, 1);
     }
 

@@ -30,21 +30,24 @@ public final class SomethingSheets {
 
     private static final FoeSkill DARK_SHOVE = turn(SomethingKind.SOMETHING_IN_THE_DARK, SomethingSkill.SHOVE, FoeSkill.of("dark_shove"));
     /** In its own place, high up (fear/FearArena): what falling off the landing costs, each time it shoves one off it; the landing giving way. */
-    public static final FoeSkill DARK_FALL = FoeSkill.of("dark_fall").takes(FearArena.FALL_SHARE).comesOf(DARK_SHOVE), DARK_CRUMBLES = FoeSkill.of("dark_crumbles");
+    public static final FoeSkill DARK_FALL = its("dark_fall").takes(FearArena.FALL_SHARE).ofTheirs().comesOf(DARK_SHOVE), DARK_CRUMBLES = its("dark_crumbles");
 
     /** In SOMETHING IN THE WALLS' own room: up into the dark every so long, and one of three things after it, each as often as the others. */
-    public static final FoeSkill WALLS_AMBUSH = FoeSkill.of("walls_ambush").takes(FearArena.AMBUSH_SHARE).warns(FearArena.AMBUSH_DOWN + FearArena.FALL_TICKS)
+    public static final FoeSkill WALLS_AMBUSH = its("walls_ambush").takes(FearArena.AMBUSH_SHARE).warns(FearArena.AMBUSH_DOWN + FearArena.FALL_TICKS)
                     .busy(FearArena.CLIMB_UP + FearArena.UP_WAIT + FearArena.AMBUSH_DOWN + FearArena.FALL_TICKS).every(3 * FearArena.CLIMB_LAST, 3 * FearArena.CLIMB_FIRST),
-            WALLS_CLIMB = FoeSkill.of("walls_climb").busy(FearArena.CLIMB_UP + FearArena.UP_WAIT + FearArena.DROP_TICKS).every(3 * FearArena.CLIMB_LAST, 3 * FearArena.CLIMB_FIRST);
-    /** ...its BABY SPIDERS (out of the walls about it, elsewhere): one bite of every two of them, as OMORI gets to them. */
-    public static final FoeSkill WALLS_SPIDERS = FoeSkill.of("walls_spiders").takes(SomethingKind.BABY_SPIDER.share(), FearArena.RAIN_MIDDLE).brings(FearArena.RAIN_MIDDLE)
+            WALLS_CLIMB = its("walls_climb").busy(FearArena.CLIMB_UP + FearArena.UP_WAIT + FearArena.DROP_TICKS).every(3 * FearArena.CLIMB_LAST, 3 * FearArena.CLIMB_FIRST);
+    /** ...its BABY SPIDERS: one bite of every two of them, as OMORI gets to them. */
+    public static final FoeSkill WALLS_SPIDERS = FoeSkill.of("walls_spiders").takes(SomethingKind.BABY_SPIDER.share(), FearArena.RAIN_MIDDLE).by("baby_spider").brings(FearArena.RAIN_MIDDLE)
             .busy(FearArena.CLIMB_UP + FearArena.UP_WAIT + FearArena.RAIN_TICKS + FearArena.DROP_TICKS).every(3 * FearArena.CLIMB_LAST, 3 * FearArena.CLIMB_FIRST).reaches(0.5F);
     /** ...as each stage of its fight begins; and the last of them. */
-    public static final FoeSkill WALLS_SHIELD = FoeSkill.of("walls_shield").lasts(FearArena.PHASE_SHIELD), WALLS_LIGHTS = FoeSkill.of("walls_lights");
+    public static final FoeSkill WALLS_SHIELD = its("walls_shield").lasts(FearArena.PHASE_SHIELD), WALLS_LIGHTS = its("walls_lights");
+    /** Out of its room, a pair of them out of the walls about it now and then, whatever else it is at. */
+    private static final FoeSkill WALLS_CALLS = FoeSkill.of("walls_spiders").takes(SomethingKind.BABY_SPIDER.share(), SomethingMob.CALLS).by("baby_spider").brings(SomethingMob.CALLS)
+            .every(SomethingMob.CALLS_EVERY).reaches(0.5F);
 
     /** In SOMETHING IN THE WATER's own well: a black hand for someone; and the breath its water takes. */
-    public static final FoeSkill WATER_HAND = FoeSkill.of("water_hand").every(FearArena.GRAB_LAST, FearArena.GRAB_FIRST).lasts(FearArena.GRAB_HOLDS),
-            WATER_BREATH = FoeSkill.of("water_breath").every(FearArena.BREATH_EVERY);
+    public static final FoeSkill WATER_HAND = its("water_hand").every(FearArena.GRAB_LAST, FearArena.GRAB_FIRST).lasts(FearArena.GRAB_HOLDS),
+            WATER_BREATH = its("water_breath").every(FearArena.BREATH_EVERY);
 
     static final List<FoeSheet> ALL = List.of(
             lettered(SomethingKind.SALLI,
@@ -72,7 +75,7 @@ public final class SomethingSheets {
             fear(SomethingKind.SOMETHING_IN_THE_WALLS, blow(SomethingKind.SOMETHING_IN_THE_WALLS),
                     turn(SomethingKind.SOMETHING_IN_THE_WALLS, SomethingSkill.ATTACK_ALL, FoeSkill.of("walls_all")),
                     turn(SomethingKind.SOMETHING_IN_THE_WALLS, SomethingSkill.SPIN_WEB, FoeSkill.of("walls_web").lasts(SomethingMob.WEBS_TICKS)),
-                    WALLS_AMBUSH, WALLS_SPIDERS, WALLS_CLIMB, WALLS_SHIELD, WALLS_LIGHTS).within(0.6F),
+                    WALLS_AMBUSH, WALLS_SPIDERS, WALLS_CLIMB, WALLS_SHIELD, WALLS_LIGHTS).doesAt(FoePlace.EGG, WALLS_CALLS).within(0.6F),
             fear(SomethingKind.SOMETHING_IN_THE_WATER, turn(SomethingKind.SOMETHING_IN_THE_WATER, SomethingSkill.WATER_ATTACK, FoeSkill.basic("water_attack")),
                     turn(SomethingKind.SOMETHING_IN_THE_WATER, SomethingSkill.DRAG_DOWN, FoeSkill.of("water_drag").lasts(SomethingMob.DRAGGED_TICKS)),
                     turn(SomethingKind.SOMETHING_IN_THE_WATER, SomethingSkill.WHIRLPOOL, FoeSkill.of("water_whirlpool").lasts(SomethingMob.WHIRLED_TICKS)),
@@ -104,10 +107,14 @@ public final class SomethingSheets {
         return Math.round(Mth.lerp(along, two[0], two[1]));
     }
 
+    /** One of those a fear does in its own room alone (fear/FearArena). */
+    private static FoeSkill its(String id) {
+        return FoeSkill.of(id).only(FoePlace.FEARS, FoePlace.OVERWORLD);
+    }
+
     /** The level of a BABY SPIDER brought by one of that level: the same; with levels of its own set, the nearest of them. */
     public static int brought(int by) {
-        FoeRules rules = FoeRules.of(SomethingKind.BABY_SPIDER);
-        return levels(rules, FoePlace.CALLED) ? rules.level(FoePlace.CALLED, by) : by + more(rules);
+        return FoeRules.of(SomethingKind.BABY_SPIDER).levelWith(FoePlace.CALLED, by);
     }
 
     private static boolean levels(FoeRules rules, FoePlace place) {

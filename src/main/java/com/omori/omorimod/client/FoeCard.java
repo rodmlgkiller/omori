@@ -23,6 +23,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.function.Function;
+import java.util.function.ToIntFunction;
 
 import static com.omori.omorimod.client.CanvasScreen.GREY;
 import static com.omori.omorimod.client.CanvasScreen.WHITE;
@@ -35,13 +36,13 @@ import static com.omori.omorimod.client.FoeRowsScreen.PANEL_X;
 import static com.omori.omorimod.client.FoeRowsScreen.PANELS_H;
 import static com.omori.omorimod.client.FoeRowsScreen.RED;
 import static com.omori.omorimod.client.FoeRowsScreen.TOP;
-import static com.omori.omorimod.foe.book.FoeWords.blow;
 import static com.omori.omorimod.foe.book.FoeWords.blowOnOthers;
 import static com.omori.omorimod.foe.book.FoeWords.heart;
 import static com.omori.omorimod.foe.book.FoeWords.levels;
 import static com.omori.omorimod.foe.book.FoeWords.number;
 import static com.omori.omorimod.foe.book.FoeWords.part;
 import static com.omori.omorimod.foe.book.FoeWords.seconds;
+import static com.omori.omorimod.foe.book.FoeWords.takes;
 import static com.omori.omorimod.foe.book.FoeWords.usual;
 
 /**
@@ -90,7 +91,7 @@ final class FoeCard {
         int y = TOP + 64;
         on.centred(graphics, Component.translatable(KEY + "card.comes"), COMES_X, y, GREY, 1);
         on.centred(graphics, Component.translatable(KEY + "card.set"), SET_X, y, YELLOW, 1);
-        List<Figure> figures = skill == null ? figures(sheet, place, settings, comes, set) : figures(skill);
+        List<Figure> figures = figures(sheet, place, settings, skill, set);
         int step = Math.min(15, FIGURES_H / Math.max(1, figures.size()));
         for (int i = 0; i < figures.size(); i++) {
             both(on, graphics, figures.get(i), y + 15 + step * i, comes, set);
@@ -122,15 +123,19 @@ final class FoeCard {
         }
     }
 
-    /** Its figures: what it has, what its blows take and how often, what it gives. */
-    private static List<Figure> figures(FoeSheet sheet, FoePlace place, FoeSettings settings, FoeRules comes, FoeRules set) {
+    /** Its figures: what it has, what its blows take and how often, what it gives; or those of {@code skill}, one thing it does. */
+    private static List<Figure> figures(FoeSheet sheet, FoePlace place, FoeSettings settings, @Nullable FoeSkill skill, FoeRules set) {
         int omori = FoeFights.omoriLevel(sheet, place), was = FoeFights.level(FoeSettings.AS_IT_COMES, sheet, place, omori), is = FoeFights.level(settings, sheet, place, omori);
-        FoeSkill blow = usual(sheet);
+        if (skill != null) {
+            FoeSkill there = sheet.skill(place, skill);
+            return there == null ? List.of(new Figure("does", rules -> Component.translatable(KEY + "card.elsewhere"))) : figures(there, place, rules -> rules == set ? is : was);
+        }
+        FoeSkill blow = usual(sheet, place);
         List<Figure> figures = new ArrayList<>();
         figures.add(new Figure("heart", rules -> number(heart(rules, place, rules == set ? is : was))));
         if (blow != null) {
-            figures.add(new Figure("blow", rules -> part(blow(rules, blow))));
-            figures.add(new Figure("blow.others", rules -> halves(blowOnOthers(rules, blow)), true));
+            figures.add(new Figure("blow", rules -> takes(rules, blow, place, rules == set ? is : was)));
+            figures.add(new Figure("blow.others", rules -> halves(blowOnOthers(rules, blow, place, rules == set ? is : was)), true));
             figures.add(new Figure("every", rules -> blow.isLast() ? Component.translatable(KEY + "card.once") : seconds(rules.wait(blow, blow.least()), rules.wait(blow, blow.most()))));
         }
         int[] gave = sheet.gives(place, was), gives = sheet.gives(place, is);
@@ -139,22 +144,22 @@ final class FoeCard {
         return figures;
     }
 
-    /** ...and those of one thing it does. */
-    private static List<Figure> figures(FoeSkill skill) {
+    /** ...and those of one thing it does there, of whatever level it is by those rules. */
+    private static List<Figure> figures(FoeSkill skill, FoePlace place, ToIntFunction<FoeRules> level) {
         List<Figure> figures = new ArrayList<>();
         if (!skill.always()) {
             figures.add(new Figure("does", rules -> Component.translatable(KEY + (rules.may(skill) ? "yes" : "no"))));
         }
         if (skill.share() > 0) {
-            figures.add(new Figure("takes", rules -> part(blow(rules, skill))));
-            figures.add(new Figure("blow.others", rules -> halves(blowOnOthers(rules, skill)), true));
+            figures.add(new Figure("takes", rules -> takes(rules, skill, place, level.applyAsInt(rules))));
+            figures.add(new Figure("blow.others", rules -> halves(blowOnOthers(rules, skill, place, level.applyAsInt(rules))), true));
         } else if (skill.heals() > 0) {
             figures.add(new Figure("heals", rules -> part(rules.heals(skill))));
         }
         if (skill.brings() > 0) {
             figures.add(new Figure("many", rules -> number(rules.many(skill))));
         } else if (skill.blows() > 1) {
-            figures.add(new Figure("blows", rules -> number(skill.blows())));
+            figures.add(new Figure("blows", rules -> number(rules.blows(skill))));
         }
         if (skill.most() > 0) {
             figures.add(new Figure("every", rules -> seconds(rules.wait(skill, skill.least()), rules.wait(skill, skill.most()))));

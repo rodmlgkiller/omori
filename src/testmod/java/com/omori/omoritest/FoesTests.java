@@ -1,11 +1,13 @@
 package com.omori.omoritest;
 
 import com.omori.omorimod.balance.FoeDuel;
+import com.omori.omorimod.abyss.AbbiTentacle;
 import com.omori.omorimod.blackspace.BlackSpace;
 import com.omori.omorimod.blackspace.BlackSpaceSequence;
 import com.omori.omorimod.emotion.Emotion;
 import com.omori.omorimod.foe.FoeKind;
 import com.omori.omorimod.foe.OmoriFoe;
+import com.omori.omorimod.foe.book.AbyssSheets;
 import com.omori.omorimod.foe.book.Difficulty;
 import com.omori.omorimod.foe.book.FoeBook;
 import com.omori.omorimod.foe.book.FoePlace;
@@ -14,14 +16,19 @@ import com.omori.omorimod.foe.book.FoeSettings;
 import com.omori.omorimod.foe.book.FoeSheet;
 import com.omori.omorimod.foe.book.FoeSkill;
 import com.omori.omorimod.foe.book.FoeStat;
+import com.omori.omorimod.foe.book.FoeWords;
 import com.omori.omorimod.foe.book.FoesConfig;
 import com.omori.omorimod.foe.book.GlitchSheets;
 import com.omori.omorimod.foe.book.Others;
+import com.omori.omorimod.foe.book.SomethingSheets;
 import com.omori.omorimod.friends.FriendsFight;
 import com.omori.omorimod.glitch.GlitchKind;
 import com.omori.omorimod.glitch.GlitchSpawner;
 import com.omori.omorimod.item.KnifeKind;
 import com.omori.omorimod.kitekid.KiteKidKind;
+import com.omori.omorimod.something.ForestSomethings;
+import com.omori.omorimod.something.SomethingKind;
+import com.omori.omorimod.something.SomethingMob;
 import com.omori.omorimod.testplayer.TestPlayers;
 import net.minecraft.client.Minecraft;
 import net.minecraft.server.level.ServerLevel;
@@ -280,6 +287,77 @@ final class FoesTests {
                 LOGGER.info("[OMORITEST] GIVES;{};{};{} EXP, {} CLAMS told;{}, {} so", sheet.id, foe.omoriLevel(), told[0], told[1], exp, clams);
                 return Math.abs(told[0] - exp) <= 1 && Math.abs(told[1] - clams) <= 1 ? null : told[0] + " EXP and " + told[1] + " CLAMS for " + exp + " and " + clams;
             }), "what they give", of[0]) && of[0] >= 20;
+        });
+
+        section("foes.told");
+        serverCheck(1, "a fight told the same by all that is set as by what bears on that one alone", player -> {
+            List<String> wrong = new ArrayList<>();
+            int of = 0;
+            for (Difficulty difficulty : new Difficulty[]{Difficulty.EASY, Difficulty.NIGHTMARE}) {
+                FoeSettings all = difficulty.on(FoeSettings.AS_IT_COMES);
+                for (FoeSheet sheet : FoeBook.all()) {
+                    of++;
+                    FoePlace place = sheet.home();
+                    int omori = FoeDuel.meant(sheet, place);
+                    FoeDuel.Rival rival = new FoeDuel.Rival(omori, null, 50);
+                    FoeDuel.Told by = FoeDuel.reckon(all, sheet, place, FoeDuel.met(all, sheet, place, omori), 1, rival),
+                            alone = FoeDuel.reckon(all.about(sheet), sheet, place, FoeDuel.met(all, sheet, place, omori), 1, rival);
+                    if (!by.equals(alone)) wrong.add(sheet.id + " on " + difficulty + ": " + by + ", " + alone);
+                }
+            }
+            return all(wrong, "told by what bears on them", of);
+        });
+        serverCheck(1, "no more told of a blow than it may take in that place; a fear's own room only there", player -> {
+            FoeSheet salli = FoeBook.of("salli"), cindi = FoeBook.of("cindi"), dark = FoeBook.of("something_in_the_dark"), walls = FoeBook.of("something_in_the_walls");
+            FoeRules comes = new FoeRules(FoeSettings.AS_IT_COMES, salli), hard = new FoeRules(FoeSettings.AS_IT_COMES.with("foes.salli", FoeStat.DAMAGE, 2), salli),
+                    strong = new FoeRules(FoeSettings.AS_IT_COMES.with(salli, salli.basic(), FoeSkill.Knob.POWER, 3), salli);
+            int of = salli.home(FoePlace.PYREFLY_FOREST).most();
+            List<String> wrong = new ArrayList<>();
+            if (!close(FoeWords.blow(comes, salli.basic(), FoePlace.PYREFLY_FOREST, of), ForestSomethings.SHARE_MOST)) wrong.add("SALLI's " + FoeWords.blow(comes, salli.basic(), FoePlace.PYREFLY_FOREST, of));
+            if (!close(FoeWords.blow(strong, salli.basic(), FoePlace.PYREFLY_FOREST, of), ForestSomethings.SHARE_MOST)) wrong.add("SALLI's, stronger");
+            if (!close(FoeWords.blow(hard, salli.basic(), FoePlace.PYREFLY_FOREST, of), 2 * ForestSomethings.SHARE_MOST)) wrong.add("SALLI's, twice the DAMAGE");
+            if (!close(FoeWords.blow(comes, salli.basic(), FoePlace.EGG, of), salli.kind.share())) wrong.add("SALLI's, out of an egg");
+            if (!close(FoeWords.blowOnOthers(comes, salli.basic(), FoePlace.PYREFLY_FOREST, of), salli.kind.minecraftDamage() * ForestSomethings.SHARE_MOST / salli.kind.share())) wrong.add("SALLI's on others");
+            if (!FoeWords.takes(comes, cindi.basic(), FoePlace.PYREFLY_FOREST, of).getString().contains("10%")) wrong.add("CINDI's: " + FoeWords.takes(comes, cindi.basic(), FoePlace.PYREFLY_FOREST, of).getString());
+            if (dark.skill(FoePlace.EGG, SomethingSheets.DARK_FALL) != null || dark.skill(FoePlace.FEARS, SomethingSheets.DARK_FALL) == null) wrong.add("DARK's fall");
+            FoeSkill calls = walls.skill(FoePlace.EGG, SomethingSheets.WALLS_SPIDERS), rains = walls.skill(FoePlace.OVERWORLD, SomethingSheets.WALLS_SPIDERS);
+            if (calls == null || calls.brings() != 2 || calls.most() != 300 || rains == null || rains.brings() != 7) wrong.add("WALLS' BABY SPIDERS: " + calls + ", " + rains);
+            FoeRules dark1 = new FoeRules(FoeSettings.AS_IT_COMES, dark);
+            if (!close(FoeWords.blowOnOthers(dark1, SomethingSheets.DARK_FALL, FoePlace.FEARS, 45), 5)) wrong.add("a fall, of one who is none: " + FoeWords.blowOnOthers(dark1, SomethingSheets.DARK_FALL, FoePlace.FEARS, 45));
+            return all(wrong, "what is told of a blow there", 10);
+        });
+        serverCheck(1, "those it brings as hard as they are set; as many blows as it lasts", player -> {
+            FoeSheet walls = FoeBook.of("something_in_the_walls"), baby = FoeBook.of("baby_spider"), abbi = FoeBook.of("abbi");
+            List<String> wrong = new ArrayList<>();
+            UnaryOperator<FoeSettings> set = all -> all.with("foes.something_in_the_walls", FoeStat.DAMAGE, 2).with("foes.baby_spider", FoeStat.DAMAGE, 3).with("foes.baby_spider", FoeStat.OTHERS_DAMAGE, 2)
+                    .with(walls, SomethingSheets.WALLS_SPIDERS, FoeSkill.Knob.POWER, 1.5).with("general.bosses.levels", 2).with("general.enemies.levels", 2);
+            set(set);
+            SomethingMob by = (SomethingMob) FoeWatch.type(player.server.overworld(), SomethingKind.SOMETHING_IN_THE_WALLS).create(player.server.overworld()),
+                    spider = (SomethingMob) FoeWatch.type(player.server.overworld(), SomethingKind.BABY_SPIDER).create(player.server.overworld());
+            by.setOmoriLevel(44);
+            spider.broughtBy(by);
+            if (spider.omoriLevel() != 44) wrong.add("a BABY SPIDER of level " + spider.omoriLevel());
+            FoeRules rules = FoeRules.of(walls);
+            double told = FoeWords.blow(rules, SomethingSheets.WALLS_SPIDERS, FoePlace.FEARS, 44), toldOthers = FoeWords.blowOnOthers(rules, SomethingSheets.WALLS_SPIDERS, FoePlace.FEARS, 44);
+            if (!close(told, baby.kind.share() * 1.5 * 3)) wrong.add("a bite told " + told);
+            if (!close(toldOthers, baby.kind.minecraftDamage() * 1.5 * 3 * 2)) wrong.add("a bite on others told " + toldOthers);
+            TestPlayers.leave(with[0]);
+            TestPlayers.leave(with[1]);
+            with[0] = Fighter.omori(player.server.overworld(), new Vec3(1000.5, -60, 1000.5), 0, 44, KnifeKind.SHINY);
+            with[1] = Fighter.player(player.server.overworld(), new Vec3(1002.5, -60, 1000.5), 0, com.omori.omorimod.balance.Loadout.NOTHING);
+            float bites = spider.damageTo(with[0]) / with[0].getMaxHealth(), onOthers = spider.damageTo(with[1]);
+            LOGGER.info("[OMORITEST] BITES;{} of HEART told, {} so;{} told, {} so", told, bites, toldOthers, onOthers);
+            if (Math.abs(bites / told - 1) > 0.06) wrong.add("a bite takes " + bites + ", told " + told);
+            if (!close(onOthers, toldOthers)) wrong.add("a bite does " + onOthers + ", told " + toldOthers);
+            by.discard();
+            spider.discard();
+            asTheyCome();
+            for (double times : new double[]{1, 2, 0}) {
+                FoeRules its = new FoeRules(FoeSettings.AS_IT_COMES.with(abbi, AbyssSheets.ABBI_SEIZE, FoeSkill.Knob.LASTS, times), abbi);
+                int blows = its.blows(AbyssSheets.ABBI_SEIZE), so = (int) java.util.stream.IntStream.range(1, its.lasts(AbyssSheets.ABBI_SEIZE, AbbiTentacle.HOLD)).filter(t -> t % AbbiTentacle.SQUEEZE_EVERY == 0).count();
+                if (blows != so) wrong.add("SEIZE lasting x" + times + ": " + blows + " squeezes told, " + so);
+            }
+            return all(wrong, "those it brings", 8);
         });
 
         section("foes.set");
