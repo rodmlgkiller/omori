@@ -32,6 +32,7 @@ import com.omori.omorimod.spider.SpiderNest;
 import com.omori.omorimod.testplayer.TestPlayers;
 import net.minecraft.client.Minecraft;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.util.RandomSource;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.bus.api.EventPriority;
@@ -941,6 +942,25 @@ final class FoesBlackSpaceTests {
         return did(act).size();
     }
 
+    /** How long it had gone along the ground before each bite of its own, not those its coils end with (ticks). */
+    private static List<Integer> crawledBeforeBites() {
+        return java.util.stream.IntStream.range(1, DID.size()).filter(FoesBlackSpaceTests::itsOwnBite).map(i -> DID.get(i - 1).lasted()).boxed().toList();
+    }
+
+    /** ...and from each of them, over, to the next. */
+    private static List<Integer> betweenBites() {
+        List<Integer> own = java.util.stream.IntStream.range(1, DID.size()).filter(FoesBlackSpaceTests::itsOwnBite).boxed().toList();
+        return java.util.stream.IntStream.range(1, own.size()).map(i -> DID.get(own.get(i)).from - DID.get(own.get(i - 1)).till).boxed().toList();
+    }
+
+    private static boolean itsOwnBite(int i) {
+        return DID.get(i).act.equals("BITE") && DID.get(i - 1).act.equals("CRAWL") && DID.get(i - 1).whole;
+    }
+
+    private static int least(List<Integer> of) {
+        return of.stream().mapToInt(Integer::intValue).min().orElse(-1);
+    }
+
     private static void crawler() {
         FoeSkill bite = BlackSpaceSheets.CRAWLER_BITE, charge = BlackSpaceSheets.CRAWLER_CHARGE, burrow = BlackSpaceSheets.CRAWLER_BURROW, coil = BlackSpaceSheets.CRAWLER_COIL,
                 touch = BlackSpaceSheets.CRAWLER_TOUCH, eat = BlackSpaceSheets.CRAWLER_EAT, feast = BlackSpaceSheets.CRAWLER_FEAST, brood = BlackSpaceSheets.CRAWLER_BROOD;
@@ -963,6 +983,8 @@ final class FoesBlackSpaceTests {
                     & into("it comes up", blows("BURROW"), burrow.warning()) & takes("that", blows("BURROW"), burrow.share())
                     & lasted("its bite goes on for", did("BITE"), bite.busy()) & lasted("it is under there for", did("BURROW"), burrow.busy())
                     & lasted("it coils for", did("COIL"), coil.warning() - bite.warning())
+                    // (As before any of it could be set: no bite till it has gone so long along the ground, and then at once.)
+                    & is("along the ground before a bite, at the least", least(crawledBeforeBites()), bite.least()) & is("from a bite to the next, at the least", least(betweenBites()), bite.least())
                     & is("its body, each time", took(HITS.stream().filter(hit -> hit.took <= BLOWS).toList()), touch.share() * 0.9, touch.share() * 1.1)
                     & toldAsItIs(KING, FoePlace.CRAWLER, 44, FoeSettings.AS_IT_COMES);
         });
@@ -978,6 +1000,9 @@ final class FoesBlackSpaceTests {
         kingWith("neither charge, burrow nor coil, its body no harm", off(KING, charge, burrow, coil, touch), 1000);
         serverCheck(1, "...it goes on biting", player -> is("none of those", each("CHARGE") + each("BURROW") + each("COIL"), 0) & is("bites", each("BITE"), 5, 60)
                 & is("nothing hits but its bites", HITS.stream().allMatch(hit -> hit.took > BLOWS && hit.with.equals("BITE"))));
+        // (More than it goes along the ground for, at any time: it bites all the same, so long after the last of them.)
+        kingWith("its bite's own wait ten times as long", knob(KING, bite, FoeSkill.Knob.WAIT, 10), 4000);
+        serverCheck(1, "...so it is", player -> is("bites of its own", crawledBeforeBites().size(), 4, 31) & is("from a bite to the next, at the least", least(betweenBites()), 10 * bite.least(), 1000));
         kingWith("its charge's own wait a tenth", knob(KING, charge, FoeSkill.Knob.WAIT, 0.1), 3000);
         serverCheck(1, "...every other thing it does", player -> is("charges, of the three", each("CHARGE") / (double) (each("CHARGE") + each("BURROW") + each("COIL")), 0.44, 0.56));
         kingWith("its charge's own wait ten times as long", knob(KING, charge, FoeSkill.Knob.WAIT, 10), 3000);
@@ -1090,10 +1115,43 @@ final class FoesBlackSpaceTests {
         });
         left(800);
         serverCheck(1, "...hit, it is after them", player -> !HITS.isEmpty());
+
+        // In the middle of something, and nobody to go after any more: done with it, up out of the ground too.
+        for (KingCrawler.Act one : List.of(KingCrawler.Act.BURROW, KingCrawler.Act.CHARGE, KingCrawler.Act.COIL)) {
+            so("after them", player -> {
+                FoesTests.asTheyCome();
+                KingCrawler.holdForTests = true;
+            });
+            left(20, "it waits", player -> king().act() == KingCrawler.Act.CRAWL);
+            so(one + ", after them", player -> {
+                king().forced = one;
+                anew();
+            });
+            serverUntil(100, "...in the middle of it", player -> king().act() == one && ticks - since >= 15 && (one != KingCrawler.Act.BURROW || king().getY() < CrawlerFight.keyAt().y - 3));
+            so("...and from now on nothing to do with them", player -> {
+                set(others(KING, "IGNORES"));
+                HITS.clear();
+            });
+            serverUntil(200, "...done with it", player -> king().act() == KingCrawler.Act.CRAWL);
+            serverCheck(1, "...there on the ground, where it can be hit, having hit nobody", player -> {
+                float whole = king().getHealth();
+                king().invulnerableTime = 0;
+                beatenBy(king(), 2);
+                return is("over the ground", king().getY() - CrawlerFight.keyAt().y, -0.1, 0.5) & is("hit", king().getHealth() < whole) & is("hits", HITS.size(), 0);
+            });
+        }
         so("as it was", player -> {
             FoesTests.asTheyCome();
+            KingCrawler.holdForTests = false;
             gone();
         });
+    }
+
+    /** Hit by whoever stands there, for that much, however often their blows MISS. */
+    private static void beatenBy(OmoriFoe foe, float much) {
+        for (int i = 0; i < 20 && !foe.hurt(on.damageSources().playerAttack(on), much); i++) {
+            foe.invulnerableTime = 0;
+        }
     }
 
     // ---------------------------------------------------------------- WATERMELON
@@ -1166,6 +1224,63 @@ final class FoesBlackSpaceTests {
         return SHOT.getOrDefault(kind, Set.of()).size();
     }
 
+    /**
+     * What it did next before any of it could be set (MelonMimic#waits, 2027-01-01), so far from whom it is after, with nothing
+     * done yet: by the same chance, draw by draw.
+     */
+    private static MelonMimic.Act didNext(RandomSource random, double far) {
+        if (far > 15 || far > 6.5 && random.nextFloat() < 0.72F) {
+            return MelonMimic.Act.DRAG;
+        }
+        float r = random.nextFloat();
+        return far < 8.5 ? r < 0.52F ? MelonMimic.Act.SLAM : r < 0.76F ? MelonMimic.Act.BOTH : r < 0.9F ? MelonMimic.Act.SPIT : MelonMimic.Act.SEEDS : r < 0.6F ? MelonMimic.Act.SPIT : MelonMimic.Act.SEEDS;
+    }
+
+    /** Whether it does next what it did then, each time of so many, from near to far. */
+    private static boolean asBefore(String what) {
+        Map<String, Integer> all = new java.util.TreeMap<>();
+        int other = 0;
+        for (double far : new double[]{3, 7.5, 12, 20}) {
+            for (int seed = 0; seed < 500; seed++) {
+                mimic().getRandom().setSeed(seed);
+                MelonMimic.Act now = mimic().nextForTests(far), was = didNext(RandomSource.create(seed), far);
+                other += now == was ? 0 : 1;
+                all.merge(far + " " + now, 1, Integer::sum);
+            }
+        }
+        LOGGER.info("[OMORITEST] {}: {}", what, all);
+        return is(what + ": not what it did, of 2000", other, 0);
+    }
+
+    /** DRAG begun, with that set: from how long after that on (ticks) it may be next again with OMORI far from it, and from how long after it is what is next (-1: never for sure, in 140). */
+    private static void dragsAgain(String what, UnaryOperator<FoeSettings> as, int may, int sure) {
+        int[] from = {-1, -1};
+        so("(only what it is told)", player -> {
+            FoesTests.asTheyCome();
+            MelonMimic.holdForTests = true;
+        });
+        left(20, "it waits", player -> mimic().act() == MelonMimic.Act.WAIT);
+        so("DRAG, " + what, player -> {
+            FoesTests.set(as);
+            from[0] = from[1] = -1;
+            also = () -> {
+                if (did("DRAG").isEmpty()) return;
+                int next = 0, began = did("DRAG").getFirst().from();
+                for (int i = 0; i < 40; i++) next += mimic().nextForTests(10) == MelonMimic.Act.DRAG ? 1 : 0;
+                if (next > 0 && from[0] < 0) from[0] = ticks - began;
+                if (next == 40 && from[1] < 0) from[1] = ticks - began;
+            };
+            mimic().forced = MelonMimic.Act.DRAG;
+            anew();
+        });
+        left(20, "...left", player -> ticks >= 150);
+        serverCheck(1, "...so it is", player -> {
+            also = () -> {
+            };
+            return is("it may again, after", from[0], may, may + 2) & is("it does before anything else, after", from[1], sure, sure < 0 ? sure : sure + 2);
+        });
+    }
+
     private static void breaks(boolean left) {
         MelonArm arm = mimic().arm(left);
         arm.invulnerableTime = 0;
@@ -1177,8 +1292,23 @@ final class FoesBlackSpaceTests {
                 drag = BlackSpaceSheets.MELON_DRAG, guard = BlackSpaceSheets.MELON_GUARD;
         section("foes.black_space.melon");
         enter(7);
-        so("by itself", player -> MelonMimic.holdForTests = false);
+        so("(only what it is told)", player -> MelonMimic.holdForTests = true);
         mimicComes(42);
+        serverCheck(1, "nothing set, what it does next is what it did before any of it could be", player -> is("its arms there", mimic().arm(true) != null && mimic().arm(false) != null)
+                & asBefore("with its arms"));
+        // (There again after a defeat, its arms are still to grow: it goes at whoever is there all the same.)
+        so("gone, whoever fought it there still", player -> mimic().discard());
+        serverUntil(600, "...there again", player -> mimic() != null && mimic().fights());
+        serverCheck(1, "...and so without them", player -> is("no arms", mimic().arm(true) == null && mimic().arm(false) == null) & asBefore("without arms"));
+        so("by itself", player -> {
+            watch(mimic(), mimic()::act);
+            MelonMimic.holdForTests = false;
+        });
+        serverUntil(400, "...till they have grown", player -> mimic().arm(true) != null && mimic().arm(false) != null);
+        serverCheck(1, "...in as long as they take", player -> {
+            LOGGER.info("[OMORITEST] with no arms yet it did {}, and is at {}", DID.stream().map(Did::act).toList(), at);
+            return is("they grew in", ticks, 60, MelonMimic.GROWS + 3);
+        });
         serverCheck(1, "its level and its HEART", player -> {
             LOGGER.info("[OMORITEST] MELON MIMIC: HEART {} x{}, an arm's {}", foe.getMaxHealth(), foe.heartScale(), mimic().arm(true).getMaxHealth());
             return is("level", foe.omoriLevel(), MelonKind.LEVEL) & is("its arms' too", mimic().arm(true).omoriLevel(), MelonKind.LEVEL);
@@ -1255,6 +1385,12 @@ final class FoesBlackSpaceTests {
             });
         }
 
+        // Its dragging itself: its own wait.
+        dragsAgain("as it comes", all -> all, drag.busy(), -1);
+        dragsAgain("half its own wait", knob(MELON, drag, FoeSkill.Knob.WAIT, 0.5), drag.busy(), (int) Math.ceil(Math.log(2) * 70));
+        dragsAgain("twice its own wait", knob(MELON, drag, FoeSkill.Knob.WAIT, 2), 70, -1);
+        so("(by itself)", player -> MelonMimic.holdForTests = false);
+
         // OMORI far from it: it drags itself after them.
         Vec3[] near = {Vec3.ZERO, Vec3.ZERO, Vec3.ZERO};
         double[] steps = {0, 0};
@@ -1324,14 +1460,29 @@ final class FoesBlackSpaceTests {
             anew();
         });
         left(600);
-        serverCheck(1, "...not a hit", player -> {
+        serverCheck(1, "...not a hit; an arm of its hit, and nothing else of it", player -> {
             boolean none = HITS.isEmpty();
-            foe.hurt(on.damageSources().playerAttack(on), 1);
+            float was = foe.getHealth();
+            beatenBy(mimic().arm(true), 1);
             anew();
-            return none;
+            return none & is("its own HEART as it was", foe.getHealth(), was);
         });
         left(800);
-        serverCheck(1, "...hit, it is after them", player -> !HITS.isEmpty());
+        serverCheck(1, "...it is after them", player -> !HITS.isEmpty());
+        // In the middle of something, and nobody to go after any more: done with it.
+        so("after them", player -> {
+            FoesTests.asTheyCome();
+            MelonMimic.holdForTests = true;
+        });
+        left(20, "it waits", player -> mimic().act() == MelonMimic.Act.WAIT);
+        so("SLAM, after them", player -> {
+            mimic().forced = MelonMimic.Act.SLAM;
+            anew();
+        });
+        serverUntil(100, "...in the middle of it", player -> mimic().act() == MelonMimic.Act.SLAM && ticks - since >= 8);
+        so("...and from now on nothing to do with them", player -> set(others(MELON, "IGNORES")));
+        serverUntil(200, "...done with it", player -> mimic().act() == MelonMimic.Act.WAIT);
+        serverCheck(1, "...having hit nobody", player -> HITS.isEmpty());
 
         // Its red, on the screen of whoever it hits (the test's own).
         so("the test's own there, its red twice as long", player -> {

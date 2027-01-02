@@ -27,18 +27,22 @@ public final class BlackSpaceSheets {
             // (Only on top of whoever its dive has got down, till they are free: one in ten of them, on the whole.)
             FACELESS_PIN = FoeSkill.of("faceless_pin").takes(FacelessKind.ONE.share()).every(FacelessMob.PIN_HITS).reaches(0.1F),
             FACELESS_RUN = FoeSkill.of("faceless_run").every(MeatRoom.LEARNS_LEAST, MeatRoom.LEARNS),
-            FACELESS_CLIMB = FoeSkill.of("faceless_climb").warns(FacelessMob.RISES + MeatRoom.TREMBLES + MeatRoom.TREMBLES_MORE / 2),
-            FACELESS_GRAB = FoeSkill.of("faceless_grab").every(MeatRoom.GRABS_EVERY),
-            FACELESS_HORDE = FoeSkill.of("faceless_horde").brings(MeatRoom.MOST).every(MeatRoom.OFTEN_LAST, MeatRoom.OFTEN_FIRST + MeatRoom.OFTEN_MORE - 1),
-            FACELESS_CORDON = FoeSkill.of("faceless_cordon"),
-            FACELESS_SURVIVAL = FoeSkill.of("faceless_survival").lasts(MeatRoom.LASTS);
+            FACELESS_CLIMB = theirs("faceless_climb").warns(FacelessMob.RISES + MeatRoom.TREMBLES + MeatRoom.TREMBLES_MORE / 2),
+            FACELESS_GRAB = theirs("faceless_grab").every(MeatRoom.GRABS_EVERY),
+            FACELESS_HORDE = theirs("faceless_horde").brings(MeatRoom.MOST).every(MeatRoom.OFTEN_LAST, MeatRoom.OFTEN_FIRST + MeatRoom.OFTEN_MORE - 1),
+            FACELESS_CORDON = theirs("faceless_cordon"),
+            FACELESS_SURVIVAL = theirs("faceless_survival").lasts(MeatRoom.LASTS);
+    /** ...those KING CRAWLER shakes off: each dives sooner, and runs from the first. */
+    private static final FoeSkill SHAKEN_DIVE = FACELESS_DIVE.every(FacelessMob.SHAKEN_AGAIN), SHAKEN_RUN = FACELESS_RUN.every(0);
 
     /** The small spiders: each of them, and the nest they come out of (spider/SpiderNest). */
     public static final FoeSkill SPIDER_LEAP = FoeSkill.basic("spider_leap").takes(SmallSpiderKind.ONE.share()).busy(SmallSpider.LEAPS)
                     .every(SmallSpider.LEAP_WAIT, SmallSpider.LEAP_WAIT + SmallSpider.LEAP_MORE - 1),
             SPIDER_CLIMB = FoeSkill.of("spider_climb").takes(SmallSpider.BITE_SHARE).every(SmallSpider.BITE_TICKS).chance(SmallSpider.CLIMBS).brings(SpiderNest.MOST_ON)
                     .lasts(SmallSpider.LIES),
-            SPIDER_NEST = FoeSkill.of("spider_nest").brings(SpiderNest.MOST).every(SpiderNest.OFTEN, SpiderNest.OFTEN + SpiderNest.OFTEN_MORE - 1).warns(SmallSpider.DIGS);
+            // (In the overworld how often and how many is the fears' own: fear/FearConfig.)
+            SPIDER_NEST = FoeSkill.of("spider_nest").brings(SpiderNest.MOST).every(SpiderNest.OFTEN, SpiderNest.OFTEN + SpiderNest.OFTEN_MORE - 1).warns(SmallSpider.DIGS)
+                    .only(FoePlace.SPIDERS);
 
     /** KING CRAWLER. (Which it does next, and when, is as it comes out: every so long each, on the whole.) */
     public static final FoeSkill CRAWLER_BITE = FoeSkill.basic("crawler_bite").takes(KingCrawler.BITE_SHARE).warns(KingCrawler.BITE_LANDS).busy(KingCrawler.BITE_OVER)
@@ -64,14 +68,16 @@ public final class BlackSpaceSheets {
             // (Three of its seeds hurt, one after another: the rest come while whoever they hit is flashing still.)
             MELON_SEEDS = FoeSkill.of("melon_seeds").takes(MelonShot.SEED_SHARE, 3).brings(MelonMimic.SEEDS_TO - MelonMimic.SEEDS_FROM).warns(MelonMimic.SEEDS_FROM)
                     .busy(MelonMimic.SEEDS_OVER).every(330, 560),
-            MELON_DRAG = FoeSkill.of("melon_drag").takes(MelonMimic.TOUCH_SHARE).warns(MelonMimic.REACHES).busy(MelonMimic.DRAGS).every(300, 500).reaches(0.2F),
+            // (One after another while OMORI is far from it; of a whole fight, a few.)
+            MELON_DRAG = FoeSkill.of("melon_drag").takes(MelonMimic.TOUCH_SHARE).warns(MelonMimic.REACHES).busy(MelonMimic.DRAGS).every(40, 60).chance(0.15F).reaches(0.2F),
             MELON_GUARD = FoeSkill.of("melon_guard").lasts(MelonMimic.GROWS);
 
     static final List<FoeSheet> ALL = List.of(
             // (What is over their heads is "???": here, a name one can tell them by.)
             FoeSheet.named("faceless", FacelessKind.ONE, false).at(FoePlace.MEAT_ROOM).at(FoePlace.CALLED, CrawlerKind.THEIRS, CrawlerKind.THEIRS)
                     .gives(FacelessKind.EXP, FacelessKind.CLAMS).givesAt(FoePlace.CALLED, 0).creatures(null).without(FoeStat.SIGHT, FoeStat.OFTEN, FoeStat.OTHERS_XP)
-                    .does(FACELESS_BLOW, FACELESS_DIVE, FACELESS_PIN, FACELESS_RUN, FACELESS_CLIMB, FACELESS_GRAB, FACELESS_HORDE, FACELESS_CORDON, FACELESS_SURVIVAL),
+                    .does(FACELESS_BLOW, FACELESS_DIVE, FACELESS_PIN, FACELESS_RUN, FACELESS_CLIMB, FACELESS_GRAB, FACELESS_HORDE, FACELESS_CORDON, FACELESS_SURVIVAL)
+                    .doesAt(FoePlace.CALLED, SHAKEN_DIVE).doesAt(FoePlace.CALLED, SHAKEN_RUN),
             // (Nothing is given for them: SmallSpider#givesNothing. In the overworld, of the level of whoever fears them.)
             FoeSheet.common("small_spider", "small_spider", SmallSpiderKind.ONE).at(FoePlace.SPIDERS).at(FoePlace.OVERWORLD, OmoriLevels.MIN_LEVEL, OmoriLevels.MAX_LEVEL)
                     .gives(0, 0).creatures(null).without(FoeStat.SIGHT, FoeStat.OFTEN, FoeStat.EXP, FoeStat.CLAMS, FoeStat.OTHERS_XP)
@@ -81,9 +87,14 @@ public final class BlackSpaceSheets {
             FoeSheet.boss("melon_mimic", "melon_mimic", MelonKind.BODY).at(FoePlace.WATERMELON).gives(MelonKind.EXP, MelonKind.CLAMS).within(0.65F).creatures(null).family("melon")
                     .does(MELON_SLAM, MELON_BOTH, MELON_SPIT, MELON_SEEDS, MELON_DRAG, MELON_GUARD),
             // (Its arms do nothing by themselves: where the body puts them, and its blows are the body's.)
-            FoeSheet.boss("melon_arm", "melon_arm", MelonKind.ARM).at(FoePlace.WATERMELON).gives(0, 0).creatures(null).family("melon")
+            FoeSheet.boss("melon_arm", "melon_arm", MelonKind.ARM).at(FoePlace.WATERMELON).gives(0, 0).others(null).creatures(null).family("melon")
                     .without(FoeStat.DAMAGE, FoeStat.SPEED, FoeStat.WAITS, FoeStat.WARNINGS, FoeStat.EXP, FoeStat.CLAMS, FoeStat.OTHERS_DAMAGE, FoeStat.OTHERS_XP));
 
     private BlackSpaceSheets() {
+    }
+
+    /** One of those of MEAT ROOM alone (faceless/MeatRoom). */
+    private static FoeSkill theirs(String id) {
+        return FoeSkill.of(id).only(FoePlace.MEAT_ROOM);
     }
 }
