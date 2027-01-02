@@ -364,7 +364,7 @@ final class FoesTests {
             if (!close(toldOthers, baby.kind.minecraftDamage() * 1.5 * 3 * 2)) wrong.add("a bite on others told " + toldOthers);
             Fighter omori = Fighter.omori(player.server.overworld(), new Vec3(1000.5, -60, 1000.5), 0, 44, KnifeKind.SHINY),
                     other = Fighter.player(player.server.overworld(), new Vec3(1002.5, -60, 1000.5), 0, com.omori.omorimod.balance.Loadout.NOTHING);
-            float bites = spider.damageTo(omori) / omori.getMaxHealth(), onOthers = spider.damageTo(other);
+            float its = spider.share(com.omori.omorimod.something.SomethingSkill.ATTACK), bites = spider.damageTo(omori, its) / omori.getMaxHealth(), onOthers = spider.damageTo(other, its);
             TestPlayers.leave(omori);
             TestPlayers.leave(other);
             LOGGER.info("[OMORITEST] BITES;{} of HEART told, {} so;{} told, {} so", told, bites, toldOthers, onOthers);
@@ -374,8 +374,8 @@ final class FoesTests {
             spider.discard();
             asTheyCome();
             for (double times : new double[]{1, 2, 0}) {
-                FoeRules its = new FoeRules(FoeSettings.AS_IT_COMES.with(abbi, AbyssSheets.ABBI_SEIZE, FoeSkill.Knob.LASTS, times), abbi);
-                int blows = its.blows(AbyssSheets.ABBI_SEIZE), so = (int) java.util.stream.IntStream.range(1, its.lasts(AbyssSheets.ABBI_SEIZE, AbbiTentacle.HOLD)).filter(t -> t % AbbiTentacle.SQUEEZE_EVERY == 0).count();
+                FoeRules hers = new FoeRules(FoeSettings.AS_IT_COMES.with(abbi, AbyssSheets.ABBI_SEIZE, FoeSkill.Knob.LASTS, times), abbi);
+                int blows = hers.blows(AbyssSheets.ABBI_SEIZE), so = (int) java.util.stream.IntStream.range(1, hers.lasts(AbyssSheets.ABBI_SEIZE, AbbiTentacle.HOLD)).filter(t -> t % AbbiTentacle.SQUEEZE_EVERY == 0).count();
                 if (blows != so) wrong.add("SEIZE lasting x" + times + ": " + blows + " squeezes told, " + so);
             }
             return all(wrong, "those it brings", 8);
@@ -616,8 +616,8 @@ final class FoesTests {
         section("foes.speed");
         commands(1, "class @s omori", "gamemode creative", "difficulty normal", "time set noon", "gamerule doMobSpawning false", "execute in minecraft:overworld run tp @s 1000.5 -60 1000.5 -90 0");
         serverUntil(1200, "(where each of them will be: there already)", player -> FoeWatch.ready(player.server.overworld(), GlitchKind.values().length));
-        Map<FoeKind, Double> pace = new HashMap<>();
-        for (double times : new double[]{1, 2, 0.5}) {
+        Map<FoeKind, Double> pace = new HashMap<>(), near = new HashMap<>();
+        for (double times : new double[]{1, 2, 4, 0.5}) {
             serverCheck(1, "(from afar, x" + times + " as fast)", player -> {
                 FoeWatch.clear();
                 set(all -> {
@@ -631,7 +631,9 @@ final class FoesTests {
                 });
                 int n = 0;
                 for (GlitchKind kind : GlitchKind.values()) {
-                    FoeWatch.put(player.server.overworld(), n++, kind, kind.mostLevel(), true, 26, null);
+                    FoeWatch watch = FoeWatch.put(player.server.overworld(), n++, kind, kind.mostLevel(), true, 26, null);
+                    // (There, or as near as it wants to be, too soon for two seconds of it.)
+                    if (kind == GlitchKind.GHOST_BUNNY || kind == GlitchKind.SHADY_MOLE || times > 2) watch.over = 12;
                 }
                 return true;
             });
@@ -643,10 +645,12 @@ final class FoesTests {
                 for (FoeWatch watch : FoeWatch.all()) {
                     FoeKind kind = watch.foe.foeKind();
                     pace.putIfAbsent(kind, watch.fastest);
+                    near.putIfAbsent(kind, watch.nearest);
                     double was = pace.get(kind), so = watch.fastest / Math.max(0.01, was);
-                    LOGGER.info(String.format(Locale.ROOT, "[OMORITEST] PACE;%s;x%s;%.2f blocks a second;x%.2f of %.2f;%s", kind, times, watch.fastest, so, was, watch.trail));
+                    LOGGER.info(String.format(Locale.ROOT, "[OMORITEST] PACE;%s;x%s;%.2f blocks a second;x%.2f of %.2f;%.1f off;%s", kind, times, watch.fastest, so, was, watch.nearest, watch.trail));
                     if (kind == GlitchKind.WATERMELON_MIMIC) continue;
-                    if (watch.fastest < 0.3 || so < times * 0.7 || so > times * 1.4) wrong.add(kind + ": x" + so);
+                    if (watch.fastest < 0.3 || so < times * (times > 2 ? 0.45 : 0.7) || so > times * 1.4) wrong.add(kind + ": x" + so);
+                    if (times > 1 && watch.nearest > near.get(kind) + 3) wrong.add(kind + " no nearer than " + watch.nearest + ": as it comes, " + near.get(kind));
                 }
                 return all(wrong, "x" + times + " as fast", FoeWatch.all().size());
             });

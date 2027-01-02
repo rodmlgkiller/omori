@@ -308,7 +308,7 @@ public class SomethingMob extends OmoriFoe {
     }
 
     /** What a blow of that takes: a share of HEART (SomethingKind#shareOf), as the settings say. */
-    private float share(SomethingSkill skill) {
+    public float share(SomethingSkill skill) {
         FoeSkill its = SomethingSheets.of(kind, skill);
         return its == null ? kind.shareOf(skill) : rules().share(its) * bites;
     }
