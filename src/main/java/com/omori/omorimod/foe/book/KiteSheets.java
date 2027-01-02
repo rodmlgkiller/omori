@@ -32,12 +32,13 @@ public final class KiteSheets {
             .busy(FlyingKite.AIMS + DOWN + FlyingKite.CLIMBS).every(FlyingKite.REST, FlyingKite.REST + FlyingKite.REST_MORE - 1),
             GLITCHED_DIVE = FoeSkill.basic("kite_dive").takes(KiteKidKind.GLITCHED_KITE.share()).warns(FlyingKite.GLITCHED_AIMS)
                     .busy(FlyingKite.GLITCHED_AIMS + DOWN + FlyingKite.CLIMBS).every(FlyingKite.GLITCHED_REST, FlyingKite.GLITCHED_REST + FlyingKite.REST_MORE - 1),
+            // (Round them again after it too, before anything else.)
             KITE_FLY = FoeSkill.of("kite_fly").takes(FlyingKite.SLAM_SHARE).warns(FlyingKite.SHADOW_TICKS + FlyingKite.LOCK_TICKS)
-                    .busy(FlyingKite.GOES_UP + FlyingKite.SHADOW_TICKS + FlyingKite.LOCK_TICKS + FlyingKite.GROUNDED_TICKS + FlyingKite.CLIMBS)
+                    .busy(FlyingKite.GOES_UP + FlyingKite.SHADOW_TICKS + FlyingKite.LOCK_TICKS + FlyingKite.GROUNDED_TICKS + FlyingKite.CLIMBS + FlyingKite.REST + FlyingKite.REST_MORE / 2)
                     .lasts(FlyingKite.GROUNDED_TICKS).fromOne(300, 400);
 
     static final List<FoeSheet> ALL = List.of(
-            // (He goes after OMORIS only, as he comes; but his blows are for whoever is in their way: KiteKidEntity#ignores.)
+            // (He goes after OMORIS only, as he comes; but his blows are for whoever is in their way: KiteKidEntity#spares.)
             FoeSheet.boss("kite_kid", "kite_kid", KiteKidKind.KITE_KID).at(FoePlace.KITE_ISLAND).others(Others.IGNORES).within(0.75F)
                     .brings("kids_kite", null).brings("glitched_kite", KITE_KID_CALL)
                     .does(KITE_KID_SWIPE, KITE_KID_RUSH, KITE_KID_CALL, KITE_KID_BRAG, KITE_KID_REPAIR),
