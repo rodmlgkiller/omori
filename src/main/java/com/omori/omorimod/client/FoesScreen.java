@@ -117,6 +117,9 @@ public class FoesScreen extends FoeRowsScreen {
 
     /** How hard they are now, in a word (the O menu's). */
     static Component used() {
+        if (!mine()) {
+            return Component.translatable(KEY + "used.server");
+        }
         Difficulty now = Difficulty.of(FoeRules.settings());
         return now == null || FoeRules.settings().any("foes") ? Component.translatable(KEY + "used.own") : now.title();
     }

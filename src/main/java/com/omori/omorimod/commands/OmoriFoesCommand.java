@@ -142,7 +142,7 @@ public final class OmoriFoesCommand {
         lines.add(Component.empty().append(sheet.title()).append(": ").append(sheet.about()));
         for (FoeSheet.Home home : sheet.homes()) {
             int[] levels = rules.levels(home.place());
-            int[] gives = sheet.gives(levels[1]);
+            int[] gives = sheet.gives(home.place(), levels[1]);
             lines.add(Component.translatable(KEY + "show.place", home.place().title(), FoeWords.levels(levels), FoeWords.number(FoeWords.heart(rules, home.place(), levels[1])),
                     FoeWords.number(rules.exp(gives[0])), FoeWords.number(rules.clams(gives[1]))));
         }

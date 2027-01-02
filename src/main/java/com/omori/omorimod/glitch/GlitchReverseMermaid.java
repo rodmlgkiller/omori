@@ -44,7 +44,8 @@ public class GlitchReverseMermaid extends GlitchMob {
     public void travel(Vec3 input) {
         // In water, as fast as a fish.
         if (isInWater() && isEffectiveAi()) {
-            moveRelative(0.04F * rules().times(com.omori.omorimod.foe.book.FoeStat.SPEED), input);
+            // (What it is pushed by has half of its SPEED as set in it already: OmoriFoe#rulesChanged.)
+            moveRelative(0.04F * Mth.sqrt(rules().times(com.omori.omorimod.foe.book.FoeStat.SPEED)), input);
             // (Up or down to whoever it is after; with no one, down to the floor.)
             LivingEntity target = getTarget();
             double up = target == null ? -1 : Mth.clamp(target.getY() - getY(), -1, 1);

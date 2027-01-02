@@ -253,6 +253,10 @@ public class FoeScreen extends FoeRowsScreen {
 
     private void levels(FoeSheet.Home home, int fewest, int most) {
         int[] now = between(home);
+        if (fewest == most) {
+            // (The two of them together: no nearer each other at the end of the levels.)
+            fewest = most = Mth.clamp(fewest, OmoriLevels.MIN_LEVEL - now[0], OmoriLevels.MAX_LEVEL - now[1]);
+        }
         int a = Mth.clamp(now[0] + fewest, OmoriLevels.MIN_LEVEL, OmoriLevels.MAX_LEVEL), b = Mth.clamp(now[1] + most, OmoriLevels.MIN_LEVEL, OmoriLevels.MAX_LEVEL);
         // (One end past the other takes it along.)
         if (a > b) {

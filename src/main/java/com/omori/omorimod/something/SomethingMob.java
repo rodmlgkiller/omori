@@ -77,7 +77,7 @@ public class SomethingMob extends OmoriFoe {
         if (kind.fear()) {
             getAttribute(Attributes.KNOCKBACK_RESISTANCE).setBaseValue(1);
         }
-        xpReward = kind.fear() ? 60 : kind == SomethingKind.BABY_SPIDER ? 3 : 20;
+        xpReward = kind.orbs();
         bossBar = kind.fear() && !level.isClientSide ? new ServerBossEvent(getDisplayName(), BAR_COLOR, BAR_OVERLAY) : null;
         if (kind == SomethingKind.SOMETHING_IN_THE_WATER) {
             // At home in the water: it sinks and goes along the bottom, never swimming up (nor drowning: none of them do,
@@ -340,7 +340,7 @@ public class SomethingMob extends OmoriFoe {
         if (!isAlive()) {
             return;
         }
-        boolean there = target.isAlive() && !ignores(target) && near(target, 2);
+        boolean there = target.isAlive() && !spares(target) && near(target, 2);
         switch (skill) {
             case ATTACK, SLAM, CRUNCH -> {
                 if (there) {
@@ -425,7 +425,7 @@ public class SomethingMob extends OmoriFoe {
                 getAttribute(Attributes.SCALE).setBaseValue(Math.min(1.4, getAttributeBaseValue(Attributes.SCALE) + 0.08));
             }
             case SPIN_WEB -> {
-                if (target.isAlive() && !ignores(target)) {
+                if (target.isAlive() && !spares(target)) {
                     StatDowns.lower(target, ModEffects.SPEED_DOWN, 1, this, true, lasts(skill, StatDowns.TICKS));
                     spinWebs(target, lasts(skill, WEBS_TICKS));
                 }

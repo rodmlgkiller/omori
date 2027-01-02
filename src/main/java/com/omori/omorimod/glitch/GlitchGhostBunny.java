@@ -244,7 +244,7 @@ public class GlitchGhostBunny extends GlitchMob {
             for (int i = 0; i < 3; i++) {
                 BlockPos at = origin.offset(random.nextInt(15) - 7, random.nextInt(4), random.nextInt(15) - 7);
                 if (level().isEmptyBlock(at)) {
-                    getMoveControl().setWantedPosition(at.getX() + 0.5, at.getY() + 0.5, at.getZ() + 0.5, 0.25);
+                    getMoveControl().setWantedPosition(at.getX() + 0.5, at.getY() + 0.5, at.getZ() + 0.5, 0.25 * rules().times(FoeStat.SPEED));
                     if (getTarget() == null) {
                         getLookControl().setLookAt(at.getX() + 0.5, at.getY() + 0.5, at.getZ() + 0.5, 180, 20);
                     }

@@ -20,6 +20,7 @@ import net.neoforged.neoforge.event.entity.living.LivingDamageEvent;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
 import org.jetbrains.annotations.Nullable;
 
+import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -46,6 +47,9 @@ final class FoeWatch {
     /** Every second, how far off them it was (-: after nobody; !: after somebody else). */
     final StringBuilder trail = new StringBuilder();
     int ticks;
+    /** The fastest it has gone along the ground for two seconds (blocks a second). */
+    double fastest;
+    private final ArrayDeque<Vec3> way = new ArrayDeque<>();
 
     private FoeWatch(OmoriFoe foe, Fighter on) {
         this.foe = foe;
@@ -72,6 +76,10 @@ final class FoeWatch {
                     // (Either of them not living as many ticks as went by, or far from where it was a second ago.)
                     one.odd("they", one.on, 0);
                     one.odd("it", one.foe, 1);
+                }
+                one.way.addLast(one.foe.position());
+                if (one.way.size() > 40) {
+                    one.fastest = Math.max(one.fastest, one.foe.position().subtract(one.way.removeFirst()).horizontalDistance() / 2);
                 }
                 one.on.setHealth(one.on.getMaxHealth());
                 one.on.clearFire();

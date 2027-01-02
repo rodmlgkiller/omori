@@ -1093,7 +1093,7 @@ public class AbbiEntity extends OmoriFoe implements SkillSight {
         level.playSound(null, row.x, row.y, getZ(), TheAbyss.sound("something.se.ba_basic_attack_solid"), SoundSource.HOSTILE, 1.4F, 0.7F);
         level.playSound(null, row.x, row.y, getZ(), TheAbyss.sound("something.se.ba_something_engulf"), SoundSource.HOSTILE, 1.2F, 1.3F);
         for (ServerPlayer p : near()) {
-            if (onRow(row, p.getX(), p.getZ()) && p.getY() < row.y + 3 && !OmoriDefeat.active(p) && !ignores(p)
+            if (onRow(row, p.getX(), p.getZ()) && p.getY() < row.y + 3 && !OmoriDefeat.active(p) && !spares(p)
                     && p.hurt(damageSources().mobAttack(this), damageTo(p, rules().share(AbyssSheets.ABBI_ERUPT) * (angry() ? ANGRY_HIT : 1)))) {
                 hit(p);
                 shake(p);
@@ -1132,7 +1132,7 @@ public class AbbiEntity extends OmoriFoe implements SkillSight {
         boolean on = act() == Act.LUNGE;
         if (on && lungesLeft > 0 && t >= nextLunge) {
             ServerPlayer target = lunged == null ? null : level.getServer().getPlayerList().getPlayer(lunged);
-            if (target != null && target.level() == level && canFight(target) && !OmoriDefeat.active(target) && !ignores(target)) {
+            if (target != null && target.level() == level && canFight(target) && !OmoriDefeat.active(target) && !spares(target)) {
                 light(level, target);
                 lungesLeft--;
                 nextLunge = t + lungeEvery;
@@ -1201,7 +1201,7 @@ public class AbbiEntity extends OmoriFoe implements SkillSight {
         Vec3 way = l.at().subtract(l.from()).normalize();
         boolean any = false;
         for (ServerPlayer p : near()) {
-            if (OmoriDefeat.active(p) || ignores(p) || offLine(l, p.position().add(0, 0.9, 0)) > LUNGE_HIT) {
+            if (OmoriDefeat.active(p) || spares(p) || offLine(l, p.position().add(0, 0.9, 0)) > LUNGE_HIT) {
                 continue;
             }
             if (p.hurt(damageSources().mobAttack(this), damageTo(p, rules().share(AbyssSheets.ABBI_LUNGE) * (angry() ? ANGRY_HIT : 1)))) {

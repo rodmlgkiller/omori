@@ -133,7 +133,7 @@ final class FoeCard {
             figures.add(new Figure("blow.others", rules -> halves(blowOnOthers(rules, blow)), true));
             figures.add(new Figure("every", rules -> blow.isLast() ? Component.translatable(KEY + "card.once") : seconds(rules.wait(blow, blow.least()), rules.wait(blow, blow.most()))));
         }
-        int[] gave = sheet.gives(was), gives = sheet.gives(is);
+        int[] gave = sheet.gives(place, was), gives = sheet.gives(place, is);
         figures.add(new Figure("exp", rules -> number(rules.exp((rules == set ? gives : gave)[0]))));
         figures.add(new Figure("clams", rules -> number(rules.clams((rules == set ? gives : gave)[1]))));
         return figures;

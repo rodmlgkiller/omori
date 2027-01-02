@@ -21,4 +21,9 @@ public interface FoeKind {
 
     /** {EXP, CLAMS} it gave in OMORI, beaten with that emotion, at that level. */
     int[] gives(Emotion emotion, int level);
+
+    /** The points of Minecraft's experience it leaves, beaten. */
+    default int orbs() {
+        return 0;
+    }
 }
