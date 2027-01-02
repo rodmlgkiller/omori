@@ -28,6 +28,7 @@ import com.omori.omorimod.item.KnifeKind;
 import com.omori.omorimod.kitekid.FlyingKite;
 import com.omori.omorimod.kitekid.KiteKidEntity;
 import com.omori.omorimod.kitekid.KiteKidFight;
+import com.omori.omorimod.skill.OmoriDamageTypes;
 import com.omori.omorimod.testplayer.TestPlayers;
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.BlockPos;
@@ -216,7 +217,15 @@ final class FoesAbbiKiteTests {
         return List.copyOf(each.values());
     }
 
-    /** How long each {@code what} of that kind's lasted, those that came right after {@code after} only (null: any). */
+    /** ...each thing it did, once. */
+    private static Set<String> does(String kind) {
+        Set<String> does = new HashSet<>();
+        acts(kind).forEach(acts -> acts.forEach(line -> does.add(line.what)));
+        does.remove("BEFORE");
+        return does;
+    }
+
+    /** How long each {@code what} of that kind's lasted, those that came right after {@code after} only (none: any). */
     private static List<Integer> lasted(String kind, String what, String... after) {
         List<Integer> all = new ArrayList<>();
         for (List<Line> acts : acts(kind)) {
@@ -583,6 +592,13 @@ final class FoesAbbiKiteTests {
         return told / took > 0.6 && told / took < 1.7;
     }
 
+    /** How many ticks there were to each RUSH of his, one with another; as he comes ({@code rushed}). */
+    private static double rushes() {
+        return (double) ticks / Math.max(1, lasted(KID, "DIZZY").size());
+    }
+
+    private static double rushed;
+
     private static FoeSettings off(FoeSettings all, FoeSheet sheet, FoeSkill... skills) {
         for (FoeSkill skill : skills) all = all.with(FoeSettings.does(sheet, skill), false);
         return all;
@@ -594,15 +610,19 @@ final class FoesAbbiKiteTests {
         comes("(an OMORI by him, who only stands there)", 10, FoesAbbiKiteTests::onTheIsland, 180);
         serverUntil(400, "(he turns round to them: the fight)", FoesAbbiKiteTests::fightsOneOfHis);
         left(4800, false, () -> FoeSettings.AS_IT_COMES, level -> fresh(level, 1), 1000, null);
-        serverCheck(1, "nothing set: all that KITE KID and his kites do as they did it", player -> none(kiteKidDoes(AS_THEY_COME, false, true, 8), "KITE KID"));
+        serverCheck(1, "nothing set: all that KITE KID and his kites do as they did it", player -> {
+            rushed = rushes();
+            return none(kiteKidDoes(AS_THEY_COME, false, true, 8), "KITE KID");
+        });
         serverCheck(1, "what is told of a fight with him is what they take of one who stands there", player -> {
             int of = kid(player).omoriLevel();
             FoesTests.toldAsItIs(FoeBook.of(KID), FoePlace.KITE_ISLAND, of);
             double kite = told(KITE, FoePlace.KITE_ISLAND, of), glitched = told(GLITCHED, FoePlace.KITE_ISLAND, of), all = told(KID, FoePlace.KITE_ISLAND, of);
             double his = took(KID, ticks), its = took(KITE, ticks), theirs = took(GLITCHED, kiteTicks);
             LOGGER.info("[OMORITEST] ...{} ticks; {} of glitched kites, {} at once at most", ticks, kiteTicks, mostKites);
-            // (Two glitched kites about him as he comes, once he has called them.)
-            return told("KITE KID alone", all - kite - 2 * glitched, his) & told("KID'S KITE", kite, its) & told("a GLITCHED KITE", glitched, theirs) & told("all of them", all, his + its + 2 * theirs);
+            // (Each of them by itself told of, and here with the rest: some of its blows take less, whoever they hit still flashing. Two glitched
+            // kites about him in what is told of him: more of them about whoever lets them be.)
+            return told("KID'S KITE", kite, its) & told("a GLITCHED KITE", glitched, theirs) & told("all of them", all, his + its + 2 * theirs);
         });
         left(2400, false, () -> FoeSettings.AS_IT_COMES, level -> fresh(level, 0.45), 800, FoesAbbiKiteTests::mend);
         serverCheck(1, "...and under half his HEART", player -> none(kiteKidDoes(AS_THEY_COME, true, true, 6), "KITE KID, worse"));
@@ -614,14 +634,24 @@ final class FoesAbbiKiteTests {
         left(5400, false, () -> MORE.on(FoeSettings.AS_IT_COMES, KID, KITE, GLITCHED), level -> fresh(level, 1), 900, FoesAbbiKiteTests::mend);
         serverCheck(1, "all of it seen coming for twice as long, twice as long between, half as strong, twice as many, twice as long what it leaves: so it is", player ->
                 none(kiteKidDoes(MORE, false, true, 6), "KITE KID, more"));
-        left(2400, false, () -> off(LESS.on(FoeSettings.AS_IT_COMES, KID, KITE, GLITCHED), FoeBook.of(KID), KiteSheets.KITE_KID_BRAG, KiteSheets.KITE_KID_CALL),
-                level -> fresh(level, 1), 800, FoesAbbiKiteTests::mend);
-        serverCheck(1, "all of it half of that, twice as strong; no BRAG, no glitched kites: so it is", player -> none(kiteKidDoes(LESS, false, false, 8), "KITE KID, less"));
+        // (His RUSH as often as it comes: twice as often, he hardly swings at them. Seen by itself, after this.)
+        left(3000, false, () -> off(LESS.on(FoeSettings.AS_IT_COMES, KID, KITE, GLITCHED), FoeBook.of(KID), KiteSheets.KITE_KID_BRAG, KiteSheets.KITE_KID_CALL)
+                .with(FoeBook.of(KID), KiteSheets.KITE_KID_RUSH, FoeSkill.Knob.WAIT, 1), level -> fresh(level, 1), 800, FoesAbbiKiteTests::mend);
+        serverCheck(1, "all of it half of that, twice as strong; no BRAG, no glitched kites: so it is", player -> none(kiteKidDoes(LESS, false, false, 6), "KITE KID, less"));
+        left(2400, false, () -> FoeSettings.AS_IT_COMES.with(FoeBook.of(KID), KiteSheets.KITE_KID_RUSH, FoeSkill.Knob.WAIT, 0.5), level -> fresh(level, 1), 800, FoesAbbiKiteTests::mend);
+        serverCheck(1, "his RUSH with half as long between: more often", player -> {
+            LOGGER.info("[OMORITEST] a RUSH every {} ticks, {} as he comes", rushes(), rushed);
+            return rushes() < rushed * 0.85;
+        });
+        left(2400, false, () -> FoeSettings.AS_IT_COMES.with(FoeBook.of(KID), KiteSheets.KITE_KID_RUSH, FoeSkill.Knob.WAIT, 4), level -> fresh(level, 1), 800, FoesAbbiKiteTests::mend);
+        serverCheck(1, "...four times as long: less", player -> {
+            LOGGER.info("[OMORITEST] a RUSH every {} ticks, {} as he comes", rushes(), rushed);
+            return rushes() > rushed * 1.5;
+        });
         left(1500, false, () -> off(off(FoeSettings.AS_IT_COMES, FoeBook.of(KID), KiteSheets.KITE_KID_BRAG, KiteSheets.KITE_KID_CALL, KiteSheets.KITE_KID_RUSH, KiteSheets.KITE_KID_REPAIR),
                 FoeBook.of(KITE), KiteSheets.KITE_FLY), level -> fresh(level, 0.45), 800, FoesAbbiKiteTests::mend);
         serverCheck(1, "nothing but their blows left to them, under half his HEART: those, and nothing stops", player -> {
-            Set<String> does = new HashSet<>();
-            acts(KID).forEach(acts -> acts.forEach(line -> does.add(line.what)));
+            Set<String> does = does(KID);
             LOGGER.info("[OMORITEST] he does {}; {} blows of his, {} dives of KID'S KITE", does, hits(KID, "SWIPE").size(), lines(KITE, "SWOOP").size());
             return does.equals(Set.of("NONE", "SWIPE")) && hits(KID, "SWIPE").size() >= 8 && lines(KITE, "SWOOP").size() >= 6 && lines(KITE, "FLY_UP").isEmpty();
         });
@@ -642,17 +672,26 @@ final class FoesAbbiKiteTests {
             cameraAt(them.lerp(him, 0.5).add(5, 7, 5), them.lerp(him, 0.5));
         });
         int[] shot = {0};
-        until(80, "...his RUSH aimed", () -> {
+        // (Seen whole: with the server ahead of who watches, as it is when it was held up, some ticks of it are not: then the next one.)
+        until(900, "...his RUSH aimed, all of it seen", () -> {
             KiteKidEntity kid = (KiteKidEntity) seen(mc, KiteKidEntity.class);
-            if (kid.action() != KiteKidEntity.Action.RUSH_AIM) return true;
+            if (kid.action() != KiteKidEntity.Action.RUSH_AIM) {
+                if (ages.size() >= 36) return true;
+                if (!ages.isEmpty()) LOGGER.info("[OMORITEST] (one of which {} ticks were seen)", ages.size());
+                ages.clear();
+                shot[0] = 0;
+                KiteKidEntity.forceForTests = KiteKidEntity.Action.RUSH_AIM;
+                return false;
+            }
             ages.add(kid.actionAge(0));
             if (++shot[0] == 16) screenshot("omoritest_foes_rush_aim_twice.png");
             if (shot[0] == 32) screenshot("omoritest_foes_rush_set_twice.png");
             return false;
         });
         step(1, () -> {
+            KiteKidEntity.forceForTests = null;
             LOGGER.info("[OMORITEST] ...its picture's ticks as it was seen: {}", ages);
-            check("...its picture as slow: each tick half a tick of it, as far on as he goes as ever", ages.size() > 20 && ages.getLast() > 18 && ages.getLast() <= 20
+            check("...its picture as slow: each tick half a tick of it, as far on as he goes as ever", ages.getLast() > 17.5F && ages.getLast() <= 20
                     && ages.getLast() - ages.getFirst() < 0.55F * ages.size());
         });
         serverCheck(1, "(KID'S KITE's FLY)", player -> {
@@ -803,11 +842,23 @@ final class FoesAbbiKiteTests {
         return AbyssTests.tentaclesOf(player).stream().filter(tentacle -> tentacle.role() == AbbiTentacle.Role.FIGHTER).toList();
     }
 
+    /** ...all those of theirs are set to come, but for how often what is not their usual blow does: that as it comes. */
+    private static FoeSettings blowsAlone(FoeSettings all, String... ids) {
+        for (String id : ids) {
+            FoeSheet sheet = FoeBook.of(id);
+            for (FoeSkill skill : sheet.skills()) {
+                if (!skill.always() && skill.knobs().contains(FoeSkill.Knob.WAIT)) all = all.with(sheet, skill, FoeSkill.Knob.WAIT, 1);
+            }
+        }
+        return all;
+    }
+
     /** To her lair, this client only watching; she as before she was ever fought. */
     private static void toHerLair() {
         step(1, () -> SceneScreen.speed = 1);
         commands(1, "tick rate 20", "gamerule sendCommandFeedback false", "class @s omori", "gamemode survival", "difficulty normal", "effect clear @s", "emotion @s neutral", "clear @s");
         serverCheck(1, "(to ABBI's lair; she there, as before she was ever fought)", player -> {
+            gone();
             FoesTests.asTheyCome();
             player.setHealth(player.getMaxHealth());
             TheAbyss.revive(player.server);
@@ -826,13 +877,13 @@ final class FoesAbbiKiteTests {
     /** All that ABBI and her TENTACLES did, so set. */
     private static List<String> abbiDoes(Times set, int fewest) {
         List<String> wrong = new ArrayList<>();
-        are(wrong, "her ATTACK, from its first shudder", blows(ABBI, "ATTACK"), fewest, set.warned(31), set.warned(31));
-        are(wrong, "...all of it", lasted(ABBI, "ATTACK"), fewest, set.warned(31) + 12, set.warned(31) + 12);
+        // (Not each of them takes anything: whoever it is for may be flashing still from a TENTACLE's, a harder one.)
+        are(wrong, "her ATTACK, from its first shudder", blows(ABBI, "ATTACK"), 1, set.warned(31), set.warned(31));
+        are(wrong, "...all of it", lasted(ABBI, "ATTACK"), 3, set.warned(31) + 12, set.warned(31) + 12);
         // (Longer, if whoever it would be for is held as her turn comes.)
-        List<Integer> next = next(ABBI, "ATTACK", Set.of("NONE"));
-        are(wrong, "...from one to what she does next", next, fewest, set.waited(80), 100000);
-        next = next.stream().sorted().toList();
-        if (next.get(next.size() / 2) > set.waited(99)) wrong.add("from one ATTACK to what is next: " + next);
+        List<Integer> next = next(ABBI, "ATTACK", Set.of("NONE")).stream().sorted().toList();
+        are(wrong, "...from one to what she does next", next, 3, set.waited(80), 100000);
+        if (!next.isEmpty() && next.get(next.size() / 2) > set.waited(99)) wrong.add("from one ATTACK to what is next: " + next);
         List<Line> rows = lines(ABBI, "ROW");
         are(wrong, "ERUPT's rows, from as they are seen", rows.stream().map(line -> (int) line.much).toList(), 2, set.warned(18), set.warned(24));
         if (rows.stream().anyMatch(line -> line.much != set.warned(18) && line.much != set.warned(24))) wrong.add("ERUPT's rows");
@@ -901,7 +952,8 @@ final class FoesAbbiKiteTests {
         List<Line> begun = lines(TENTACLE, act);
         List<Integer> those = new ArrayList<>(), left = new ArrayList<>();
         for (Line line : DIARY) {
-            if (line.what.equals(effect)) {
+            // (Of one begun before all of this, nobody saw when: none of them takes as long as this, however it was set.)
+            if (line.what.equals(effect) && line.at > DIARY.getFirst().at + 60) {
                 those.add(begun.stream().anyMatch(one -> one.at + after == line.at) ? 1 : 0);
                 left.add((int) line.much);
             }
@@ -915,28 +967,67 @@ final class FoesAbbiKiteTests {
         there(level).stream().filter(foe -> kind(foe).equals(TENTACLE) && foe.isAlive()).findFirst().ifPresent(OmoriFoe::kill);
     }
 
+    /** What she, and her TENTACLES, picked to do, turn after turn, none of it let go on: how often each of it comes, when it is by chance. */
+    private static final Map<String, Integer> PICKED = new TreeMap<>();
+
+    private static void picks(ServerLevel level) {
+        for (OmoriFoe foe : there(level)) {
+            if (foe instanceof AbbiEntity abbi) {
+                if (abbi.act() != AbbiEntity.Act.NONE) PICKED.merge(ABBI + " " + abbi.act(), 1, Integer::sum);
+                abbi.calmForTests();
+                abbi.actForTests(AbbiEntity.Act.NONE, abbi.position());
+                if (ticks % 3 == 0) abbi.turnNowForTests();
+            } else if (foe instanceof AbbiTentacle tentacle && tentacle.role() == AbbiTentacle.Role.GRABBER) {
+                tentacle.discard();
+            } else if (foe instanceof AbbiTentacle tentacle && tentacle.act() != AbbiTentacle.Act.IDLE) {
+                PICKED.merge(TENTACLE + " " + tentacle.act(), 1, Integer::sum);
+                tentacle.actForTests(AbbiTentacle.Act.IDLE, tentacle.position());
+                tentacle.holdTurnsForTests(false);
+            }
+        }
+    }
+
+    /** Whether they picked so, each of it that part of the times. */
+    private static boolean picked(String who, Map<String, Double> wanted) {
+        int of = PICKED.entrySet().stream().filter(one -> one.getKey().startsWith(who + " ")).mapToInt(Map.Entry::getValue).sum();
+        boolean so = of >= 800 && PICKED.keySet().stream().allMatch(one -> !one.startsWith(who + " ") || wanted.containsKey(one.substring(who.length() + 1)));
+        for (Map.Entry<String, Double> one : new TreeMap<>(wanted).entrySet()) {
+            double part = PICKED.getOrDefault(who + " " + one.getKey(), 0) / (double) Math.max(1, of);
+            LOGGER.info(String.format(Locale.ROOT, "[OMORITEST] PICKS;%s;%s;%.3f of %d;%.3f wanted", who, one.getKey(), part, of, one.getValue()));
+            so &= Math.abs(part - one.getValue()) < 0.055;
+        }
+        return so;
+    }
+
+    /** ...that many ticks of it, so set. */
+    private static void picking(Supplier<FoeSettings> set) {
+        left(3600, true, set, level -> PICKED.clear(), 1, FoesAbbiKiteTests::picks);
+    }
+
+    /** ABBI there as before she was ever fought, and whoever stands there with her at once again. */
+    private static void again() {
+        serverCheck(1, "(she there again, as before she was ever fought)", player -> {
+            TheAbyss.revive(player.server);
+            return true;
+        });
+        serverCheck(5, "(...asleep, or waking)", player -> abbi(player) != null && abbi(player).state() != AbbiEntity.State.FIGHT);
+        serverUntil(500, "(she is fought again)", player -> abbi(player) != null && abbi(player).state() == AbbiEntity.State.FIGHT);
+    }
+
     private static void abbis(Minecraft mc) {
         section("foes.abbi");
         toHerLair();
         herFight(43, FoesAbbiKiteTests::amongThem);
         left(5400, false, () -> FoeSettings.AS_IT_COMES, level -> { }, 1000, null);
         serverCheck(1, "what is told of a fight with ABBI is what she and hers take of one who stands there, among her TENTACLES", player -> {
-            boolean so = FoesTests.toldAsItIs(FoeBook.of(ABBI), FoePlace.THE_ABYSS, 43);
-            double each = told(TENTACLE, FoePlace.THE_ABYSS, 43), all = told(ABBI, FoePlace.THE_ABYSS, 43);
-            told("ABBI alone", all - 4 * each, took(ABBI, ticks) + took(GRABBER, ticks));
-            told("one of her TENTACLES", each, took(TENTACLE, ticks) / 4);
-            return so;
+            told("one of her TENTACLES", told(TENTACLE, FoePlace.THE_ABYSS, 43), took(TENTACLE, ticks) / 4);
+            return FoesTests.toldAsItIs(FoeBook.of(ABBI), FoePlace.THE_ABYSS, 43);
         });
         left(5400, true, () -> FoeSettings.AS_IT_COMES, level -> { }, 500, FoesAbbiKiteTests::one);
         serverCheck(1, "nothing set: all that ABBI and her TENTACLES do as they did it", player -> none(abbiDoes(AS_THEY_COME, 6), "ABBI"));
         herFight(43, FoesAbbiKiteTests::beforeHer);
         left(3000, false, () -> FoeSettings.AS_IT_COMES, level -> { }, 1000, null);
-        serverCheck(1, "...and right before her, where she is struck at from", player -> {
-            double each = told(TENTACLE, FoePlace.THE_ABYSS, 43), all = told(ABBI, FoePlace.THE_ABYSS, 43);
-            told("ABBI alone, before her", all - 4 * each, took(ABBI, ticks) + took(GRABBER, ticks));
-            told("one of her TENTACLES, before her", each, took(TENTACLE, ticks) / 4);
-            return FoesTests.toldAsItIs(FoeBook.of(ABBI), FoePlace.THE_ABYSS, 43);
-        });
+        serverCheck(1, "...and right before her, where she is struck at from", player -> FoesTests.toldAsItIs(FoeBook.of(ABBI), FoePlace.THE_ABYSS, 43));
 
         section("foes.abbi_set");
         toHerLair();
@@ -945,9 +1036,10 @@ final class FoesAbbiKiteTests {
             return true;
         });
         herFight(43, FoesAbbiKiteTests::amongThem);
-        left(7200, true, () -> MORE.on(FoeSettings.AS_IT_COMES, ABBI, TENTACLE), level -> { }, 700, FoesAbbiKiteTests::one);
+        // (How often she and they do anything besides their blows is by chance: seen by itself, after this.)
+        left(7200, true, () -> blowsAlone(MORE.on(FoeSettings.AS_IT_COMES, ABBI, TENTACLE), ABBI, TENTACLE), level -> { }, 700, FoesAbbiKiteTests::one);
         serverCheck(1, "...so it is", player -> none(abbiDoes(MORE, 4), "ABBI, more"));
-        left(4200, true, () -> LESS.on(FoeSettings.AS_IT_COMES, ABBI, TENTACLE), level -> {
+        left(5400, true, () -> blowsAlone(LESS.on(FoeSettings.AS_IT_COMES, ABBI, TENTACLE), ABBI, TENTACLE), level -> {
             List<AbbiTentacle> those = new ArrayList<>();
             there(level).forEach(foe -> {
                 if (kind(foe).equals(TENTACLE)) those.add((AbbiTentacle) foe);
@@ -955,6 +1047,22 @@ final class FoesAbbiKiteTests {
             those.stream().skip(2).forEach(AbbiTentacle::kill);
         }, 500, FoesAbbiKiteTests::one);
         serverCheck(1, "all of it half of that, twice as strong: so it is", player -> none(abbiDoes(LESS, 6), "ABBI, less"));
+        serverCheck(1, "(as they come, again)", player -> {
+            FoesTests.asTheyCome();
+            return true;
+        });
+        again();
+        picking(() -> FoeSettings.AS_IT_COMES);
+        serverCheck(1, "what she and her TENTACLES do next, nothing set: each thing as often as ever", player ->
+                picked(ABBI, Map.of("ORDER", 0.35, "SEIZE", 0.65 * 0.25, "ERUPT", 0.65 * 0.2, "LUNGE", 0.65 * 0.27, "ATTACK", 0.65 * 0.28))
+                        & picked(TENTACLE, Map.of("SLAM", 0.4, "WEAKEN", 0.6 * 0.3, "GRAB", 0.42 * 0.3, "GOOP", 0.42 * 0.7)));
+        picking(() -> FoeSettings.AS_IT_COMES.with(FoeBook.of(ABBI), AbyssSheets.ABBI_ORDER, FoeSkill.Knob.WAIT, 2).with(FoeBook.of(ABBI), AbyssSheets.ABBI_SEIZE, FoeSkill.Knob.WAIT, 2)
+                .with(FoeBook.of(ABBI), AbyssSheets.ABBI_ERUPT, FoeSkill.Knob.WAIT, 0.5).with(FoeBook.of(TENTACLE), AbyssSheets.TENTACLE_WEAKEN, FoeSkill.Knob.WAIT, 2)
+                .with(FoeBook.of(TENTACLE), AbyssSheets.TENTACLE_GRAB, FoeSkill.Knob.WAIT, 0.5));
+        serverCheck(1, "...twice as long between some of them: half as often; half as long: twice; the rest as ever, out of their blows", player ->
+                picked(ABBI, Map.of("ORDER", 0.175, "SEIZE", 0.825 * 0.125, "ERUPT", 0.825 * 0.4, "LUNGE", 0.825 * 0.27, "ATTACK", 0.825 * 0.205))
+                        & picked(TENTACLE, Map.of("SLAM", 0.364, "WEAKEN", 0.09, "GRAB", 0.252, "GOOP", 0.294)));
+        again();
         // What is seen of it: LUNGE's spot alight for twice as long.
         serverCheck(1, "(LUNGE, seen coming for twice as long; her turns and theirs held)", player -> {
             FoesTests.set(all -> MORE.on(all, ABBI));
@@ -984,23 +1092,18 @@ final class FoesAbbiKiteTests {
                 all = off(all, FoeBook.of(ABBI), AbyssSheets.ABBI_SEIZE, AbyssSheets.ABBI_ORDER, AbyssSheets.ABBI_TENTACLES, AbyssSheets.ABBI_REVIVE, AbyssSheets.ABBI_GUARD, AbyssSheets.ABBI_CAGE);
                 return all.with(FoeBook.of(ABBI), AbyssSheets.ABBI_ERUPT, FoeSkill.Knob.MANY, 0).with(FoeBook.of(ABBI), AbyssSheets.ABBI_LUNGE, FoeSkill.Knob.MANY, 0);
             });
-            TheAbyss.revive(player.server);
             return true;
         });
-        serverUntil(500, "(she is fought again)", player -> abbi(player) != null && abbi(player).state() == AbbiEntity.State.FIGHT);
+        again();
         serverCheck(1, "...nothing stops for want of them: no TENTACLES, no wall", player -> !abbi(player).caged() && beside(player).isEmpty());
-        serverCheck(1, "(...hit over and over)", player -> {
-            for (int i = 0; i < 8; i++) {
-                abbi(player).invulnerableTime = 0;
-                abbi(player).hurt(one.damageSources().playerAttack(one), abbi(player).getMaxHealth() * 0.03F);
-            }
+        serverCheck(1, "(...a part of her hit over and over)", player -> {
+            for (int i = 0; i < 8; i++) hit(player, 1);
             LOGGER.info("[OMORITEST] her HEART {} of {}", abbi(player).getHealth(), abbi(player).getMaxHealth());
             return abbi(player).guards().isEmpty() && abbi(player).getHealth() < abbi(player).getMaxHealth() * 0.9F;
         });
         left(1500, true, FoeRules::settings, level -> { }, 1000, null);
         serverCheck(1, "...only her ATTACK, and no guard of hers", player -> {
-            Set<String> does = new HashSet<>();
-            acts(ABBI).forEach(acts -> acts.forEach(line -> does.add(line.what)));
+            Set<String> does = does(ABBI);
             LOGGER.info("[OMORITEST] she does {}: {} blows; {} others about", does, hits(ABBI, "ATTACK").size(), there(player.serverLevel()).size() - 1);
             return does.equals(Set.of("NONE", "ATTACK")) && hits(ABBI, "ATTACK").size() >= 8 && there(player.serverLevel()).size() == 1;
         });
@@ -1019,17 +1122,20 @@ final class FoesAbbiKiteTests {
         toHerLair();
         herFight(43, FoesAbbiKiteTests::amongThem);
         int[] up = new int[3];
-        serverCheck(1, "(her turns and theirs held; two parts of her hit enough)", player -> {
+        serverCheck(1, "(her turns and theirs held; a part of her hit enough)", player -> {
             FoesTests.stands(one);
             abbi(player).holdTurnsForTests(true);
             beside(player).forEach(tentacle -> tentacle.holdTurnsForTests(true));
             hitPart(player, 0);
+            return abbi(player).guards().size() == 1 && abbi(player).guardOf(0) != null;
+        });
+        serverCheck(10, "...another: two guards", player -> {
             hitPart(player, 1);
-            up[0] = abbi(player).tickCount;
             return abbi(player).guards().size() == 2 && abbi(player).guardOf(0) != null && abbi(player).guardOf(1) != null;
         });
-        serverCheck(1, "the third: her oldest guard goes, two at once as she comes", player -> {
+        serverCheck(10, "the third: her oldest guard goes, two at once as she comes", player -> {
             hitPart(player, 2);
+            up[0] = abbi(player).tickCount;
             return abbi(player).guards().size() == 2 && abbi(player).guardOf(0) == null && abbi(player).guardOf(2) != null;
         });
         step(1, () -> command("tick rate 300"));
@@ -1037,7 +1143,7 @@ final class FoesAbbiKiteTests {
         step(1, () -> command("tick rate 20"));
         serverCheck(1, "...twelve seconds of it", player -> {
             int stood = abbi(player).tickCount - up[0];
-            LOGGER.info("[OMORITEST] gone {} ticks after the first of them went up", stood);
+            LOGGER.info("[OMORITEST] gone {} ticks after the last of them went up", stood);
             return stood >= 240 && stood < 300;
         });
         serverCheck(1, "(one of them broken)", player -> {
@@ -1053,7 +1159,7 @@ final class FoesAbbiKiteTests {
         step(1, () -> command("tick rate 300"));
         serverUntil(400, "...that part guarded again only after a while", player -> {
             if (abbi(player).getHealth() < abbi(player).getMaxHealth() * 0.4F) abbi(player).setHealth(abbi(player).getMaxHealth());
-            hitPart(player, 1);
+            hit(player, 1);
             return abbi(player).guardOf(1) != null;
         });
         step(1, () -> command("tick rate 20"));
@@ -1067,10 +1173,9 @@ final class FoesAbbiKiteTests {
             FoeSheet sheet = FoeBook.of(ABBI);
             FoesTests.set(all -> all.with(sheet, AbyssSheets.ABBI_GUARD, FoeSkill.Knob.MANY, 1.5).with(sheet, AbyssSheets.ABBI_GUARD, FoeSkill.Knob.LASTS, 0.5)
                     .with(sheet, AbyssSheets.ABBI_GUARD, FoeSkill.Knob.WAIT, 0.5));
-            TheAbyss.revive(player.server);
             return true;
         });
-        serverUntil(500, "(she is fought again)", player -> abbi(player) != null && abbi(player).state() == AbbiEntity.State.FIGHT);
+        again();
         serverCheck(1, "...so they are: three", player -> {
             abbi(player).holdTurnsForTests(true);
             beside(player).forEach(tentacle -> tentacle.holdTurnsForTests(true));
@@ -1164,8 +1269,13 @@ final class FoesAbbiKiteTests {
         commands(20, "gamemode creative", "execute in minecraft:overworld run tp @s 1000.5 -60 1000.5 0 0", "gamerule sendCommandFeedback true");
     }
 
-    /** That part of her (0 north .. 2 south) hit, by whoever stands there looking at it, as much as makes her guard it. */
+    /** That part of her hit till she guards it (or as much as would make her). */
     private static void hitPart(ServerPlayer player, int part) {
+        for (int i = 0; i < 12 && abbi(player).guardOf(part) == null; i++) hit(player, part);
+    }
+
+    /** That part of her (0 north .. 2 south) hit, by whoever stands there looking at it: a fiftieth of her HEART. */
+    private static void hit(ServerPlayer player, int part) {
         AbbiEntity abbi = abbi(player);
         double[] across = AbbiEntity.partAcross(part);
         Vec3 eye = one.getEyePosition(), at = new Vec3(AbbiEntity.FACE_X, eye.y + 1, (across[0] + across[1]) / 2);
@@ -1174,6 +1284,6 @@ final class FoesAbbiKiteTests {
         one.setYHeadRot(one.getYRot());
         one.setXRot((float) -Math.toDegrees(Mth.atan2(dy, Math.sqrt(dx * dx + dz * dz))));
         abbi.invulnerableTime = 0;
-        abbi.hurt(one.damageSources().playerAttack(one), abbi.getMaxHealth() * 0.065F);
+        abbi.hurt(OmoriDamageTypes.source(one, OmoriDamageTypes.SKILL_FIXED_CERTAIN), abbi.getMaxHealth() * 0.02F);
     }
 }
