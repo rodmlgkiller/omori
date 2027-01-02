@@ -96,7 +96,7 @@ final class Duel {
         private final Gear gear;
         private final boolean heals;
         private final double strength, most;
-        private double health, over = FED, tired;
+        private double health, over = FED, tired, last;
         private int food = 20, timer, flashing;
 
         Body(Gear gear, double strength, boolean heals) {
@@ -150,6 +150,27 @@ final class Duel {
         /** Whether a weapon's blow would come to nothing now: still flashing from the last (an OMORI's basic hit is never the harder one then: OmoriCombat). */
         boolean flashes() {
             return flashing > 10;
+        }
+
+        /** Hit for that much (before its armor) as by any mob: flashing still from the last, by no more than this one is harder than that. */
+        void hurt(double damage) {
+            double more = flashes() ? damage - last : damage;
+            if (more <= 0) {
+                return;
+            }
+            flashing = flashes() ? flashing : 20;
+            last = damage;
+            health -= gear.takes(more);
+            tired += 0.1;
+        }
+
+        /** That part of all its health gone, whatever it wears (a fall). */
+        void loses(double part) {
+            if (!flashes()) {
+                flashing = 20;
+                last = part * most;
+                health -= part * most;
+            }
         }
 
         /** Hit for that much (before its armor; {@code least}: no less than that after it), flashing from it for {@code flash} ticks. */

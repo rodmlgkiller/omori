@@ -145,7 +145,8 @@ public class SomethingMob extends OmoriFoe {
     /** How long ENGULF leaves its target in the dark, SPIN WEB its cobwebs, SPEED UP SALLI running. */
     public static final int ENGULFED_TICKS = 4 * 20, WEBS_TICKS = 10 * 20, FASTER_TICKS = 10 * 20;
     /** SOMETHING IN THE WALLS out of its room: so many BABY SPIDERS every so long (ticks), while there are fewer than so many about. */
-    private static final int CALLS = 2, CALLS_EVERY = 300, CALLS_UNDER = 4;
+    public static final int CALLS = 2, CALLS_EVERY = 300;
+    private static final int CALLS_UNDER = 4;
     /** A blow that takes anything (/kill, the void): even SOMETHING then. */
     private boolean mortalBlow;
 

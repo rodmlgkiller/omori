@@ -48,6 +48,8 @@ public final class FoeRules {
     private final int more;
     /** Of each thing it does: whether it does (0: no), then its knobs in their order. */
     private final Map<String, double[]> skills = new HashMap<>();
+    /** Those whose blows it sets on one (FoeSkill#by), as they are set themselves. */
+    private final Map<String, FoeRules> theirs = new HashMap<>();
 
     public FoeRules(FoeSettings set, FoeSheet sheet) {
         this.sheet = sheet;
@@ -78,6 +80,10 @@ public final class FoeRules {
                 its[1 + knob.ordinal()] = set.number(FoeSettings.knob(sheet, skill, knob), 1);
             }
             skills.put(skill.id(), its);
+            FoeSheet by = skill.by().isEmpty() ? null : FoeBook.of(skill.by());
+            if (by != null) {
+                theirs.put(skill.by(), new FoeRules(set, by));
+            }
         }
     }
 
@@ -221,6 +227,45 @@ public final class FoeRules {
     /** The HEART a blow of it takes, of an OMORI of its level (before {@link FoeStat#DAMAGE}: OmoriFoe#damageTo counts that). */
     public float share(FoeSkill skill) {
         return skill.share() * power(skill);
+    }
+
+    /** Whoever lands the blows of it: itself, or one it brings. */
+    private FoeRules by(FoeSkill skill) {
+        return theirs.getOrDefault(skill.by(), this);
+    }
+
+    /** ...with no more than any of its blows takes in that place, at that level of its. */
+    public double share(FoeSkill skill, FoePlace place, int level) {
+        double share = share(skill) * sheet.grown(level);
+        return capped(skill, place, level) ? sheet.home(place).shareMost() : share;
+    }
+
+    /** Whether it takes no more there than any of its blows may, whatever it is set to. */
+    public boolean capped(FoeSkill skill, FoePlace place, int level) {
+        FoeSheet.Home home = sheet.home(place);
+        return home != null && home.shareMost() > 0 && share(skill) * sheet.grown(level) > home.shareMost();
+    }
+
+    /** How many times what it takes it does, past that: the DAMAGE of whoever lands it ({@code other}: on one who is no OMORI). */
+    public double damage(FoeSkill skill, boolean other) {
+        FoeRules by = by(skill);
+        return by.times(FoeStat.DAMAGE) * (other ? by.times(FoeStat.OTHERS_DAMAGE) : 1);
+    }
+
+    /** What a blow of its that took all the HEART of an OMORI of its level would do to one who is none, before their armor. */
+    public double minecraft(FoeSkill skill) {
+        com.omori.omorimod.foe.FoeKind kind = by(skill).sheet.kind;
+        return kind.minecraftDamage() / Math.max(0.01, kind.share());
+    }
+
+    /** How many blows there are of it each time, if all of them land. */
+    public int blows(FoeSkill skill) {
+        return skill.apart() > 0 ? Math.max(0, lasts(skill, skill.lasts()) - 1) / skill.apart() : skill.blows();
+    }
+
+    /** How long it is at it (ticks): its warning as set, and so much longer as it lasts longer, where its blows come as long as it does. */
+    public int busy(FoeSkill skill) {
+        return skill.busy() - skill.warning() + warning(skill) + (skill.apart() > 0 ? lasts(skill, skill.lasts()) - skill.lasts() : 0);
     }
 
     /** The part of its HEART it gives back. */
