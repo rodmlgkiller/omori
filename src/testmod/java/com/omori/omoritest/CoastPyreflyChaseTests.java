@@ -1026,6 +1026,7 @@ final class CoastPyreflyChaseTests {
         CharmShareTests.sectionsCharmShares(mc);
         EvenTests.sectionsEven(mc);
         FoesTests.sectionsFoes(mc);
+        FoesSomethingTests.sections(mc);
         ForestEntryTests.sectionsForestEntry(mc);
         ByYourSideTests.sectionsByYourSide(mc);
         HandStairsTests.sectionsHandStairs(mc);
