@@ -229,11 +229,21 @@ public class SomethingMob extends OmoriFoe {
         }
     }
 
-    /**
-     * A turn: one of the things it does, each as often as its AI picks it (SomethingKind#chanceOf), or as the settings say
-     * (foe/book/SomethingSheets), or nothing. How long till the next (ticks): sooner, if it is to do more than it has turns for.
-     */
+    /** What it does on a turn, and how long till its next (ticks). */
+    public record Turn(SomethingSkill does, int next) {
+    }
+
     private int takeTurn(LivingEntity target) {
+        Turn turn = nextTurn();
+        act(turn.does(), target);
+        return turn.next();
+    }
+
+    /**
+     * What it does on its next turn: one of the things it does, each as often as its AI picks it (SomethingKind#chanceOf), or as
+     * the settings say (foe/book/SomethingSheets), or nothing. Another turn sooner, if it is to do more than it has turns for.
+     */
+    public Turn nextTurn() {
         int turn = rules().wait(SomethingKind.TURN_TICKS);
         List<SomethingSkill> does = kind.does();
         double[] often = new double[does.size()];
@@ -255,8 +265,7 @@ public class SomethingMob extends OmoriFoe {
                 break;
             }
         }
-        act(picked, target);
-        return all > 1 ? Math.max(1, (int) Math.round(turn / all)) : turn;
+        return new Turn(picked, all > 1 ? Math.max(1, (int) Math.round(turn / all)) : turn);
     }
 
     /** (So long a wait that what the settings make of it is not rounded.) */
