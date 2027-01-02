@@ -6,7 +6,9 @@ import net.minecraft.util.Mth;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.ai.control.MoveControl;
+import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.pathfinder.Path;
+import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 
 /**
@@ -40,7 +42,7 @@ class HopControl extends MoveControl {
         operation = Operation.WAIT;
         float faster = mob instanceof OmoriFoe foe ? foe.rules().times(FoeStat.SPEED) : 1;
         if (faster > 1 && mob.onGround()) {
-            onFromHere();
+            looksAhead(push * speedModifier * faster * CARRIES);
         }
         double dx = wantedX - mob.getX(), dz = wantedZ - mob.getZ();
         if (dx * dx + dz * dz < 2.5E-7) {
@@ -62,16 +64,17 @@ class HopControl extends MoveControl {
         delay = minDelay + mob.getRandom().nextInt(maxDelay - minDelay + 1);
         mob.setSpeed((float) (speedModifier * mob.getAttributeValue(net.minecraft.world.entity.ai.attributes.Attributes.MOVEMENT_SPEED)));
         float usual = (float) (push * speedModifier);
-        // (As much longer as it is set faster, but not past whoever it is after.)
+        // (As much longer as it is set faster, but not past where it is going, nor past whoever it is after.)
         pending = faster <= 1 ? usual * faster : Mth.clamp(left() / CARRIES, usual, usual * faster);
         mob.getJumpControl().jump();
     }
 
     /**
-     * Set faster than it comes, its hops go over the next places of its way without setting foot in them, and it would turn back
-     * for the first of those each time it came down: on from the nearest to where it is.
+     * Set faster than it comes, its hops go over the next places of its way without setting foot in them: it would turn back for
+     * the first of those each time it came down, or hop far off to a side for one right beside it. So on from the nearest to
+     * where it is, and for the one a hop of {@code hop} blocks would take it to (or as far on as there is nothing between).
      */
-    private void onFromHere() {
+    private void looksAhead(double hop) {
         Path way = mob.getNavigation().getPath();
         if (way == null || way.isDone()) {
             return;
@@ -80,8 +83,11 @@ class HopControl extends MoveControl {
         while (next + 1 < way.getNodeCount() && far(way, next + 1) <= far(way, next)) {
             next++;
         }
+        while (next + 1 < way.getNodeCount() && far(way, next) < hop && clear(way, next + 1)) {
+            next++;
+        }
         if (next > way.getNextNodeIndex()) {
-            way.setNextNodeIndex(Math.min(next + 1, way.getNodeCount() - 1));
+            way.setNextNodeIndex(next);
             Vec3 to = way.getNextEntityPos(mob);
             wantedX = to.x;
             wantedZ = to.z;
@@ -89,15 +95,20 @@ class HopControl extends MoveControl {
     }
 
     private double far(Path way, int place) {
-        return way.getEntityPosAtNode(mob, place).distanceToSqr(mob.position());
+        return way.getEntityPosAtNode(mob, place).distanceTo(mob.position());
     }
 
-    /** How far it has still to go: to whoever it is after, or to the end of its way. */
+    private boolean clear(Path way, int place) {
+        Vec3 up = new Vec3(0, 0.6, 0);
+        return mob.level().clip(new ClipContext(mob.position().add(up), way.getEntityPosAtNode(mob, place).add(up), ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, mob))
+                .getType() == HitResult.Type.MISS;
+    }
+
+    /** How far it has still to go: where it is going, no further than whoever it is after. */
     private float left() {
         LivingEntity after = mob.getTarget();
-        Path way = mob.getNavigation().getPath();
-        Vec3 to = after != null ? after.position() : way != null && way.getNodeCount() > 0 ? way.getEntityPosAtNode(mob, way.getNodeCount() - 1) : new Vec3(wantedX, 0, wantedZ);
-        return (float) to.subtract(mob.position()).horizontalDistance();
+        double there = new Vec3(wantedX - mob.getX(), 0, wantedZ - mob.getZ()).length();
+        return (float) (after == null ? there : Math.min(there, after.position().subtract(mob.position()).horizontalDistance()));
     }
 
     /** The push of the jump now happening (once). */

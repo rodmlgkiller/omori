@@ -1175,7 +1175,7 @@ final class FoesSomethingTests {
             return none(wrong, "in the DEEP WELL", 12);
         });
         // One that a fear took from the world one plays in: of the levels set for those.
-        commands(1, "gamemode survival", "effect clear @s", "fear @s heights afraid world", "execute in minecraft:overworld run tp @s 1000.5 -60 990.5 0 0");
+        commands(1, "omoriexp @s level 50", "gamemode survival", "effect clear @s", "fear @s heights afraid world", "execute in minecraft:overworld run tp @s 1000.5 -60 990.5 0 0");
         // (Out there again first: what is not loaded cannot be filled.)
         commands(30, "fill 1038 -61 998 1052 -52 1012 minecraft:stone", "fill 1039 -60 999 1051 -53 1011 minecraft:air", "tp @s 1044.5 -60 1004.5 0 0");
         serverCheck(20, "(in the dark out there, all but taken; its levels out there from 5 to 6)", player -> {
@@ -1194,6 +1194,7 @@ final class FoesSomethingTests {
         });
         serverUntil(300, "...of the levels set for out there", player -> {
             SomethingMob fear = fearOf(player, HEIGHTS);
+            if (fear != null && fear.omoriLevel() != 6 && fear.tickCount % 60 == 1) LOGGER.info("[OMORITEST] a fear of level {} out there", fear.omoriLevel());
             return fear != null && fear.omoriLevel() == 6;
         });
         serverCheck(1, "(the fear gone, back out)", player -> {

@@ -9037,7 +9037,8 @@ final class BlackSpaceFoesTests {
         });
         // A real hit, OMORI at level 5 and a FOREST RABBIT? of level 5 (both NEUTRAL): about 8% of OMORI's HEART (+-20%).
         float[] hurtBy = {0, 0};
-        commands(2, "class @s omori");
+        // (Not with the RED KNIFE the tests' world has them with: its DEFENSE takes off nearly half of so weak a hit.)
+        commands(2, "class @s omori", "omoriknife set shiny_knife");
         serverCheck(1, "(OMORI level 5, NEUTRAL, full HEART; a bunny of level 5)", player -> {
             com.omori.omorimod.exp.OmoriExp.setLevelAndSync(player, 5);
             com.omori.omorimod.emotion.EmotionUtil.forceAndSync(player, com.omori.omorimod.emotion.Emotion.NEUTRAL);
