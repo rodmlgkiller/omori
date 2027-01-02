@@ -3,6 +3,9 @@ package com.omori.omorimod.twoside;
 import com.omori.omorimod.battle.OmoriBattle;
 import com.omori.omorimod.emotion.Emotion;
 import com.omori.omorimod.emotion.EmotionUtil;
+import com.omori.omorimod.foe.book.FoeRules;
+import com.omori.omorimod.foe.book.FoeSkill;
+import com.omori.omorimod.foe.book.StrangerSheets;
 import com.omori.omorimod.followup.AngryFollowUps;
 import com.omori.omorimod.followup.FollowUp;
 import com.omori.omorimod.followup.FollowUps;
@@ -17,6 +20,7 @@ import com.omori.omorimod.network.MementoStepPayload;
 import com.omori.omorimod.network.SadStepPayload;
 import com.omori.omorimod.pocket.PocketItem;
 import com.omori.omorimod.pocket.PocketUtil;
+import com.omori.omorimod.skill.OmoriDamageTypes;
 import com.omori.omorimod.skill.Skill;
 import com.omori.omorimod.skill.SkillData;
 import com.omori.omorimod.skill.SkillEffects;
@@ -29,6 +33,7 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.util.Mth;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.InteractionHand;
+import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.phys.Vec3;
 
 import javax.annotation.Nullable;
@@ -65,19 +70,23 @@ public final class MirrorBrain {
      * How long someone has been in its reach before the IMPERFECT one's knife goes (ticks: a little more than the 250 ms or so
      * anyone takes to do something about what they see), and up to so much more.
      */
-    private static final int REACTS = 6, REACTS_MORE = 4;
+    public static final int REACTS = 6, REACTS_MORE = 4;
     /** How often the IMPERFECT one gets each right: FINAL STRIKE's cuts, FRENZY's marks, TRICKSHOT's leap, TERMINATE's lines, a phrase of MEMENTO MORI's at the first go. */
     private static final float TIMES = 0.86F, MARKS = 0.975F, LEAPS = 0.9F, LINES = 0.85F, TYPES = 0.88F;
     /** With the ENERGY for the one it picked, how long it waits for the moment to do it (ticks) before it picks again. */
     private static final int PATIENCE = 600;
     /** Between a skill and the next at least so long, and up to so much more (ticks). */
-    private static final int SKILL_EVERY = 55, SKILL_MORE = 45;
+    public static final int SKILL_EVERY = 55, SKILL_MORE = 45;
+    /** ...and a follow-up and the next, whatever ENERGY it has; after it has eaten, after a toy, before it looks in its POCKET again. */
+    public static final int FOLLOW_UP_EVERY = 50, FOLLOW_UP_MORE = 60, EATEN = 60, PLAYED = 40;
 
     private final MirrorOmori self;
     private final ArrayDeque<Vec3> seen = new ArrayDeque<>();
     @Nullable
     private ServerPlayer foe;
-    private int ticks, side = 1, sideFor, nextSkill = 40, nextFollowUp = 60, nextItem = 30, flees, dodges, stuck, detour, detours, driven, word;
+    private int ticks, side = 1, sideFor, nextSkill, nextFollowUp, nextItem, flees, dodges, stuck, detour, detours, driven, word;
+    /** Until when (ticks) a blow may still be its toy's. */
+    private int toyed = -1;
     private int inReach, reacts, plan = -1, planFor = PATIENCE, wordIn;
     private boolean slips;
     @Nullable
@@ -107,6 +116,20 @@ public final class MirrorBrain {
 
     MirrorBrain(MirrorOmori self) {
         this.self = self;
+        nextSkill = rules().wait(StrangerSheets.MIRROR_SKILLS, 40);
+        nextFollowUp = rules().wait(StrangerSheets.MIRROR_FOLLOW_UPS, 60);
+        nextItem = rules().wait(30);
+    }
+
+    private static FoeRules rules() {
+        return MirrorRules.rules();
+    }
+
+    /** Which of what it does a blow of its is: its knife's, a skill's, a follow-up's or its toy's. */
+    FoeSkill blow(DamageSource source) {
+        return !source.is(OmoriDamageTypes.IS_SKILL) ? StrangerSheets.MIRROR_KNIFE
+                : ticks <= toyed && source.is(OmoriDamageTypes.SKILL_FIXED_CERTAIN) ? StrangerSheets.MIRROR_TOYS
+                : drives != null ? StrangerSheets.MIRROR_FOLLOW_UPS : StrangerSheets.MIRROR_SKILLS;
     }
 
     private void did(Did what) {
@@ -140,7 +163,7 @@ public final class MirrorBrain {
         if (near > reach() + 0.4) {
             inReach = 0;
         } else if (near <= reach() && inReach++ == 0) {
-            reacts = perfect() ? 0 : REACTS + random().nextInt(REACTS_MORE + 1);
+            reacts = perfect() ? 0 : rules().warning(StrangerSheets.MIRROR_KNIFE, REACTS + random().nextInt(REACTS_MORE + 1));
         }
         planFor--;
         if (!self.fights() || holdForTests) {
@@ -229,7 +252,7 @@ public final class MirrorBrain {
         float charge = self.getAttackStrengthScale(0.5F), theirs = foe.getAttackStrengthScale(0.5F);
         double reach = reach();
         boolean ready = charge >= (stance ? 0.99F : 0.93F);
-        if (dodges <= 0 && SkillTimers.busyTicks(foe) > 8 && far < 9 && random().nextFloat() < 0.12F) {
+        if (dodges <= 0 && SkillTimers.busyTicks(foe) > 8 && far < 9 && random().nextFloat() < 0.12F && rules().may(StrangerSheets.MIRROR_DODGES)) {
             dodges = 12;
             did(Did.DODGE);
         }
@@ -340,15 +363,15 @@ public final class MirrorBrain {
             }
         }
         float juice = JuiceUtil.get(self).current() / (float) Math.max(1, JuiceUtil.get(self).max());
-        boolean snack = !PocketUtil.onSnackCooldown(self), low = health() < 0.42F, dry = juice < 0.2F;
+        boolean snack = !PocketUtil.onSnackCooldown(self) && rules().may(StrangerSheets.MIRROR_SNACKS), low = health() < 0.42F, dry = juice < 0.2F;
         if (snack && (low && eats != null || dry && drinks != null)) {
             // (Not under its knife: off first, unless there is hardly any HEART left to go off with.)
             if (far > 5 || health() < 0.15F || flees == 1) {
-                if (PocketUtil.eatFromPocket(self, low && eats != null ? eats : drinks)) {
+                if (MirrorRules.eats(self, low && eats != null ? eats : drinks)) {
                     self.swing(InteractionHand.OFF_HAND, true);
                     did(Did.EAT);
                     flees = 0;
-                    nextItem = 60;
+                    nextItem = rules().wait(StrangerSheets.MIRROR_SNACKS, EATEN);
                     return true;
                 }
             } else if (flees <= 0) {
@@ -357,7 +380,7 @@ public final class MirrorBrain {
             }
             return false;
         }
-        if (far < 16 && random().nextFloat() < 0.02F && !PocketUtil.onCooldown(self, PocketItem.Category.TOYS)) {
+        if (far < 16 && random().nextFloat() < 0.02F && !PocketUtil.onCooldown(self, PocketItem.Category.TOYS) && rules().may(StrangerSheets.MIRROR_TOYS)) {
             if (hurts != null && health() < 0.85F && use(hurts, foe)) {
                 return true;
             }
@@ -378,7 +401,8 @@ public final class MirrorBrain {
         if (ToyUtil.use(self, toy, true, List.of(on))) {
             self.swing(InteractionHand.OFF_HAND, true);
             did(Did.TOY);
-            nextItem = 40;
+            nextItem = rules().wait(StrangerSheets.MIRROR_TOYS, PLAYED);
+            toyed = ticks + toy.effectDelayTicks() + 1;
             return true;
         }
         return false;
@@ -396,7 +420,7 @@ public final class MirrorBrain {
     // ---------------------------------------------------------------- its skills
 
     private void skill(double far) {
-        if (nextSkill > 0 || flees > 0 || recovering() || far > 18 || SkillTimers.busyTicks(self) > 0) {
+        if (nextSkill > 0 || flees > 0 || recovering() || far > 18 || SkillTimers.busyTicks(self) > 0 || !rules().may(StrangerSheets.MIRROR_SKILLS)) {
             return;
         }
         SkillData has = SkillUtil.get(self);
@@ -419,7 +443,7 @@ public final class MirrorBrain {
             if (SkillUtil.cast(self, best, List.of(on))) {
                 self.swing(InteractionHand.MAIN_HAND, true);
                 did(Did.SKILL);
-                nextSkill = best.durationTicks() + SKILL_EVERY / 2 + random().nextInt(SKILL_MORE);
+                nextSkill = best.durationTicks() + rules().wait(StrangerSheets.MIRROR_SKILLS, SKILL_EVERY / 2 + random().nextInt(SKILL_MORE));
             }
         }
     }
@@ -454,7 +478,7 @@ public final class MirrorBrain {
 
     /** One of its three, if it is the moment. */
     private boolean followUp(double far) {
-        if (nextFollowUp > 0 || flees > 0 || FollowUps.busy(self) || FollowUps.armed(self) != null) {
+        if (nextFollowUp > 0 || flees > 0 || FollowUps.busy(self) || FollowUps.armed(self) != null || !rules().may(StrangerSheets.MIRROR_FOLLOW_UPS)) {
             return false;
         }
         int energy = OmoriBattle.energy(self);
@@ -512,7 +536,7 @@ public final class MirrorBrain {
         usedForTests.add(what);
         tiersForTests.add(plan);
         plan = -1;
-        nextFollowUp = 50 + random().nextInt(60);
+        nextFollowUp = rules().wait(StrangerSheets.MIRROR_FOLLOW_UPS, FOLLOW_UP_EVERY + random().nextInt(FOLLOW_UP_MORE));
         return true;
     }
 

@@ -77,6 +77,7 @@ public final class Bleeding {
 
     private static float heartScale(LivingEntity entity) {
         return entity instanceof OmoriFoe foe ? foe.heartScale()
+                : entity instanceof com.omori.omorimod.twoside.MirrorOmori mirror ? mirror.heartScale()
                 : com.omori.omorimod.stranger.StrangerFight.fought(entity) ? com.omori.omorimod.stranger.StrangerFight.heartScale() : 1;
     }
 
