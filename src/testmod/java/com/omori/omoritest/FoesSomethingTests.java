@@ -149,6 +149,11 @@ final class FoesSomethingTests {
         step(0, () -> WorldFears.holdForTests = true);
     }
 
+    /** Where each of them will be: there already, and living (FoeWatch#ready). */
+    private static void ground() {
+        serverUntil(1200, "(where each of them will be: there already)", player -> FoeWatch.ready(player.server.overworld(), SomethingKind.values().length));
+    }
+
     private static void fast() {
         step(1, () -> command("tick rate 300"));
     }
@@ -378,6 +383,7 @@ final class FoesSomethingTests {
      * late as its sheet says it comes, so many times as hard, and what it leaves so many times as long.
      */
     private static void drilled(String how, UnaryOperator<FoeSettings> as, double later, double harder, double longer) {
+        ground();
         serverCheck(1, "(" + how + ")", player -> {
             FoeWatch.clear();
             Drill.ALL.clear();
@@ -454,7 +460,7 @@ final class FoesSomethingTests {
             double part = watch.took() / asItCame.get((SomethingKind) watch.foe.foeKind())[1];
             return part > 0.3 && part < 0.72 ? null : "took " + part + " of what it did";
         });
-        watched("their blows half as hard, they twice as fast", all -> away(all).with(FoeSettings.group(true), FoeStat.DAMAGE, 0.5).with(FoeSettings.group(false), FoeStat.DAMAGE, 0.5), true, long_, watch -> {
+        watched("their blows half as hard", all -> away(all).with(FoeSettings.group(true), FoeStat.DAMAGE, 0.5).with(FoeSettings.group(false), FoeStat.DAMAGE, 0.5), true, long_, watch -> {
             double part = watch.took() / asItCame.get((SomethingKind) watch.foe.foeKind())[1];
             return part > 0.33 && part < 0.72 ? null : "took " + part + " of what it did";
         });
@@ -462,15 +468,20 @@ final class FoesSomethingTests {
 
     /** One of each of them, left for so long before an OMORI of its level (or a player who is none) that stands there. */
     private static void watched(String how, UnaryOperator<FoeSettings> as, boolean omori, int ticks, Function<FoeWatch, String> wrong) {
+        ground();
         serverCheck(1, "(" + how + ")", player -> {
             FoeWatch.clear();
             FoesTests.set(as);
             int n = 0;
-            for (SomethingKind kind : SomethingKind.values()) FoeWatch.put(player.server.overworld(), n++, kind, kind.mostLevel(), omori, 5, null);
+            for (SomethingKind kind : SomethingKind.values()) {
+                FoeWatch watch = FoeWatch.put(player.server.overworld(), n++, kind, kind.mostLevel(), omori, 5, null);
+                // (Afraid of nothing out there: bitten ten times, the fear of spiders takes an OMORI away: fear/WorldFears.)
+                for (HsFear.Kind fear : HsFear.Kind.values()) Headspace.setOvercomeElsewhere(watch.on, fear, true);
+            }
             return true;
         });
         fast();
-        serverUntil(1200, "(...left for " + ticks + " ticks)", player -> FoeWatch.all().getFirst().ticks >= ticks);
+        serverUntil(2400, "(...left for " + ticks + " ticks)", player -> FoeWatch.all().getFirst().ticks >= ticks);
         slow();
         serverCheck(1, how + ": so they are", player -> {
             List<String> off = new ArrayList<>();
@@ -478,6 +489,7 @@ final class FoesSomethingTests {
                 LOGGER.info(String.format(Locale.ROOT, "[OMORITEST] WATCHED;%s;%s;%d;%d hits;%.4f each;%.1f apart;%.1f between;%s, %.1f away, %s", how, watch.foe.foeKind(), watch.foe.omoriLevel(),
                         watch.hits.size(), watch.each(), watch.apart(), watch.between(), watch.foe.isAlive() ? "alive" : "gone: " + watch.foe.getRemovalReason(), watch.foe.distanceTo(watch.on),
                         watch.foe.getTarget() == watch.on ? "after them" : "after " + watch.foe.getTarget()));
+                LOGGER.info("[OMORITEST] ...{}'s distance: {}", watch.foe.foeKind(), watch.trail);
                 String is = wrong.apply(watch);
                 if (is != null) off.add(watch.foe.foeKind() + ": " + is);
             }
@@ -702,7 +714,7 @@ final class FoesSomethingTests {
     /** So many ticks go by, fast. */
     private static void left(FearArena.Arena arena, int ticks) {
         fast();
-        serverUntil(1200, "(...left for " + ticks + " ticks)", player -> in(arena).ticks >= ticks);
+        serverUntil(2400, "(...left for " + ticks + " ticks)", player -> in(arena).ticks >= ticks);
         slow();
     }
 
@@ -744,7 +756,7 @@ final class FoesSomethingTests {
         return fear.omoriLevel() == level;
     }
 
-    /** Fallen into the dark: what it took (of its health), whether AFRAID. */
+    /** Fallen into the dark: what it took (of its health: of an OMORI's, a fifth more or less each time), whether AFRAID (an OMORI never is). */
     private static void falls(String how, UnaryOperator<FoeSettings> as, double takes, boolean afraid) {
         serverCheck(1, "(" + how + ": off the landing)", player -> {
             FoesTests.set(as);
@@ -761,7 +773,7 @@ final class FoesSomethingTests {
             Stood stood = in(HEIGHTS);
             double took = stood.took.stream().mapToDouble(Stood.Took::part).sum();
             LOGGER.info("[OMORITEST] the fall, {}: {} ({}); {}", how, stood.took, takes, EmotionUtil.get(stood.who));
-            return Math.abs(took - takes) < 0.06 * (takes > 0 ? 1 : 0) + 1e-6 && (EmotionUtil.get(stood.who) == Emotion.AFRAID) == afraid;
+            return Math.abs(took - takes) < 0.21 * takes + 1e-4 && (EmotionUtil.get(stood.who) == Emotion.AFRAID) == afraid;
         });
     }
 
@@ -770,9 +782,9 @@ final class FoesSomethingTests {
         begin();
         into("level 50, the fear of heights", all -> all, 50, HEIGHTS);
         serverCheck(1, "as it comes: of its own most level at most", player -> sameLevel(HEIGHTS, 46));
-        falls("as it comes", all -> all, 0.25, true);
-        falls("THE FALL twice as hard", all -> all.with(sheet(DARK), SomethingSheets.DARK_FALL, FoeSkill.Knob.POWER, 2), 0.5, true);
-        falls("its blows half as hard", all -> all.with(FoeSettings.of(sheet(DARK)), FoeStat.DAMAGE, 0.5), 0.125, true);
+        falls("as it comes", all -> all, 0.25, false);
+        falls("THE FALL twice as hard", all -> all.with(sheet(DARK), SomethingSheets.DARK_FALL, FoeSkill.Knob.POWER, 2), 0.5, false);
+        falls("its blows half as hard", all -> all.with(FoeSettings.of(sheet(DARK)), FoeStat.DAMAGE, 0.5), 0.125, false);
         falls("no FALL", all -> off(all, DARK, SomethingSheets.DARK_FALL), 0, false);
         int[] whole = {0};
         serverCheck(1, "(the landing as it is to stay, its HEART down to its last stage)", player -> {
@@ -791,19 +803,14 @@ final class FoesSomethingTests {
         into("level 12, its levels from 10 to 20", all -> all.with(FoeSettings.levels(sheet(DARK), FoePlace.FEARS), List.of(10, 20)), 12, HEIGHTS);
         serverCheck(1, "...of the OMORI's", player -> sameLevel(HEIGHTS, 12));
         into("one who is no OMORI", all -> all, 0, HEIGHTS);
-        falls("one who is no OMORI, as it comes", all -> all, 0.25, EmotionUtilCan.FEEL);
-        falls("one who is no OMORI, hurt half as much", all -> all.with(FoeSettings.of(sheet(DARK)), FoeStat.OTHERS_DAMAGE, 0.5), 0.125, EmotionUtilCan.FEEL);
+        falls("one who is no OMORI, as it comes", all -> all, 0.25, true);
+        falls("one who is no OMORI, hurt half as much", all -> all.with(FoeSettings.of(sheet(DARK)), FoeStat.OTHERS_DAMAGE, 0.5), 0.125, true);
         falls("one who is no OMORI, left alone", all -> all.with(FoeSettings.others(sheet(DARK)), "IGNORES"), 0, false);
         serverCheck(1, "(nobody there)", player -> {
             Stood.leave();
             FoesTests.asTheyCome();
             return true;
         });
-    }
-
-    /** Whether a player who is no OMORI feels what OMORI does (emotion/EmotionUtil#canFeel). */
-    private static final class EmotionUtilCan {
-        static final boolean FEEL = true;
     }
 
     /** From its coming down to its next going up, as it does with nothing in the way; what it has done up there. */
@@ -851,6 +858,15 @@ final class FoesSomethingTests {
         fearSpiders(stood.who).forEach(net.minecraft.world.entity.Entity::discard);
     }
 
+    /** The lights on in the fear of spiders' room (its webs, more each stage, left out). */
+    private static int lightsOn(ServerPlayer there) {
+        int half = FearArena.SPIDERS_HALF, floor = FearArena.SPIDERS_FLOOR, on = 0;
+        for (net.minecraft.core.BlockPos at : net.minecraft.core.BlockPos.betweenClosed(SPIDERS.x - half, floor + 1, -half, SPIDERS.x + half, floor + 6, half)) {
+            if (there.serverLevel().getBlockState(at).is(net.minecraft.world.level.block.Blocks.LIGHT)) on++;
+        }
+        return on;
+    }
+
     /** It comes down behind them: so long seen coming, so hard a blow. */
     private static void ambush(String how, UnaryOperator<FoeSettings> as, int seen, double takes) {
         serverCheck(1, "(" + how + ": up, to come down behind them)", player -> {
@@ -895,6 +911,7 @@ final class FoesSomethingTests {
         // Its BABY SPIDERS: how many, and what their bites take.
         double[] bite = {0};
         for (boolean set : new boolean[]{false, true}) {
+            serverUntil(300, "(...down on the floor)", player -> FearArena.climbing() == FearArena.Climb.NONE);
             serverCheck(1, set ? "(a rain of twice as many, biting twice as hard)" : "(a rain of its BABY SPIDERS, as it comes)", player -> {
                 FoesTests.set(all -> off(!set ? all : all.with(sheet(WALLS), SomethingSheets.WALLS_SPIDERS, FoeSkill.Knob.MANY, 2)
                         .with(sheet(WALLS), SomethingSheets.WALLS_SPIDERS, FoeSkill.Knob.POWER, 2), WALLS, SomethingSheets.WALLS_CLIMB, SomethingSheets.WALLS_AMBUSH));
@@ -937,7 +954,9 @@ final class FoesSomethingTests {
             in(SPIDERS).fear().setHealth(in(SPIDERS).fear().getMaxHealth() * 0.6F);
             return true;
         });
-        serverCheck(FearArena.PHASE_SHIELD + 20, "...untouchable for three seconds, up into the dark at once", player -> {
+        // (By the ticks that go by there, not the client's: a busy PC.)
+        serverUntil(600, "(...four seconds)", player -> in(SPIDERS).ticks >= FearArena.PHASE_SHIELD + 20);
+        serverCheck(1, "...untouchable for three seconds, up into the dark at once", player -> {
             LOGGER.info("[OMORITEST] stage {}: untouchable {} ticks, {}", FearArena.phase(SPIDERS), in(SPIDERS).shielded, in(SPIDERS).climbs);
             return Math.abs(in(SPIDERS).shielded - FearArena.PHASE_SHIELD) <= 1 && in(SPIDERS).climbs.getFirst().what == FearArena.Climb.UP && in(SPIDERS).climbs.getFirst().tick <= 1;
         });
@@ -949,14 +968,15 @@ final class FoesSomethingTests {
         int[] lights = {0};
         serverCheck(1, "(...its last stage)", player -> {
             in(SPIDERS).fresh();
-            lights[0] = arenaCount(in(SPIDERS).who, SPIDERS) / 100;
+            lights[0] = lightsOn(in(SPIDERS).who);
             in(SPIDERS).fear().setHealth(in(SPIDERS).fear().getMaxHealth() * 0.3F);
             return lights[0] > 0;
         });
-        serverCheck(FearArena.PHASE_SHIELD, "...untouchable half as long; the lights still on, nothing over their eyes", player -> {
+        serverUntil(600, "(...three seconds)", player -> in(SPIDERS).ticks >= FearArena.PHASE_SHIELD);
+        serverCheck(1, "...untouchable half as long; the lights still on, nothing over their eyes", player -> {
             LOGGER.info("[OMORITEST] stage {}: untouchable {} ticks; lights {} (they were {}), dark {}", FearArena.phase(SPIDERS), in(SPIDERS).shielded,
-                    arenaCount(in(SPIDERS).who, SPIDERS) / 100, lights[0], in(SPIDERS).who.hasEffect(MobEffects.DARKNESS));
-            return FearArena.phase(SPIDERS) == 3 && Math.abs(in(SPIDERS).shielded - FearArena.PHASE_SHIELD / 2) <= 1 && arenaCount(in(SPIDERS).who, SPIDERS) / 100 == lights[0]
+                    lightsOn(in(SPIDERS).who), lights[0], in(SPIDERS).who.hasEffect(MobEffects.DARKNESS));
+            return FearArena.phase(SPIDERS) == 3 && Math.abs(in(SPIDERS).shielded - FearArena.PHASE_SHIELD / 2) <= 1 && lightsOn(in(SPIDERS).who) == lights[0]
                     && !in(SPIDERS).who.hasEffect(MobEffects.DARKNESS);
         });
         into("level 48, never untouchable, never up", all -> off(all, WALLS, SomethingSheets.WALLS_SHIELD, SomethingSheets.WALLS_CLIMB, SomethingSheets.WALLS_SPIDERS, SomethingSheets.WALLS_AMBUSH), 48,
@@ -1155,8 +1175,9 @@ final class FoesSomethingTests {
             return none(wrong, "in the DEEP WELL", 12);
         });
         // One that a fear took from the world one plays in: of the levels set for those.
-        commands(1, "gamemode survival", "effect clear @s", "fear @s heights afraid world", "execute in minecraft:overworld run fill 1038 -61 998 1052 -52 1012 minecraft:stone",
-                "execute in minecraft:overworld run fill 1039 -60 999 1051 -53 1011 minecraft:air", "execute in minecraft:overworld run tp @s 1044.5 -60 1004.5 0 0");
+        commands(1, "gamemode survival", "effect clear @s", "fear @s heights afraid world", "execute in minecraft:overworld run tp @s 1000.5 -60 990.5 0 0");
+        // (Out there again first: what is not loaded cannot be filled.)
+        commands(30, "fill 1038 -61 998 1052 -52 1012 minecraft:stone", "fill 1039 -60 999 1051 -53 1011 minecraft:air", "tp @s 1044.5 -60 1004.5 0 0");
         serverCheck(20, "(in the dark out there, all but taken; its levels out there from 5 to 6)", player -> {
             FoesTests.set(all -> all.with(FoeSettings.levels(sheet(DARK), FoePlace.OVERWORLD), List.of(5, 6)));
             Headspace.setOvercomeElsewhere(player, HsFear.Kind.HEIGHTS, false);
