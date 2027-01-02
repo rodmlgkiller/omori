@@ -255,6 +255,11 @@ public final class FoeSheet {
         return heart > 0 ? heart : toldAt > 0 ? OmoriStats.defaultsForLevel(level).heart() : kind.hits() * OmoriFoe.omoriHit(OmoriStats.defaultsForLevel(level));
     }
 
+    /** Whether it is an OMORI as any of its level ({@link #asOmori}): what an OMORI's DEFENSE makes of a blow it makes of one on it. */
+    public boolean isOmori() {
+        return toldAt > 0;
+    }
+
     /** How many times what its blows are said to take of the HEART of an OMORI of its level they take at that one (1, but for an OMORI as any). */
     public float grown(int level) {
         return toldAt <= 0 || toldAt == level ? 1 : hit(level) / hit(toldAt);

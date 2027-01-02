@@ -80,7 +80,12 @@ public final class FoeDuel {
         final double most, guard, minecraft;
         final List<Act> acts = new ArrayList<>();
         final int[] ready;
+        /** The OMORI as any it is (FoeSheet#isOmori), or null: with an OMORI's DEFENSE, and its PLOT ARMOR once. */
+        @Nullable
+        final Duel.Omori as;
         double heart;
+        boolean armor;
+        int safe;
         @Nullable
         Act doing;
         int since, landed;
@@ -92,6 +97,7 @@ public final class FoeDuel {
             FoeSheet sheet = rules.sheet;
             FoeSheet.Home home = sheet.homes().stream().filter(one -> one.place() == place).findFirst().orElse(null);
             most = sheet.heart(level) * (home == null ? 1 : home.times()) * rules.times(FoeStat.HEART);
+            as = sheet.isOmori() ? asItComes(level) : null;
             boolean other = rival.gear != null;
             guard = sheet.falls() ? (1 - rules.times(FoeStat.DEFENSE)) * (other ? rules.times(FoeStat.OTHERS_HITS) : 1) : 0;
             double damage = rules.times(FoeStat.DAMAGE) * (other ? rules.times(FoeStat.OTHERS_DAMAGE) : 1);
@@ -112,8 +118,31 @@ public final class FoeDuel {
             ready = new int[acts.size()];
         }
 
+        /** What a blow of that much takes of it, whatever it has not been set to feel of it aside; {@code least} of it at the least. */
+        private double takes(double damage, double least) {
+            return Math.max(as == null ? damage : as.takes(damage), least) * guard;
+        }
+
+        void struck(double damage, double least, int tick) {
+            heart -= takes(damage, least);
+            if (as != null && heart < as.last()) {
+                if (tick >= safe && armor) {
+                    armor = false;
+                    safe = tick + PLOT_ARMOR;
+                }
+                heart = tick < safe ? as.last() : 0;
+            }
+        }
+
+        /** How many blows of that much it takes. */
+        double blows(double damage, double least) {
+            return most / Math.max(1e-9, takes(damage, least));
+        }
+
         void begins(SplittableRandom chance) {
             heart = most;
+            armor = true;
+            safe = -1;
             doing = null;
             for (int i = 0; i < ready.length; i++) {
                 ready[i] = chance.nextInt(Math.max(1, acts.get(i).most + 1));
@@ -230,11 +259,11 @@ public final class FoeDuel {
                 foeLeft += brought.stream().mapToDouble(foe -> Math.max(0, foe.heart)).sum() / brought.stream().mapToDouble(foe -> foe.most).sum();
             }
         }
-        double whole = brought.stream().mapToDouble(foe -> foe.most / Math.max(1e-6, foe.guard)).sum();
+        double hit = omori != null ? omori.hit() : rival.gear.damage() + rival.gear.sharpness(), least = omori != null ? omori.least() : 0;
         double basic = first.acts.stream().filter(act -> act.skill.always()).mapToDouble(act -> act.share).findFirst().orElse(0);
         double takes = omori != null ? onOmori(omori, first, basic) / omori.heart() : rival.gear.takes(first.minecraft * basic) / rival.gear.health();
         return new Told(100.0 * won / FIGHTS, ticks / FIGHTS / 20, won == 0 ? -1 : left / won, lost == 0 ? -1 : foeLeft / lost,
-                whole / (omori != null ? omori.hit() : Math.max(1e-6, rival.gear.damage() + rival.gear.sharpness())), takes <= 0 ? Double.POSITIVE_INFINITY : 1 / takes);
+                brought.stream().mapToDouble(foe -> foe.blows(hit, least)).sum(), takes <= 0 ? Double.POSITIVE_INFINITY : 1 / takes);
     }
 
     private static List<Foe> foes(FoeSettings settings, FoeSheet sheet, FoePlace place, int level, int many, Rival rival) {
@@ -254,7 +283,12 @@ public final class FoeDuel {
 
     @Nullable
     private static Duel.Omori omori(Rival rival) {
-        return rival.gear != null ? null : Balance.omori(Balance.asItComes(), OmoriStats.defaultsForLevel(rival.level), rival.level, Balance.knife(rival.level));
+        return rival.gear != null ? null : asItComes(rival.level);
+    }
+
+    /** An OMORI of that level, as OMORI comes, with the knife it has by then. */
+    private static Duel.Omori asItComes(int level) {
+        return Balance.omori(Balance.asItComes(), OmoriStats.defaultsForLevel(level), level, Balance.knife(level));
     }
 
     /** What part of their whole HEART they take a second of whoever stands there and lets them, over so many seconds. */
@@ -317,7 +351,7 @@ public final class FoeDuel {
                 if (chance.nextDouble() < at.rules.sheet.within() && chance.nextDouble() * 100 < omori.lands()) {
                     boolean critical = chance.nextDouble() * 100 < omori.luck();
                     double blow = omori.hit() * (critical ? CRITICAL : 1) * varies(chance) + (critical ? omori.critical() : 0);
-                    at.heart -= Math.max(blow, omori.least()) * at.guard;
+                    at.struck(blow, omori.least(), tick);
                 }
             }
             if (!skills.isEmpty()) {
@@ -337,7 +371,7 @@ public final class FoeDuel {
             if (coming[now] > 0) {
                 boolean critical = sure[now] || chance.nextDouble() * 100 < omori.luck();
                 if (at.heart > 0 && chance.nextDouble() * 100 < omori.lands()) {
-                    at.heart -= (coming[now] * (critical ? CRITICAL : 1) * varies(chance) + (critical ? omori.critical() : 0)) * at.guard;
+                    at.struck(coming[now] * (critical ? CRITICAL : 1) * varies(chance) + (critical ? omori.critical() : 0), 0, tick);
                 }
                 coming[now] = 0;
                 sure[now] = false;
@@ -383,7 +417,7 @@ public final class FoeDuel {
             if (tick >= next) {
                 next = tick + mine + chance.nextInt(LATE + 1);
                 if (chance.nextDouble() < at.rules.sheet.within()) {
-                    at.heart -= (gear.damage() + gear.sharpness()) * at.guard;
+                    at.struck(gear.damage() + gear.sharpness(), 0, tick);
                     if (standing(foes) == null) {
                         return new double[]{tick, Math.max(1e-6, body.left())};
                     }
