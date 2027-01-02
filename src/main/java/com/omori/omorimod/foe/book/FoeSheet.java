@@ -59,6 +59,8 @@ public final class FoeSheet {
     private int toldAt;
     /** The part of the time it can be got at (foe/book/FoeSheet#within). */
     private float within = 1;
+    /** The part that gets to it of an OMORI's basic hits, and of any other blow ({@link #feels}). */
+    private float cuts = 1, rest = 1;
     private String family = "";
     /** Whether it can feel anything; whether it can be beaten. */
     private boolean feels = true, falls = true;
@@ -189,6 +191,17 @@ public final class FoeSheet {
         return this;
     }
 
+    /**
+     * The part of them that gets to it, as it comes: of an OMORI's basic hits ({@code cuts}: STRANGER feels a share of each, and
+     * turns many aside) and of everything else ({@code rest}: an OMORI's skills, the blows of whoever is none, past the DEFENSE it
+     * has). Reckoned with as {@link #within} is. (One that is an OMORI as any, {@link #asOmori}, has an OMORI's DEFENSE already.)
+     */
+    public FoeSheet feels(float cuts, float rest) {
+        this.cuts = cuts;
+        this.rest = rest;
+        return this;
+    }
+
     /** One of several of a kind, next to each other where they are listed. */
     public FoeSheet family(String family) {
         this.family = family;
@@ -264,6 +277,10 @@ public final class FoeSheet {
 
     public float within() {
         return within;
+    }
+
+    public float felt(boolean cut) {
+        return cut ? cuts : rest;
     }
 
     public String family() {

@@ -118,13 +118,16 @@ public final class FoeDuel {
             ready = new int[acts.size()];
         }
 
-        /** What a blow of that much takes of it, whatever it has not been set to feel of it aside; {@code least} of it at the least. */
-        private double takes(double damage, double least) {
-            return Math.max(as == null ? damage : as.takes(damage), least) * guard;
+        /**
+         * What a blow of that much takes of it, whatever it has not been set to feel of it aside; {@code least} of it at the least;
+         * {@code cut}: whether it is a basic hit of an OMORI's (FoeSheet#feels).
+         */
+        private double takes(double damage, double least, boolean cut) {
+            return Math.max(as == null ? damage : as.takes(damage), least) * guard * rules.sheet.felt(cut);
         }
 
-        void struck(double damage, double least, int tick) {
-            heart -= takes(damage, least);
+        void struck(double damage, double least, boolean cut, int tick) {
+            heart -= takes(damage, least, cut);
             if (as != null && heart < as.last()) {
                 if (tick >= safe && armor) {
                     armor = false;
@@ -135,8 +138,8 @@ public final class FoeDuel {
         }
 
         /** How many blows of that much it takes. */
-        double blows(double damage, double least) {
-            return most / Math.max(1e-9, takes(damage, least));
+        double blows(double damage, double least, boolean cut) {
+            return most / Math.max(1e-9, takes(damage, least, cut));
         }
 
         void begins(SplittableRandom chance) {
@@ -263,7 +266,7 @@ public final class FoeDuel {
         double basic = first.acts.stream().filter(act -> act.skill.always()).mapToDouble(act -> act.share).findFirst().orElse(0);
         double takes = omori != null ? onOmori(omori, first, basic) / omori.heart() : rival.gear.takes(first.minecraft * basic) / rival.gear.health();
         return new Told(100.0 * won / FIGHTS, ticks / FIGHTS / 20, won == 0 ? -1 : left / won, lost == 0 ? -1 : foeLeft / lost,
-                brought.stream().mapToDouble(foe -> foe.blows(hit, least)).sum(), takes <= 0 ? Double.POSITIVE_INFINITY : 1 / takes);
+                brought.stream().mapToDouble(foe -> foe.blows(hit, least, omori != null)).sum(), takes <= 0 ? Double.POSITIVE_INFINITY : 1 / takes);
     }
 
     private static List<Foe> foes(FoeSettings settings, FoeSheet sheet, FoePlace place, int level, int many, Rival rival) {
@@ -351,7 +354,7 @@ public final class FoeDuel {
                 if (chance.nextDouble() < at.rules.sheet.within() && chance.nextDouble() * 100 < omori.lands()) {
                     boolean critical = chance.nextDouble() * 100 < omori.luck();
                     double blow = omori.hit() * (critical ? CRITICAL : 1) * varies(chance) + (critical ? omori.critical() : 0);
-                    at.struck(blow, omori.least(), tick);
+                    at.struck(blow, omori.least(), true, tick);
                 }
             }
             if (!skills.isEmpty()) {
@@ -371,7 +374,7 @@ public final class FoeDuel {
             if (coming[now] > 0) {
                 boolean critical = sure[now] || chance.nextDouble() * 100 < omori.luck();
                 if (at.heart > 0 && chance.nextDouble() * 100 < omori.lands()) {
-                    at.struck(coming[now] * (critical ? CRITICAL : 1) * varies(chance) + (critical ? omori.critical() : 0), 0, tick);
+                    at.struck(coming[now] * (critical ? CRITICAL : 1) * varies(chance) + (critical ? omori.critical() : 0), 0, false, tick);
                 }
                 coming[now] = 0;
                 sure[now] = false;
@@ -417,7 +420,7 @@ public final class FoeDuel {
             if (tick >= next) {
                 next = tick + mine + chance.nextInt(LATE + 1);
                 if (chance.nextDouble() < at.rules.sheet.within()) {
-                    at.struck(gear.damage() + gear.sharpness(), 0, tick);
+                    at.struck(gear.damage() + gear.sharpness(), 0, false, tick);
                     if (standing(foes) == null) {
                         return new double[]{tick, Math.max(1e-6, body.left())};
                     }
