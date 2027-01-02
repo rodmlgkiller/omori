@@ -10,7 +10,8 @@ import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.ai.attributes.AttributeSupplier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
-import net.minecraft.world.entity.ai.goal.MeleeAttackGoal;
+import com.omori.omorimod.foe.FoeMeleeGoal;
+import com.omori.omorimod.foe.book.GlitchSheets;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.BlockState;
 
@@ -33,14 +34,15 @@ public class GlitchGingerdeadMan extends GlitchMob {
 
     @Override
     protected void addAttackGoals() {
-        goalSelector.addGoal(4, new MeleeAttackGoal(this, 1.0, false));
+        goalSelector.addGoal(4, new FoeMeleeGoal(this, 1.0, false));
     }
 
     @Override
     public boolean doHurtTarget(Entity target) {
         boolean hit = super.doHurtTarget(target);
-        if (hit && target instanceof LivingEntity living) {
-            living.addEffect(new MobEffectInstance(MobEffects.HUNGER, 140), this);
+        int hungry = rules().lasts(GlitchSheets.HUNGRY_HIT, 140);
+        if (hit && hungry > 0 && target instanceof LivingEntity living) {
+            living.addEffect(new MobEffectInstance(MobEffects.HUNGER, hungry), this);
         }
         return hit;
     }

@@ -2,7 +2,7 @@ package com.omori.omorimod.friends;
 
 import com.omori.omorimod.effect.ModEffects;
 import com.omori.omorimod.effect.StatDowns;
-import com.omori.omorimod.foe.OmoriFoe;
+import com.omori.omorimod.foe.book.FriendSheets;
 import net.minecraft.core.particles.DustParticleOptions;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.server.level.ServerLevel;
@@ -30,8 +30,8 @@ public class AubreyBoss extends FriendBoss {
     private static final double DASH_SPEED = 1.3;
     /** As far as she goes (blocks), and how wide on either side. */
     public static final double DASH_LENGTH = DASH_SPEED * DASH_TICKS, DASH_HALF = 1.1;
-    private static final int RESTS = 26;
-    static final float DASH_SHARE = 0.2F;
+    public static final int RESTS = 26;
+    public static final float DASH_SHARE = 0.2F;
     private static final double REACH = 3.2;
 
     private int swingIn, dashIn = 100;
@@ -43,14 +43,18 @@ public class AubreyBoss extends FriendBoss {
 
     @Override
     protected void begins() {
-        swingIn = 10;
-        dashIn = 80;
+        swingIn = rules().wait(FriendSheets.AUBREY_SWING, 10);
+        dashIn = rules().wait(FriendSheets.AUBREY_DASH, 80);
+    }
+
+    @Override
+    protected void waited() {
+        swingIn--;
+        dashIn--;
     }
 
     @Override
     protected void fightTick(LivingEntity target) {
-        swingIn--;
-        dashIn--;
         double distance = distanceTo(target);
         switch (act()) {
             case SWING -> {
@@ -69,7 +73,7 @@ public class AubreyBoss extends FriendBoss {
                     swing();
                 } else if (actTicks >= SWUNG) {
                     setAct(Act.NONE);
-                    swingIn = wait(8, 14);
+                    swingIn = wait(FriendSheets.AUBREY_SWING, 8, 14);
                 }
             }
             case DASH_AIM -> {
@@ -102,7 +106,7 @@ public class AubreyBoss extends FriendBoss {
                     start(told, target);
                 } else if (holdForTests) {
                     getNavigation().stop();
-                } else if (dashIn <= 0 && distance > 3.5 && distance < DASH_LENGTH + 1 && hasLineOfSight(target)) {
+                } else if (dashIn <= 0 && rules().may(FriendSheets.AUBREY_DASH) && distance > 3.5 && distance < DASH_LENGTH + 1 && hasLineOfSight(target)) {
                     start(Act.DASH_AIM, target);
                 } else if (distance < 2.9 && swingIn <= 0) {
                     start(Act.SWING, target);
@@ -122,7 +126,7 @@ public class AubreyBoss extends FriendBoss {
     private void start(Act act, LivingEntity target) {
         setAct(act);
         if (act == Act.DASH_AIM) {
-            dashIn = wait(130, 70);
+            dashIn = wait(FriendSheets.AUBREY_DASH, 130, 70);
             aimAt(target.position(), false);
             playSe("angry.shine", 1, 0.8F);
         }
@@ -132,7 +136,7 @@ public class AubreyBoss extends FriendBoss {
     private void swing() {
         playSe("blackspace.se.gen_swish", 1.3F, 0.9F);
         Vec3 way = Vec3.directionFromRotation(0, getYRot());
-        for (LivingEntity one : level().getEntitiesOfClass(LivingEntity.class, getBoundingBox().inflate(REACH), e -> e != this && OmoriFoe.prey(e))) {
+        for (LivingEntity one : level().getEntitiesOfClass(LivingEntity.class, getBoundingBox().inflate(REACH), e -> e != this && strikes(e))) {
             Vec3 to = one.position().subtract(position());
             double across = to.horizontalDistance();
             if (across > REACH + one.getBbWidth() / 2 || Math.abs(to.y) > 2.2 || across > 0.4 && (to.x * way.x + to.z * way.z) / across < 0.35) {
@@ -164,9 +168,9 @@ public class AubreyBoss extends FriendBoss {
         }
         // (All she goes through this tick, not only where she is at the end of it.)
         for (LivingEntity one : level().getEntitiesOfClass(LivingEntity.class, getBoundingBox().inflate(DASH_HALF - getBbWidth() / 2, 0.2, DASH_HALF - getBbWidth() / 2)
-                .expandTowards(way.scale(DASH_SPEED)), e -> e != this && OmoriFoe.prey(e) && !dashed.contains(e.getUUID()))) {
+                .expandTowards(way.scale(DASH_SPEED)), e -> e != this && strikes(e) && !dashed.contains(e.getUUID()))) {
             dashed.add(one.getUUID());
-            if (one.hurt(damageSources().mobAttack(this), damageTo(one, DASH_SHARE))) {
+            if (one.hurt(damageSources().mobAttack(this), damageTo(one, rules().share(FriendSheets.AUBREY_DASH)))) {
                 push(one, way, 2.1, 0.25);
                 batHit(one, 1.4F);
                 StatDowns.lower(one, ModEffects.DEFENSE_DOWN, 1, this);

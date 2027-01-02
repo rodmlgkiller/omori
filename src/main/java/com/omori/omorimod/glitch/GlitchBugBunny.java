@@ -13,7 +13,8 @@ import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.ai.attributes.AttributeSupplier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.ai.goal.LeapAtTargetGoal;
-import net.minecraft.world.entity.ai.goal.MeleeAttackGoal;
+import com.omori.omorimod.foe.FoeMeleeGoal;
+import com.omori.omorimod.foe.book.GlitchSheets;
 import net.minecraft.world.entity.ai.navigation.PathNavigation;
 import net.minecraft.world.entity.ai.navigation.WallClimberNavigation;
 import net.minecraft.world.level.Level;
@@ -57,7 +58,7 @@ public class GlitchBugBunny extends GlitchMob {
     @Override
     protected void addAttackGoals() {
         goalSelector.addGoal(3, new LeapAtTargetGoal(this, 0.45F));
-        goalSelector.addGoal(4, new MeleeAttackGoal(this, 1.2, true));
+        goalSelector.addGoal(4, new FoeMeleeGoal(this, 1.2, true));
     }
 
     @Override
@@ -88,8 +89,9 @@ public class GlitchBugBunny extends GlitchMob {
     @Override
     public boolean doHurtTarget(Entity target) {
         boolean hit = super.doHurtTarget(target);
-        if (hit && venomous(seed()) && target instanceof LivingEntity living) {
-            living.addEffect(new MobEffectInstance(MobEffects.POISON, 100), this);
+        int poisoned = rules().lasts(GlitchSheets.VENOM, 100);
+        if (hit && venomous(seed()) && rules().may(GlitchSheets.VENOM) && poisoned > 0 && target instanceof LivingEntity living) {
+            living.addEffect(new MobEffectInstance(MobEffects.POISON, poisoned), this);
         }
         return hit;
     }

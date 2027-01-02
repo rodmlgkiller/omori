@@ -51,18 +51,18 @@ final class Duel {
     record End(int ticks, boolean omori) {
     }
 
-    /** One of OMORI's skills: its JUICE, how long it is in use, how many times a whole hit each of its cuts is and when each lands. */
-    private record Cast(int juice, int ticks, boolean critical, double[] hits, int[] at) {
+    /** One of OMORI's skills: the level that teaches it, its JUICE, how many times a whole hit each of its cuts is and when each lands. */
+    record Cast(int level, int juice, boolean critical, double[] hits, int[] at) {
     }
 
     /** HACK AWAY, EXPLOIT, STAB, TRICK (skill/Skill, SkillEffects), on one foe that feels nothing. */
     private static final Cast[] SKILLS = {
-            new Cast(30, 34, false, new double[]{1, 1, 1, 1, 2}, new int[]{3, 9, 16, 22, 29}),
-            new Cast(30, 48, false, new double[]{2.5}, new int[]{3}),
-            new Cast(13, 26, true, new double[]{1.5}, new int[]{13}),
-            new Cast(20, 47, false, new double[]{3}, new int[]{24})};
+            new Cast(10, 30, false, new double[]{1, 1, 1, 1, 2}, new int[]{3, 9, 16, 22, 29}),
+            new Cast(30, 30, false, new double[]{2.5}, new int[]{3}),
+            new Cast(3, 13, true, new double[]{1.5}, new int[]{13}),
+            new Cast(15, 20, false, new double[]{3}, new int[]{24})};
     /** From one skill to the next: four seconds or so (as OMORI? paces them, twoside/MirrorBrain). */
-    private static final int SKILL_EVERY = 72, SKILL_MORE = 16;
+    static final int SKILL_EVERY = 72, SKILL_MORE = 16;
     /** ATTACK AGAIN (followup/FollowUps): its ENERGY, what is left of its cuts of two hits and its LUCK, when they land after the hit that sets it off; a point of ENERGY each so many ticks, hurt. */
     private static final int AGAIN_ENERGY = 3, ENERGY_EVERY = 100;
     private static final double AGAIN = 0.7;
@@ -78,8 +78,13 @@ final class Duel {
     private Duel() {
     }
 
+    /** Those of them an OMORI of that level has learned. */
+    static java.util.List<Cast> skills(int level) {
+        return java.util.Arrays.stream(SKILLS).filter(cast -> cast.level <= level).toList();
+    }
+
     /** How many ticks from one whole hit to the next (the attack whole as the game reckons it: half a tick before). */
-    private static int every(double swings) {
+    static int every(double swings) {
         return (int) Math.ceil(20 / Math.max(0.01, swings) - 0.5);
     }
 
@@ -87,7 +92,7 @@ final class Duel {
      * The player that is hit: its health and its food.
      * ({@code strength}: of one worth more or less than a player, how many times its health, and as much its healing.)
      */
-    private static final class Body {
+    static final class Body {
         private final Gear gear;
         private final boolean heals;
         private final double strength, most;
@@ -135,6 +140,11 @@ final class Duel {
 
         private void heal(double points) {
             health = Math.min(most, health + points * strength);
+        }
+
+        /** The part of its health it has left (0, or under: none). */
+        double left() {
+            return health / most;
         }
 
         /** Whether a weapon's blow would come to nothing now: still flashing from the last (an OMORI's basic hit is never the harder one then: OmoriCombat). */

@@ -5,7 +5,7 @@ import net.minecraft.sounds.SoundEvents;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.ai.attributes.AttributeSupplier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
-import net.minecraft.world.entity.ai.goal.MeleeAttackGoal;
+import com.omori.omorimod.foe.FoeMeleeGoal;
 import net.minecraft.world.level.Level;
 
 /**
@@ -31,7 +31,7 @@ public class GlitchMussel extends GlitchMob {
 
     @Override
     protected void addAttackGoals() {
-        goalSelector.addGoal(4, new MeleeAttackGoal(this, 1.1, false));
+        goalSelector.addGoal(4, new FoeMeleeGoal(this, 1.1, false));
     }
 
     @Override

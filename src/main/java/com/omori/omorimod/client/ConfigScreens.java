@@ -23,7 +23,8 @@ import java.util.function.Supplier;
 /**
  * The mod's config files edited in game (OmoriModClient): NeoForge's own screens, but the tables of OMORI's stats and
  * emotions name their rows "Level 1".."Level 50" and "Tier 1".."Tier 3" (NeoForge numbers them from 0), its knives' by their
- * names; and how strong an OMORI is (omori-balance.toml) is chosen in a screen of its own, BalanceScreen.
+ * names; and how strong an OMORI is (omori-balance.toml) and how hard its enemies are (omori-foes.toml) are chosen in screens of
+ * their own, BalanceScreen and FoesScreen.
  */
 public final class ConfigScreens {
 
@@ -32,7 +33,8 @@ public final class ConfigScreens {
 
     public static Screen create(ModContainer container, Screen parent) {
         return new ConfigurationScreen(container, parent, (list, type, config, title) ->
-                config.getSpec() == BalanceConfig.SPEC ? new BalanceScreen(list) : new Section(list, type, config, title));
+                config.getSpec() == BalanceConfig.SPEC ? new BalanceScreen(list) : config.getSpec() == com.omori.omorimod.foe.book.FoesConfig.SPEC ? new FoesScreen(list)
+                        : new Section(list, type, config, title));
     }
 
     /** NeoForge's screen of a section, its sections and tables opened as ours. */

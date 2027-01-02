@@ -7,7 +7,8 @@ import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.ai.attributes.AttributeSupplier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
-import net.minecraft.world.entity.ai.goal.MeleeAttackGoal;
+import com.omori.omorimod.foe.FoeMeleeGoal;
+import com.omori.omorimod.foe.book.GlitchSheets;
 import net.minecraft.world.level.Level;
 
 /**
@@ -32,12 +33,12 @@ public class GlitchRabbit extends GlitchMob {
 
     @Override
     protected void addAttackGoals() {
-        goalSelector.addGoal(4, new MeleeAttackGoal(this, 1.1, false));
+        goalSelector.addGoal(4, new FoeMeleeGoal(this, 1.1, false));
     }
 
     @Override
     public boolean hurt(DamageSource source, float amount) {
-        if (source.is(DamageTypeTags.IS_PROJECTILE) && !level().isClientSide) {
+        if (source.is(DamageTypeTags.IS_PROJECTILE) && !level().isClientSide && rules().may(GlitchSheets.ELSEWHERE)) {
             // As an enderman: not there when it lands.
             skip(getTarget());
             return false;

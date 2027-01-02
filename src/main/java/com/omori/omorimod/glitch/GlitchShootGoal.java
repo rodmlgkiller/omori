@@ -38,7 +38,7 @@ class GlitchShootGoal extends Goal {
     @Override
     public void start() {
         mob.setAggressive(true);
-        wait = every / 2;
+        wait = mob.rules().waitBasic(every / 2);
     }
 
     @Override
@@ -69,7 +69,7 @@ class GlitchShootGoal extends Goal {
         mob.getLookControl().setLookAt(target, 30, 30);
         if (--wait <= 0 && sees && inReach) {
             shoot.accept(target);
-            wait = every + mob.getRandom().nextInt(every / 2 + 1);
+            wait = mob.rules().waitBasic(every + mob.getRandom().nextInt(every / 2 + 1));
         }
     }
 }

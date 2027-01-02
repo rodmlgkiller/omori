@@ -2,6 +2,8 @@ package com.omori.omorimod.rift;
 
 import com.omori.omorimod.deepwell.DeepWellBlocks;
 import com.omori.omorimod.deepwell.DeepWellSpawner;
+import com.omori.omorimod.foe.book.FoePlace;
+import com.omori.omorimod.foe.book.FoeRules;
 import com.omori.omorimod.glitch.GlitchEntities;
 import com.omori.omorimod.glitch.GlitchKind;
 import com.omori.omorimod.glitch.GlitchMob;
@@ -239,7 +241,7 @@ public final class SeaRift {
             }
             double x = rift.originX + at[0] + 0.5, z = rift.originZ + at[1] + 0.5;
             GlitchKind kind = DeepWellSpawner.pick(level, x, z, random);
-            GlitchMob glitch = GlitchEntities.type(kind).create(level);
+            GlitchMob glitch = kind == null ? null : GlitchEntities.type(kind).create(level);
             if (glitch == null) {
                 continue;
             }
@@ -248,7 +250,7 @@ public final class SeaRift {
             if (room < 0 || !level.noCollision(glitch)) {
                 continue;
             }
-            glitch.setOmoriLevel(kind.fewestLevel + random.nextInt(kind.mostLevel - kind.fewestLevel + 1));
+            glitch.setOmoriLevel(FoeRules.of(kind).level(FoePlace.SEA_RIFTS, random));
             // (The DEEP WELL's floor is walked as light as air: here, in real water, no slower.)
             var slowed = glitch.getAttribute(Attributes.WATER_MOVEMENT_EFFICIENCY);
             if (slowed != null) {

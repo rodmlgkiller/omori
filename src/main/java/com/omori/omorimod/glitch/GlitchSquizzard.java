@@ -9,6 +9,7 @@ import net.minecraft.sounds.SoundEvents;
 import net.minecraft.world.effect.MobEffect;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
+import com.omori.omorimod.foe.book.GlitchSheets;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.ai.attributes.AttributeSupplier;
@@ -57,7 +58,10 @@ public class GlitchSquizzard extends GlitchMob {
         playSound(SoundEvents.EVOKER_CAST_SPELL, 1, getVoicePitch());
         if (target.hurt(damageSources().mobAttack(this), damageTo(target))) {
             Holder<MobEffect>[] hexes = new Holder[]{MobEffects.MOVEMENT_SLOWDOWN, MobEffects.WEAKNESS, MobEffects.POISON};
-            target.addEffect(new MobEffectInstance(hexes[random.nextInt(hexes.length)], 100), this);
+            int hexed = rules().lasts(GlitchSheets.HEX, 100);
+            if (hexed > 0) {
+                target.addEffect(new MobEffectInstance(hexes[random.nextInt(hexes.length)], hexed), this);
+            }
         }
     }
 

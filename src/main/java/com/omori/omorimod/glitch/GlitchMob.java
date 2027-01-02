@@ -1,6 +1,7 @@
 package com.omori.omorimod.glitch;
 
 import com.omori.omorimod.foe.FoeKind;
+import com.omori.omorimod.foe.book.GlitchSheets;
 import com.omori.omorimod.foe.OmoriFoe;
 import com.omori.omorimod.sound.ModSounds;
 import net.minecraft.core.BlockPos;
@@ -88,8 +89,8 @@ public abstract class GlitchMob extends OmoriFoe {
         }
         if (isAlive() && --skipIn <= 0) {
             LivingEntity target = getTarget();
-            skipIn = 60 + random.nextInt(140);
-            if (canSkipNow() && random.nextFloat() < (target != null ? 0.6F : 0.15F)) {
+            skipIn = rules().wait(GlitchSheets.SKIP, 60 + random.nextInt(140));
+            if (canSkipNow() && rules().may(GlitchSheets.SKIP) && random.nextFloat() < (target != null ? 0.6F : 0.15F)) {
                 skip(target);
             }
         }

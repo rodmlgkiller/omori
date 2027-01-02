@@ -1,0 +1,364 @@
+package com.omori.omorimod.balance;
+
+import com.omori.omorimod.foe.OmoriFoe;
+import com.omori.omorimod.foe.book.FoeBook;
+import com.omori.omorimod.foe.book.FoePlace;
+import com.omori.omorimod.foe.book.FoeRules;
+import com.omori.omorimod.foe.book.FoeSettings;
+import com.omori.omorimod.foe.book.FoeSheet;
+import com.omori.omorimod.foe.book.FoeSkill;
+import com.omori.omorimod.foe.book.FoeStat;
+import com.omori.omorimod.stats.OmoriStats;
+import org.jetbrains.annotations.Nullable;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.SplittableRandom;
+
+/**
+ * How a fight with one of OMORI's enemies goes, as it comes or as it is set (foe/book/): some hundreds of them, tick by tick,
+ * against an OMORI of some level, or a player who is none with some weapon and armor (the two of them as in balance/Duel).
+ * What the screen of the enemies' settings tells beside them (client/FoesScreen), and /omorifoes.
+ * <p>
+ * It does one thing at a time: of those it may do again, the one it waits the longest for. Each blow is seen coming for its
+ * warning, and then lands, unless whoever it is for gets out of its way: as often as one asks ({@link Rival#dodges}) of those
+ * seen coming for a second or more, less of the shorter ones ({@link #seen}). They hit it as soon as their attack is whole again,
+ * the part of the time it can be got at (FoeSheet#within); nobody walks, hides, eats or gets any help. So it says how hard one is
+ * beside another, and how much harder as it is set than as it comes; not who will win.
+ */
+public final class FoeDuel {
+
+    /**
+     * Who it is fought by: an OMORI of that level, as OMORI comes (stats/AsItComes: with other tables it goes the same), with the
+     * knife it has by then; or a player with that weapon and armor. {@code dodges}: of a hundred blows seen coming, how many miss.
+     */
+    public record Rival(int level, @Nullable Gear gear, int dodges) {
+    }
+
+    /**
+     * How it goes: of a hundred fights, how many they win; how long one lasts (seconds); what part of their own each side is left
+     * with where it wins (-1: it never does); how many of their blows bring it down, and how many of its usual ones, them.
+     */
+    public record Told(double wins, double seconds, double left, double foeLeft, double blows, double foeBlows) {
+
+        /** A word for it, by what is in it for whoever fights: 0 nothing to it, 1 easy, 2 a fair fight, 3 hard, 4 very hard, 5 out of reach. */
+        public int hard() {
+            return wins >= 99 && left >= 0.75 ? 0 : wins >= 95 && left >= 0.4 ? 1 : wins >= 70 ? 2 : wins >= 35 ? 3 : wins >= 5 ? 4 : 5;
+        }
+    }
+
+    private static final int FIGHTS = 240, LONGEST = 20 * 60 * 15;
+    private static final long CHANCE = 20270102L;
+    private static final double VARIANCE = 0.2, CRITICAL = 1.5;
+    private static final int LATE = 3, PLOT_ARMOR = 40;
+    /** One seen coming for so long, or less, is seen too late; for so long, or more, in good time. */
+    private static final int TOO_LATE = 4, IN_TIME = 20;
+    /** Of those nothing tells of beforehand (a bite), this part as often: by keeping off. */
+    private static final double UNTOLD = 0.3;
+
+    private FoeDuel() {
+    }
+
+    /** How often a blow seen coming for so many ticks is got out of the way of, by one who always does in time. */
+    static double seen(int warning) {
+        return Math.max(UNTOLD, Math.clamp((warning - TOO_LATE) / (double) (IN_TIME - TOO_LATE), 0, 1));
+    }
+
+    /** What it does, as it is set. */
+    private record Act(FoeSkill skill, double share, int blows, double heals, double chance, int least, int most, int warning, int busy, double lands) {
+    }
+
+    /** One of them in a fight. */
+    private static final class Foe {
+        final FoeRules rules;
+        final int level;
+        final OmoriStats stats;
+        final double most, guard, minecraft;
+        final List<Act> acts = new ArrayList<>();
+        final int[] ready;
+        double heart;
+        @Nullable
+        Act doing;
+        int since, landed;
+
+        Foe(FoeRules rules, FoePlace place, int level, Rival rival) {
+            this.rules = rules;
+            this.level = level;
+            stats = OmoriStats.defaultsForLevel(level);
+            FoeSheet sheet = rules.sheet;
+            FoeSheet.Home home = sheet.homes().stream().filter(one -> one.place() == place).findFirst().orElse(null);
+            most = sheet.heart(level) * (home == null ? 1 : home.times()) * rules.times(FoeStat.HEART);
+            boolean other = rival.gear != null;
+            guard = (1 - rules.times(FoeStat.DEFENSE)) * (other ? rules.times(FoeStat.OTHERS_HITS) : 1);
+            double damage = rules.times(FoeStat.DAMAGE) * (other ? rules.times(FoeStat.OTHERS_DAMAGE) : 1);
+            minecraft = sheet.kind.minecraftDamage() / Math.max(0.01, sheet.kind.share());
+            for (FoeSkill skill : sheet.skills()) {
+                double share = Math.min(rules.share(skill), home == null || home.shareMost() <= 0 ? Double.MAX_VALUE : home.shareMost()) * damage;
+                double brought = skill.brings() > 0 ? rules.many(skill) / (double) skill.brings() : 1;
+                int blows = (int) Math.ceil(skill.blows() * brought - 1e-6);
+                if (!rules.may(skill) || (share <= 0 || blows <= 0) && skill.heals() <= 0) {
+                    continue;
+                }
+                int warning = rules.warning(skill);
+                acts.add(new Act(skill, share, blows, rules.heals(skill), skill.chance(), rules.wait(skill, skill.least()), rules.wait(skill, skill.most()), warning,
+                        skill.busy() - skill.warning() + warning, skill.reaches() * (1 - rival.dodges / 100.0 * seen(warning))));
+            }
+            ready = new int[acts.size()];
+        }
+
+        void begins(SplittableRandom chance) {
+            heart = most;
+            doing = null;
+            for (int i = 0; i < ready.length; i++) {
+                ready[i] = chance.nextInt(Math.max(1, acts.get(i).most + 1));
+            }
+        }
+
+        private int waits(Act act, SplittableRandom chance) {
+            return act.least + chance.nextInt(Math.max(1, act.most - act.least + 1));
+        }
+
+        /** A tick of it: what its blow takes of whoever fights it as it comes to them (0: none lands now); {@code friends}: whom it may mend. */
+        double tick(int tick, List<Foe> friends, SplittableRandom chance) {
+            if (doing == null) {
+                int next = -1;
+                for (int i = 0; i < ready.length; i++) {
+                    if (ready[i] <= tick && (next < 0 || acts.get(i).least > acts.get(next).least) && (acts.get(i).heals <= 0 || hurt(friends) != null)) {
+                        next = i;
+                    }
+                }
+                if (next < 0) {
+                    return 0;
+                }
+                Act act = acts.get(next);
+                if (act.chance < 1 && chance.nextDouble() >= act.chance) {
+                    ready[next] = tick + Math.max(1, waits(act, chance));
+                    return 0;
+                }
+                doing = act;
+                since = tick;
+                landed = 0;
+                ready[next] = tick + waits(act, chance) + (act.skill.running() ? 0 : act.busy);
+            }
+            Act act = doing;
+            double lands = 0;
+            // (Its blows one after another, in what is left of it once it has been seen coming.)
+            int apart = Math.max(4, (act.busy - act.warning) / Math.max(1, act.blows));
+            if (landed < Math.max(1, act.blows) && tick - since >= act.warning + landed * apart) {
+                landed++;
+                if (act.heals > 0) {
+                    Foe one = hurt(friends);
+                    if (one != null) one.heart = Math.min(one.most, one.heart + one.most * act.heals);
+                }
+                if (act.share > 0 && chance.nextDouble() < act.lands) {
+                    lands = act.share;
+                }
+            }
+            if (landed >= Math.max(1, act.blows) && tick - since >= act.busy) {
+                doing = null;
+                if (act.skill.isLast()) {
+                    heart = 0;
+                }
+            }
+            return lands;
+        }
+
+        /** Of them, the one that needs mending most, or null. */
+        @Nullable
+        private static Foe hurt(List<Foe> friends) {
+            Foe most = null;
+            for (Foe one : friends) {
+                if (one.heart > 0 && one.heart < one.most * 0.8 && (most == null || one.heart / one.most < most.heart / most.most)) most = one;
+            }
+            return most;
+        }
+    }
+
+    /**
+     * That one (and those it is fought together with) against that rival, as set in {@code settings}, met {@code place}, of that
+     * level ({@code many} of them at once, if it comes alone).
+     */
+    public static Told reckon(FoeSettings settings, FoeSheet sheet, FoePlace place, int level, int many, Rival rival) {
+        List<Foe> foes = foes(settings, sheet, place, level, many, rival);
+        Duel.Omori omori = omori(rival);
+        List<Duel.Cast> skills = Duel.skills(rival.level);
+        int won = 0, lost = 0;
+        double ticks = 0, left = 0, foeLeft = 0;
+        for (int i = 0; i < FIGHTS; i++) {
+            SplittableRandom chance = new SplittableRandom(CHANCE + i);
+            foes.forEach(foe -> foe.begins(chance));
+            double[] end = omori != null ? omoris(omori, skills, foes, sheet.within(), chance) : players(rival.gear, foes, sheet.within(), chance);
+            ticks += end[0];
+            if (end[1] > 0) {
+                won++;
+                left += end[1];
+            } else {
+                lost++;
+                foeLeft += foes.stream().mapToDouble(foe -> Math.max(0, foe.heart)).sum() / foes.stream().mapToDouble(foe -> foe.most).sum();
+            }
+        }
+        double whole = foes.stream().mapToDouble(foe -> foe.most / Math.max(1e-6, foe.guard)).sum();
+        Foe first = foes.getFirst();
+        double basic = first.acts.stream().filter(act -> act.skill.always()).mapToDouble(act -> act.share).findFirst().orElse(0);
+        double takes = omori != null ? onOmori(omori, first, basic) / omori.heart() : rival.gear.takes(first.minecraft * basic) / rival.gear.health();
+        return new Told(100.0 * won / FIGHTS, ticks / FIGHTS / 20, won == 0 ? -1 : left / won, lost == 0 ? -1 : foeLeft / lost,
+                whole / (omori != null ? omori.hit() : Math.max(1e-6, rival.gear.damage() + rival.gear.sharpness())), takes <= 0 ? Double.POSITIVE_INFINITY : 1 / takes);
+    }
+
+    private static List<Foe> foes(FoeSettings settings, FoeSheet sheet, FoePlace place, int level, int many, Rival rival) {
+        List<Foe> foes = new ArrayList<>();
+        for (int i = 0; i < (sheet.with().isEmpty() ? Math.max(1, many) : 1); i++) {
+            foes.add(new Foe(new FoeRules(settings, sheet), place, level, rival));
+        }
+        for (String other : sheet.with()) {
+            FoeSheet its = FoeBook.of(other);
+            if (its != null) foes.add(new Foe(new FoeRules(settings, its), place, level, rival));
+        }
+        return foes;
+    }
+
+    @Nullable
+    private static Duel.Omori omori(Rival rival) {
+        return rival.gear != null ? null : Balance.omori(Balance.asItComes(), OmoriStats.defaultsForLevel(rival.level), rival.level, Balance.knife(rival.level));
+    }
+
+    /** What part of their whole HEART they take a second of whoever stands there and lets them, over so many seconds. */
+    public static double takes(FoeSettings settings, FoeSheet sheet, FoePlace place, int level, int many, Rival rival, int seconds) {
+        List<Foe> foes = foes(settings, sheet, place, level, many, rival);
+        Duel.Omori omori = omori(rival);
+        double took = 0;
+        for (int i = 0; i < FIGHTS; i++) {
+            SplittableRandom chance = new SplittableRandom(CHANCE + i);
+            foes.forEach(foe -> foe.begins(chance));
+            int flashing = 0;
+            for (int tick = 0; tick < seconds * 20; tick++) {
+                flashing = Math.max(0, flashing - 1);
+                for (Foe foe : foes) {
+                    double share = foe.heart <= 0 ? 0 : foe.tick(tick, foes, chance);
+                    if (share > 0 && flashing <= 10) {
+                        took += omori != null ? onOmori(omori, foe, share) / omori.heart() : rival.gear.takes(foe.minecraft * share) / rival.gear.health();
+                        flashing = 20;
+                    }
+                }
+            }
+        }
+        return took / FIGHTS / seconds;
+    }
+
+    /** What a blow of that share takes of that OMORI (OmoriFoe#damageTo). */
+    private static double onOmori(Duel.Omori omori, Foe foe, double share) {
+        // (What is set of its DAMAGE counts past OMORI's DEFENSE: as much more of what it takes.)
+        double times = foe.rules.times(FoeStat.DAMAGE);
+        return share <= 0 || times <= 0 ? 0 : OmoriFoe.through((float) (share / times * foe.stats.heart()), (float) foe.stats.defense(), (float) omori.defense()) * times;
+    }
+
+    private static Foe standing(List<Foe> foes) {
+        for (Foe foe : foes) {
+            if (foe.heart > 0) return foe;
+        }
+        return null;
+    }
+
+    /** One of them, by an OMORI: {how long, what part of its HEART it is left with (0: it lost)}. */
+    private static double[] omoris(Duel.Omori omori, List<Duel.Cast> skills, List<Foe> foes, double within, SplittableRandom chance) {
+        double heart = omori.heart(), last = omori.last(), hitLast = 0;
+        int juice = omori.juice(), flashing = 0, safe = -1, mine = Duel.every(omori.swings()), next = chance.nextInt(LATE + 1),
+                nextSkill = mine / 2 + chance.nextInt(Duel.SKILL_MORE), skill = 0;
+        boolean armor = true;
+        double[] coming = new double[64];
+        boolean[] sure = new boolean[64];
+        for (int tick = 0; tick < LONGEST; tick++) {
+            flashing = Math.max(0, flashing - 1);
+            Foe at = standing(foes);
+            if (tick >= next) {
+                next = tick + mine + chance.nextInt(LATE + 1);
+                if (chance.nextDouble() < within && chance.nextDouble() * 100 < omori.lands()) {
+                    boolean critical = chance.nextDouble() * 100 < omori.luck();
+                    double blow = omori.hit() * (critical ? CRITICAL : 1) * varies(chance) + (critical ? omori.critical() : 0);
+                    at.heart -= Math.max(blow, omori.least()) * at.guard;
+                }
+            }
+            if (!skills.isEmpty()) {
+                Duel.Cast cast = skills.get(skill);
+                if (tick >= nextSkill && juice >= cast.juice()) {
+                    juice -= cast.juice();
+                    for (int i = 0; i < cast.at().length; i++) {
+                        int when = tick + cast.at()[i] & 63;
+                        coming[when] += cast.hits()[i] * omori.hit();
+                        sure[when] |= cast.critical();
+                    }
+                    skill = (skill + 1) % skills.size();
+                    nextSkill = tick + Duel.SKILL_EVERY + chance.nextInt(Duel.SKILL_MORE + 1);
+                }
+            }
+            int now = tick & 63;
+            if (coming[now] > 0) {
+                boolean critical = sure[now] || chance.nextDouble() * 100 < omori.luck();
+                if (at.heart > 0 && chance.nextDouble() * 100 < omori.lands()) {
+                    at.heart -= (coming[now] * (critical ? CRITICAL : 1) * varies(chance) + (critical ? omori.critical() : 0)) * at.guard;
+                }
+                coming[now] = 0;
+                sure[now] = false;
+            }
+            if (standing(foes) == null) {
+                return new double[]{tick, Math.max(1e-6, heart / omori.heart())};
+            }
+            for (Foe foe : foes) {
+                if (foe.heart <= 0) continue;
+                double share = foe.tick(tick, foes, chance);
+                if (share <= 0) continue;
+                double blow = onOmori(omori, foe, share) * varies(chance);
+                // (Still flashing from the last: only what this one is harder than that one.)
+                double takes = flashing > 10 ? Math.max(0, blow - hitLast) : blow;
+                if (flashing <= 10) flashing = 20;
+                hitLast = Math.max(takes > 0 ? blow : 0, flashing > 10 ? hitLast : 0);
+                heart -= takes;
+                if (tick < safe) {
+                    heart = Math.max(last, heart);
+                } else if (heart < last) {
+                    if (!armor) {
+                        return new double[]{tick, 0};
+                    }
+                    armor = false;
+                    heart = last;
+                    safe = tick + PLOT_ARMOR;
+                }
+            }
+        }
+        return new double[]{LONGEST, 0};
+    }
+
+    /** ...by a player who is no OMORI. */
+    private static double[] players(Gear gear, List<Foe> foes, double within, SplittableRandom chance) {
+        Duel.Body body = new Duel.Body(gear, 1, true);
+        int mine = Math.max(10, Duel.every(gear.swings())), next = chance.nextInt(LATE + 1);
+        for (int tick = 0; tick < LONGEST; tick++) {
+            body.tick();
+            Foe at = standing(foes);
+            if (tick >= next) {
+                next = tick + mine + chance.nextInt(LATE + 1);
+                if (chance.nextDouble() < within) {
+                    at.heart -= (gear.damage() + gear.sharpness()) * at.guard;
+                    if (standing(foes) == null) {
+                        return new double[]{tick, Math.max(1e-6, body.left())};
+                    }
+                }
+            }
+            for (Foe foe : foes) {
+                if (foe.heart <= 0) continue;
+                double share = foe.tick(tick, foes, chance);
+                if (share > 0 && !body.flashes()) {
+                    body.hit(foe.minecraft * share, 0, 10);
+                    if (body.left() <= 0) {
+                        return new double[]{tick, 0};
+                    }
+                }
+            }
+        }
+        return new double[]{LONGEST, 0};
+    }
+
+    private static double varies(SplittableRandom chance) {
+        return 1 + (chance.nextDouble() * 2 - 1) * VARIANCE;
+    }
+}

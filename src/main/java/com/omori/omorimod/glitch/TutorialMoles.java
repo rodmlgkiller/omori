@@ -105,7 +105,8 @@ public final class TutorialMoles {
             if (alive != null && level.getEntity(alive) != null) continue;
             // (None there yet, or it is gone: Minecraft's peaceful, wandered off out of the world loaded... One there
             // again; an older one found later goes, onJoin.)
-            GlitchSpawner.spawn(level, GlitchKind.SPROUT_MOLE, at.x, (int) at.y, at.z, GlitchKind.SPROUT_MOLE.fewestLevel(), level.getRandom(), glitch -> {
+            int of = com.omori.omorimod.foe.book.FoeRules.of(GlitchKind.SPROUT_MOLE).level(com.omori.omorimod.foe.book.FoePlace.FIRST_ONES, level.getRandom());
+            GlitchSpawner.spawn(level, GlitchKind.SPROUT_MOLE, at.x, (int) at.y, at.z, of, level.getRandom(), glitch -> {
                 glitch.setData(ModAttachments.EMOTION, mole.emotion());
                 glitch.setRewardTimes(TIMES);
                 glitch.setPersistenceRequired();

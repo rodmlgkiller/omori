@@ -7,6 +7,7 @@ import net.minecraft.sounds.SoundEvents;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.EntityType;
+import com.omori.omorimod.foe.book.GlitchSheets;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.ai.attributes.AttributeSupplier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
@@ -46,8 +47,8 @@ public class GlitchSnaley extends GlitchSwimmer {
         }
         LivingEntity target = getTarget();
         if (target != null && --inkIn <= 0) {
-            inkIn = 140 + random.nextInt(80);
-            if (distanceToSqr(target) < INK_NEAR * INK_NEAR) {
+            inkIn = rules().wait(GlitchSheets.INK, 140 + random.nextInt(80));
+            if (distanceToSqr(target) < INK_NEAR * INK_NEAR && rules().may(GlitchSheets.INK)) {
                 ink(server);
             }
         }
@@ -59,8 +60,9 @@ public class GlitchSnaley extends GlitchSwimmer {
         server.sendParticles(ParticleTypes.GLOW_SQUID_INK, getX(), getY(0.5), getZ(), 70, 1.4, 1.0, 1.4, 0.05);
         server.sendParticles(ParticleTypes.SQUID_INK, getX(), getY(0.5), getZ(), 40, 1.0, 0.8, 1.0, 0.03);
         for (Player player : server.getEntitiesOfClass(Player.class, getBoundingBox().inflate(INK_REACH))) {
-            if (!player.isCreative() && !player.isSpectator()) {
-                player.addEffect(new MobEffectInstance(MobEffects.BLINDNESS, INK_BLIND, 0, false, true), this);
+            int blind = rules().lasts(GlitchSheets.INK, INK_BLIND);
+            if (!player.isCreative() && !player.isSpectator() && !ignores(player) && blind > 0) {
+                player.addEffect(new MobEffectInstance(MobEffects.BLINDNESS, blind, 0, false, true), this);
             }
         }
     }

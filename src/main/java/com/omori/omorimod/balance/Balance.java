@@ -81,6 +81,11 @@ public final class Balance {
     private Balance() {
     }
 
+    /** The knife an OMORI has by that level, as it gets them one after another (what the screens tell its hits with). */
+    public static KnifeKind knife(int level) {
+        return level >= LEVEL ? KNIFE : level >= 40 ? KnifeKind.RUSTY : level >= 25 ? KnifeKind.DULL : level >= 10 ? KnifeKind.KNIFE : KnifeKind.SHINY;
+    }
+
     /** OMORI's tables as they come: extremely strong, on purpose. */
     public static Tables asItComes() {
         List<Integer> heart = new ArrayList<>(), attack = new ArrayList<>(), defense = new ArrayList<>();

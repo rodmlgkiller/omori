@@ -1,0 +1,231 @@
+package com.omori.omorimod.foe.book;
+
+import com.omori.omorimod.OmoriMod;
+import com.omori.omorimod.foe.FoeKind;
+import com.omori.omorimod.foe.OmoriFoe;
+import com.omori.omorimod.stats.OmoriStats;
+import net.minecraft.network.chat.Component;
+import net.minecraft.resources.ResourceLocation;
+import org.jetbrains.annotations.Nullable;
+
+import java.util.ArrayList;
+import java.util.EnumSet;
+import java.util.List;
+import java.util.Set;
+
+/**
+ * One of OMORI's enemies as it comes, for the settings, the screen and the fights reckoned with it: who it is, where it is
+ * met and of which levels there, what it does. Its HEART, its blows and what it gives are its kind's (foe/FoeKind). Written
+ * once, as the game starts (foe/book/FoeBook), from the numbers its own code goes by.
+ */
+public final class FoeSheet {
+
+    /**
+     * Somewhere it is met, and the OMORI levels it is of there; {@code times} the HEART it has elsewhere, none of its blows
+     * taking more than {@code most} of an OMORI's (0: as they are).
+     */
+    public record Home(FoePlace place, int fewest, int most, float times, float shareMost) {
+    }
+
+    /** In omori-foes.toml, in the texts and its picture's name. */
+    public final String id;
+    /** What it is called: its entity's, or a name of the texts'. */
+    private final String name;
+    public final FoeKind kind;
+    public final boolean boss;
+    private final List<Home> homes = new ArrayList<>();
+    private final List<FoeSkill> skills = new ArrayList<>();
+    private final Set<FoeStat> stats = EnumSet.allOf(FoeStat.class);
+    private final List<String> with = new ArrayList<>();
+    private Others others = Others.ATTACKS, creatures;
+    /** What it gives as a fight of its own gives it (-1: its kind's). */
+    private int exp = -1, clams = -1;
+    /** Its HEART, if it is the same at any level (0: its kind's hits of an OMORI's of its level). */
+    private float heart;
+    /** The part of the time it can be got at (foe/book/FoeSheet#within). */
+    private float within = 1;
+    private String family = "";
+
+    private FoeSheet(String id, String name, FoeKind kind, boolean boss) {
+        this.id = id;
+        this.name = name;
+        this.kind = kind;
+        this.boss = boss;
+        // (Coming out among others, seeing so far, what else is alive there: those loose in the world.)
+        if (boss) {
+            stats.remove(FoeStat.OFTEN);
+            stats.remove(FoeStat.SIGHT);
+        } else {
+            creatures = Others.ATTACKS;
+        }
+    }
+
+    /** One of those that are met by the dozen; {@code entity}: whose name it has. */
+    public static FoeSheet common(String id, String entity, FoeKind kind) {
+        return new FoeSheet(id, "entity." + OmoriMod.MOD_ID + "." + entity, kind, false);
+    }
+
+    /** One that is fought for its own sake, its bar over the screen. */
+    public static FoeSheet boss(String id, String entity, FoeKind kind) {
+        return new FoeSheet(id, "entity." + OmoriMod.MOD_ID + "." + entity, kind, true);
+    }
+
+    /** One with a name of the texts' ("foes.omori.name." + its id) and not an entity's. */
+    public static FoeSheet named(String id, FoeKind kind, boolean boss) {
+        return new FoeSheet(id, "foes." + OmoriMod.MOD_ID + ".name." + id, kind, boss);
+    }
+
+    /** Met there, of these levels. */
+    public FoeSheet at(FoePlace place, int fewest, int most) {
+        return at(place, fewest, most, 1, 0);
+    }
+
+    /** ...and otherwise than elsewhere (see {@link Home}). */
+    public FoeSheet at(FoePlace place, int fewest, int most, float times, float shareMost) {
+        homes.add(new Home(place, fewest, most, times, shareMost));
+        return this;
+    }
+
+    /** That HEART, whatever its level. */
+    public FoeSheet heart(float heart) {
+        this.heart = heart;
+        return this;
+    }
+
+    /** ...of its kind's. */
+    public FoeSheet at(FoePlace place) {
+        return at(place, kind.fewestLevel(), kind.mostLevel());
+    }
+
+    public FoeSheet does(FoeSkill... its) {
+        skills.addAll(List.of(its));
+        return this;
+    }
+
+    /** What of it there is no setting: nothing of it would change. */
+    public FoeSheet without(FoeStat... none) {
+        List.of(none).forEach(stats::remove);
+        return this;
+    }
+
+    /** How it is, as it comes, with a player who is no OMORI. */
+    public FoeSheet others(Others others) {
+        this.others = others;
+        return this;
+    }
+
+    /** ...and with whatever else is alive (null: there is nothing else where it is). */
+    public FoeSheet creatures(@Nullable Others creatures) {
+        this.creatures = creatures;
+        return this;
+    }
+
+    /** What beating it gives an OMORI, given by its fight. */
+    public FoeSheet gives(int exp, int clams) {
+        this.exp = exp;
+        this.clams = clams;
+        return this;
+    }
+
+    /** Fought together with these others (their sheets' ids): a fight with it is one with all of them. */
+    public FoeSheet with(String... others) {
+        with.addAll(List.of(others));
+        return this;
+    }
+
+    /**
+     * The part of a fight with it that one who knows what they are about has it within reach of a knife, and open to it: less of
+     * one that keeps off, flies or shuts itself up. What the fights with it are reckoned by (balance/FoeDuel).
+     */
+    public FoeSheet within(float part) {
+        this.within = part;
+        return this;
+    }
+
+    /** One of several of a kind, next to each other where they are listed. */
+    public FoeSheet family(String family) {
+        this.family = family;
+        return this;
+    }
+
+    // ---------------------------------------------------------------- read
+
+    public List<Home> homes() {
+        return homes;
+    }
+
+    /** Where it is first met: what it is listed under. */
+    public FoePlace home() {
+        return homes.isEmpty() ? FoePlace.EGG : homes.getFirst().place;
+    }
+
+    public List<FoeSkill> skills() {
+        return skills;
+    }
+
+    public Others others() {
+        return others;
+    }
+
+    @Nullable
+    public Others creatures() {
+        return creatures;
+    }
+
+    /** What it does if nothing else, or null. */
+    @Nullable
+    public FoeSkill basic() {
+        return skills.stream().filter(FoeSkill::always).findFirst().orElse(null);
+    }
+
+    /** Whether the emotion it comes with can be set: one of those that come with any. */
+    public boolean anyEmotion() {
+        return !boss;
+    }
+
+    public List<String> with() {
+        return with;
+    }
+
+    public float within() {
+        return within;
+    }
+
+    public String family() {
+        return family;
+    }
+
+    /** Its HEART, at that level (its kind's: a home may have it otherwise). */
+    public float heart(int level) {
+        return heart > 0 ? heart : kind.hits() * OmoriFoe.omoriHit(OmoriStats.defaultsForLevel(level));
+    }
+
+    /** Whether that number of its can be set. */
+    public boolean has(FoeStat stat) {
+        return stats.contains(stat) && (stat != FoeStat.WARNINGS || skills.stream().anyMatch(skill -> skill.warning() > 0));
+    }
+
+    /** {EXP, CLAMS} an OMORI gets for beating it at that level, NEUTRAL. */
+    public int[] gives(int level) {
+        return exp >= 0 ? new int[]{exp, clams} : kind.gives(com.omori.omorimod.emotion.Emotion.NEUTRAL, level);
+    }
+
+    public Component title() {
+        return Component.translatable(name);
+    }
+
+    /** A line or two on who it is. */
+    public Component about() {
+        return Component.translatable("foes." + OmoriMod.MOD_ID + ".about." + id);
+    }
+
+    /** What the screen shows of it: a picture 64 pixels wide and as many high. */
+    public ResourceLocation picture() {
+        return ResourceLocation.fromNamespaceAndPath(OmoriMod.MOD_ID, "textures/gui/foes/" + id + ".png");
+    }
+
+    @Override
+    public String toString() {
+        return id;
+    }
+}

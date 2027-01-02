@@ -1,6 +1,8 @@
 package com.omori.omorimod.glitch;
 
 import com.omori.omorimod.OmoriMod;
+import com.omori.omorimod.foe.book.FoePlace;
+import com.omori.omorimod.foe.book.FoeRules;
 import com.omori.omorimod.headspace.ForestSegments;
 import com.omori.omorimod.headspace.Headspace;
 import com.omori.omorimod.headspace.MariEntity;
@@ -88,24 +90,33 @@ public final class GlitchSpawner {
     /** The highest OMORI level of the glitches out of a GLITCH RIFT of a map (0: none). */
     public static int mostLevelOfRift(int map) {
         return switch (ForestSegments.of(map)) {
-            case LADDER -> GlitchKind.GINGERDEAD_MAN.mostLevel;
-            case BEACH -> GlitchKind.SHARK_FIN.mostLevel;
+            case LADDER -> FoeRules.of(GlitchKind.GINGERDEAD_MAN).levels(FoePlace.LADDER_RIFTS)[1];
+            case BEACH -> FoeRules.of(GlitchKind.SHARK_FIN).levels(FoePlace.SEA_RIFTS)[1];
             case null, default -> mostLevelAt(map);
         };
     }
 
-    /** The OMORI level of a glitch of a kind met in a map: its kind's, but PYREFLY FOREST's moles PYREFLY FOREST's. */
+    /** Which of the places the glitches are met in a map of the Vast Forest is (their levels: foe/book/GlitchSheets). */
+    public static FoePlace placeOf(int map) {
+        return switch (ForestSegments.of(map)) {
+            case LADDER -> FoePlace.LADDER_RIFTS;
+            case BEACH -> FoePlace.SEA_RIFTS;
+            case BASIL -> map == PATH_TO_BASIL ? FoePlace.VAST_FOREST : FoePlace.OLD_SHOE;
+            case PYREFLY -> map >= LOST_FOREST_FROM ? FoePlace.LOST_FOREST : FoePlace.PYREFLY_FOREST;
+            case null, default -> FoePlace.VAST_FOREST;
+        };
+    }
+
+    /** The OMORI level of a glitch of a kind met in a map: its kind's, but PYREFLY FOREST's moles PYREFLY FOREST's; or as set. */
     public static int levelAt(GlitchKind kind, int map, RandomSource random) {
-        GlitchKind levels = kind == GlitchKind.SPROUT_MOLE && at(map) == PYREFLY ? GlitchKind.BUG_BUNNY : kind;
-        return levels.fewestLevel + random.nextInt(levels.mostLevel - levels.fewestLevel + 1);
+        return FoeRules.of(kind).level(placeOf(map), random);
     }
 
     /** The highest OMORI level of the glitches met in a map (0: none there). */
     public static int mostLevelAt(int map) {
         int most = 0;
         for (GlitchKind kind : at(map)) {
-            GlitchKind levels = kind == GlitchKind.SPROUT_MOLE && at(map) == PYREFLY ? GlitchKind.BUG_BUNNY : kind;
-            most = Math.max(most, levels.mostLevel);
+            most = Math.max(most, FoeRules.of(kind).levels(placeOf(map))[1]);
         }
         return most;
     }
@@ -124,7 +135,10 @@ public final class GlitchSpawner {
             if (level.getEntitiesOfClass(GlitchMob.class, player.getBoundingBox().inflate(40)).size() >= GlitchConfig.mostAround()) {
                 continue;
             }
-            spawnNear(level, player, random);
+            // (One of them; more or none, as often as they are set to come out.)
+            for (int n = FoeRules.coming(at(Headspace.mapAt(player.getX(), player.getY(), player.getZ())), random); n > 0; n--) {
+                spawnNear(level, player, random);
+            }
         }
     }
 
@@ -139,8 +153,8 @@ public final class GlitchSpawner {
                 continue;
             }
             int map = Headspace.mapAt(x, player.getY(), z);
-            GlitchKind kind = kinds[random.nextInt(kinds.length)];
-            GlitchMob glitch = spawn(level, kind, x, player.getBlockY(), z, levelAt(kind, map, random), random);
+            GlitchKind kind = FoeRules.which(kinds, random);
+            GlitchMob glitch = kind == null ? null : spawn(level, kind, x, player.getBlockY(), z, levelAt(kind, map, random), random);
             if (glitch != null) {
                 return glitch;
             }

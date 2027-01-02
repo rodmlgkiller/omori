@@ -1,15 +1,22 @@
 package com.omori.omorimod.foe;
 
 import com.omori.omorimod.ModAttachments;
+import com.omori.omorimod.OmoriMod;
 import com.omori.omorimod.emotion.Emotion;
 import com.omori.omorimod.emotion.EmotionUtil;
 import com.omori.omorimod.exp.OmoriLevels;
+import com.omori.omorimod.foe.book.FoePlace;
+import com.omori.omorimod.foe.book.FoeRules;
+import com.omori.omorimod.foe.book.FoeStat;
+import com.omori.omorimod.foe.book.Others;
 import com.omori.omorimod.headspace.MariEntity;
 import com.omori.omorimod.item.ShinyKnifeItem;
 import com.omori.omorimod.juice.JuiceUtil;
 import com.omori.omorimod.stats.AsItComes;
 import com.omori.omorimod.stats.OmoriStats;
+import net.minecraft.core.Holder;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
 import net.minecraft.world.DifficultyInstance;
 import net.minecraft.world.entity.Entity;
@@ -17,7 +24,9 @@ import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.MobSpawnType;
 import net.minecraft.world.entity.SpawnGroupData;
+import net.minecraft.world.entity.ai.attributes.Attribute;
 import net.minecraft.world.entity.ai.attributes.AttributeInstance;
+import net.minecraft.world.entity.ai.attributes.AttributeModifier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.ai.goal.FloatGoal;
 import net.minecraft.world.entity.ai.goal.LookAtPlayerGoal;
@@ -32,6 +41,9 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.ServerLevelAccessor;
 
 import javax.annotation.Nullable;
+import java.util.HashSet;
+import java.util.Set;
+import java.util.UUID;
 
 /**
  * One of OMORI's enemies loose in the world (the glitches, the SOMETHINGS): of an OMORI level, as tough and hitting as
@@ -40,7 +52,7 @@ import javax.annotation.Nullable;
  * HAPPY, SAD or ANGRY. It goes after everyone and everything alive but "Mari?" and OMORI's other enemies; beaten by an
  * OMORI it also gives what its enemy gave (ClamsUtil).
  */
-public abstract class OmoriFoe extends Monster {
+public abstract class OmoriFoe extends Monster implements FoeRules.Ruled {
 
     private static final Emotion[] EMOTIONS = {Emotion.NEUTRAL, Emotion.NEUTRAL, Emotion.HAPPY, Emotion.SAD, Emotion.ANGRY};
 
@@ -55,6 +67,10 @@ public abstract class OmoriFoe extends Monster {
      * (glitch/TutorialMoles).
      */
     private int rewardTimes = 1;
+    /** What the settings make of its speed and its sight. */
+    private static final ResourceLocation AS_SET = ResourceLocation.fromNamespaceAndPath(OmoriMod.MOD_ID, "foes_as_set");
+    /** The players no OMORI who have hurt it (foe/book/Others#DEFENDS). */
+    private final Set<UUID> provokedBy = new HashSet<>();
 
     protected OmoriFoe(EntityType<? extends OmoriFoe> type, Level level) {
         super(type, level);
@@ -80,8 +96,106 @@ public abstract class OmoriFoe extends Monster {
         goalSelector.addGoal(8, new RandomLookAroundGoal(this));
         // Hit by "Mari?" or another of OMORI's enemies: never after them.
         targetSelector.addGoal(1, new HurtByTargetGoal(this, OmoriFoe.class, MariEntity.class).setAlertOthers());
-        targetSelector.addGoal(2, new NearestAttackableTargetGoal<>(this, Player.class, true));
-        targetSelector.addGoal(3, new NearestAttackableTargetGoal<>(this, LivingEntity.class, 10, true, false, OmoriFoe::prey));
+        targetSelector.addGoal(2, new SeekGoal<>(Player.class));
+        targetSelector.addGoal(3, new SeekGoal<>(LivingEntity.class));
+    }
+
+    /** After the nearest of those it goes after by itself, as far off as it sees. */
+    private final class SeekGoal<T extends LivingEntity> extends NearestAttackableTargetGoal<T> {
+
+        SeekGoal(Class<T> whom) {
+            super(OmoriFoe.this, whom, 10, true, false, one -> prey(one) && after(one));
+        }
+
+        @Override
+        protected void findTarget() {
+            targetConditions.range(getFollowDistance());
+            super.findTarget();
+        }
+    }
+
+    // ---------------------------------------------------------------- what the settings make of it (omori-foes.toml)
+
+    /** What is set of its kind (foe/book/FoeRules); nothing set: all of it as it comes. */
+    public FoeRules rules() {
+        return FoeRules.of(foeKind());
+    }
+
+    /** Something of it was changed while it is there. */
+    @Override
+    public void rulesChanged() {
+        applyLevel();
+        asSet(Attributes.MOVEMENT_SPEED, FoeStat.SPEED);
+        asSet(Attributes.FLYING_SPEED, FoeStat.SPEED);
+        asSet(Attributes.FOLLOW_RANGE, FoeStat.SIGHT);
+        if (getTarget() != null && !canAttack(getTarget())) {
+            setTarget(null);
+        }
+    }
+
+    private void asSet(Holder<Attribute> attribute, FoeStat stat) {
+        AttributeInstance its = getAttribute(attribute);
+        if (its == null) {
+            return;
+        }
+        float times = rules().times(stat);
+        its.removeModifier(AS_SET);
+        if (times != 1) {
+            its.addTransientModifier(new AttributeModifier(AS_SET, times - 1, AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL));
+        }
+    }
+
+    @Override
+    public void onAddedToLevel() {
+        super.onAddedToLevel();
+        if (!level().isClientSide) {
+            rulesChanged();
+        }
+    }
+
+    /** How it is with that one, as the settings say: with an OMORI, always after it. */
+    private Others with(LivingEntity one) {
+        return JuiceUtil.isOmori(one) ? Others.ATTACKS : one instanceof Player ? rules().others() : rules().creatures();
+    }
+
+    /** Whether it goes after that one by itself: whoever is no OMORI, perhaps only once they have hurt it, or never. */
+    public boolean after(LivingEntity one) {
+        return switch (with(one)) {
+            case ATTACKS -> true;
+            case DEFENDS -> provokedBy.contains(one.getUUID());
+            case IGNORES -> false;
+        };
+    }
+
+    /** Whether nothing of its is for that one. */
+    public boolean ignores(LivingEntity one) {
+        return with(one) == Others.IGNORES;
+    }
+
+    /** Whether a blow of its all round it, or whatever it throws, is for that one. */
+    public boolean strikes(LivingEntity one) {
+        return prey(one) && !ignores(one);
+    }
+
+    /** That one has hurt it. */
+    public void provoked(LivingEntity by) {
+        provokedBy.add(by.getUUID());
+    }
+
+    /** What is left of a hit of that one's (null: nobody's) once what it does not feel of it is taken off. */
+    public float felt(@Nullable Entity by) {
+        return (1 - rules().times(FoeStat.DEFENSE)) * (by instanceof Player player && !JuiceUtil.isOmori(player) ? rules().times(FoeStat.OTHERS_HITS) : 1);
+    }
+
+    /** A blow of its that is not reckoned by {@link #damageTo}, as the settings say. */
+    public float asSet(Entity target, float damage) {
+        return damage * rules().times(FoeStat.DAMAGE) * (target instanceof Player player && !JuiceUtil.isOmori(player) ? rules().times(FoeStat.OTHERS_DAMAGE) : 1);
+    }
+
+    /** Its health as it comes, whatever the settings make of its HEART: what its CLAMS are reckoned by (ClamsUtil#worth). */
+    public float healthAsItComes() {
+        return Math.min((float) getAttribute(Attributes.MAX_HEALTH).getAttribute().value().sanitizeValue(Double.MAX_VALUE),
+                getMaxHealth() * heartScale / rules().times(FoeStat.HEART));
     }
 
     protected abstract void addAttackGoals();
@@ -92,7 +206,7 @@ public abstract class OmoriFoe extends Monster {
 
     @Override
     public boolean canAttack(LivingEntity target) {
-        return prey(target) && super.canAttack(target);
+        return prey(target) && !ignores(target) && super.canAttack(target);
     }
 
     @Override
@@ -102,7 +216,7 @@ public abstract class OmoriFoe extends Monster {
 
     @Override
     public SpawnGroupData finalizeSpawn(ServerLevelAccessor level, DifficultyInstance difficulty, MobSpawnType reason, @Nullable SpawnGroupData data) {
-        Emotion emotion = spawnEmotion();
+        Emotion emotion = rules().emotion() == null ? spawnEmotion() : rules().emotion();
         if (emotion != Emotion.NEUTRAL) {
             setData(ModAttachments.EMOTION, emotion);
         }
@@ -118,8 +232,7 @@ public abstract class OmoriFoe extends Monster {
     }
 
     private int randomLevel() {
-        FoeKind kind = foeKind();
-        return kind.fewestLevel() + random.nextInt(kind.mostLevel() - kind.fewestLevel() + 1);
+        return rules().level(FoePlace.EGG, random);
     }
 
     @Override
@@ -164,8 +277,8 @@ public abstract class OmoriFoe extends Monster {
             return;
         }
         OmoriStats stats = OmoriStats.defaultsForLevel(omoriLevel);
-        setHeart(hits() * omoriHit(stats) * heartTimes);
-        omoriDamage = capped(share()) * stats.heart();
+        setHeart(hits() * omoriHit(stats) * heartTimes * rules().times(FoeStat.HEART));
+        omoriDamage = capped(share() * rules().basicPower()) * stats.heart() * rules().times(FoeStat.DAMAGE);
     }
 
     /**
@@ -205,7 +318,7 @@ public abstract class OmoriFoe extends Monster {
 
     /** What one of its hits does to someone: to an OMORI, as its level says; to anyone else, as its Minecraft mob's. */
     public float damageTo(Entity target) {
-        return damageTo(target, share());
+        return damageTo(target, share() * rules().basicPower());
     }
 
     /**
@@ -221,9 +334,9 @@ public abstract class OmoriFoe extends Monster {
     public float damageTo(Entity target, float share, boolean throughDefense) {
         share = capped(share);
         if (target instanceof LivingEntity living && JuiceUtil.isOmori(living) && omoriLevel > 0) {
-            return omoriHitOn(living, share, throughDefense);
+            return asSet(target, omoriHitOn(living, share, throughDefense));
         }
-        return minecraftDamage() * share / Math.max(0.01F, share());
+        return asSet(target, minecraftDamage() * share / Math.max(0.01F, share()));
     }
 
     /**
@@ -297,17 +410,19 @@ public abstract class OmoriFoe extends Monster {
 
     @Override
     protected int getBaseExperienceReward() {
-        return super.getBaseExperienceReward() * rewardTimes;
+        float times = rules().times(FoeStat.OTHERS_XP);
+        int comes = super.getBaseExperienceReward() * rewardTimes;
+        return times == 1 ? comes : Math.round(comes * times);
     }
 
     /** OMORI EXP it gives, beaten (as its enemy gave them with its emotion; a share of it: rounded up or down by chance). */
     public int expGiven() {
-        return byChance(foeKind().gives(EmotionUtil.get(this), omoriLevel)[0] * rewardShare());
+        return byChance(foeKind().gives(EmotionUtil.get(this), omoriLevel)[0] * rewardShare() * rules().times(FoeStat.EXP));
     }
 
     /** CLAMS it gives, beaten, besides what any foe gives (ClamsUtil). */
     public int clamsGiven() {
-        return byChance(foeKind().gives(EmotionUtil.get(this), omoriLevel)[1] * rewardShare());
+        return byChance(foeKind().gives(EmotionUtil.get(this), omoriLevel)[1] * rewardShare() * rules().times(FoeStat.CLAMS));
     }
 
     private int byChance(float amount) {
@@ -387,7 +502,7 @@ public abstract class OmoriFoe extends Monster {
      */
     public static void capHit(net.neoforged.neoforge.event.entity.living.LivingDamageEvent.Pre event) {
         if (event.getSource().getEntity() instanceof OmoriFoe foe && foe.shareMost > 0) {
-            float most = event.getEntity().getMaxHealth() * foe.shareMost;
+            float most = foe.asSet(event.getEntity(), event.getEntity().getMaxHealth() * foe.shareMost);
             if (event.getNewDamage() > most) {
                 event.setNewDamage(most);
             }

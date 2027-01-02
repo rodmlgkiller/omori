@@ -2,6 +2,8 @@ package com.omori.omorimod.abyss;
 
 import com.omori.omorimod.OmoriMod;
 import com.omori.omorimod.foe.OmoriFoe;
+import com.omori.omorimod.foe.book.FoePlace;
+import com.omori.omorimod.foe.book.FoeRules;
 import com.omori.omorimod.glitch.GlitchEntities;
 import com.omori.omorimod.glitch.GlitchKind;
 import com.omori.omorimod.glitch.GlitchMob;
@@ -304,7 +306,7 @@ public final class AbyssSpawns {
             if (g == null) {
                 return;
             }
-            g.setOmoriLevel(glitch.fewestLevel + level.random.nextInt(glitch.mostLevel - glitch.fewestLevel + 1));
+            g.setOmoriLevel(FoeRules.of(glitch).level(FoePlace.THE_ABYSS, level.random));
             mob = g;
         } catch (IllegalArgumentException notGlitch) {
             SomethingMob s = SomethingEntities.type(SomethingKind.valueOf(kind.toUpperCase(Locale.ROOT))).create(level);

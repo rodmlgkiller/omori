@@ -232,6 +232,14 @@ public final class OmoriCombat {
         return HURT_COOLDOWN_TICKS + Math.min(blocking, VANILLA_INVULNERABILITY_TICKS - HURT_COOLDOWN_TICKS);
     }
 
+    /** None of the blows of one of OMORI's enemies, whatever they are, for whoever it is to have nothing to do with (omori-foes.toml). */
+    @SubscribeEvent(priority = EventPriority.HIGHEST)
+    public static void onFoeBlow(LivingIncomingDamageEvent event) {
+        if (event.getSource().getEntity() instanceof com.omori.omorimod.foe.OmoriFoe foe && foe != event.getEntity() && foe.ignores(event.getEntity())) {
+            event.setCanceled(true);
+        }
+    }
+
     /**
      * One of OMORI's enemies with more HEART than a mob can have (OmoriFoe#heartScale): as much less of each hit. And
      * between an OMORI and OMORI?, whose blows are reckoned as they come: that share of the HEART whom they hit has
@@ -245,8 +253,12 @@ public final class OmoriCombat {
         if (striker != null) {
             event.setNewDamage(event.getNewDamage() * AsItComes.swings(striker, event.getEntity()));
         }
-        if (event.getEntity() instanceof com.omori.omorimod.foe.OmoriFoe foe && foe.heartScale() > 1) {
-            event.setNewDamage(event.getNewDamage() / foe.heartScale());
+        if (event.getEntity() instanceof com.omori.omorimod.foe.OmoriFoe foe) {
+            // (And what the settings say it does not feel of it: omori-foes.toml.)
+            event.setNewDamage(event.getNewDamage() / foe.heartScale() * foe.felt(event.getSource().getEntity()));
+            if (event.getSource().getEntity() instanceof LivingEntity by) {
+                foe.provoked(by);
+            }
         } else if (!event.getSource().is(OmoriDamageTypes.EXACT) && AsItComes.reckoned(event.getSource().getEntity(), event.getEntity())) {
             event.setNewDamage(event.getNewDamage() * AsItComes.heartTimes(event.getEntity()));
         }
@@ -266,7 +278,7 @@ public final class OmoriCombat {
             return;
         }
         double taken = event.getSource().is(DamageTypeTags.BYPASSES_ARMOR) ? 1 : EmotionEffects.damageTaken(EmotionUtil.get(target));
-        float scale = target instanceof com.omori.omorimod.foe.OmoriFoe foe ? Math.max(1, foe.heartScale()) : 1;
+        float scale = target instanceof com.omori.omorimod.foe.OmoriFoe foe ? foe.heartScale() / Math.max(0.001F, foe.felt(event.getSource().getEntity())) : 1;
         ServerPlayer attacker = omoriPlayer(event.getSource().getEntity());
         double most = attacker != null && AsItComes.fight(attacker, target)
                 ? OmoriStatsConfig.DEFAULT_BASIC_LEAST * AsItComes.swings(attacker, target) * AsItComes.heartTimes(target) : OmoriStatsConfig.basicLeast();

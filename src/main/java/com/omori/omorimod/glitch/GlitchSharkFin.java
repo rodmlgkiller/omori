@@ -3,6 +3,7 @@ package com.omori.omorimod.glitch;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.world.entity.EntityType;
+import com.omori.omorimod.foe.book.GlitchSheets;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.ai.attributes.AttributeSupplier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
@@ -47,13 +48,13 @@ public class GlitchSharkFin extends GlitchSwimmer {
         }
         if (rushing > 0) {
             rushing--;
-        } else if (target != null && backing <= 0 && --rushIn <= 0) {
+        } else if (target != null && backing <= 0 && --rushIn <= 0 && rules().may(GlitchSheets.RUSH)) {
             double d = distanceToSqr(target);
             if (d > 16 && d < 196) {
                 rushing = RUSH_TICKS;
                 playSound(SoundEvents.DOLPHIN_ATTACK, 1.2F, getVoicePitch());
             }
-            rushIn = 50 + random.nextInt(50);
+            rushIn = rules().wait(GlitchSheets.RUSH, 50 + random.nextInt(50));
         }
     }
 

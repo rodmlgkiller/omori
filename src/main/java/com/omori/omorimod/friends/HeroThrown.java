@@ -90,7 +90,8 @@ public class HeroThrown extends MariThrown {
 
     @Override
     protected boolean canHitEntity(Entity entity) {
-        return kind() != Kind.COOKIE && entity instanceof LivingEntity one && OmoriFoe.prey(one) && super.canHitEntity(entity);
+        return kind() != Kind.COOKIE && entity instanceof LivingEntity one && OmoriFoe.prey(one) && !(getOwner() instanceof OmoriFoe foe && foe.ignores(one))
+                && super.canHitEntity(entity);
     }
 
     /** (A cookie goes past what is in its way to whoever it is for.) */

@@ -1,5 +1,6 @@
 package com.omori.omorimod.friends;
 
+import com.omori.omorimod.foe.book.FriendSheets;
 import net.minecraft.core.particles.DustParticleOptions;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.server.level.ServerLevel;
@@ -33,14 +34,18 @@ public class KelBoss extends FriendBoss {
 
     @Override
     protected void begins() {
-        throwIn = 14;
-        chargeIn = 130;
+        throwIn = rules().wait(FriendSheets.KEL_THROW, 14);
+        chargeIn = rules().wait(FriendSheets.KEL_CHARGE, 130);
+    }
+
+    @Override
+    protected void waited() {
+        throwIn--;
+        chargeIn--;
     }
 
     @Override
     protected void fightTick(LivingEntity target) {
-        throwIn--;
-        chargeIn--;
         switch (act()) {
             case THROW -> {
                 getNavigation().stop();
@@ -57,7 +62,7 @@ public class KelBoss extends FriendBoss {
                         actTicks = 4;
                     } else {
                         setAct(Act.NONE);
-                        throwIn = holdForTests ? 0 : wait(24, 22);
+                        throwIn = holdForTests ? 0 : wait(FriendSheets.KEL_THROW, 24, 22);
                     }
                 }
             }
@@ -68,7 +73,7 @@ public class KelBoss extends FriendBoss {
                     start(told, target);
                 } else if (holdForTests) {
                     getNavigation().stop();
-                } else if (chargeIn <= 0 && clear(target)) {
+                } else if (chargeIn <= 0 && rules().may(FriendSheets.KEL_CHARGE) && clear(target)) {
                     start(Act.CHARGE, target);
                 } else if (throwIn <= 0 && distanceTo(target) < 26 && clear(target)) {
                     start(Act.THROW, target);
@@ -85,7 +90,7 @@ public class KelBoss extends FriendBoss {
         ballsLeft = act == Act.THROW && !holdForTests && random.nextFloat() < (alone() ? 0.6F : 0.35F) ? 3 : 1;
         setAct(act);
         if (act == Act.CHARGE) {
-            chargeIn = wait(230, 80);
+            chargeIn = wait(FriendSheets.KEL_CHARGE, 230, 80);
             playSe("something.se.se_bs_airbeam", 1.1F, 0.6F);
         }
     }
@@ -123,7 +128,7 @@ public class KelBoss extends FriendBoss {
         }
         if (t >= CHARGE_END) {
             setAct(Act.NONE);
-            throwIn = wait(30, 20);
+            throwIn = wait(FriendSheets.KEL_THROW, 30, 20);
         }
     }
 

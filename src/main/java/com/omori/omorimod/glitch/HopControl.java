@@ -49,7 +49,7 @@ class HopControl extends MoveControl {
         }
         delay = minDelay + mob.getRandom().nextInt(maxDelay - minDelay + 1);
         mob.setSpeed((float) (speedModifier * mob.getAttributeValue(net.minecraft.world.entity.ai.attributes.Attributes.MOVEMENT_SPEED)));
-        pending = (float) (push * speedModifier);
+        pending = (float) (push * speedModifier) * (mob instanceof com.omori.omorimod.foe.OmoriFoe foe ? foe.rules().times(com.omori.omorimod.foe.book.FoeStat.SPEED) : 1);
         mob.getJumpControl().jump();
     }
 

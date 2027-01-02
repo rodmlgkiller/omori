@@ -45,8 +45,13 @@ public final class ClamsUtil {
         set(player, get(player) + clams);
     }
 
-    /** The CLAMS a defeated foe is worth: half its max health, at least 1. */
+    /** The CLAMS a defeated foe is worth: half its max health, at least 1 (one of OMORI's enemies: as the settings say, omori-foes.toml). */
     public static int worth(LivingEntity foe) {
+        if (foe instanceof com.omori.omorimod.foe.OmoriFoe its) {
+            float times = its.rules().times(com.omori.omorimod.foe.book.FoeStat.CLAMS);
+            int comes = Math.max(1, Math.round(its.healthAsItComes() / 2));
+            return times == 1 ? comes : Math.round(comes * times);
+        }
         return Math.max(1, Math.round(foe.getMaxHealth() / 2));
     }
 

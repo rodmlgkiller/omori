@@ -66,5 +66,6 @@ public class OmoriMod {
         container.registerConfig(ModConfig.Type.SERVER, com.omori.omorimod.fear.FearConfig.SPEC, "omori-fears-server.toml");
         container.registerConfig(ModConfig.Type.SERVER, com.omori.omorimod.stranger.StrangerConfig.SPEC, "omori-stranger-server.toml");
         container.registerConfig(ModConfig.Type.COMMON, com.omori.omorimod.balance.BalanceConfig.SPEC, "omori-balance.toml");
+        container.registerConfig(ModConfig.Type.COMMON, com.omori.omorimod.foe.book.FoesConfig.SPEC, "omori-foes.toml");
     }
 }

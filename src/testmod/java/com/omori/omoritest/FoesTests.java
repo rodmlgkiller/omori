@@ -1,0 +1,351 @@
+package com.omori.omoritest;
+
+import com.omori.omorimod.balance.FoeDuel;
+import com.omori.omorimod.emotion.Emotion;
+import com.omori.omorimod.foe.FoeKind;
+import com.omori.omorimod.foe.OmoriFoe;
+import com.omori.omorimod.foe.book.FoeBook;
+import com.omori.omorimod.foe.book.FoePlace;
+import com.omori.omorimod.foe.book.FoeRules;
+import com.omori.omorimod.foe.book.FoeSettings;
+import com.omori.omorimod.foe.book.FoeSheet;
+import com.omori.omorimod.foe.book.FoeSkill;
+import com.omori.omorimod.foe.book.FoeStat;
+import com.omori.omorimod.foe.book.FoesConfig;
+import com.omori.omorimod.foe.book.GlitchSheets;
+import com.omori.omorimod.foe.book.Others;
+import com.omori.omorimod.glitch.GlitchKind;
+import com.omori.omorimod.glitch.GlitchSpawner;
+import com.omori.omorimod.item.KnifeKind;
+import com.omori.omorimod.testplayer.TestPlayers;
+import net.minecraft.client.Minecraft;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.util.RandomSource;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.phys.Vec3;
+
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.function.UnaryOperator;
+
+import static com.omori.omoritest.OmoriTestMod.*;
+
+/**
+ * The settings of OMORI's enemies (foe/book/, omori-foes.toml; the user's, 2027-01-02): with nothing set, all of them as they
+ * came; with something set, what it says and nothing else.
+ */
+final class FoesTests {
+
+    private FoesTests() {
+    }
+
+    private static final String BOSSES = FoeSettings.group(true), ENEMIES = FoeSettings.group(false);
+
+    static void set(UnaryOperator<FoeSettings> change) {
+        FoesConfig.choose(change.apply(FoeSettings.AS_IT_COMES));
+    }
+
+    static void asTheyCome() {
+        FoesConfig.choose(FoeSettings.AS_IT_COMES);
+    }
+
+    private static boolean close(double a, double b) {
+        return Math.abs(a - b) <= 1e-4 + Math.abs(b) * 1e-3;
+    }
+
+    /** Of those that are so. */
+    private static boolean all(List<String> wrong, String what, int of) {
+        LOGGER.info("[OMORITEST] {}: {} of {} not so {}", what, wrong.size(), of, wrong.subList(0, Math.min(12, wrong.size())));
+        return wrong.isEmpty() && of > 0;
+    }
+
+    /** One of each that there is in the book, with whoever it is to hit; {@code each}: what is not as it should be of it (null: all is). */
+    private static List<String> eachOfTheBook(ServerLevel level, java.util.function.BiFunction<FoeSheet, OmoriFoe, String> each) {
+        List<String> wrong = new ArrayList<>();
+        for (FoeSheet sheet : FoeBook.all()) {
+            EntityType<?> type = sheet.kind == null ? null : FoeWatch.type(level, sheet.kind);
+            if (type == null) {
+                continue;
+            }
+            OmoriFoe foe = (OmoriFoe) type.create(level);
+            foe.moveTo(1030.5, -60, 1000.5, 0, 0);
+            foe.setNoAi(true);
+            foe.setOmoriLevel(sheet.kind.mostLevel());
+            String is = each.apply(sheet, foe);
+            foe.discard();
+            if (is != null) {
+                wrong.add(sheet.id + ": " + is);
+            }
+        }
+        return wrong;
+    }
+
+    private static int inTheWorld(ServerLevel level) {
+        return (int) FoeBook.all().stream().filter(sheet -> sheet.kind != null && FoeWatch.type(level, sheet.kind) != null).count();
+    }
+
+    static void sectionsFoes(Minecraft mc) {
+        Fighter[] with = new Fighter[2];
+
+        section("foes.as_they_come");
+        commands(1, "class @s omori", "gamemode creative", "difficulty normal", "time set noon", "gamerule doMobSpawning false", "gamerule sendCommandFeedback false",
+                "execute in minecraft:overworld run tp @s 1000.5 -60 1000.5 -90 0");
+        serverCheck(20, "nothing set: every figure of every enemy as it came", player -> {
+            asTheyCome();
+            with[0] = Fighter.omori(player.server.overworld(), new Vec3(1020.5, -60, 1000.5), 0, 50, KnifeKind.SHINY);
+            int changed = FoeFigures.changed(FoeFigures.now(with[0], EntityType.HUSK.create(player.server.overworld())));
+            TestPlayers.leave(with[0]);
+            return changed == 0 && !FoeRules.settings().any("");
+        });
+        serverCheck(1, "...nor anything of what each does", player -> {
+            List<String> wrong = new ArrayList<>();
+            int of = 0;
+            for (FoeSheet sheet : FoeBook.all()) {
+                FoeRules rules = FoeRules.of(sheet);
+                for (FoeStat stat : FoeStat.values()) {
+                    if (rules.times(stat) != (float) stat.comes) wrong.add(sheet + "." + stat);
+                }
+                for (FoeSheet.Home home : sheet.homes()) {
+                    int[] levels = rules.levels(home.place());
+                    if (levels[0] != home.fewest() || levels[1] != home.most()) wrong.add(sheet + " at " + home.place());
+                }
+                for (FoeSkill skill : sheet.skills()) {
+                    of++;
+                    if (!rules.may(skill) || rules.share(skill) != skill.share() || rules.heals(skill) != skill.heals() || rules.many(skill) != skill.brings()
+                            || rules.wait(skill, 37) != 37 || rules.warning(skill) != skill.warning() || rules.lasts(skill, 91) != 91) {
+                        wrong.add(sheet + "'s " + skill);
+                    }
+                }
+                if (rules.others() != sheet.others() || rules.emotion() != null || rules.exp(1234) != 1234 || rules.clams(1234) != 1234) wrong.add(sheet.id);
+            }
+            return all(wrong, "what each does", of);
+        });
+
+        section("foes.set");
+        commands(1, "class @s omori", "gamemode creative", "difficulty normal", "gamerule doMobSpawning false", "execute in minecraft:overworld run tp @s 1000.5 -60 1000.5 -90 0");
+        Map<String, float[]> came = new HashMap<>();
+        serverCheck(20, "(as they come: written down)", player -> {
+            asTheyCome();
+            ServerLevel level = player.server.overworld();
+            with[0] = Fighter.omori(level, new Vec3(1020.5, -60, 1000.5), 0, 30, KnifeKind.SHINY);
+            with[1] = Fighter.player(level, new Vec3(1020.5, -60, 1020.5), 0, BalanceTests.LEATHER);
+            eachOfTheBook(level, (sheet, foe) -> {
+                came.put(sheet.id, new float[]{foe.getMaxHealth() * foe.heartScale(), foe.damageTo(with[0]), foe.damageTo(with[1]), foe.damageTo(with[0], 0.03F),
+                        (float) foe.getAttributeValue(Attributes.MOVEMENT_SPEED), (float) foe.getAttributeValue(Attributes.FOLLOW_RANGE), foe.expGiven(), foe.clamsGiven(),
+                        com.omori.omorimod.clams.ClamsUtil.worth(foe), foe.getExperienceReward(level, null)});
+                return null;
+            });
+            return came.size() == inTheWorld(level) && came.size() >= 16;
+        });
+        serverCheck(1, "HEART, damage, speed, sight: of all the bosses, of all the rest, of each: together", player -> {
+            set(all -> {
+                all = all.with(BOSSES, FoeStat.HEART, 2).with(ENEMIES, FoeStat.HEART, 0.5).with(BOSSES, FoeStat.DAMAGE, 0.5).with(ENEMIES, FoeStat.DAMAGE, 3)
+                        .with(ENEMIES, FoeStat.SPEED, 2).with(BOSSES, FoeStat.SPEED, 2).with(ENEMIES, FoeStat.SIGHT, 0.5);
+                for (FoeSheet sheet : FoeBook.all()) {
+                    if (sheet.has(FoeStat.HEART)) all = all.with(FoeSettings.of(sheet), FoeStat.HEART, 1.5);
+                    if (sheet.has(FoeStat.OTHERS_DAMAGE)) all = all.with(FoeSettings.of(sheet), FoeStat.OTHERS_DAMAGE, 2);
+                }
+                return all;
+            });
+            return all(eachOfTheBook(player.server.overworld(), (sheet, foe) -> {
+                float[] was = came.get(sheet.id);
+                foe.rulesChanged();
+                double heart = was[0] * (sheet.has(FoeStat.HEART) ? (sheet.boss ? 3 : 0.75) : 1), damage = sheet.has(FoeStat.DAMAGE) ? sheet.boss ? 0.5 : 3 : 1;
+                float now = foe.getMaxHealth() * foe.heartScale();
+                // (Minecraft's health in whole points.)
+                if (Math.abs(now - heart) > Math.max(1, 0.76 * (sheet.boss ? 3 : 1)) * foe.heartScale()) return "HEART " + now + " for " + heart;
+                if (!close(foe.damageTo(with[0]), was[1] * damage)) return "its blow " + foe.damageTo(with[0]) + " for " + was[1] * damage;
+                if (!close(foe.damageTo(with[1]), was[2] * damage * (sheet.has(FoeStat.OTHERS_DAMAGE) ? 2 : 1))) return "on no OMORI " + foe.damageTo(with[1]) + ", it was " + was[2];
+                if (!close(foe.damageTo(with[0], 0.03F), was[3] * damage)) return "a skill's blow " + foe.damageTo(with[0], 0.03F) + " for " + was[3] * damage;
+                if (sheet.has(FoeStat.SPEED) && !close(foe.getAttributeValue(Attributes.MOVEMENT_SPEED), was[4] * 2)) return "speed " + foe.getAttributeValue(Attributes.MOVEMENT_SPEED);
+                if (sheet.has(FoeStat.SIGHT) && !close(foe.getAttributeValue(Attributes.FOLLOW_RANGE), was[5] / 2)) return "sight " + foe.getAttributeValue(Attributes.FOLLOW_RANGE);
+                // (By its HEART before anything is set, in whole points: one more or less.)
+                return foe.expGiven() >= was[6] - 1 && Math.abs(com.omori.omorimod.clams.ClamsUtil.worth(foe) - was[8]) <= 1 ? null
+                        : "CLAMS " + com.omori.omorimod.clams.ClamsUtil.worth(foe) + " for " + was[8] + ", whatever its HEART";
+            }), "HEART, damage, speed, sight", came.size());
+        });
+        serverCheck(1, "EXP, CLAMS, Minecraft's experience; DEFENSE and the hits of those who are no OMORI", player -> {
+            set(all -> {
+                for (boolean bosses : new boolean[]{true, false}) {
+                    String group = FoeSettings.group(bosses);
+                    all = all.with(group, FoeStat.EXP, 2).with(group, FoeStat.CLAMS, 3).with(group, FoeStat.OTHERS_XP, 4).with(group, FoeStat.DEFENSE, 0.5).with(group, FoeStat.OTHERS_HITS, 0.5);
+                }
+                return all;
+            });
+            return all(eachOfTheBook(player.server.overworld(), (sheet, foe) -> {
+                float[] was = came.get(sheet.id);
+                if (Math.abs(foe.expGiven() - 2 * was[6]) > 2 || Math.abs(foe.clamsGiven() - 3 * was[7]) > 3) return "gives " + foe.expGiven() + ", " + foe.clamsGiven();
+                if (Math.abs(com.omori.omorimod.clams.ClamsUtil.worth(foe) - 3 * was[8]) > 3) return "worth " + com.omori.omorimod.clams.ClamsUtil.worth(foe);
+                if (foe.getExperienceReward(player.server.overworld(), null) != Math.round(4 * was[9])) return "xp " + foe.getExperienceReward(player.server.overworld(), null);
+                return foe.felt(with[0]) == 0.5F && foe.felt(with[1]) == 0.25F && foe.felt(null) == 0.5F ? null : "felt " + foe.felt(with[0]) + ", " + foe.felt(with[1]);
+            }), "what each gives and feels", came.size());
+        });
+        serverCheck(1, "its levels where it is met: each one's own, and so many more for all", player -> {
+            set(all -> {
+                for (FoeSheet sheet : FoeBook.all()) {
+                    for (FoeSheet.Home home : sheet.homes()) all = all.with(FoeSettings.levels(sheet, home.place()), List.of(7, 9));
+                }
+                return all.with(FoeSettings.levels(false), 3);
+            });
+            List<String> wrong = new ArrayList<>();
+            int of = 0;
+            RandomSource random = player.getRandom();
+            for (FoeSheet sheet : FoeBook.all()) {
+                int more = sheet.boss ? 0 : 3;
+                for (FoeSheet.Home home : sheet.homes()) {
+                    of++;
+                    FoeRules rules = FoeRules.of(sheet);
+                    int one = rules.level(home.place(), random);
+                    if (one < 7 + more || one > 9 + more || rules.level(home.place(), 50) != 9 + more || rules.level(home.place(), 1) != 7 + more) wrong.add(sheet + " at " + home.place());
+                }
+            }
+            return all(wrong, "levels", of) && GlitchSpawner.levelAt(GlitchKind.SPROUT_MOLE, 90, random) >= 10;
+        });
+        OmoriFoe[] there = new OmoriFoe[1];
+        serverCheck(1, "one there, hurt, as it is changed: at once, as hurt as it was", player -> {
+            asTheyCome();
+            there[0] = spawnGlitch(player.server.overworld(), GlitchKind.SHADY_MOLE, 3, 1010.5, -60, 1000.5, 90, true);
+            there[0].setOmoriLevel(41);
+            there[0].setHealth(there[0].getMaxHealth() / 4);
+            came.put("there", new float[]{there[0].getMaxHealth(), (float) there[0].getAttributeValue(Attributes.MOVEMENT_SPEED)});
+            set(all -> all.with("foes.shady_mole", FoeStat.HEART, 2).with("foes.shady_mole", FoeStat.SPEED, 1.5));
+            return true;
+        });
+        serverCheck(2, "...so it is", player -> {
+            float[] was = came.get("there");
+            LOGGER.info("[OMORITEST] HEART {} (it was {}), {} of it left; speed {} ({})", there[0].getMaxHealth(), was[0], there[0].getHealth(),
+                    there[0].getAttributeValue(Attributes.MOVEMENT_SPEED), was[1]);
+            boolean so = Math.abs(there[0].getMaxHealth() - 2 * was[0]) <= 1 && Math.abs(there[0].getHealth() / there[0].getMaxHealth() - 0.25) < 0.01
+                    && close(there[0].getAttributeValue(Attributes.MOVEMENT_SPEED), was[1] * 1.5);
+            there[0].discard();
+            return so;
+        });
+        serverCheck(1, "the file read again says the same; nothing set, nothing in it but what comes", player -> {
+            set(all -> all.with("foes.shady_mole", FoeStat.HEART, 2).with(FoeBook.of("sprout_mole"), GlitchSheets.BURST, FoeSkill.Knob.WARNING, 1.5)
+                    .with(FoeSettings.does(FoeBook.of("shark_fin"), GlitchSheets.RUSH), false).with(FoeSettings.emotion(FoeBook.of("rabbit")), "SAD")
+                    .with(FoeSettings.others(FoeBook.of("rabbit")), "DEFENDS"));
+            FoeSettings is = FoeRules.settings();
+            boolean so = is.all().size() == 5 && FoeRules.of(GlitchKind.SPROUT_MOLE).warning(GlitchSheets.BURST) == 45 && !FoeRules.of(GlitchKind.SHARK_FIN).may(GlitchSheets.RUSH)
+                    && FoeRules.of(GlitchKind.RABBIT).emotion() == Emotion.SAD && FoeRules.of(GlitchKind.RABBIT).others() == Others.DEFENDS;
+            LOGGER.info("[OMORITEST] {} names to set; set: {}", FoesConfig.names().size(), is);
+            asTheyCome();
+            TestPlayers.leave(with[0]);
+            TestPlayers.leave(with[1]);
+            return so && FoeRules.settings().all().isEmpty();
+        });
+
+        // ---------------------------------------------------------------- left to fight
+
+        section("foes.loose");
+        commands(1, "class @s omori", "gamemode creative", "difficulty normal", "time set noon", "gamerule doMobSpawning false", "execute in minecraft:overworld run tp @s 1000.5 -60 1000.5 -90 0");
+        Map<FoeKind, double[]> asItCame = new HashMap<>();
+        Map<FoeKind, Double> inTheGame = new HashMap<>();
+        watched("as they come", all -> all, true, 600, watch -> {
+            asItCame.put(watch.foe.foeKind(), new double[]{watch.hits.size(), watch.each(), watch.apart(), watch.between()});
+            inTheGame.put(watch.foe.foeKind(), watch.took() / watch.ticks * 20);
+            // (Each of them gets to whoever is there, and hits.)
+            return watch.hits.size() >= 3 || watch.foe.foeKind() == GlitchKind.SPROUT_MOLE ? null : watch.hits.size() + " hits";
+        });
+        serverCheck(1, "what one told of a fight takes standing there, a second, beside what they took in the game (balance/FoeDuel)", player -> {
+            List<String> wrong = new ArrayList<>();
+            inTheGame.forEach((kind, took) -> {
+                FoeSheet sheet = FoeBook.of(kind);
+                int of = kind.mostLevel();
+                double told = FoeDuel.takes(FoeSettings.AS_IT_COMES, sheet, sheet.homes().getFirst().place(), of, 1, new FoeDuel.Rival(of, null, 0), 30);
+                LOGGER.info(String.format(Locale.ROOT, "[OMORITEST] TOLD;%s;%d;%.4f of the HEART a second;%.4f in the game;x%.2f", sheet.id, of, told, took, told / took));
+                // (A SPROUT MOLE's one burst; those that go round or dash, now nearer and now farther.)
+                if (kind != GlitchKind.SPROUT_MOLE && (told / took > 1.7 || told / took < 0.6)) wrong.add(sheet.id + ": " + told + " for " + took);
+            });
+            return all(wrong, "told of as they are", inTheGame.size());
+        });
+        watched("what their blows take, halved", all -> all.with(ENEMIES, FoeStat.DAMAGE, 0.5), true, 400, watch -> {
+            double was = asItCame.get(watch.foe.foeKind())[1];
+            return watch.foe.foeKind() == GlitchKind.SPROUT_MOLE || Math.abs(watch.each() / was - 0.5) < 0.12 ? null : watch.each() + ", it was " + was;
+        });
+        watched("their waits three times as long", all -> all.with(ENEMIES, FoeStat.WAITS, 3), true, 600, watch -> {
+            double[] was = asItCame.get(watch.foe.foeKind());
+            // (A SHARK FIN's goes by as it comes round again, nearly all of it; a dash may miss: fewer of them, then.)
+            double longer = watch.foe.foeKind() == GlitchKind.SHARK_FIN ? 1.15 : 1.8;
+            return watch.foe.foeKind() == GlitchKind.SPROUT_MOLE || watch.between() / was[3] > longer || watch.hits.size() < 2 && was[0] >= 3 ? null
+                    : watch.between() + " ticks between, it was " + was[3];
+        });
+        watched("nothing to do with those who are no OMORI until hurt", all -> {
+            for (FoeSheet sheet : FoeBook.all()) all = all.with(FoeSettings.others(sheet), "DEFENDS");
+            return all;
+        }, false, 300, watch -> watch.hits.isEmpty() && watch.foe.getTarget() == null ? null : watch.hits.size() + " hits");
+        serverCheck(1, "...hurt by them, after them", player -> {
+            for (FoeWatch watch : FoeWatch.all()) {
+                watch.foe.invulnerableTime = 0;
+                watch.foe.hurt(watch.on.damageSources().playerAttack(watch.on), 1);
+            }
+            return true;
+        });
+        step(1, () -> command("tick rate 300"));
+        serverUntil(400, "(...left)", player -> FoeWatch.all().getFirst().ticks >= 800);
+        step(1, () -> command("tick rate 20"));
+        serverCheck(1, "...and they do", player -> {
+            List<String> wrong = new ArrayList<>();
+            for (FoeWatch watch : FoeWatch.all()) {
+                // (One that keeps its distance may not have hit yet: after them, then.)
+                if (watch.hits.isEmpty() && watch.foe.isAlive() && watch.foe.getTarget() != watch.on) {
+                    wrong.add(watch.foe.foeKind() + " after " + watch.foe.getTarget() + ", " + watch.foe.distanceTo(watch.on) + " from them, hurt by " + watch.foe.getLastHurtByMob());
+                }
+            }
+            return all(wrong, "those hurt", FoeWatch.all().size());
+        });
+        serverCheck(1, "nothing to do with them whatever they do", player -> {
+            set(all -> {
+                for (FoeSheet sheet : FoeBook.all()) all = all.with(FoeSettings.others(sheet), "IGNORES");
+                return all;
+            });
+            FoeWatch.all().forEach(watch -> watch.hits.clear());
+            return true;
+        });
+        step(1, () -> command("tick rate 300"));
+        serverUntil(400, "(...left)", player -> FoeWatch.all().getFirst().ticks >= 1200);
+        step(1, () -> command("tick rate 20"));
+        serverCheck(1, "...not a hit", player -> {
+            List<String> wrong = new ArrayList<>();
+            for (FoeWatch watch : FoeWatch.all()) {
+                // (A SPROUT MOLE may have burst before that.)
+                if (watch.foe.isAlive() && (!watch.hits.isEmpty() || watch.foe.getTarget() != null)) wrong.add(watch.foe.foeKind() + ": " + watch.hits.size() + " hits");
+            }
+            int of = FoeWatch.all().size();
+            FoeWatch.clear();
+            asTheyCome();
+            return all(wrong, "those with nothing to do with them", of);
+        });
+    }
+
+    /** Each of those that are met loose, left for so long before an OMORI of its level (or a player who is none) that stands there. */
+    private static void watched(String how, UnaryOperator<FoeSettings> as, boolean omori, int ticks, java.util.function.Function<FoeWatch, String> wrong) {
+        serverCheck(1, "(" + how + ")", player -> {
+            FoeWatch.clear();
+            set(as);
+            ServerLevel level = player.server.overworld();
+            int n = 0;
+            for (GlitchKind kind : GlitchKind.values()) {
+                FoeWatch.put(level, n++, kind, kind.mostLevel(), omori, 5, null);
+            }
+            return true;
+        });
+        step(1, () -> command("tick rate 300"));
+        serverUntil(1200, "(...left for " + ticks + " ticks)", player -> FoeWatch.all().getFirst().ticks >= ticks);
+        step(1, () -> command("tick rate 20"));
+        serverCheck(1, how + ": so they are", player -> {
+            List<String> off = new ArrayList<>();
+            for (FoeWatch watch : FoeWatch.all()) {
+                LOGGER.info(String.format(Locale.ROOT, "[OMORITEST] WATCHED;%s;%s;%d;%d hits;%.4f each;%.1f apart;%.1f between", how, watch.foe.foeKind(), watch.foe.omoriLevel(),
+                        watch.hits.size(), watch.each(), watch.apart(), watch.between()));
+                String is = wrong.apply(watch);
+                if (is != null) off.add(watch.foe.foeKind() + ": " + is);
+            }
+            return all(off, how, FoeWatch.all().size());
+        });
+    }
+}

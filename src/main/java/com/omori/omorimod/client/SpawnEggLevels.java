@@ -35,9 +35,10 @@ public final class SpawnEggLevels {
         if (kind == null) {
             return;
         }
-        Component levels = kind.fewestLevel() == kind.mostLevel()
-                ? Component.translatable("item." + OmoriMod.MOD_ID + ".spawn_egg.level", kind.fewestLevel())
-                : Component.translatable("item." + OmoriMod.MOD_ID + ".spawn_egg.levels", kind.fewestLevel(), kind.mostLevel());
+        int[] of = com.omori.omorimod.foe.book.FoeRules.of(kind).levels(com.omori.omorimod.foe.book.FoePlace.EGG);
+        Component levels = of[0] == of[1]
+                ? Component.translatable("item." + OmoriMod.MOD_ID + ".spawn_egg.level", of[0])
+                : Component.translatable("item." + OmoriMod.MOD_ID + ".spawn_egg.levels", of[0], of[1]);
         event.getToolTip().add(1, levels.copy().withStyle(ChatFormatting.GRAY));
     }
 

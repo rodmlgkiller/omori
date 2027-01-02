@@ -374,7 +374,7 @@ final class FriendsTests {
             return stand(FriendKind.AUBREY, 10.5, 20.5) && tell(FriendKind.AUBREY, FriendBoss.Act.DASH_AIM);
         });
         serverUntil(40, "...once it is set", player -> one(FriendKind.AUBREY) instanceof AubreyBoss a && a.act() == FriendBoss.Act.DASH_AIM && a.aimSet()
-                && a.actAge() >= 0);
+                && a.actAge(0) >= 0);
         serverCheck(1, "...2.2 blocks aside", player -> {
             put(player, 11.6, 25, 180);
             return true;

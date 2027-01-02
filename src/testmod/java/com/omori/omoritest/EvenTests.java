@@ -261,7 +261,7 @@ final class EvenTests {
     // ---------------------------------------------------------------- the mod's enemies
 
     /** One of each of the mod's enemies there are, before that OMORI: {@code each} done to it at the least and at the most of its levels. */
-    private static int eachFoe(Fighter omori, java.util.function.BiConsumer<String, OmoriFoe> each) {
+    static int eachFoe(Fighter omori, java.util.function.BiConsumer<String, OmoriFoe> each) {
         int kinds = 0;
         ServerLevel level = omori.serverLevel();
         for (EntityType<?> type : BuiltInRegistries.ENTITY_TYPE) {

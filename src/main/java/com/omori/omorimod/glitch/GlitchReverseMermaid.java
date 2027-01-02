@@ -5,7 +5,7 @@ import net.minecraft.sounds.SoundEvents;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.ai.attributes.AttributeSupplier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
-import net.minecraft.world.entity.ai.goal.MeleeAttackGoal;
+import com.omori.omorimod.foe.FoeMeleeGoal;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.level.Level;
@@ -30,7 +30,7 @@ public class GlitchReverseMermaid extends GlitchMob {
 
     @Override
     protected void addAttackGoals() {
-        goalSelector.addGoal(4, new MeleeAttackGoal(this, 1.0, false));
+        goalSelector.addGoal(4, new FoeMeleeGoal(this, 1.0, false));
     }
 
     @Override
@@ -44,7 +44,7 @@ public class GlitchReverseMermaid extends GlitchMob {
     public void travel(Vec3 input) {
         // In water, as fast as a fish.
         if (isInWater() && isEffectiveAi()) {
-            moveRelative(0.04F, input);
+            moveRelative(0.04F * rules().times(com.omori.omorimod.foe.book.FoeStat.SPEED), input);
             // (Up or down to whoever it is after; with no one, down to the floor.)
             LivingEntity target = getTarget();
             double up = target == null ? -1 : Mth.clamp(target.getY() - getY(), -1, 1);

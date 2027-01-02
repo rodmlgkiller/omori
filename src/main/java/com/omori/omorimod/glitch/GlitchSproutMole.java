@@ -16,7 +16,8 @@ import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.ai.attributes.AttributeSupplier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.ai.goal.Goal;
-import net.minecraft.world.entity.ai.goal.MeleeAttackGoal;
+import com.omori.omorimod.foe.FoeMeleeGoal;
+import com.omori.omorimod.foe.book.GlitchSheets;
 import net.minecraft.world.level.Level;
 import org.joml.Vector3f;
 
@@ -29,6 +30,8 @@ import java.util.EnumSet;
 public class GlitchSproutMole extends GlitchMob {
 
     private static final EntityDataAccessor<Integer> SWELL_DIR = SynchedEntityData.defineId(GlitchSproutMole.class, EntityDataSerializers.INT);
+    /** How long it swells before it bursts, as set. */
+    private static final EntityDataAccessor<Integer> FUSE = SynchedEntityData.defineId(GlitchSproutMole.class, EntityDataSerializers.INT);
     public static final int MAX_SWELL = 30;
     private int oldSwell, swell;
 
@@ -56,12 +59,23 @@ public class GlitchSproutMole extends GlitchMob {
     protected void defineSynchedData(SynchedEntityData.Builder builder) {
         super.defineSynchedData(builder);
         builder.define(SWELL_DIR, -1);
+        builder.define(FUSE, MAX_SWELL);
+    }
+
+    @Override
+    public void rulesChanged() {
+        super.rulesChanged();
+        entityData.set(FUSE, Math.max(1, rules().warning(GlitchSheets.BURST)));
+    }
+
+    public int fuse() {
+        return entityData.get(FUSE);
     }
 
     @Override
     protected void addAttackGoals() {
         goalSelector.addGoal(2, new SwellGoal());
-        goalSelector.addGoal(4, new MeleeAttackGoal(this, 1.0, false));
+        goalSelector.addGoal(4, new FoeMeleeGoal(this, 1.0, false));
     }
 
     public int swellDir() {
@@ -74,7 +88,7 @@ public class GlitchSproutMole extends GlitchMob {
 
     /** How far swollen (0 to about 1), to draw it. */
     public float swelling(float partialTick) {
-        return Mth.lerp(partialTick, oldSwell, swell) / (MAX_SWELL - 2);
+        return Mth.lerp(partialTick, oldSwell, swell) / Math.max(1, fuse() - 2);
     }
 
     @Override
@@ -84,8 +98,8 @@ public class GlitchSproutMole extends GlitchMob {
             if (swellDir() > 0 && swell == 0) {
                 playSound(SoundEvents.CREEPER_PRIMED, 1, 0.5F + random.nextFloat() * 0.8F);
             }
-            swell = Mth.clamp(swell + swellDir(), 0, MAX_SWELL);
-            if (swell >= MAX_SWELL && !level().isClientSide) {
+            swell = Mth.clamp(swell + swellDir(), 0, fuse());
+            if (swell >= fuse() && !level().isClientSide) {
                 burst();
             }
         }
@@ -98,14 +112,14 @@ public class GlitchSproutMole extends GlitchMob {
             return;
         }
         float reach = 3.2F * getScale();
-        for (LivingEntity hit : level.getEntitiesOfClass(LivingEntity.class, getBoundingBox().inflate(reach), e -> e != this && prey(e))) {
+        for (LivingEntity hit : level.getEntitiesOfClass(LivingEntity.class, getBoundingBox().inflate(reach), e -> e != this && strikes(e))) {
             double distance = distanceTo(hit);
             if (distance > reach) {
                 continue;
             }
             float near = (float) (1 - distance / reach);
             // Right at it, an OMORI takes its level's share; less further off (anyone else: as from a small creeper).
-            float damage = com.omori.omorimod.juice.JuiceUtil.isOmori(hit) ? damageTo(hit) * (0.15F + 0.85F * near) : 2 + 10 * near;
+            float damage = com.omori.omorimod.juice.JuiceUtil.isOmori(hit) ? damageTo(hit) * (0.15F + 0.85F * near) : asSet(hit, (2 + 10 * near) * rules().basicPower());
             hit.hurt(damageSources().explosion(this, this), damage);
             hit.knockback(1.4 * near, getX() - hit.getX(), getZ() - hit.getZ());
         }

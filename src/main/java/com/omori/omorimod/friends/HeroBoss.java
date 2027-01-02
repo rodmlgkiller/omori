@@ -2,6 +2,8 @@ package com.omori.omorimod.friends;
 
 import com.omori.omorimod.effect.ModEffects;
 import com.omori.omorimod.effect.StatDowns;
+import com.omori.omorimod.foe.book.FoeRules;
+import com.omori.omorimod.foe.book.FriendSheets;
 import com.omori.omorimod.headspace.MariThrown;
 import com.omori.omorimod.skill.SkillEffects;
 import net.minecraft.core.Holder;
@@ -48,16 +50,20 @@ public class HeroBoss extends FriendBoss {
 
     @Override
     protected void begins() {
-        cookieIn = 160;
-        whistleIn = 110;
-        foodIn = 20;
+        cookieIn = rules().wait(FriendSheets.HERO_COOKIE, 160);
+        whistleIn = rules().wait(FriendSheets.HERO_WHISTLE, 110);
+        foodIn = rules().wait(FriendSheets.HERO_FOOD, 20);
+    }
+
+    @Override
+    protected void waited() {
+        cookieIn--;
+        whistleIn--;
+        foodIn--;
     }
 
     @Override
     protected void fightTick(LivingEntity target) {
-        cookieIn--;
-        whistleIn--;
-        foodIn--;
         switch (act()) {
             case COOKIE -> cookie();
             case WHISTLE -> {
@@ -78,7 +84,7 @@ public class HeroBoss extends FriendBoss {
                 }
                 if (actTicks >= FOOD_END) {
                     setAct(Act.NONE);
-                    foodIn = holdForTests ? 0 : wait(20, 14);
+                    foodIn = holdForTests ? 0 : wait(FriendSheets.HERO_FOOD, 20, 14);
                 }
             }
             default -> {
@@ -88,9 +94,9 @@ public class HeroBoss extends FriendBoss {
                     start(told);
                 } else if (holdForTests) {
                     getNavigation().stop();
-                } else if (cookieIn <= 0 && hurtMost() != null) {
+                } else if (cookieIn <= 0 && rules().may(FriendSheets.HERO_COOKIE) && hurtMost() != null) {
                     start(Act.COOKIE);
-                } else if (whistleIn <= 0) {
+                } else if (whistleIn <= 0 && rules().may(FriendSheets.HERO_WHISTLE)) {
                     start(Act.WHISTLE);
                 } else if (near && foodIn <= 0 && hasLineOfSight(target)) {
                     start(Act.FOOD);
@@ -106,9 +112,9 @@ public class HeroBoss extends FriendBoss {
         setAct(act);
         if (act == Act.COOKIE) {
             // (The only one left gives himself his cookies less often: he could not be beaten otherwise.)
-            cookieIn = alone() ? 420 : 280 + random.nextInt(80);
+            cookieIn = rules().wait(FriendSheets.HERO_COOKIE, alone() ? 420 : 280 + random.nextInt(80));
         } else if (act == Act.WHISTLE) {
-            whistleIn = alone() ? 400 : 240 + random.nextInt(80);
+            whistleIn = rules().wait(FriendSheets.HERO_WHISTLE, alone() ? 400 : 240 + random.nextInt(80));
         }
     }
 
@@ -153,7 +159,7 @@ public class HeroBoss extends FriendBoss {
         }
         SkillEffects.later(24, () -> {
             if (friend.isAlive() && !friend.isRemoved() && friend.level() instanceof ServerLevel level) {
-                friend.heal(friend.getMaxHealth() * COOKIE);
+                friend.heal(friend.getMaxHealth() * FoeRules.of(FriendKind.HERO).heals(FriendSheets.HERO_COOKIE));
                 friend.playSe("mari.heart_heal", 1.2F, 1);
                 level.sendParticles(ParticleTypes.HEART, friend.getX(), friend.getY(0.8), friend.getZ(), 8, 0.4, 0.4, 0.4, 0);
             }
@@ -173,7 +179,7 @@ public class HeroBoss extends FriendBoss {
         Holder<MobEffect> effect = RAISES.get(which);
         for (FriendBoss friend : standing) {
             int tier = Math.min(StatDowns.MAX_TIER, StatDowns.tier(friend, effect) + 1);
-            friend.addEffect(new MobEffectInstance(effect, RAISED_TICKS, tier - 1), this);
+            friend.addEffect(new MobEffectInstance(effect, rules().lasts(FriendSheets.HERO_WHISTLE, RAISED_TICKS), tier - 1), this);
             friend.playSe("battle.stat_up", 0.8F, 1);
             for (int ring = 0; ring < 14; ring++) {
                 double a = ring * Math.PI * 2 / 14;
@@ -205,6 +211,6 @@ public class HeroBoss extends FriendBoss {
     }
 
     void whistles() {
-        setAct(Act.WHISTLE);
+        show(Act.WHISTLE);
     }
 }

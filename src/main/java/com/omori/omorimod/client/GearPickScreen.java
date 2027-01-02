@@ -121,7 +121,7 @@ public class GearPickScreen extends CanvasScreen {
     }
 
     /** Small letters, no accents, "_" as a space: what is typed and what it is looked for in. */
-    private static String plain(String words) {
+    static String plain(String words) {
         return Normalizer.normalize(words, Normalizer.Form.NFD).replaceAll("\\p{M}", "").toLowerCase(Locale.ROOT).replace('_', ' ');
     }
 

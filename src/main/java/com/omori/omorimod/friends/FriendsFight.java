@@ -6,6 +6,8 @@ import com.omori.omorimod.blackspace.BlackSpace;
 import com.omori.omorimod.blackspace.BlackSpaceSequence;
 import com.omori.omorimod.blackspace.DroppedKeys;
 import com.omori.omorimod.foe.FightRewards;
+import com.omori.omorimod.foe.book.FoePlace;
+import com.omori.omorimod.foe.book.FoeRules;
 import com.omori.omorimod.headspace.Headspace;
 import com.omori.omorimod.headspace.HsMap;
 import com.omori.omorimod.headspace.HsWorld;
@@ -259,7 +261,7 @@ public final class FriendsFight {
             boss.moveTo(at.x, at.y, at.z, 0, 0);
             boss.setYHeadRot(0);
             boss.finalizeSpawn(level, level.getCurrentDifficultyAt(BlockPos.containing(at)), MobSpawnType.EVENT, null);
-            boss.setOmoriLevel(FriendKind.LEVEL);
+            boss.setOmoriLevel(boss.rules().level(FoePlace.PLAYGROUND, FoeRules.strongest(fighters(level))));
             boss.setHealth(boss.getMaxHealth());
             boss.setInvulnerable(true);
             level.addFreshEntity(boss);
@@ -307,7 +309,13 @@ public final class FriendsFight {
             }
             DroppedKeys.drop(player, MAP, at);
             boss.playSe("whitespace.knife_drop", 1, 1.3F);
-            FightRewards.give(player, FriendKind.EXP, FriendKind.CLAMS);
+            // (A third for each of them, as each is set.)
+            int exp = 0, clams = 0;
+            for (FriendKind friend : FriendKind.values()) {
+                exp += FoeRules.of(friend).exp(FriendKind.EXP / 3);
+                clams += FoeRules.of(friend).clams(FriendKind.CLAMS / 3);
+            }
+            FightRewards.give(player, exp, clams);
         }
         bosses.clear();
         fought.clear();

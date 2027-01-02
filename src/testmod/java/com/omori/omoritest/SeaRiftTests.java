@@ -59,6 +59,8 @@ final class SeaRiftTests {
 
     /** A hill of stone under earth and grass, room for a sea in it; a ridge, a dip, a cave through it. */
     private static void hill() {
+        // (So long in deep water brings SOMETHING IN THE WATER on, and it takes one off: another test's.)
+        step(1, () -> com.omori.omorimod.fear.WorldFears.holdForTests = true);
         commands(1, "gamerule randomTickSpeed 0", "gamerule sendCommandFeedback false", "gamerule doMobSpawning false", "difficulty normal", "class @s omori", "gamemode creative",
                 "effect clear @s", "time set noon", "weather clear", "vastforest unlock all", "mari reset", "rift clear", OVER + "tp @s 1000.5 -30 1000.5 0 20");
         step(60, () -> {
@@ -388,6 +390,7 @@ final class SeaRiftTests {
         commands(1, "rift clear", "effect clear @s", "gamerule randomTickSpeed 3");
         serverCheck(1, "(rift.melonChance as it was)", player -> {
             com.omori.omorimod.glitch.GlitchConfig.RIFT_MELON_CHANCE.set(0.25);
+            com.omori.omorimod.fear.WorldFears.holdForTests = false;
             return true;
         });
     }

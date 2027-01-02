@@ -1,6 +1,9 @@
 package com.omori.omorimod.deepwell;
 
 import com.omori.omorimod.OmoriMod;
+import com.omori.omorimod.foe.book.FoePlace;
+import com.omori.omorimod.foe.book.FoeRules;
+import com.omori.omorimod.foe.book.FoeStat;
 import com.omori.omorimod.glitch.GlitchConfig;
 import com.omori.omorimod.glitch.GlitchEntities;
 import com.omori.omorimod.glitch.GlitchKind;
@@ -59,7 +62,9 @@ public final class DeepWellSpawner {
             if (random.nextInt(ABYSS_ONE_IN) == 0 && abyssNear(level, player, random) != null) {
                 continue;
             }
-            spawnNear(level, player, random);
+            for (int n = FoeRules.coming(KINDS, random); n > 0; n--) {
+                spawnNear(level, player, random);
+            }
         }
     }
 
@@ -104,7 +109,8 @@ public final class DeepWellSpawner {
             if (x * x + z * z < SAFE * SAFE) {
                 continue;
             }
-            GlitchMob glitch = spawn(level, pick(level, x, z, random), x, z, player.getY(), random);
+            GlitchKind kind = pick(level, x, z, random);
+            GlitchMob glitch = kind == null ? null : spawn(level, kind, x, z, player.getY(), random);
             if (glitch != null) {
                 return glitch;
             }
@@ -134,13 +140,14 @@ public final class DeepWellSpawner {
         return something;
     }
 
-    /** Which comes out there. */
+    /** Which comes out there (null: none ever does, as they are set). */
+    @Nullable
     public static GlitchKind pick(ServerLevel level, double x, double z, RandomSource random) {
-        if (random.nextInt(SNALEY_ONE_IN) == 0 && level.getEntitiesOfClass(GlitchSnaley.class,
+        if (random.nextFloat() * SNALEY_ONE_IN < FoeRules.of(GlitchKind.SNALEY).times(FoeStat.OFTEN) && level.getEntitiesOfClass(GlitchSnaley.class,
                 new AABB(x - SNALEY_ALONE, -64, z - SNALEY_ALONE, x + SNALEY_ALONE, 320, z + SNALEY_ALONE)).isEmpty()) {
             return GlitchKind.SNALEY;
         }
-        return KINDS[random.nextInt(KINDS.length)];
+        return FoeRules.which(KINDS, random);
     }
 
     /**
@@ -163,7 +170,7 @@ public final class DeepWellSpawner {
         if (!level.noCollision(glitch)) {
             return null;
         }
-        glitch.setOmoriLevel(kind.fewestLevel + random.nextInt(kind.mostLevel - kind.fewestLevel + 1));
+        glitch.setOmoriLevel(FoeRules.of(kind).level(FoePlace.DEEP_WELL, random));
         glitch.finalizeSpawn(level, level.getCurrentDifficultyAt(glitch.blockPosition()), MobSpawnType.NATURAL, null);
         level.addFreshEntity(glitch);
         return glitch;

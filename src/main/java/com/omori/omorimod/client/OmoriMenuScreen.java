@@ -99,8 +99,12 @@ public class OmoriMenuScreen extends Screen {
 
     private enum Option {
         SHOW_PORTRAIT, OMORI_FONT, BAR_SIZE, PORTRAIT_SIZE, MESSAGE_SIZE, AVATAR,
-        /** Not changed here: how strong an OMORI is has a screen of its own (BalanceScreen), this opens it. */
-        STRENGTH;
+        /** Not changed here: how strong an OMORI is, and how hard its enemies, have screens of their own (BalanceScreen, FoesScreen), these open them. */
+        STRENGTH, ENEMIES;
+
+        boolean opens() {
+            return this == STRENGTH || this == ENEMIES;
+        }
 
         String valueText() {
             return switch (this) {
@@ -112,6 +116,7 @@ public class OmoriMenuScreen extends Screen {
                 case MESSAGE_SIZE -> OmoriClientConfig.MESSAGE_BOX_SIZE.get() + "%";
                 case AVATAR -> Component.translatable(KEY + "option.avatar." + avatar().getSerializedName()).getString();
                 case STRENGTH -> Component.translatable(KEY + "option.strength." + BalanceScreen.used()).getString();
+                case ENEMIES -> FoesScreen.used().getString();
             };
         }
 
@@ -132,6 +137,10 @@ public class OmoriMenuScreen extends Screen {
                 }
                 case STRENGTH -> {
                     Minecraft.getInstance().setScreen(new BalanceScreen(Minecraft.getInstance().screen));
+                    return;
+                }
+                case ENEMIES -> {
+                    Minecraft.getInstance().setScreen(new FoesScreen(Minecraft.getInstance().screen));
                     return;
                 }
             }
@@ -315,7 +324,7 @@ public class OmoriMenuScreen extends Screen {
                 if (dy != 0) {
                     optionIndex = Math.floorMod(optionIndex + dy, Option.values().length);
                     cursorMoved();
-                } else if (dx != 0 && Option.values()[optionIndex] != Option.STRENGTH) {
+                } else if (dx != 0 && !Option.values()[optionIndex].opens()) {
                     Option.values()[optionIndex].change(dx);
                     play(ModSounds.MENU_CURSOR);
                 }
@@ -1118,7 +1127,7 @@ public class OmoriMenuScreen extends Screen {
             drawCentered(graphics, text(Component.literal(option.valueText())), 480, y, color);
             if (selected) {
                 hand(graphics, 20, y + 1, true);
-                if (option != Option.STRENGTH) {
+                if (!option.opens()) {
                     triangleLeft(graphics, 420, y + 2, 5, WHITE);
                     triangleRight(graphics, 536, y + 2, 5, WHITE);
                 }

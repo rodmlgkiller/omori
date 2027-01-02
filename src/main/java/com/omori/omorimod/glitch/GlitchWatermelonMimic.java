@@ -8,6 +8,7 @@ import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.tags.DamageTypeTags;
 import net.minecraft.util.Mth;
+import com.omori.omorimod.foe.book.GlitchSheets;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
@@ -85,7 +86,7 @@ public class GlitchWatermelonMimic extends GlitchMob {
 
     @Override
     public boolean hurt(DamageSource source, float amount) {
-        if (!open() && !source.is(DamageTypeTags.BYPASSES_ARMOR)) {
+        if (!open() && !source.is(DamageTypeTags.BYPASSES_ARMOR) && rules().may(GlitchSheets.SHELL)) {
             amount *= SHELL;
         }
         boolean hurt = super.hurt(source, amount);

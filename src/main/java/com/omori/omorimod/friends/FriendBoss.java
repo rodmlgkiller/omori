@@ -1,6 +1,9 @@
 package com.omori.omorimod.friends;
 
 import com.omori.omorimod.foe.FoeKind;
+import com.omori.omorimod.foe.book.FoeSkill;
+import com.omori.omorimod.foe.book.FriendSheets;
+import com.omori.omorimod.foe.book.Pace;
 import com.omori.omorimod.foe.GlitchingFoe;
 import com.omori.omorimod.network.SkillAnimationPayload;
 import net.minecraft.network.syncher.EntityDataAccessor;
@@ -53,6 +56,8 @@ public abstract class FriendBoss extends GlitchingFoe {
     private static final EntityDataAccessor<Float> AIM = SynchedEntityData.defineId(FriendBoss.class, EntityDataSerializers.FLOAT);
     private static final EntityDataAccessor<Boolean> AIM_SET = SynchedEntityData.defineId(FriendBoss.class, EntityDataSerializers.BOOLEAN);
 
+    /** How long the blow of what it is doing is to be seen coming, as set (ticks: foe/book/Pace). */
+    private static final EntityDataAccessor<Integer> WARNS = SynchedEntityData.defineId(FriendBoss.class, EntityDataSerializers.INT);
     private static final double BAR_RANGE = 80;
     /** For tests: they only do what they are told to (each its {@link #forced}), standing where they are otherwise. */
     public static boolean holdForTests;
@@ -61,7 +66,9 @@ public abstract class FriendBoss extends GlitchingFoe {
     /** For tests: what it does next. */
     @Nullable
     public Act forced;
+    /** How far into what it does it is (its own ticks: {@link #pace}). */
     protected int actTicks;
+    private final Pace pace = new Pace();
     private int walkIn;
     /** Ticks it has been out of the playground (FriendsFight brings it back). */
     int lost;
@@ -96,6 +103,7 @@ public abstract class FriendBoss extends GlitchingFoe {
         builder.define(FIGHTS, false);
         builder.define(AIM, 0F);
         builder.define(AIM_SET, false);
+        builder.define(WARNS, 0);
     }
 
     public Act act() {
@@ -104,7 +112,37 @@ public abstract class FriendBoss extends GlitchingFoe {
 
     protected void setAct(Act act) {
         entityData.set(ACT, act.ordinal());
+        FoeSkill skill = skillOf(act);
+        entityData.set(WARNS, skill == null ? 0 : rules().warning(skill));
         actTicks = 0;
+        pace.begins();
+    }
+
+    /** The same, its blow (if it has one) as it comes whatever the settings say: not of the fight, a scene of theirs. */
+    protected void show(Act act) {
+        setAct(act);
+        entityData.set(WARNS, blowAt());
+    }
+
+    /** What that is in the settings (omori-foes.toml), or null: nothing of them. */
+    @Nullable
+    private static FoeSkill skillOf(Act act) {
+        return switch (act) {
+            case THROW -> FriendSheets.KEL_THROW;
+            case CHARGE -> FriendSheets.KEL_CHARGE;
+            case SWING -> FriendSheets.AUBREY_SWING;
+            case DASH_AIM -> FriendSheets.AUBREY_DASH;
+            case COOKIE -> FriendSheets.HERO_COOKIE;
+            case WHISTLE -> FriendSheets.HERO_WHISTLE;
+            case FOOD -> FriendSheets.HERO_FOOD;
+            default -> null;
+        };
+    }
+
+    /** When the blow of what it is doing comes, as it comes (its own ticks; 0: none does). */
+    private int blowAt() {
+        FoeSkill skill = skillOf(act());
+        return skill == null ? 0 : skill.warning();
     }
 
     public boolean fights() {
@@ -133,9 +171,9 @@ public abstract class FriendBoss extends GlitchingFoe {
         }
     }
 
-    /** Client: ticks since what it does last changed. */
-    public int actAge() {
-        return tickCount - actSince;
+    /** Client: how far into what it does it is (its own ticks since that last changed). */
+    public float actAge(float partialTick) {
+        return Pace.age(tickCount - actSince + partialTick, blowAt(), entityData.get(WARNS));
     }
 
     // ---------------------------------------------------------------- not a mob of the world's
@@ -163,6 +201,9 @@ public abstract class FriendBoss extends GlitchingFoe {
 
     /** Its waits as the fight starts. */
     protected abstract void begins();
+
+    /** A tick less of its waits. */
+    protected abstract void waited();
 
     /** A tick of it with someone to fight: what it does. */
     protected abstract void fightTick(LivingEntity target);
@@ -196,8 +237,13 @@ public abstract class FriendBoss extends GlitchingFoe {
                 }
                 return;
             }
-            actTicks++;
-            fightTick(target);
+            waited();
+            // (As many of its own ticks as go by in this one: its blow seen coming for longer, or less, than it comes.)
+            Act was = act();
+            for (int n = pace.steps(actTicks, blowAt(), entityData.get(WARNS)); n > 0 && act() == was; n--) {
+                actTicks++;
+                fightTick(target);
+            }
         }
     }
 
@@ -213,7 +259,7 @@ public abstract class FriendBoss extends GlitchingFoe {
         double best = Double.MAX_VALUE;
         for (ServerPlayer player : FriendsFight.fighters((ServerLevel) level())) {
             double d = distanceToSqr(player);
-            if (d < best) {
+            if (d < best && after(player)) {
                 best = d;
                 nearest = player;
             }
@@ -226,14 +272,14 @@ public abstract class FriendBoss extends GlitchingFoe {
         return FriendsFight.standing((ServerLevel) level()).size() <= 1;
     }
 
-    /** Its waits shorter with fewer of them left (the only one: a quarter less). */
-    protected int wait(int least, int more) {
+    /** Its waits (as set) shorter with fewer of them left (the only one: a quarter less). */
+    protected int wait(FoeSkill skill, int least, int more) {
         int wait = least + random.nextInt(more + 1);
-        return switch (FriendsFight.standing((ServerLevel) level()).size()) {
+        return rules().wait(skill, switch (FriendsFight.standing((ServerLevel) level()).size()) {
             case 0, 1 -> wait * 3 / 4;
             case 2 -> wait * 9 / 10;
             default -> wait;
-        };
+        });
     }
 
     /** For tests: whether it stays where it is, doing nothing it isn't told to; what it is told, taken. */

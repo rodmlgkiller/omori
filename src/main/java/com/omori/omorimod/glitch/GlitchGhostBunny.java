@@ -11,6 +11,7 @@ import net.minecraft.sounds.SoundEvents;
 import net.minecraft.util.Mth;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.EntityType;
+import com.omori.omorimod.foe.book.FoeStat;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.ai.attributes.AttributeSupplier;
@@ -166,7 +167,7 @@ public class GlitchGhostBunny extends GlitchMob {
         @Override
         public boolean canUse() {
             LivingEntity target = getTarget();
-            return target != null && target.isAlive() && !getMoveControl().hasWanted() && random.nextInt(reducedTickDelay(7)) == 0
+            return target != null && target.isAlive() && !getMoveControl().hasWanted() && random.nextInt(reducedTickDelay(rules().waitBasic(7))) == 0
                     && distanceToSqr(target) > 4;
         }
 
@@ -181,7 +182,7 @@ public class GlitchGhostBunny extends GlitchMob {
             LivingEntity target = getTarget();
             if (target != null) {
                 Vec3 eyes = target.getEyePosition();
-                getMoveControl().setWantedPosition(eyes.x, eyes.y, eyes.z, 1.0);
+                getMoveControl().setWantedPosition(eyes.x, eyes.y, eyes.z, rules().times(FoeStat.SPEED));
             }
             setCharging(true);
             playSound(SoundEvents.VEX_CHARGE, 1, getVoicePitch());
@@ -208,7 +209,7 @@ public class GlitchGhostBunny extends GlitchMob {
                 setCharging(false);
             } else if (distanceToSqr(target) < 9) {
                 Vec3 eyes = target.getEyePosition();
-                getMoveControl().setWantedPosition(eyes.x, eyes.y, eyes.z, 1.0);
+                getMoveControl().setWantedPosition(eyes.x, eyes.y, eyes.z, rules().times(FoeStat.SPEED));
             }
         }
     }

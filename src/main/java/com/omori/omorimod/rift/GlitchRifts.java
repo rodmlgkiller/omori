@@ -671,7 +671,10 @@ public final class GlitchRifts {
         for (int attempt = 0; attempt < 8 && !tiles.isEmpty(); attempt++) {
             int[] tile = tiles.remove(random.nextInt(tiles.size()));
             int tx = tile[0], ty = tile[1];
-            GlitchKind kind = kinds[random.nextInt(kinds.length)];
+            GlitchKind kind = com.omori.omorimod.foe.book.FoeRules.which(kinds, random);
+            if (kind == null) {
+                return null;
+            }
             GlitchMob glitch = GlitchSpawner.spawn(level, kind, rift.blockX(tx) + 1, rift.floorY + 1 + 2 * hs.level(tx, ty), rift.blockZ(ty) + 1,
                     GlitchSpawner.levelAt(kind, rift.map, random), random);
             if (glitch != null) {

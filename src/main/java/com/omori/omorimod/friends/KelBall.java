@@ -1,6 +1,7 @@
 package com.omori.omorimod.friends;
 
 import com.omori.omorimod.foe.OmoriFoe;
+import com.omori.omorimod.foe.book.FriendSheets;
 import net.minecraft.core.particles.DustParticleOptions;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.network.syncher.EntityDataAccessor;
@@ -56,7 +57,7 @@ public class KelBall extends Projectile {
     public static final int BOUNCES = 10;
     private static final double SPEED = 1.0, CHARGED_SPEED = 1.35, FALLS = 0.07;
     /** The charged one's hits: the first, and those after it (shares of HEART of an OMORI of its level). */
-    static final float CHARGED_SHARE = 0.10F, AGAIN_SHARE = 0.06F;
+    public static final float CHARGED_SHARE = 0.10F, AGAIN_SHARE = 0.06F;
     /** Falling slower than this onto something, it bounces no more (a bounce gives it back up to 0.28: under that it would never end). */
     private static final double SETTLES = 0.32;
     /** On the ground so long (ticks), the last of them fading. */
@@ -292,7 +293,7 @@ public class KelBall extends Projectile {
         KelBoss kel = getOwner() instanceof KelBoss k ? k : null;
         boolean prey = OmoriFoe.prey(one);
         if (prey && kel != null) {
-            float share = !charged() ? FriendKind.KEL.share() : hits == 0 ? CHARGED_SHARE : AGAIN_SHARE;
+            float share = charged() ? (hits == 0 ? CHARGED_SHARE : AGAIN_SHARE) * kel.rules().power(FriendSheets.KEL_CHARGE) : kel.rules().share(FriendSheets.KEL_THROW);
             if (one.hurt(damageSources().mobProjectile(this, kel), kel.damageTo(one, share))) {
                 Vec3 way = getDeltaMovement().multiply(1, 0, 1).normalize();
                 one.knockback(charged() ? 0.5 : 0.35, -way.x, -way.z);

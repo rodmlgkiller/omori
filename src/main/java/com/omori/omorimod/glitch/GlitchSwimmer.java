@@ -10,6 +10,7 @@ import net.minecraft.util.Mth;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.EntityType;
+import com.omori.omorimod.foe.book.FoeStat;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.MoverType;
@@ -229,13 +230,13 @@ public abstract class GlitchSwimmer extends GlitchMob {
             }
             getLookControl().setLookAt(target, 30, 30);
             Vec3 at = kept(chaseTo(target));
-            getMoveControl().setWantedPosition(at.x, at.y, at.z, chase());
+            getMoveControl().setWantedPosition(at.x, at.y, at.z, chase() * rules().times(FoeStat.SPEED));
             if (hitIn <= 0 && getBoundingBox().inflate(0.35).intersects(target.getBoundingBox())) {
                 swing(InteractionHand.MAIN_HAND);
                 if (doHurtTarget(target)) {
                     hit(target);
                 }
-                hitIn = HIT_EVERY;
+                hitIn = rules().waitBasic(HIT_EVERY);
             }
         }
     }

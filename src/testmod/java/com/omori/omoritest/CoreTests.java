@@ -3991,8 +3991,11 @@ final class CoreTests {
                 beforeMole[1] = OmoriExp.getTotal(player);
                 beforeMole[2] = ClamsUtil.worth(m);
                 m.setHealth(1);
-                m.invulnerableTime = 0;
-                m.hurt(player.damageSources().playerAttack(player), 1000);
+                // (A HAPPY OMORI misses now and then.)
+                for (int i = 0; i < 20 && m.isAlive(); i++) {
+                    m.invulnerableTime = 0;
+                    m.hurt(player.damageSources().playerAttack(player), 1000);
+                }
                 return !m.isAlive();
             });
             serverCheck(2, "...three times its CLAMS and EXP", player -> {

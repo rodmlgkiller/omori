@@ -117,7 +117,7 @@ public class FriendRenderer extends MobRenderer<FriendBoss, EntityModel<FriendBo
 
     private static Frame frame(FriendBoss entity, int side, float partialTick) {
         double moved = Math.hypot(entity.getX() - entity.xo, entity.getZ() - entity.zo);
-        float ticks = entity.tickCount + partialTick, age = entity.actAge() + partialTick;
+        float ticks = entity.tickCount + partialTick, age = entity.actAge(partialTick);
         int step = moved > 0.02 ? WALK[(int) (ticks / (moved > 0.22 ? 2.6F : 4F)) % 4] : 1;
         return switch (entity.friend) {
             case KEL -> kel(entity, side, step, age, ticks);
@@ -197,9 +197,9 @@ public class FriendRenderer extends MobRenderer<FriendBoss, EntityModel<FriendBo
         Frame f = frame(entity, GlitchSprites.side(entity, partialTick, camera, at), partialTick);
         int plain = 0xFFFFFFFF;
         float shake = 0;
-        if (entity.act() == FriendBoss.Act.DASH_AIM || entity.act() == FriendBoss.Act.CHARGE && entity.actAge() < KelBoss.CHARGE_TICKS) {
+        if (entity.act() == FriendBoss.Act.DASH_AIM || entity.act() == FriendBoss.Act.CHARGE && entity.actAge(0) < KelBoss.CHARGE_TICKS) {
             // (About to: flickering, AUBREY red, KEL violet; steady once it is set.)
-            float age = entity.actAge() + partialTick, p = 0.5F + 0.5F * Mth.sin(age * (entity.aimSet() ? 2.4F : 1.1F));
+            float age = entity.actAge(partialTick), p = 0.5F + 0.5F * Mth.sin(age * (entity.aimSet() ? 2.4F : 1.1F));
             int low = 120 + (int) (110 * p);
             plain = entity.friend == FriendKind.AUBREY ? 0xFFFF0000 | low << 8 | low : 0xFF0000FF | low + 25 << 16 | low << 8;
             shake = entity.aimSet() ? 0.05F : 0.02F;
@@ -220,7 +220,7 @@ public class FriendRenderer extends MobRenderer<FriendBoss, EntityModel<FriendBo
                 continue;
             }
             Vec3 at = aubrey.getPosition(partialTick);
-            float age = aubrey.actAge() + partialTick, half = (float) AubreyBoss.DASH_HALF, length = (float) AubreyBoss.DASH_LENGTH + half;
+            float age = aubrey.actAge(partialTick), half = (float) AubreyBoss.DASH_HALF, length = (float) AubreyBoss.DASH_LENGTH + half;
             boolean set = aubrey.aimSet(), dashing = aubrey.act() == FriendBoss.Act.DASH;
             if (dashing) {
                 // (Her way ends where it did: what is left of it before her.)
