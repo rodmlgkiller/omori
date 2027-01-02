@@ -126,7 +126,7 @@ public final class MirrorBrain {
     }
 
     /** Which of what it does a blow of its is: its knife's, a skill's, a follow-up's or its toy's. */
-    FoeSkill blow(DamageSource source) {
+    public FoeSkill blow(DamageSource source) {
         return !source.is(OmoriDamageTypes.IS_SKILL) ? StrangerSheets.MIRROR_KNIFE
                 : ticks <= toyed && source.is(OmoriDamageTypes.SKILL_FIXED_CERTAIN) ? StrangerSheets.MIRROR_TOYS
                 : drives != null ? StrangerSheets.MIRROR_FOLLOW_UPS : StrangerSheets.MIRROR_SKILLS;

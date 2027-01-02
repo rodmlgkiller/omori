@@ -89,7 +89,7 @@ public final class FoeDuel {
             FoeSheet.Home home = sheet.homes().stream().filter(one -> one.place() == place).findFirst().orElse(null);
             most = sheet.heart(level) * (home == null ? 1 : home.times()) * rules.times(FoeStat.HEART);
             boolean other = rival.gear != null;
-            guard = (1 - rules.times(FoeStat.DEFENSE)) * (other ? rules.times(FoeStat.OTHERS_HITS) : 1);
+            guard = (1 - rules.times(FoeStat.DEFENSE)) * (other ? rules.times(FoeStat.OTHERS_HITS) : 1) * sheet.felt();
             double damage = rules.times(FoeStat.DAMAGE) * (other ? rules.times(FoeStat.OTHERS_DAMAGE) : 1);
             minecraft = sheet.kind.minecraftDamage() / Math.max(0.01, sheet.kind.share());
             for (FoeSkill skill : sheet.skills()) {

@@ -46,6 +46,8 @@ public final class FoeSheet {
     private int toldAt;
     /** The part of the time it can be got at (foe/book/FoeSheet#within). */
     private float within = 1;
+    /** The part of each hit on it that gets to it ({@link #feels}). */
+    private float felt = 1;
     private String family = "";
 
     private FoeSheet(String id, String name, FoeKind kind, boolean boss) {
@@ -153,6 +155,15 @@ public final class FoeSheet {
         return this;
     }
 
+    /**
+     * The part of an OMORI's hits that gets to it: less of one with an OMORI's DEFENSE, or that turns them aside. Reckoned
+     * with as {@link #within} is.
+     */
+    public FoeSheet feels(float part) {
+        this.felt = part;
+        return this;
+    }
+
     /** One of several of a kind, next to each other where they are listed. */
     public FoeSheet family(String family) {
         this.family = family;
@@ -200,6 +211,10 @@ public final class FoeSheet {
 
     public float within() {
         return within;
+    }
+
+    public float felt() {
+        return felt;
     }
 
     public String family() {
