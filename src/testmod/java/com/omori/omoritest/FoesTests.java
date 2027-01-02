@@ -6,6 +6,7 @@ import com.omori.omorimod.blackspace.BlackSpaceSequence;
 import com.omori.omorimod.emotion.Emotion;
 import com.omori.omorimod.foe.FoeKind;
 import com.omori.omorimod.foe.OmoriFoe;
+import com.omori.omorimod.foe.book.Difficulty;
 import com.omori.omorimod.foe.book.FoeBook;
 import com.omori.omorimod.foe.book.FoePlace;
 import com.omori.omorimod.foe.book.FoeRules;
@@ -199,8 +200,39 @@ final class FoesTests {
         commands(20, "blackspace @s reset", "execute in minecraft:overworld run tp @s 1000.5 -60 1000.5 0 0");
     }
 
+    /** What is told of the fights with that one there, as it comes and on each difficulty; into {@code wrong}, one that is easier on a harder one. */
+    private static List<String> fights(FoeSheet sheet, FoePlace place, List<String> wrong) {
+        List<String> lines = new ArrayList<>();
+        int omori = FoeDuel.meant(sheet, place);
+        for (com.omori.omorimod.balance.Loadout gear : new com.omori.omorimod.balance.Loadout[]{null, BalanceTests.NETHERITE}) {
+            StringBuilder line = new StringBuilder(String.format(Locale.ROOT, "FIGHT;%s;%s;%d;%s", sheet.id, place, omori, gear == null ? "omori" : "netherite"));
+            double before = Double.MAX_VALUE, slowest = 0;
+            for (Difficulty difficulty : Difficulty.values()) {
+                FoeSettings set = difficulty.on(FoeSettings.AS_IT_COMES).about(sheet);
+                long began = System.nanoTime();
+                FoeDuel.Told told = FoeDuel.reckon(set, sheet, place, FoeDuel.met(set, sheet, place, omori), 1, new FoeDuel.Rival(omori, gear == null ? null : gear.gear(), 50));
+                slowest = Math.max(slowest, (System.nanoTime() - began) / 1e9);
+                // (What they are left with, of all the fights, those lost too.)
+                double left = told.wins() / 100 * Math.max(0, told.left());
+                line.append(String.format(Locale.ROOT, ";%s %.0f%% %.0fs %.0f%% left, %d", difficulty, told.wins(), told.seconds(), left * 100, told.hard()));
+                if (left > before + 0.04) wrong.add(sheet.id + " " + place + " " + difficulty + (gear == null ? "" : " (netherite)") + ": " + before + " -> " + left);
+                before = left;
+            }
+            lines.add(line + String.format(Locale.ROOT, ";%.2f s", slowest));
+        }
+        return lines;
+    }
+
     static void sectionsFoes(Minecraft mc) {
         Fighter[] with = new Fighter[2];
+
+        section("foes.fights");
+        serverCheck(1, "the harder the difficulty, the harder each of the fights is told to be", player -> {
+            List<String> wrong = java.util.Collections.synchronizedList(new ArrayList<>());
+            List<String> lines = FoeBook.all().parallelStream().flatMap(sheet -> sheet.homes().stream().flatMap(home -> fights(sheet, home.place(), wrong).stream())).toList();
+            lines.forEach(line -> LOGGER.info("[OMORITEST] {}", line));
+            return all(wrong, "fights", lines.size() * Difficulty.values().length);
+        });
 
         section("foes.as_they_come");
         commands(1, "class @s omori", "gamemode creative", "difficulty normal", "time set noon", "gamerule doMobSpawning false", "gamerule sendCommandFeedback false",
